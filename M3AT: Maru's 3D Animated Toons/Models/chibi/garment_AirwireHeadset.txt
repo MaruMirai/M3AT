@@ -3,7 +3,7 @@
 # its own worn on that layer and covering one of those body part groups.
 defs Apparel_AirwireHeadset
 # stands_for: apparel it is drawn for as a stand-in whatever the scoring says.
-stands_for GW_SM_ScoutHelmet_A GW_SM_ScoutHelmet_C CG_MechVisor
+stands_for GW_SM_ScoutHelmet_A GW_SM_ScoutHelmet_C CG_MechVisor Miho_Apparel_Hat_Pariah Miho_Apparel_Hat_ShooterCap
 # texture: its image (t lines, a place on it per vertex); tint: whether the apparel's colour tints it.
 texture garment_AirwireHeadset.png
 hide_hair no

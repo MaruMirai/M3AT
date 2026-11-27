@@ -3,7 +3,7 @@
 # its own worn on that layer and covering one of those body part groups.
 defs Apparel_CollarShirt Apparel_PsyfocusShirt
 # stands_for: apparel it is drawn for as a stand-in whatever the scoring says.
-stands_for Wolfein_BusinessUniform Wolfein_OLSuit Wolfein_StaffUniform Kiiro_SuspenderTrousers
+stands_for Wolfein_BusinessUniform Wolfein_OLSuit Wolfein_StaffUniform Kiiro_SuspenderTrousers Miho_Apparel_OnSkin_Shirt
 # texture: its image (t lines, a place on it per vertex); tint: whether the apparel's colour tints it.
 texture garment_CollarShirt.png
 # hide k ...: body triangles (skin.txt's f lines, from 0) left out while it is worn.

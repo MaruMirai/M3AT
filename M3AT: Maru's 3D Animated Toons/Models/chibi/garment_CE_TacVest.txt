@@ -4,6 +4,8 @@
 defs CE_Apparel_TacVest
 layer Webbing
 groups Torso
+# stands_for: apparel it is drawn for as a stand-in whatever the scoring says.
+stands_for Miho_Apparel_Middle_MilitiaVest
 # texture: its image (t lines, a place on it per vertex); tint: whether the apparel's colour tints it.
 texture garment_CE_TacVest.png
 # hide k ...: body triangles (skin.txt's f lines, from 0) left out while it is worn.

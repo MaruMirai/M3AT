@@ -7,7 +7,7 @@ groups Torso Legs
 # like: the apparel its kind (tech level, stuff) is taken from when none of its defs is loaded.
 like Apparel_BasicShirt
 # stands_for: apparel it is drawn for as a stand-in whatever the scoring says.
-stands_for RK_ApronSkirt RK_ApronSkirtChildren RK_FlatColorCoat RK_GaurdenUniform RK_WorkerWear Wolfein_YouthOutfit Wolfein_SleepGown Wolfein_AIPTCombatSuit Wolfein_SuitWithSweater Kiiro_GuerrillaUniform Kiiro_NoelleDress Kiiro_ValorArmor
+stands_for RK_ApronSkirt RK_ApronSkirtChildren RK_FlatColorCoat RK_GaurdenUniform RK_WorkerWear Wolfein_YouthOutfit Wolfein_SleepGown Wolfein_AIPTCombatSuit Wolfein_SuitWithSweater Kiiro_GuerrillaUniform Kiiro_NoelleDress Kiiro_ValorArmor Miho_Apparel_OnSkin_Celestial Miho_Apparel_OnSkin_Hoodie Miho_Apparel_OnSkin_Maid Miho_Apparel_OnSkin_Militia Miho_Apparel_OnSkin_OrnatedCaptain Miho_Apparel_OnSkin_OrnatedMiho Miho_Apparel_OnSkin_OrnatedOne Miho_Apparel_OnSkin_OrnatedTwo Miho_Apparel_OnSkin_PMC Miho_Apparel_OnSkin_Regular Miho_Apparel_OnSkin_Simple
 # texture: its image (t lines, a place on it per vertex); tint: whether the apparel's colour tints it.
 texture garment_Dress.png
 # hem_share: how far down the body its hem comes (0 the top, 1 the feet), for picking a length by the art.

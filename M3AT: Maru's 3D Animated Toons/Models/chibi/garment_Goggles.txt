@@ -5,7 +5,7 @@ defs Apparel_Goggles
 layer EyeCover Overhead
 groups Eyes
 # stands_for: apparel it is drawn for as a stand-in whatever the scoring says.
-stands_for GW_AM_TDR_Goggles GW_AM_TDR_GogglesHeadwrap RK_BulletProofHelmet Wolfein_CombatUnitExciter Wolfein_PrototypicalMechSignalBooster
+stands_for GW_AM_TDR_Goggles GW_AM_TDR_GogglesHeadwrap RK_BulletProofHelmet Wolfein_CombatUnitExciter Wolfein_PrototypicalMechSignalBooster Miho_Apparel_Special_Magnifier Miho_Apparel_Special_Visor
 # texture: its image (t lines, a place on it per vertex); tint: whether the apparel's colour tints it.
 texture garment_Goggles.png
 tint no

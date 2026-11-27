@@ -3,7 +3,7 @@
 # its own worn on that layer and covering one of those body part groups.
 defs Apparel_Cape
 # stands_for: apparel it is drawn for as a stand-in whatever the scoring says.
-stands_for RK_GaurdenUniform Wolfein_RebelDustproofCloak Milian_BishopCloak Kiiro_PhantomCloak
+stands_for RK_GaurdenUniform Wolfein_RebelDustproofCloak Milian_BishopCloak Kiiro_PhantomCloak Miho_Apparel_Shell_Winter
 # texture: its image (t lines, a place on it per vertex); tint: whether the apparel's colour tints it.
 texture garment_Cape.png
 # hide k ...: body triangles (skin.txt's f lines, from 0) left out while it is worn.

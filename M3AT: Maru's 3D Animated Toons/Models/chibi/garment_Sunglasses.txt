@@ -4,6 +4,8 @@
 defs Apparel_Sunglasses
 layer EyeCover Overhead
 groups Eyes
+# stands_for: apparel it is drawn for as a stand-in whatever the scoring says.
+stands_for Miho_Apparel_Special_SunGlasses
 # texture: its image (t lines, a place on it per vertex); tint: whether the apparel's colour tints it.
 texture garment_Sunglasses.png
 tint no
