@@ -40,8 +40,7 @@ namespace M3AT
 
         private sealed class AddonHairOf
         {
-            public object graphics;   // the AlienComp's addonGraphics list it was made from
-            public int count;
+            public Graphic[] graphics;   // the add-on graphics it was made from (CurrentGraphics)
             public HairDef own;
             public HairDef hair;
         }
@@ -50,6 +49,8 @@ namespace M3AT
         private static Type alienCompType;
         private static FieldInfo addonGraphicsField, alienRaceField, generalSettingsField, partGeneratorField, bodyAddonsField;
         private static FieldInfo addonPathField, alignWithHeadField, inFrontField;
+        private static FieldInfo nodePropsField, propsGraphicField;   // AlienComp.nodeProps and each one's graphic (optional)
+        private static readonly List<Graphic> scratchGraphics = new List<Graphic>();
         private static PropertyInfo colorChannelProp, universalProp;
         private static bool harTried;
 
@@ -82,22 +83,22 @@ namespace M3AT
                         break;
                     }
                 }
-                IList graphics = comp != null ? addonGraphicsField.GetValue(comp) as IList : null;
-                if (graphics == null)
+                if (comp == null || !CurrentGraphics(comp, scratchGraphics))
                 {
                     return own;
                 }
                 AddonHairOf was;
-                if (addonHairs.TryGetValue(pawn, out was) && was.graphics == graphics && was.count == graphics.Count && was.own == own)
+                if (addonHairs.TryGetValue(pawn, out was) && was.own == own && Same(was.graphics, scratchGraphics))
                 {
                     return was.hair ?? own;
                 }
+                Graphic[] graphics = scratchGraphics.ToArray();
                 HairDef made = Make(pawn, own, addons, graphics);
                 if (addonHairs.Count > 512)
                 {
                     addonHairs.Clear();
                 }
-                addonHairs[pawn] = new AddonHairOf { graphics = graphics, count = graphics.Count, own = own, hair = made };
+                addonHairs[pawn] = new AddonHairOf { graphics = graphics, own = own, hair = made };
                 return made ?? own;
             }
             catch (Exception e)
@@ -106,6 +107,65 @@ namespace M3AT
                 Log.Warning(Tag + "couldn't read Humanoid Alien Races' hair add-ons, so those races' hair is their hairstyle alone: " + e.Message);
                 return own;
             }
+        }
+
+        // The graphic each of the pawn's add-ons draws now, into the list; false if HAR has made none.
+        //
+        // From each add-on's render node properties (AlienComp.nodeProps, their graphic), not AlienComp.addonGraphics:
+        // HAR makes that list anew each time the render tree is resolved again (a change of apparel, a wound, a mood ...),
+        // but after the first time adds to it only the add-ons whose graphic changed (GetGraphic with precheckCompare
+        // returns null for one whose path and colours are the same), so a pawn whose tree had been resolved twice had
+        // none of its hair in it, or only some, and was drawn bald, or with its front hair but not its back. The node
+        // properties keep every add-on's graphic, in the race's add-on order. addonGraphics only if they can't be read.
+        private static bool CurrentGraphics(ThingComp comp, List<Graphic> into)
+        {
+            into.Clear();
+            IList props = nodePropsField != null && propsGraphicField != null ? nodePropsField.GetValue(comp) as IList : null;
+            if (props != null)
+            {
+                foreach (object p in props)
+                {
+                    Graphic g = p != null && propsGraphicField.DeclaringType.IsInstanceOfType(p) ? propsGraphicField.GetValue(p) as Graphic : null;
+                    if (g != null)
+                    {
+                        into.Add(g);
+                    }
+                }
+                if (into.Count > 0)
+                {
+                    return true;
+                }
+            }
+            IList list = addonGraphicsField.GetValue(comp) as IList;
+            if (list == null)
+            {
+                return false;
+            }
+            foreach (object o in list)
+            {
+                Graphic g = o as Graphic;
+                if (g != null)
+                {
+                    into.Add(g);
+                }
+            }
+            return true;
+        }
+
+        private static bool Same(Graphic[] was, List<Graphic> now)
+        {
+            if (was == null || was.Length != now.Count)
+            {
+                return false;
+            }
+            for (int i = 0; i < was.Length; i++)
+            {
+                if (!ReferenceEquals(was[i], now[i]))
+                {
+                    return false;
+                }
+            }
+            return true;
         }
 
         // The sprites of a stand-in hairstyle, for Read.
@@ -139,6 +199,9 @@ namespace M3AT
             partGeneratorField = general.GetField("alienPartGenerator", all);
             bodyAddonsField = generator.GetField("bodyAddons", all);
             addonGraphicsField = comp.GetField("addonGraphics", all);
+            nodePropsField = comp.GetField("nodeProps", all);
+            Type nodeProps = GenTypes.GetTypeInAnyAssembly("AlienRace.AlienPawnRenderNodeProperties_BodyAddon");
+            propsGraphicField = nodeProps != null ? nodeProps.GetField("graphic", all) : null;
             addonPathField = addon.GetField("path", all | BindingFlags.FlattenHierarchy);
             for (Type t = addon; addonPathField == null && t != null; t = t.BaseType)
             {

@@ -169,7 +169,9 @@ namespace M3AT
         public bool archotechProsthetics = true;   // and an archotech one too; off: as flesh (WalkFigures.ArchotechShows)
         public bool visibleWounds = true;   // injuries, blood, bandages and scars are drawn on the pawn (WalkFigures.VisibleWounds)
         public bool outlines = true;   // the chibi is drawn with its dark outline (SkinnedFigure.Outlines)
-        public OutlineMode outlineMode = OutlineMode.Silhouette;   // how the outline is drawn (SkinnedFigure.Mode); saved before as silhouetteOutlines, off being Lines
+        private const int OutlineSettingsVersion = 1;   // raised to move every player's outline style to the default once more
+        public int outlineSettings = OutlineSettingsVersion;   // the OutlineSettingsVersion this file was last saved at (0 before 0.4.2)
+        public OutlineMode outlineMode = OutlineMode.ScreenSpace;   // how the outline is drawn (SkinnedFigure.Mode; the silhouette where screen-space can't be drawn); saved before as silhouetteOutlines, off being Lines
         public float pawnOutlineWidth = DefaultPawnOutlineWidth;   // cells: the screen-space outline's width round a pawn (ScreenOutlines.cs)
         public float weaponOutlineWidth = DefaultWeaponOutlineWidth;   // cells: and round a weapon it holds, and between the two
         public float outlineReach = DefaultOutlineReach;   // pixels at 1080 rows: the widest a screen-space line is drawn close up (ScreenOutlines.cs)
@@ -317,16 +319,29 @@ namespace M3AT
             Scribe_Values.Look(ref gazeStrength, "gazeStrength", DefaultGazeStrength);
             Scribe_Values.Look(ref talkingMouths, "talkingMouths", true);
             Scribe_Values.Look(ref outlines, "outlines", true);
-            Scribe_Values.Look(ref outlineMode, "outlineMode", OutlineMode.Silhouette);
+            Scribe_Values.Look(ref outlineMode, "outlineMode", OutlineMode.ScreenSpace);
             if (Scribe.mode == LoadSaveMode.LoadingVars)
             {
-                // The old checkbox, no longer saved: off was the lines over the body.
+                // The old checkbox, no longer saved: off was the lines over the body. Only a file from before outlineMode
+                // has it, and so no outlineMode either, which reads as the default.
                 bool silhouette = true;
                 Scribe_Values.Look(ref silhouette, "silhouetteOutlines", true);
-                if (!silhouette && outlineMode == OutlineMode.Silhouette)
+                if (!silhouette && outlineMode == OutlineMode.ScreenSpace)
                 {
                     outlineMode = OutlineMode.Lines;
                 }
+            }
+            // Screen-space became the default in 0.4.2, as it looks much better than the other two, so a file from before
+            // (no outlineSettings, or under OutlineSettingsVersion) is moved to it once, whatever it had: a choice made
+            // after that is kept.
+            Scribe_Values.Look(ref outlineSettings, "outlineSettings", 0);
+            if (Scribe.mode == LoadSaveMode.LoadingVars && outlineSettings < OutlineSettingsVersion)
+            {
+                outlineMode = OutlineMode.ScreenSpace;
+            }
+            if (Scribe.mode == LoadSaveMode.LoadingVars)
+            {
+                outlineSettings = OutlineSettingsVersion;
             }
             Scribe_Values.Look(ref pawnOutlineWidth, "pawnOutlineWidth", DefaultPawnOutlineWidth);
             Scribe_Values.Look(ref weaponOutlineWidth, "weaponOutlineWidth", DefaultWeaponOutlineWidth);
