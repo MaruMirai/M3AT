@@ -85,6 +85,7 @@ def constrain(V):
     return symmetric(V)
 
 names = g['names']
+TIPS = np.array([str(n).split('~')[0] == 'ftip' for n in names]) & ('FT' in __import__('os').environ.get('DROP', '').split(','))   # a drawn-back tip (gen.py)
 LOCK = np.array([str(n).split('~')[0].startswith(('fm_', 'fg_', 'fl_', 'fsole', 'ftip', 'ttip', 'r0_')) for n in names])
 N = vnormals(V)
 V = project(V, N)
@@ -130,6 +131,7 @@ for it in range(FIT):
         np.add.at(acc, tris[:, k], (w * R).sum(1)); np.add.at(wsum, tris[:, k], w.sum(1))
     move = -acc / np.maximum(wsum, 1e-9)
     N = vnormals(V)
+    move[TIPS] = 0
     V = V + N * (0.8 * move)[:, None]
     V = constrain(V)          # rings stay in their planes (the fit slid the neck's sides down the shoulders)
     if it == FIT // 2: choose_diagonals(V); tris = triangulate()

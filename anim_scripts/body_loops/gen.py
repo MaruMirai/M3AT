@@ -143,14 +143,24 @@ for lo, hi in zip(TORSO[:-1], TORSO[1:]):
 
 # The breast: the four quads round ta1 (the Female key's centre, x 0.92 z 17.56, falls on it) made a ring of 8 quads
 # round an inner ring of 8 and 4 quads in the middle, so a bust key has a round patch to shape (+16 triangles a side).
-patch = [P_[0], P_[1], P_[2], A_[2], M_[2], M_[1], M_[0], A_[0]]
-for f in [(P_[0], P_[1], A_[1], A_[0]), (P_[1], P_[2], A_[2], A_[1]), (A_[0], A_[1], M_[1], M_[0]), (A_[1], A_[2], M_[2], M_[1])]:
-    FACES.remove(f)
-centre = A_[1]; inner = []
-for k, bn in enumerate(patch):
-    n = 'bi%d' % k; P[n] = P[centre] + (P[bn] - P[centre]) * 0.5; SRC[n] = 0; inner.append(n)
-bridge(patch, inner)
-for k in (0, 2, 4, 6): quad(inner[k], inner[k + 1], inner[(k + 2) % 8], centre)
+# CHEST: 'patch' (the ring round ta1), 'cross' (Maru's: the 2x2 quads each side of ta1, bust to mid-armhole rings,
+# each split in four round a middle vertex, +16 triangles in all) or 'none' (DROP=...,BREAST: plain quads).
+CHEST = os.environ.get('CHEST', 'none' if 'BREAST' in DROP else 'patch')
+if CHEST == 'cross':
+    for k, (lo, hi) in enumerate(((P_, A_), (A_, M_))):
+        for c in (0, 1):
+            f = (lo[c], lo[c + 1], hi[c + 1], hi[c]); FACES.remove(f)
+            n = 'bx%d%d' % (k, c); P[n] = np.mean([P[v] for v in f], 0); SRC[n] = 0
+            for i in range(4): FACES.append((f[i], f[(i + 1) % 4], n))
+if CHEST == 'patch':
+    patch = [P_[0], P_[1], P_[2], A_[2], M_[2], M_[1], M_[0], A_[0]]
+    for f in [(P_[0], P_[1], A_[1], A_[0]), (P_[1], P_[2], A_[2], A_[1]), (A_[0], A_[1], M_[1], M_[0]), (A_[1], A_[2], M_[2], M_[1])]:
+        FACES.remove(f)
+    centre = A_[1]; inner = []
+    for k, bn in enumerate(patch):
+        n = 'bi%d' % k; P[n] = P[centre] + (P[bn] - P[centre]) * 0.5; SRC[n] = 0; inner.append(n)
+    bridge(patch, inner)
+    for k in (0, 2, 4, 6): quad(inner[k], inner[k + 1], inner[(k + 2) % 8], centre)
 
 # ---------------------------------------------------------------- neck and the cap inside the head
 NC = [0, 36, 72, 108, 144, 180]                    # 10 round (6 a side with the midline)
@@ -186,7 +196,10 @@ for i in range(7):
     a, b = amap[i], amap[i + 1]
     if a == b: FACES.append((S_list[i], S_list[i + 1], NB[a]))
     else: quad(S_list[i], S_list[i + 1], NB[b], NB[a])
-for lo, hi in ((NB, N0), (N0, N1), (N1, NF)):
+if 'N1' in DROP:
+    for n in N1:
+        for d in (P, SRC, PLANE): d.pop(n, None)
+for lo, hi in ((NB, N0), (N0, NF)) if 'N1' in DROP else ((NB, N0), (N0, N1), (N1, NF)):
     for k in range(len(NC) - 1): quad(lo[k], lo[k + 1], hi[k + 1], hi[k])
 P['ncap'] = cast(cap_c - cap_n * 0.5, [cap_n], CUR, last=True)[0]; P['ncap'][0] = 0; SRC['ncap'] = 1; MID.add('ncap')
 for k in range(len(NC) - 1): FACES.append((NF[k], NF[k + 1], 'ncap'))
@@ -194,7 +207,7 @@ for k in range(len(NC) - 1): FACES.append((NF[k], NF[k + 1], 'ncap'))
 # ---------------------------------------------------------------- arm
 fa0, fa1 = head('forearm.L'), tail('forearm.L')
 elbow_axis = unit(unit(ua1 - ua0) + unit(fa1 - fa0))
-R1 = ring('r1_', along('upper_arm.L', 0.42), ua1 - ua0, -Z, ARM_ANG, Y)
+R1 = ring('r1_', along('upper_arm.L', float(os.environ.get('R1AT', 0.42))), ua1 - ua0, -Z, ARM_ANG, Y)
 E1 = ring('e1_', along('upper_arm.L', 0.84), ua1 - ua0, -Z, ARM_ANG, Y)
 E2 = ring('e2_', fa0, elbow_axis, -Z, ARM_ANG, Y)
 E3 = ring('e3_', along('forearm.L', 0.16), fa1 - fa0, -Z, ARM_ANG, Y)
@@ -210,6 +223,8 @@ fd1 = tail('hand.L.001') - head('hand.L.001'); fd2 = tail('hand.L.002') - head('
 F1 = ring('f1_', head('hand.L.002'), unit(fd1) + unit(fd2), -Z, ARM_ANG, Y, mesh=CUR, src=1)
 FT = ring('ft_', along('hand.L.002', 0.55), fd2, -Z, ARM_ANG, Y, mesh=CUR, src=1)
 tip = cast(along('hand.L.002', 0.3), [fd2], CUR)[0]
+if 'FT' in DROP:   # no fingertip ring: the tip drawn back towards the mid-finger ring, or the fan made a point
+    f1c = np.mean([P[n] for n in F1], 0); tip = f1c + (tip - f1c) * float(os.environ.get('TIPBACK', 0.6))
 P['ftip'] = tip; SRC['ftip'] = 1
 # the thumb's hole: column 7 (front) to 0 (down-front), across the bands wrist -> p1 -> p2 (6 corners)
 for lo, hi in ((WR, P1), (P1, P2)):
@@ -275,7 +290,12 @@ def outline_ring(prefix, centre, axis, ref, side_ref, n, anchor):
 FM = outline_ring('fm_', fc + [0, 0, 0.9], unit(np.array([0, -0.2, 1.0])), FRONT, X, 9, 1)
 FL = outline_ring('fl_', fc + [0, 0, 0.5], unit(np.array([0, -0.08, 1.0])), FRONT, X, 9, 1)
 FG = outline_ring('fg_', fc + [0, 0, 0.25], Z, FRONT, X, 9, 1)
-bridge(AN, FM); bridge(FM, FL); bridge(FL, FG)
+if 'FL' in DROP:
+    for n in FL:
+        for d in (P, SRC, PLANE): d.pop(n, None)
+    bridge(AN, FM); bridge(FM, FG)
+else:
+    bridge(AN, FM); bridge(FM, FL); bridge(FL, FG)
 P['fsole'] = cast(fc + [0, 0, 0.8], [-Z])[0]; SRC['fsole'] = 0
 fan(FG, 'fsole')
 
