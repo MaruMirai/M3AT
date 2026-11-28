@@ -31,10 +31,11 @@ namespace M3AT
 
         private static readonly Dictionary<string, Texture2D> earTextures = new Dictionary<string, Texture2D>();
 
-        // The lining texture an ear file takes, null for none (the pig's are bare skin; the floppy ears keep the grain).
+        // The lining texture an ear file takes, null for none (the pig's are bare skin). The floppy ears' inside faces the head,
+        // not the front, so it is the rig's `inner` group (anim_scripts/mark_floppy_inner.py), not the forward-facing guess.
         private static string LiningTextureOf(string file, bool race)
         {
-            if (race || file == CatEarFile || file == "race_wolfein_ears.txt" || file == "race_miho_ears.txt")
+            if (race || file == CatEarFile || file == FloppyEarFile || file == "race_wolfein_ears.txt" || file == "race_miho_ears.txt")
             {
                 return FluffyEars;   // the gene's cat ears, Kiiro's (made from them), the Wolfein's and Miho's (from Wolfein's)
             }

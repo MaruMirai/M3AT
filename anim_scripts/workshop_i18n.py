@@ -13,6 +13,7 @@ rest of every translation stays exactly as it was, hand fixes included.
     python3 anim_scripts/workshop_i18n.py upload [--dry] [--only lang,...] [--no-english] [--force] [--note file]
     python3 anim_scripts/workshop_i18n.py note <file> [--dry] [--yes]   # post a change note alone
     python3 anim_scripts/workshop_i18n.py changelog [count]             # print the live change notes
+    python3 anim_scripts/workshop_i18n.py publish <mod folder> --note <file> [--dry] [--yes]   # upload a release
 
 upload builds, then sets each language's title and description on the Workshop
 item through the Steamworks API (RimWorld's own libsteam_api.so, Steam running,
@@ -21,6 +22,16 @@ fetches the live English description and stops if it differs from the last one
 this script uploaded (workshop_i18n/uploaded_english.txt), as then it was edited
 on the website and uploading would lose that; --force uploads anyway. With no
 change note given, Steam adds no change note entry for a text-only update.
+
+publish uploads a release as RimWorld's own "Update on Steam Workshop" button does
+(Verse.Steam.Workshop.SetWorkshopItemDataFrom: the title from About.xml's name, the
+preview About/Preview.png, the tags Mod and each supported version, the whole folder
+as the content, the description left alone), but with the given change note in place
+of the game's "[Auto-generated text]" one. Before anything is sent it checks the folder
+(PublishCheck): its PublishedFileId is this item, its modVersion is the note's, the DLL
+is not an autotest build, nothing development-only is in it; then shows the note and
+waits for "yes". --dry does all of that and starts the item update with Steam (which
+checks the login and the item), but submits nothing.
 """
 
 import ctypes
@@ -295,6 +306,146 @@ def changelog(args):
         print(html.unescape(body).strip() + '\n')
 
 
+class SteamStrings(ctypes.Structure):
+    # SteamParamStringArray_t
+    _fields_ = [('strings', ctypes.POINTER(ctypes.c_char_p)), ('count', ctypes.c_int32)]
+
+
+# Folders and files that are development only and must never ship (the mod's folder is meant to hold none).
+DEV_ONLY = re.compile(r'(^|/)(\.git|unused|Source|anim_scripts|archive|generationAssets|previews)(/|$)'
+                      r'|\.(blend\d?|cs|csproj|py|pyc|sh|psd|kra|xcf|orig|rej|swp)$|~$', re.I)
+
+
+def publish_check(folder):
+    """Reads and checks a mod folder for publishing; stops on anything wrong. Returns its facts."""
+    import xml.etree.ElementTree as ET
+    folder = os.path.realpath(folder)
+    about = os.path.join(folder, 'About', 'About.xml')
+    if not os.path.isfile(about):
+        raise SystemExit(f'No About/About.xml in {folder}')
+    meta = ET.parse(about).getroot()
+    name = (meta.findtext('name') or '').strip()
+    version = (meta.findtext('modVersion') or '').strip()
+    supported = [li.text.strip() for li in meta.findall('supportedVersions/li')]
+    pfid_file = os.path.join(folder, 'About', 'PublishedFileId.txt')
+    pfid = int(open(pfid_file).read().strip()) if os.path.isfile(pfid_file) else None
+    preview = os.path.join(folder, 'About', 'Preview.png')
+    problems = []
+    if pfid != item_id():
+        problems.append(f'its PublishedFileId is {pfid}, not this item {item_id()}')
+    if not name or not version or not supported:
+        problems.append('About.xml lacks a name, modVersion or supportedVersions')
+    if name != TITLE:
+        problems.append(f'its name "{name}" is not the Workshop title "{TITLE}" (TITLE here)')
+    if not os.path.isfile(preview):
+        problems.append('there is no About/Preview.png')
+    files, total, dev = [], 0, []
+    for top, dirs, names in os.walk(folder):
+        for n in names:
+            path = os.path.join(top, n)
+            rel = os.path.relpath(path, folder)
+            if os.path.islink(path):
+                dev.append(rel + ' (a symlink)')
+            elif DEV_ONLY.search(rel.replace(os.sep, '/')) and not rel.startswith('Docs' + os.sep):   # (Docs/Tools' scripts ship)
+                dev.append(rel)
+            else:
+                size = os.path.getsize(path)
+                files.append((size, rel))
+                total += size
+        for d in [d for d in dirs if os.path.islink(os.path.join(top, d))]:
+            dev.append(os.path.relpath(os.path.join(top, d), folder) + '/ (a symlink)')
+            dirs.remove(d)
+    if dev:
+        problems.append('development-only or linked files in it: ' + ', '.join(sorted(dev)[:12]) + (' ...' if len(dev) > 12 else ''))
+    dll = os.path.join(folder, '1.7', 'Assemblies', 'M3AT.dll')
+    if not os.path.isfile(dll):
+        problems.append('there is no 1.7/Assemblies/M3AT.dll')
+    elif b'AutoTest' in open(dll, 'rb').read():
+        problems.append('M3AT.dll is an autotest build (rebuild: dotnet build Source/M3AT.csproj)')
+    if problems:
+        raise SystemExit('Not publishing ' + folder + ':\n  - ' + '\n  - '.join(problems))
+    files.sort(reverse=True)
+    return {'folder': folder, 'name': name, 'version': version, 'tags': ['Mod'] + supported, 'preview': preview,
+            'files': len(files), 'bytes': total, 'largest': files[:3],
+            'dll_time': time.strftime('%Y-%m-%d %H:%M', time.localtime(os.path.getmtime(dll)))}
+
+
+def publish(args):
+    rest = [a for a in args if not a.startswith('--')]
+    if '--note' not in args or not rest:
+        raise SystemExit('usage: workshop_i18n.py publish <mod folder> --note <file> [--dry] [--yes]')
+    note_file = args[args.index('--note') + 1]
+    folders = [a for a in rest if a != note_file]
+    if len(folders) != 1:
+        raise SystemExit('Give exactly one mod folder.')
+    facts = publish_check(folders[0])
+    text = read_note(note_file)
+    said = re.match(r'\[b\](\d+(?:\.\d+)+)[:\s]', text)
+    if not said or said.group(1) != facts['version']:
+        raise SystemExit(f'The note is for {said.group(1) if said else "no version"}, the folder is {facts["version"]}.')
+    print(f'Publishing {facts["folder"]}')
+    print(f'  {facts["name"]} {facts["version"]}, tags {facts["tags"]}, M3AT.dll built {facts["dll_time"]}')
+    print(f'  {facts["files"]} files, {facts["bytes"] / 1e6:.1f} MB; largest: '
+          + ', '.join(f'{r} ({b / 1e6:.1f} MB)' for b, r in facts['largest']))
+    confirm_note(text, args)
+    if '--dry' not in args and '--yes' not in args:
+        if input(f'Upload {facts["version"]} to every subscriber now? Type yes: ').strip().lower() != 'yes':
+            raise SystemExit('Not published.')
+    steam = Steam()
+    api = steam.api
+    try:
+        item = item_id()
+        handle = api.SteamAPI_ISteamUGC_StartItemUpdate(steam.ugc, APP_ID, item)
+        if handle == 0xFFFFFFFFFFFFFFFF:
+            raise SystemExit('Steam would not start an update of the item.')
+        for fn, value in (('SetItemTitle', facts['name']), ('SetItemPreview', facts['preview']),
+                          ('SetItemContent', facts['folder'])):
+            f = getattr(api, 'SteamAPI_ISteamUGC_' + fn)
+            f.argtypes = [ctypes.c_void_p, ctypes.c_uint64, ctypes.c_char_p]
+            f.restype = ctypes.c_bool
+            if not f(steam.ugc, handle, value.encode('utf-8')):
+                raise SystemExit(f'Steam refused {fn}({value})')
+        tags = (ctypes.c_char_p * len(facts['tags']))(*[t.encode() for t in facts['tags']])
+        arr = SteamStrings(ctypes.cast(tags, ctypes.POINTER(ctypes.c_char_p)), len(facts['tags']))
+        api.SteamAPI_ISteamUGC_SetItemTags.argtypes = [ctypes.c_void_p, ctypes.c_uint64, ctypes.POINTER(SteamStrings), ctypes.c_bool]
+        api.SteamAPI_ISteamUGC_SetItemTags.restype = ctypes.c_bool
+        if not api.SteamAPI_ISteamUGC_SetItemTags(steam.ugc, handle, ctypes.byref(arr), False):
+            raise SystemExit('Steam refused SetItemTags')
+        if '--dry' in args:
+            print('Dry run: Steam took the update (title, preview, tags, content folder); nothing was submitted.')
+            return
+        call = api.SteamAPI_ISteamUGC_SubmitItemUpdate(steam.ugc, handle, text.encode('utf-8'))
+        api.SteamAPI_ISteamUGC_GetItemUpdateProgress.argtypes = [ctypes.c_void_p, ctypes.c_uint64,
+                                                                 ctypes.POINTER(ctypes.c_uint64), ctypes.POINTER(ctypes.c_uint64)]
+        api.SteamAPI_ISteamUGC_GetItemUpdateProgress.restype = ctypes.c_int
+        stages = {1: 'preparing the config', 2: 'preparing the content', 3: 'uploading the content',
+                  4: 'uploading the preview', 5: 'committing'}
+        failed = ctypes.c_bool(False)
+        done, total = ctypes.c_uint64(0), ctypes.c_uint64(0)
+        last = None
+        deadline = time.time() + 3600
+        while not api.SteamAPI_ISteamUtils_IsAPICallCompleted(steam.utils, call, ctypes.byref(failed)):
+            api.SteamAPI_RunCallbacks()
+            stage = api.SteamAPI_ISteamUGC_GetItemUpdateProgress(steam.ugc, handle, ctypes.byref(done), ctypes.byref(total))
+            line = stages.get(stage, '') + (f' {done.value / 1e6:.0f}/{total.value / 1e6:.0f} MB' if total.value else '')
+            if line != last and line:
+                print('  ' + line, flush=True)
+                last = line
+            if time.time() > deadline:
+                raise SystemExit('No answer from Steam in an hour.')
+            time.sleep(0.5)
+        result = SubmitResult()
+        api.SteamAPI_ISteamUtils_GetAPICallResult(steam.utils, call, ctypes.byref(result), ctypes.sizeof(result),
+                                                  SUBMIT_CALLBACK, ctypes.byref(failed))
+        if failed.value or result.result != 1:
+            raise SystemExit(f'Publishing failed, EResult {result.result}')
+        if result.needs_agreement:
+            print('Steam says the Workshop legal agreement needs accepting.')
+        print(f'Published {facts["version"]}: https://steamcommunity.com/sharedfiles/filedetails/?id={item}')
+    finally:
+        steam.close()
+
+
 def upload(args):
     texts = build()
     change_note = None
@@ -344,5 +495,7 @@ if __name__ == '__main__':
         note(sys.argv[2:])
     elif command == 'changelog':
         changelog(sys.argv[2:])
+    elif command == 'publish':
+        publish(sys.argv[2:])
     else:
         print(__doc__)

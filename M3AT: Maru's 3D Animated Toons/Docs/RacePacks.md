@@ -29,6 +29,8 @@ Packs within the budget look good there, and players notice. The **Pack report**
 
 The defaults are yours for every part. Only one pack's body change can be on at a time, so if several packs reshape the body, the first one's is on by default.
 
+For now a pack reshapes the body by replacing M3AT's body as it is read, which also changes M3AT's own garments made on it, for every pawn, and Auto Optimization can't lighten either. A way to reshape the body without replacing it is being worked on.
+
 Players can change any of these.
 
 ## Registering (ExpansionApi 2)

@@ -20,7 +20,7 @@ M3AT is open source under the MIT licence (`LICENSE` in its folder): you are fre
 
    | | Aim for | Budget (the auto-optimizer's default) | M3AT's own |
    | --- | --- | --- | --- |
-   | A garment | about as many triangles as M3AT's own for the same thing (or the one M3AT would draw for it) | twice M3AT's own, at least 400 triangles | shirt 194, trousers 220, parka 344, long dress 398, power armour 1,044, simple helmet 118, power armour helmet 508 |
+   | A garment | about as many triangles as M3AT's own for the same thing (or the one M3AT would draw for it) | twice M3AT's own, at least 400 triangles | shirt 190, trousers 220, parka 344, long dress 398, power armour 1,044, simple helmet 118, power armour helmet 508 |
    | An image | 1,024 pixels on its longer side | 1,024 pixels | 1,024 or less |
 
    The budget is what M3AT's auto-optimizer allows at its default setting: twice M3AT's own, to give rougher work some leeway. A garment made the ways above (from the body's faces, or cut down from one of M3AT's) comes out close to M3AT's own, so that is the figure to aim for. Over budget, M3AT optimizes the garment or shrinks the image as it loads, so the game stays smooth. Players see it marked red, "M3AT auto-optimized from N", in M3AT's content switcher, and can set Auto Optimization to None if they want it kept as made.

@@ -70,9 +70,9 @@ Every garment is skinned again for every pawn whenever it is posed, and it is dr
 
 | | Triangles |
 | --- | --- |
-| The whole chibi body | 1,194 |
-| M3AT's shirt, trousers, simple helmet | 194, 220, 118 |
-| M3AT's parka, long dress | 344, 392 |
+| The whole chibi body | 1,200 |
+| M3AT's shirt, trousers, simple helmet | 190, 220, 118 |
+| M3AT's parka, long dress | 344, 398 |
 | M3AT's power armour | 1,044 |
 | A small accessory (a collar, a strap, a badge) | under 150 |
 
@@ -332,7 +332,7 @@ Any line M3AT doesn't know is ignored.
 
 ## When M3AT's body changes
 
-M3AT is in early development, and its body is still being improved. Shoulders, shins and the belly have all been reshaped, and the mesh has been cut finer in places. This is because the mod is at an early stage: we're still finding the body's best shape, and **we aim to settle on a body soon**, after which it should change rarely, if at all. Until then, **a garment you make today may well need exporting again, or remaking, after a M3AT update.**
+M3AT is in early development, and its body is still being improved. The belly has been reshaped and the mesh cut finer there, and more changes to its shape are on the way. This is because the mod is at an early stage: we're still finding the body's best shape, and **we aim to settle on a body soon**, after which it should change rarely, if at all. Until then, **a garment you make today may well need exporting again, or remaking, after a M3AT update.**
 
 **Garments made from the body's faces ([Approach 2](#approach-2-push-out-the-bodys-own-faces)) are the most likely to break.** They are the body's own triangles pushed outward, so they match its faces one for one. When we redo the body, its faces will change and those garments will no longer line up with it: expect to remake them (or re-cut them) on the new body rather than just export them again. Retextures of M3AT's garments and separate meshes ([Approach 3](#approach-3-a-separate-mesh)) depend less on the faces, but may still clip or float where the skin has moved.
 

@@ -306,7 +306,7 @@ namespace M3AT
             else if (WalkFigures.SkinForAddOns != null && WalkFigures.SkinForAddOns.BodyChanged)
             {
                 // M3AT's is chosen but a pack's body was read at load: it stays until the restart.
-                GUI.color = Costs.Red;
+                GUI.color = Costs.Amber;
                 list.Label("M3AT_BodyPendingRestart".Translate());
                 GUI.color = Color.white;
             }
@@ -323,14 +323,14 @@ namespace M3AT
             SkinnedFigure f = WalkFigures.SkinForAddOns;
             if (f == null || !f.BodyChanged)
             {
-                GUI.color = Costs.Red;
+                GUI.color = Costs.Amber;
                 list.Label("M3AT_BodyOverrideAtRestart".Translate());
                 list.Label("M3AT_BodyOverrideNoAuto".Translate());
                 GUI.color = Color.white;
                 return;
             }
             f.OwnGarmentTriangles(out int ownMade, out int ownNow);
-            GUI.color = Costs.Red;
+            GUI.color = Costs.Amber;
             list.Label("M3AT_BodyOverride".Translate());
             string[] names = { "M3AT_BodyOverrideBody".Translate(), "M3AT_BodyOverrideGarments".Translate() };
             string[] nows = { Costs.N(f.TrianglesOf(0)), Costs.N(ownNow) };

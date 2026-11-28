@@ -904,7 +904,7 @@ namespace M3AT
                 case "agingstrip": return AgingStripTest("Decent", -15f, 6f);
                 case "eyetypes": return EyeTypesTest();
                 case "furskin": return FurskinTest();
-                case "catears": return CatEarsTest();
+                case "catears": return CatEarsTest("Ears_Cat");
                 case "facefur": return FaceFurTest();
                 case "fatseam": return FatSeamTest();
                 case "tuckunder": return TuckUnderTest();
@@ -987,6 +987,10 @@ namespace M3AT
             if (name.StartsWith("bows_"))
             {
                 return BowTest(name.Substring("bows_".Length));
+            }
+            if (name.StartsWith("catears_"))
+            {
+                return CatEarsTest(name.Substring("catears_".Length));
             }
             if (name.StartsWith("race_"))
             {
@@ -4144,12 +4148,13 @@ namespace M3AT
 
         // The cat ears gene's ears (CatEars.cs, EarLining.cs) on a dark-haired and a ginger pawn, close from the front, three
         // quarters, the side and above, to see the lining's pale patch fade out toward the rim and the tip.
-        private static IEnumerator CatEarsTest()
+        // catears_<gene> (catears_Ears_Floppy, catears_Ears_Pig): the same with that ear gene.
+        private static IEnumerator CatEarsTest(string geneName)
         {
-            GeneDef gene = DefDatabase<GeneDef>.GetNamedSilentFail("Ears_Cat");
+            GeneDef gene = DefDatabase<GeneDef>.GetNamedSilentFail(geneName);
             if (gene == null)
             {
-                Check("catears", false, "no Ears_Cat gene (Biotech off?)");
+                Check("catears", false, "no " + geneName + " gene (Biotech off?)");
                 yield break;
             }
             Color[] hairs = { new Color(0.2f, 0.16f, 0.14f), new Color(0.85f, 0.45f, 0.2f) };
@@ -4191,8 +4196,8 @@ namespace M3AT
             {
                 yield return WaitReal(1f);
             }
-            float[] yaws = { 0f, 30f, 60f, 90f };
-            string[] views = { "front", "three_quarter", "turned", "side" };
+            float[] yaws = { 0f, 30f, 60f, 90f, 150f };
+            string[] views = { "front", "three_quarter", "turned", "side", "behind" };   // (behind: a floppy ear's lining faces the head)
             for (int i = 0; i < pawns.Count; i++)
             {
                 lookDistance = 0.75f;
@@ -4208,7 +4213,7 @@ namespace M3AT
                 Look(pawns[i], 20f);
                 yield return Ticks(3, "catears", pawns[i]);
                 yield return Shot(names[i] + "_above");
-                Check("catears_" + names[i], pawns[i].genes.HasActiveGene(gene), "Ears_Cat active");
+                Check("catears_" + names[i], pawns[i].genes.HasActiveGene(gene), geneName + " active");
             }
         }
 
@@ -4416,11 +4421,27 @@ namespace M3AT
 
                     // Standing, and from the back too.
                     yield return Ticks(30, "builds_idle", null);
+                    string[] firstHair = new string[4];
                     for (int k = 0; raceKind != null && k < 4; k++)
                     {
                         // (once drawn: HAR makes its add-on graphics as the pawn is first rendered)
                         HairDef drawn = HairBuilder.HairOf(pawns[k]);
+                        firstHair[k] = drawn != null ? drawn.texPath : null;
                         Check(run + names[k] + "_hair", drawn != null, "drawn as " + (drawn != null ? drawn.texPath : "none"));
+                    }
+                    // The same hair once the render tree is built again (as after a change of apparel or a wound): HAR then
+                    // lists in AlienComp.addonGraphics only the add-ons whose graphic changed, which left Milira bald.
+                    for (int k = 0; raceKind != null && k < 4; k++)
+                    {
+                        pawns[k].Drawer.renderer.SetAllGraphicsDirty();
+                        pawns[k].Drawer.renderer.renderTree.EnsureInitialized(PawnRenderFlags.None);
+                    }
+                    yield return Ticks(10, "builds_reresolved", null);
+                    for (int k = 0; raceKind != null && k < 4; k++)
+                    {
+                        HairDef again = HairBuilder.HairOf(pawns[k]);
+                        string path = again != null ? again.texPath : null;
+                        Check(run + names[k] + "_hair_again", path == firstHair[k], "after the render tree is built again: " + (path ?? "none") + (path == firstHair[k] ? "" : ", was " + (firstHair[k] ?? "none")));
                     }
                     yield return WaitReal(1f);
                     yield return BuildsShots(run + "idle", pawns, names, 0.65f, 10f);

@@ -489,7 +489,7 @@ Before you start, point the camera at your colonists the way you usually play an
   <M3AT_ContentPatches>Changes {0} of M3AT's own methods, some of which run every frame. A pack using M3AT's API needs none.</M3AT_ContentPatches>
   <M3AT_HintOther>Changes M3AT's code in ways M3AT can't name; switching to M3AT's takes those changes off.</M3AT_HintOther>
   <M3AT_CostTris>{0} polys</M3AT_CostTris>
-  <M3AT_GarmentDetailBody>&lt;color=#ff8080&gt;{0} changes M3AT's body: the body {1} polys, now {2}; M3AT's own garments {3}, now {4}. M3AT can't auto-optimize those at any level: this option lightens only other mods' own garments. Choose M3AT's body in the content switcher to undo it.&lt;/color&gt;</M3AT_GarmentDetailBody>
+  <M3AT_GarmentDetailBody>&lt;color=#ffcc59&gt;{0} changes M3AT's body: the body {1} polys, now {2}; M3AT's own garments {3}, now {4}. M3AT can't auto-optimize those at any level: this option lightens only other mods' own garments. Choose M3AT's body in the content switcher to undo it.&lt;/color&gt;</M3AT_GarmentDetailBody>
   <M3AT_CostTrisCut>{0} polys (M3AT auto-optimized from {1})</M3AT_CostTrisCut>
   <M3AT_CostItem>{0} · M3AT's: {1}</M3AT_CostItem>
   <M3AT_CostTrisTip>Every poly of a garment is drawn for every person wearing it, every frame, so lighter garments mean a smoother game with more colonists.\n\nFor scale, M3AT's own: its whole body {0} polys, a shirt {1}, power armour {2}. A garment from another mod may have {3} times as many as M3AT's own garment for the same thing: {4} for this one. Over it, M3AT optimizes the garment as it loads.\n\nGreen: light. Amber: within the budget. Red: over it.</M3AT_CostTrisTip>
@@ -512,12 +512,12 @@ Before you start, point the camera at your colonists the way you usually play an
   <M3AT_BodyChoice>Body</M3AT_BodyChoice>
   <M3AT_BodyChoiceTip>Some content packs reshape M3AT's body and every garment as they load. That body is then drawn for every pawn of every race, so only one can be chosen.</M3AT_BodyChoiceTip>
   <M3AT_BodyChoiceNote>Currently affects every pawn. Restart required.</M3AT_BodyChoiceNote>
-  <M3AT_BodyOverride>Currently overrides the body and every garment for every pawn! Poly counts:</M3AT_BodyOverride>
-  <M3AT_BodyOverrideAtRestart>Will override the body and every garment for every pawn! It is enabled when you restart the game, as the body is read once as the game loads; the poly counts show then.</M3AT_BodyOverrideAtRestart>
+  <M3AT_BodyOverride>This pack replaces M3AT's body, and the garments made on it, for every pawn. Poly counts:</M3AT_BodyOverride>
+  <M3AT_BodyOverrideAtRestart>This pack will replace M3AT's body, and the garments made on it, for every pawn. It takes effect when you restart the game, as the body is read once as the game loads; the poly counts show then.</M3AT_BodyOverrideAtRestart>
   <M3AT_BodyOverrideBody>Body:</M3AT_BodyOverrideBody>
   <M3AT_BodyOverrideGarments>Garments:</M3AT_BodyOverrideGarments>
   <M3AT_BodyOverrideOurs>(M3AT's: {0})</M3AT_BodyOverrideOurs>
-  <M3AT_BodyOverrideNoAuto>This will also break M3AT's auto-optimization as it doesn't use the body API.</M3AT_BodyOverrideNoAuto>
+  <M3AT_BodyOverrideNoAuto>Auto Optimization can't lower the poly counts of a replaced body or the garments made on it; other mods' own garments are still optimized. A way for packs to reshape the body without replacing it is being worked on.</M3AT_BodyOverrideNoAuto>
   <M3AT_BodyPendingRestart>The pack's body stays loaded until you restart the game.</M3AT_BodyPendingRestart>
   <M3AT_BodyChoicePack>{0}'s</M3AT_BodyChoicePack>
   <M3AT_BodyChoiceM3ATTip>M3AT's own body, as made.</M3AT_BodyChoiceM3ATTip>
