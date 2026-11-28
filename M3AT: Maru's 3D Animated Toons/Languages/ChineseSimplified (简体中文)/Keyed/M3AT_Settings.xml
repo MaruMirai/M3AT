@@ -489,7 +489,7 @@
   <M3AT_ContentPatches>修改了 M3AT 自己的 {0} 个方法，其中一些每帧都会运行。使用 M3AT API 的内容包无需这样做。</M3AT_ContentPatches>
   <M3AT_HintOther>以 M3AT 无法识别的方式修改了 M3AT 的代码；切换为 M3AT 的会移除这些修改。</M3AT_HintOther>
   <M3AT_CostTris>{0} 个面</M3AT_CostTris>
-  <M3AT_GarmentDetailBody>&lt;color=#ff8080&gt;{0} 修改了 M3AT 的身体：身体 {1} 个面，现在 {2}；M3AT 自己的服装 {3}，现在 {4}。M3AT 在任何等级下都无法自动优化这些：此选项只减轻其他模组自己的服装。在内容切换器中选择 M3AT 的身体即可撤销。&lt;/color&gt;</M3AT_GarmentDetailBody>
+  <M3AT_GarmentDetailBody>&lt;color=#ffcc59&gt;{0} 修改了 M3AT 的身体：身体 {1} 个面，现在 {2}；M3AT 自己的服装 {3}，现在 {4}。M3AT 在任何等级下都无法自动优化这些：此选项只减轻其他模组自己的服装。在内容切换器中选择 M3AT 的身体即可撤销。&lt;/color&gt;</M3AT_GarmentDetailBody>
   <M3AT_CostTrisCut>{0} 个面（M3AT 已从 {1} 自动优化）</M3AT_CostTrisCut>
   <M3AT_CostItem>{0} · M3AT 的：{1}</M3AT_CostItem>
   <M3AT_CostTrisTip>服装的每个面都会在每一帧为每个穿着它的人绘制，所以服装越轻，殖民者多时游戏越流畅。\n\n作为参照，M3AT 自己的：整个身体 {0} 个面，一件衬衫 {1}，动力装甲 {2}。其他模组的服装最多可为 M3AT 同类服装的 {3} 倍：这件为 {4}。超过时 M3AT 会在加载时将其优化。\n\n绿色：轻。黄色：在预算内。红色：超出预算。</M3AT_CostTrisTip>
@@ -512,12 +512,12 @@
   <M3AT_BodyChoice>身体</M3AT_BodyChoice>
   <M3AT_BodyChoiceTip>有些内容包会在加载时改变 M3AT 的身体和所有服装。这个身体会用于所有种族的每个小人，所以只能选一个。</M3AT_BodyChoiceTip>
   <M3AT_BodyChoiceNote>当前影响所有小人。需要重启。</M3AT_BodyChoiceNote>
-  <M3AT_BodyOverride>目前以下列面数覆盖每个小人的身体和所有服装：</M3AT_BodyOverride>
-  <M3AT_BodyOverrideAtRestart>将覆盖每个小人的身体和所有服装！重新启动游戏后生效，因为身体只在游戏加载时读取一次；届时会显示面数。</M3AT_BodyOverrideAtRestart>
+  <M3AT_BodyOverride>该模组包会替换每个小人的 M3AT 身体，以及在该身体上制作的服装。面数：</M3AT_BodyOverride>
+  <M3AT_BodyOverrideAtRestart>该模组包将替换每个小人的 M3AT 身体，以及在该身体上制作的服装。重新启动游戏后生效，因为身体只在游戏加载时读取一次；届时会显示面数。</M3AT_BodyOverrideAtRestart>
   <M3AT_BodyOverrideBody>身体：</M3AT_BodyOverrideBody>
   <M3AT_BodyOverrideGarments>服装：</M3AT_BodyOverrideGarments>
   <M3AT_BodyOverrideOurs>（M3AT 的：{0}）</M3AT_BodyOverrideOurs>
-  <M3AT_BodyOverrideNoAuto>这也会使 M3AT 的自动优化失效，因为它没有使用身体 API。</M3AT_BodyOverrideNoAuto>
+  <M3AT_BodyOverrideNoAuto>自动优化无法降低被替换的身体及在其上制作的服装的面数；其他模组自带的服装仍会被优化。我们正在开发一种让模组包无需替换身体即可改变体形的方法。</M3AT_BodyOverrideNoAuto>
   <M3AT_BodyPendingRestart>在重新启动游戏之前，该模组包的身体仍会保持加载。</M3AT_BodyPendingRestart>
   <M3AT_BodyChoicePack>{0} 的</M3AT_BodyChoicePack>
   <M3AT_BodyChoiceM3ATTip>M3AT 自带的身体，原样。</M3AT_BodyChoiceM3ATTip>
