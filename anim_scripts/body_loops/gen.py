@@ -56,7 +56,7 @@ def fan(loop, centre):
 X, Y, Z = np.eye(3)
 # Loops left out (an ablation found each cost nearly nothing in shape): the thumb's root ring (the thumb starts
 # from the hole in the palm), and the upper arm's middle ring. DROP=... overrides, for trying others.
-DROP = set(filter(None, os.environ.get('DROP', 'T1,R1').split(',')))
+DROP = set(filter(None, os.environ.get('DROP', 'T1,R1,E1').split(',')))
 def chain(rings, labels):
     """Bridges the rings in order, leaving out (and deleting) those whose label is in DROP."""
     kept = []
@@ -98,7 +98,7 @@ ARM_ANG = [-45 + 45 * k for k in range(8)]
 # above it at ~19.2), tilted a little along the arm. Cast across the arm it went through the torso.
 root_c = np.array([2.2, 0.3, 18.35])
 root_n = unit(np.array([1.0, 0.05, 0.05]))
-root = ring('r0_', root_c, root_n, -Z, ARM_ANG, Y, plane=False)
+root = ring('r0_', root_c, root_n, -Z, ARM_ANG, Y)       # held in its plane: left free it slid out along the arm
 
 ZH, ZB, ZW, ZU, ZP = 12.35, 13.45, 14.5, 15.6, 16.5
 B_ = torso_ring('tb', ZB, range(8))
@@ -112,7 +112,7 @@ zM = np.mean([P[root[k]][2] for k in (3, 7)])
 M_ = torso_ring('tm', zM, [0, 1, 2, 6, 7])
 M_[3], M_[5] = root[7], root[3]
 zS = np.mean([P[root[k]][2] for k in (4, 5, 6)])
-S_ = torso_ring('ts', zS + float(os.environ.get('SOFF', 0.15)), [0, 1, 2, 6, 7])
+S_ = torso_ring('ts', zS + 0.15, [0, 1, 2, 6, 7])
 S_[3], S_[4], S_[5] = root[6], root[5], root[4]
 
 # Hip ring = the leg's seam: the midline ends at the crotch front and back, the rest round the hip in a tilted plane.
@@ -123,15 +123,18 @@ for k, p in zip((0, 7), crotch):
 th0 = head('thigh.L')
 hip_axis = unit(np.array([0.3, 0.05, -1.0]))      # tilted out: low at the crotch, high at the hip
 LEG_ANG = [-50 + 40 * j for j in range(9)]         # 0 front-inner ... 7 back-inner, 8 inner (the crotch vertex)
-hip = ring('th_', th0 + np.array([0.05, 0.1, -0.35]), hip_axis, FRONT, LEG_ANG, X, plane=False)
+hip = ring('th_', th0 + np.array([0.05, 0.1, -0.35]), hip_axis, FRONT, LEG_ANG, X)
 for j in range(1, 7):
     H_[j] = hip[j]
 for j in (0, 7, 8):
-    P.pop(hip[j]); SRC.pop(hip[j])
+    P.pop(hip[j]); SRC.pop(hip[j]); PLANE.pop(hip[j])
 # the crotch's lowest point, on the midline between the legs
 P['tc'] = cast([0, 0.15, 12.3], [-Z])[0]; P['tc'][0] = 0; SRC['tc'] = 0; MID.add('tc')
 
 TORSO = [H_, B_, W_, U_, P_, A_, M_, S_]
+if 'U' in DROP:
+    TORSO.remove(U_)
+    for n in U_.values(): P.pop(n); SRC.pop(n); PLANE.pop(n)
 for lo, hi in zip(TORSO[:-1], TORSO[1:]):
     for k in range(7):
         if lo is A_ and k in (3, 4): continue          # the arm's hole (two columns, two bands)
@@ -162,7 +165,9 @@ def neck_ring(name, z, mesh=None, src=1, last=False, tilt=0.0):
         n = '%s%d' % (name, k); P[n] = p; SRC[n] = src; PLANE[n] = (c, ax); out.append(n)
         if k in (0, len(NC) - 1): MID.add(n); P[n][0] = 0
     return out
-N0 = neck_ring('n0_', float(os.environ.get('N0Z', 19.85)), tilt=float(os.environ.get('NT', 0)))
+# the neck's base, where it flares into the shoulders, then its column (the flare is a curve one band couldn't follow)
+NB = neck_ring('nb_', 19.6)
+N0 = neck_ring('n0_', 19.9)
 N1 = neck_ring('n1_', 20.45)
 # the cap inside the head is a tilted disc: its ring is cast in the disc's own plane, from its middle, to the rim
 rimA, rimB, rimC = np.array([0, -2.1, 20.71]), np.array([1.92, -0.65, 21.29]), np.array([0, 1.78, 21.99])
@@ -179,9 +184,9 @@ S_list = [S_[k] for k in range(8)]
 amap = [0, 1, 2, 2, 3, 4, 4, 5]
 for i in range(7):
     a, b = amap[i], amap[i + 1]
-    if a == b: FACES.append((S_list[i], S_list[i + 1], N0[a]))
-    else: quad(S_list[i], S_list[i + 1], N0[b], N0[a])
-for lo, hi in ((N0, N1), (N1, NF)):
+    if a == b: FACES.append((S_list[i], S_list[i + 1], NB[a]))
+    else: quad(S_list[i], S_list[i + 1], NB[b], NB[a])
+for lo, hi in ((NB, N0), (N0, N1), (N1, NF)):
     for k in range(len(NC) - 1): quad(lo[k], lo[k + 1], hi[k + 1], hi[k])
 P['ncap'] = cast(cap_c - cap_n * 0.5, [cap_n], CUR, last=True)[0]; P['ncap'][0] = 0; SRC['ncap'] = 1; MID.add('ncap')
 for k in range(len(NC) - 1): FACES.append((NF[k], NF[k + 1], 'ncap'))
@@ -193,7 +198,7 @@ R1 = ring('r1_', along('upper_arm.L', 0.42), ua1 - ua0, -Z, ARM_ANG, Y)
 E1 = ring('e1_', along('upper_arm.L', 0.84), ua1 - ua0, -Z, ARM_ANG, Y)
 E2 = ring('e2_', fa0, elbow_axis, -Z, ARM_ANG, Y)
 E3 = ring('e3_', along('forearm.L', 0.16), fa1 - fa0, -Z, ARM_ANG, Y)
-WR = ring('wr_', along('forearm.L', 0.99), fa1 - fa0, -Z, ARM_ANG, Y)
+WR = ring('wr_', along('forearm.L', 0.99), fa1 - fa0, -Z, ARM_ANG, Y, mesh=CUR, src=1)
 chain([root, R1, E1, E2, E3, WR], ['root', 'R1', 'E1', 'E2', 'E3', 'WR'])
 
 # ---------------------------------------------------------------- hand (a mitten with a thumb)

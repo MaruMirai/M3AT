@@ -12,7 +12,26 @@ The game's sprites are in each expansion's `Data/<pack>/Assets.zip` as zstd-comp
 
 ## Workshop page
 
-The description drafts (`workshop_description*.txt` at the root, not in git) are Steam BBCode. `python3 anim_scripts/workshop_page.py [description.txt] [out.html]` renders one as a Workshop-styled page with `About/Preview.png` and a Copy BBCode button (default: the short bold one, into `previews/`). `python3 anim_scripts/workshop_i18n.py` (`sync`, `todo`, `build`, `upload`) keeps the translations (`LANGUAGES`: Simplified and Traditional Chinese, Russian, Brazilian Portuguese, Korean, Japanese, Latin American Spanish) line by line from `workshop_description_short_bold.txt`: `workshop_i18n/<language>.json` maps each English line to its translation (`""` leaves it out), so `sync` adds only changed lines (as null). `upload` sets every language's title and description through RimWorld's `libsteam_api.so` with Steam running (no change note), stopping if the live English was edited on the website since the last upload. Steam's limit is 8000 UTF-8 bytes, so the Russian, Korean and Japanese are condensed.
+The description drafts (`workshop_description*.txt` at the root, not in git) are Steam BBCode. `python3 anim_scripts/workshop_page.py [description.txt] [out.html]` renders one as a Workshop-styled page with `About/Preview.png` and a Copy BBCode button (default: the short bold one, into `previews/`). `python3 anim_scripts/workshop_i18n.py` (`sync`, `todo`, `build`, `upload`) keeps the translations (`LANGUAGES`: Simplified and Traditional Chinese, Russian, Brazilian Portuguese, Korean, Japanese, Latin American Spanish) line by line from `workshop_description_short_bold.txt`: `workshop_i18n/<language>.json` maps each English line to its translation (`""` leaves it out), so `sync` adds only changed lines (as null). `upload` sets every language's title and description through RimWorld's `libsteam_api.so` with Steam running, stopping if the live English was edited on the website since the last upload; `--note <file>` also posts that file (BBCode, at most 8000 bytes) as a new change note with the English. `note <file>` posts a change note alone (the note is `SubmitItemUpdate`'s second argument; text left unset stays as it is), and `changelog [count]` prints the live notes from the public changelog page with their ids (Steam answers Python's default user agent there with 429). A note is public at once, so both show it and ask for `yes` (`--yes` skips, `--dry` only shows). The Steamworks API can only add change notes: editing or deleting one is only on the website's changelog page, logged in (2026-11-27). `python3 anim_scripts/workshop_editor.py [description.txt] [--port 8765]` serves a local editor at http://127.0.0.1:8765/: the BBCode beside a live Workshop-styled preview (the same rendering as `workshop_page.py`, checked identical), a byte count against Steam's limit, and the lines no language's memory has yet (what the next `sync` will ask for; clicking one selects it). Save or Ctrl+S writes the description, keeping the replaced copy in `previews/workshop_backups/`, and refuses if the file changed on disk since the page loaded it; an unsaved draft is kept in the browser. Then push with `sync`, fill the nulls, `build`, `upload`. Steam's limit is 8000 UTF-8 bytes, so the Russian, Korean and Japanese are condensed. Real `[url=]` links to discord.gg and github.com are accepted (2026-11-27; before then they were written defanged as `discord(.)gg`); Steam shows them through its usual "leaving Steam" link filter.
+
+## Workshop change notes
+
+The finished notes are kept in `previews/workshop_change_notes/<version>.txt` (not in git), pasted into each note's Edit box on the Workshop changelog page (the API can't edit one). Steam draws everything before a note's first `[list]` in a dark header box, which holds the whole title, so a note is laid out as:
+
+```
+[b]0.4.0: short summary of the update[/b]
+[list][/list]
+[b]First section:[/b]
+
+[list]
+[*]...
+[/list]
+
+[b]Next section:[/b]
+...
+```
+
+The empty `[list][/list]` right after the title line ends the header box, so the first section's heading is drawn like the later ones instead of inside the box (found by Maru, 2026-11-27). Section headings are bold and end with a colon; drop the auto-generated "Update on ..." line, as Steam shows the date. `workshop_i18n.py note`/`--note` post a new note from such a file.
 
 ## Freezes and memory
 

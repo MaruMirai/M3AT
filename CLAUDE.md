@@ -37,7 +37,7 @@ Rules that are easy to break (detail in the notes):
 - Content packs patch our private methods by name; `ContentSources.PartOf` (`Source/ContentSources.cs`) maps those names to the part a player switches. Renaming a method a pack patches (ears, tail, hair, face, skin, hats) means updating that table in the same change (`dev_notes/options.md`, Content packs).
 - New mod option text is a `M3AT_` key in both `Languages/English/` and `Languages/ChineseSimplified (简体中文)/` (`dev_notes/options.md`).
 - Raise `HairBuilder.Version` (or `BeardVersion`) when the hair build changes, so cached hair is rebuilt.
-- Raise `BODY_GENERATION` (`anim_scripts/export_frames.py`) when the body's surface or rest pose moves enough to make garments made on the old one clip, so other mods' garments made on it are flagged. The bone names, the A-pose, the scale and the body shapes' names are promised to modders as kept (`Docs/Apparel.md`, "When M3AT's body changes"; `dev_notes/garment_scripts.md`).
+- Raise `BODY_GENERATION` (`anim_scripts/export_frames.py`) when the body's surface or rest pose moves enough to make garments made on the old one clip, so other mods' garments made on it are flagged. The bone names, the A-pose and the file format are told to modders as likely to stay the same (the scale and the body shapes as liable to change) (`Docs/Apparel.md`, "When M3AT's body changes"; `dev_notes/garment_scripts.md`).
 - Blender is not on PATH: `/home/t/Programs/blender-5.2.3-linux-x64/blender`.
 
 ## Layout

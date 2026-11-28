@@ -10,7 +10,7 @@ oE = sorted({tuple(sorted((t[k], t[(k + 1) % 3]))) for t in b['T'] for k in rang
 SETS = {
     'arm': [('front', (0.5, 4, 15.5, 19.5), -25, -25), ('side', (-2, 2, 15.5, 19.5), 0, 0), ('back', (-4, -0.5, 15.5, 19.5), 20, -20)],
     'neck': [('front', (-2.2, 2.2, 18.3, 21.3), 0, 0), ('side', (-2.2, 2.2, 18.3, 21.3), 0, 0), ('back', (-2.2, 2.2, 18.3, 21.3), 0, 0)],
-    'wrist': [('front', (6, 9.5, 13.8, 17), 0, -50), ('front', (6, 9.5, 13.8, 17), 0, 0), ('side', (-1.5, 2.5, 13.8, 17), 90, 0)],
+    'wrist': [('front', 'W', 0, -60), ('front', 'W', 0, 0), ('front', 'W', 0, 60)],
     'chest': [('front', (-2.5, 2.5, 15, 19.5), 0, 0), ('side', (-2.5, 2.5, 15, 19.5), 0, 0), ('front', (-2.5, 2.5, 15, 19.5), -40, 0)],
 }
 for name, shots in SETS.items():
@@ -18,6 +18,8 @@ for name, shots in SETS.items():
     for wire in (False, True):
         r = []
         for v, box, yaw, pitch in shots:
+            if box == 'W':   # framed on the left wrist, whatever the turn
+                p = zr.rot(v, yaw, pitch) @ np.array([7.9, 0.9, 15.6]); box = (p[0] - 1.8, p[0] + 1.8, p[1] - 1.8, p[1] + 1.8)
             r.append(zr.render(oV, oT, v, box=box, width=280, yaw=yaw, pitch=pitch, edges=wire, edge_list=oE if wire else None))
             r.append(zr.render(NV, NT, v, box=box, width=280, yaw=yaw, pitch=pitch, edges=wire, edge_list=E if wire else None))
         rows.append(zr.row(r))

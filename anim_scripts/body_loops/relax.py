@@ -82,10 +82,10 @@ def constrain(V):
     off = ((V - pp) * pn).sum(1)
     V[has] -= pn[has] * off[has][:, None]
     V[mid, 0] = 0
-    return V
+    return symmetric(V)
 
 names = g['names']
-LOCK = np.array([str(n).split('~')[0].startswith(('fm_', 'fg_', 'fl_', 'fsole', 'ftip', 'ttip')) for n in names])
+LOCK = np.array([str(n).split('~')[0].startswith(('fm_', 'fg_', 'fl_', 'fsole', 'ftip', 'ttip', 'r0_')) for n in names])
 N = vnormals(V)
 V = project(V, N)
 for it in range(ITER):
@@ -131,7 +131,7 @@ for it in range(FIT):
     move = -acc / np.maximum(wsum, 1e-9)
     N = vnormals(V)
     V = V + N * (0.8 * move)[:, None]
-    V = symmetric(V)
+    V = constrain(V)          # rings stay in their planes (the fit slid the neck's sides down the shoulders)
     if it == FIT // 2: choose_diagonals(V); tris = triangulate()
     print('fit %d: mean signed %.4f mean abs %.4f' % (it, (R.mean()), np.abs(R).mean()))
 

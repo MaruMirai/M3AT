@@ -10,7 +10,9 @@ rest of every translation stays exactly as it was, hand fixes included.
     python3 anim_scripts/workshop_i18n.py sync     # add the new English lines to every memory as null, drop lines gone from the English
     python3 anim_scripts/workshop_i18n.py todo     # list the lines each language still needs
     python3 anim_scripts/workshop_i18n.py build    # write workshop_i18n/out/<language>.txt (fails while any line is null)
-    python3 anim_scripts/workshop_i18n.py upload [--dry] [--only lang,...] [--no-english] [--force]
+    python3 anim_scripts/workshop_i18n.py upload [--dry] [--only lang,...] [--no-english] [--force] [--note file]
+    python3 anim_scripts/workshop_i18n.py note <file> [--dry] [--yes]   # post a change note alone
+    python3 anim_scripts/workshop_i18n.py changelog [count]             # print the live change notes
 
 upload builds, then sets each language's title and description on the Workshop
 item through the Steamworks API (RimWorld's own libsteam_api.so, Steam running,
@@ -22,6 +24,7 @@ change note given, Steam adds no change note entry for a text-only update.
 """
 
 import ctypes
+import html
 import json
 import os
 import re
@@ -51,6 +54,9 @@ LANGUAGES = ['schinese', 'tchinese', 'russian', 'brazilian', 'koreana', 'japanes
 # and Japanese have to be put more briefly than the English; a translation of ""
 # leaves that line out of its language.
 DESCRIPTION_MOST = 8000
+
+# Steam's limit on a change note (k_cchPublishedDocumentChangeDescriptionMax).
+NOTE_MOST = 8000
 
 
 def source_lines():
@@ -198,13 +204,20 @@ class Steam:
         api.SteamAPI_ISteamUtils_GetAPICallResult.restype = ctypes.c_bool
         self.api = api
 
-    def set_text(self, item, lang, title, description):
+    def set_text(self, item, lang, title, description, note=None):
+        """Sets one language's title and description. With a note (only ever
+        given with the English), Steam also adds it as a new change note entry;
+        description None submits the note alone, changing no text."""
         api = self.api
         handle = api.SteamAPI_ISteamUGC_StartItemUpdate(self.ugc, APP_ID, item)
-        for name, value in (('SetItemUpdateLanguage', lang), ('SetItemTitle', title), ('SetItemDescription', description)):
+        fields = [('SetItemUpdateLanguage', lang)]
+        if description is not None:
+            fields += [('SetItemTitle', title), ('SetItemDescription', description)]
+        for name, value in fields:
             if not getattr(api, 'SteamAPI_ISteamUGC_' + name)(self.ugc, handle, value.encode('utf-8')):
                 raise SystemExit(f'{lang}: Steam refused {name}')
-        call = api.SteamAPI_ISteamUGC_SubmitItemUpdate(self.ugc, handle, None)
+        call = api.SteamAPI_ISteamUGC_SubmitItemUpdate(self.ugc, handle,
+                                                       note.encode('utf-8') if note is not None else None)
         failed = ctypes.c_bool(False)
         deadline = time.time() + 120
         while not api.SteamAPI_ISteamUtils_IsAPICallCompleted(self.utils, call, ctypes.byref(failed)):
@@ -225,8 +238,69 @@ class Steam:
         self.api.SteamAPI_Shutdown()
 
 
+def read_note(path):
+    """A change note from a file (Steam BBCode), checked against Steam's limit."""
+    with open(path, encoding='utf-8') as f:
+        note = f.read().strip() + '\n'
+    if len(note.encode()) > NOTE_MOST:
+        raise SystemExit(f'The change note is {len(note.encode())} bytes; Steam takes at most {NOTE_MOST}.')
+    return note
+
+
+def confirm_note(note, args):
+    """Change notes are public the moment they are posted and the API can't
+    take one back, so it is shown and has to be confirmed (or --yes)."""
+    print('--- change note ---')
+    print(note.rstrip('\n'))
+    print(f'--- {len(note.encode())} bytes ---')
+    if '--dry' in args or '--yes' in args:
+        return
+    if input('Post this as a new public change note? Type yes: ').strip().lower() != 'yes':
+        raise SystemExit('Not posted.')
+
+
+def note(args):
+    """Posts a change note alone, leaving the title and description as they are."""
+    files = [a for a in args if not a.startswith('--')]
+    if not files:
+        raise SystemExit('usage: workshop_i18n.py note <file> [--dry] [--yes]')
+    text = read_note(files[0])
+    confirm_note(text, args)
+    if '--dry' in args:
+        return
+    steam = Steam()
+    try:
+        steam.set_text(item_id(), 'english', TITLE, None, text)
+    finally:
+        steam.close()
+
+
+def changelog(args):
+    """Prints the live change notes, newest first, from the public changelog page
+    (no login needed). Each one's id is the one the website's edit form uses."""
+    count = int(args[0]) if args and args[0].isdigit() else 3
+    url = f'https://steamcommunity.com/sharedfiles/filedetails/changelog/{item_id()}'
+    # Steam answers Python's own user agent with 429, so a plain one is sent.
+    request = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+    with urllib.request.urlopen(request, timeout=30) as reply:
+        page = reply.read().decode('utf-8', errors='replace')
+    found = re.findall(r'class="changelog headline"[^>]*>(.*?)</div>.*?<p id="(\d+)"[^>]*>(.*?)</p>', page, re.S)
+    for headline, ident, body in found[:count]:
+        body = re.sub(r'<br\s*/?>', '\n', body)
+        body = re.sub(r'<li>', '[*]', body)
+        body = re.sub(r'</?(ul|li)[^>]*>', '', body)
+        body = re.sub(r'<(/?)(b|i|u)>', r'[\1\2]', body)
+        headline = re.sub(r'\s+', ' ', headline).strip()
+        print(f'== {headline} (id {ident})')
+        print(html.unescape(body).strip() + '\n')
+
+
 def upload(args):
     texts = build()
+    change_note = None
+    if '--note' in args:
+        change_note = read_note(args[args.index('--note') + 1])
+        confirm_note(change_note, args)
     only = None
     if '--only' in args:
         only = set(args[args.index('--only') + 1].split(','))
@@ -248,7 +322,7 @@ def upload(args):
     steam = Steam()
     try:
         for lang, text in jobs:
-            steam.set_text(item, lang, TITLE, text)
+            steam.set_text(item, lang, TITLE, text, change_note if lang == 'english' else None)
             if lang == 'english':
                 with open(UPLOADED, 'w', encoding='utf-8') as f:
                     f.write(text)
@@ -266,5 +340,9 @@ if __name__ == '__main__':
         build()
     elif command == 'upload':
         upload(sys.argv[2:])
+    elif command == 'note':
+        note(sys.argv[2:])
+    elif command == 'changelog':
+        changelog(sys.argv[2:])
     else:
         print(__doc__)
