@@ -507,12 +507,26 @@ namespace M3AT
             }
         }
 
+        // HAR's "base" channel is white: art painted in its own colours (Maru Race's hair, head and ears, each variant its
+        // own picture), drawn untinted (UntintedHair).
         private static bool IsHairAddon(object addon)
         {
             string path = addonPathField.GetValue(addon) as string;
-            return path != null && (bool)alignWithHeadField.GetValue(addon) && (colorChannelProp.GetValue(addon) as string) == "hair"
+            string channel = colorChannelProp.GetValue(addon) as string;
+            return path != null && (bool)alignWithHeadField.GetValue(addon) && (channel == "hair" || channel == BaseChannel)
                 && path.IndexOf("hair", StringComparison.OrdinalIgnoreCase) >= 0;
         }
+
+        private const string BaseChannel = "base";
+
+        // Whether a stand-in hairstyle is made only of add-ons in their own colours (the base channel), so it is drawn
+        // white rather than in the pawn's hair colour, as HAR draws them.
+        internal static bool UntintedHair(HairDef hair)
+        {
+            return hair != null && untintedHairs.Contains(hair);
+        }
+
+        private static readonly HashSet<HairDef> untintedHairs = new HashSet<HairDef>();
 
         private static string OwnKey(HairDef own)
         {
@@ -599,6 +613,15 @@ namespace M3AT
                     headGraphic = heads[i];
                     headAddon = headAddons[i];
                 }
+            }
+            // No head add-on with a head in it (Maru with its Facial Animation patch, which makes its head add-on clear, its
+            // head type's art being clear already): Facial Animation's head, laid in the hair's frame.
+            bool faHead = false;
+            if (headPx == null && hair.Count > 0)
+            {
+                headPx = WalkFigures.FaHeadInFrameOf(pawn, hair[0], Size);
+                faHead = headPx != null && Array.Exists(headPx[0], c => c.a >= Solid);
+                headPx = faHead ? headPx : null;
             }
             if (headPx == null)
             {
@@ -702,9 +725,13 @@ namespace M3AT
                 laid.Append(k > 0 ? "; " : "").Append(keyNames[k]).Append(" at ").Append(string.Join(", ", Array.ConvertAll(layerOf[k], l => l.ToString("+0.000;-0.000"))));
             }
             Log.Message(Tag + key + ": laid by HAR's layers (south, east, north) against the head's " + string.Join(", ", Array.ConvertAll(headLayer, l => l.ToString("+0.000;-0.000")))
-                + " (" + (headAddon != null ? "its head add-on " + headGraphic.path : "the head type's sprite" + (heads.Count > 0 ? ", its head add-ons too faint" : "")) + "): " + laid + ".");
+                + " (" + (headAddon != null ? "its head add-on " + headGraphic.path : faHead ? "Facial Animation's head" : "the head type's sprite") + (headAddon == null && heads.Count > 0 ? ", its head add-ons too faint" : "") + "): " + laid + ".");
             def = new HairDef { defName = "M3AT_" + key.Replace('/', '_'), label = own != null ? own.label : "hair", texPath = key };
             standIns[key] = def;
+            if (!ownHair && hairAddons.TrueForAll(a => (colorChannelProp.GetValue(a) as string) == BaseChannel))
+            {
+                untintedHairs.Add(def);
+            }
             return def;
         }
 
@@ -805,12 +832,36 @@ namespace M3AT
         private static readonly Dictionary<string, FieldInfo> layerFieldsByName = new Dictionary<string, FieldInfo>();
 
         // A race's head drawn as an add-on (Miho's: its head type's sprite is blank): aligned with the head, in the skin's
-        // colour, "head" a word of its file name.
+        // colour or its own (base: Maru's), "head" a word of its file name or "head" straight after a capital (Maru's
+        // Female_MRhead, whose words are female and mrhead). Not any word ending in head: Maru's vacsuit helmet add-on,
+        // MR_SpaceheadA, was taken for its head.
         private static bool IsHeadAddon(object addon)
         {
             string path = addonPathField.GetValue(addon) as string;
-            return path != null && (bool)alignWithHeadField.GetValue(addon) && (colorChannelProp.GetValue(addon) as string) == "skin"
-                && WordsOf(System.IO.Path.GetFileName(path)).Contains("head");
+            string channel = colorChannelProp.GetValue(addon) as string;
+            if (path == null || !(bool)alignWithHeadField.GetValue(addon) || (channel != "skin" && channel != BaseChannel))
+            {
+                return false;
+            }
+            string file = System.IO.Path.GetFileName(path);
+            if (WordsOf(file).Contains("head"))
+            {
+                return true;
+            }
+            for (int i = file.IndexOf("head", StringComparison.Ordinal); i > 0; i = file.IndexOf("head", i + 1, StringComparison.Ordinal))
+            {
+                if (char.IsUpper(file[i - 1]))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // For AddonParts.cs: whether a HAR add-on is the race's head drawn as an add-on (IsHeadAddon).
+        internal static bool HeadAddon(object addon)
+        {
+            return !addonFailed && HarReady() && IsHeadAddon(addon);
         }
 
         // The head add-on's south, east and north views, or null if it doesn't read or is nearly blank (a ghoul's blank

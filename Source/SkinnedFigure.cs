@@ -97,6 +97,17 @@ namespace M3AT
         // A mesh on the rig: the body (pieces[0]) or a garment.
         internal sealed class Piece
         {
+            // A copy sharing its mesh, weights and keys (read only), with no material of its own yet (a race coat, FurCoat.cs).
+            internal Piece Copy()
+            {
+                Piece c = (Piece)MemberwiseClone();
+                c.material = null;
+                c.mark = null;
+                c.packed = null;
+                c.framedMoves = null;
+                return c;
+            }
+
             public string name;
             public string[] defs;     // a garment's: the apparel (ThingDef names) it is drawn for
             public string layer;      // and the apparel layer (ApparelLayerDef) it stands in on for apparel with no garment of its own, "" none (used only without a def the game has: StandIns.cs)
@@ -3616,7 +3627,7 @@ namespace M3AT
                 m = NewPieceMeshes(pieces[index]);
                 p.pieces[index] = m;
             }
-            m.dressed = index != 0 && index != CoatPiece;   // the coat is the skin, thinned with it
+            m.dressed = index != 0 && !IsCoat(index);   // the coat is the skin, thinned with it
             PackRig rig = (PackMask & (index <= MaxHiding ? GarmentBit(index) : 0)) != 0 ? PackRigOf(index) : null;
             if (rig != null)
             {

@@ -80,7 +80,7 @@ namespace M3AT
         {
             // (or the file <config>/M3AT/grip_test holding the same: a game started through Steam gets no environment)
             string file = System.IO.Path.Combine(GenFilePaths.ConfigFolderPath, "M3AT", "grip_test");
-            string[] v = (Environment.GetEnvironmentVariable("M3AT_GRIP_TEST")
+            string[] v = (LaunchEnv.Get("M3AT_GRIP_TEST")
                 ?? (System.IO.File.Exists(file) ? System.IO.File.ReadAllText(file).Trim() : "")).Split(',');
             float u, w, t;
             if (v.Length == 3 && float.TryParse(v[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out u)
@@ -429,7 +429,7 @@ namespace M3AT
 
         private static Vector2? ReadOffHandTest()
         {
-            string[] v = (Environment.GetEnvironmentVariable("M3AT_OFFHAND_TEST") ?? "").Split(',');
+            string[] v = (LaunchEnv.Get("M3AT_OFFHAND_TEST") ?? "").Split(',');
             float u, w;
             if (v.Length == 2 && float.TryParse(v[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out u)
                 && float.TryParse(v[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out w))

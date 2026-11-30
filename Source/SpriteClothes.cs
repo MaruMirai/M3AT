@@ -452,7 +452,51 @@ namespace M3AT
             public int fineScale = 1;
         }
 
-        private ClothImage PaintCloth(int g, Material[] worn, Material[] body, WalkFigures.HeadCover head, Texture headKey, bool legless, string defName)
+        // A race's skin painted from its own body sprite onto a race coat (RaceCoats.cs, the sprite-painted way): the body
+        // sprite laid on as an apparel's art is (PaintCloth), kept on the legs below the crotch (RaceSkinFrom, faded over
+        // RaceSkinFade) and divided there by the sprite's skin colour (its hips', RaceSkinHips), so plain skin comes out
+        // white and the coat is multiplied by the skin's colour as the body is; white elsewhere. For Maru's snow-leopard fur.
+        private const float RaceSkinFrom = RigCrotch, RaceSkinFade = 0.8f;   // rig heights (RigKnee's units)
+        private const float RaceSkinHips = 1.5f;   // the hips' skin: this far above the crotch up to the waist
+        private const float RaceSkinWide = 0.02f;  // cells past the legs' width that still count as the legs (not the hands)
+
+        public ClothImage RaceSkinImageOf(int coat, Pawn pawn)
+        {
+            Material[] body = new Material[4];
+            Graphic bodyGraphic = pawn?.Drawer?.renderer?.BodyGraphic;
+            if (bodyGraphic == null)
+            {
+                return null;
+            }
+            for (int f = 0; f < 4; f++)
+            {
+                body[f] = bodyGraphic.MatAt(new Rot4(f));
+            }
+            if (body[2] == null || body[2].mainTexture == null)
+            {
+                return null;
+            }
+            Texture headArt = pawn.Drawer.renderer.HeadGraphic?.MatAt(Rot4.South)?.mainTexture;
+            var key = (coat, body[2], body[2].mainTexture, headArt);
+            ClothImage made;
+            if (clothImages.TryGetValue(key, out made))
+            {
+                return made;
+            }
+            try
+            {
+                made = PaintCloth(coat, body, body, WalkFigures.HeadCoverOf(pawn), headArt, false, "raceskin_" + pawn.def.defName, true);
+            }
+            catch (Exception e)
+            {
+                Log.WarningOnce(Tag + "painting " + pawn.def.defName + "'s skin from its body sprite failed: " + e, 61530139);
+                made = null;
+            }
+            clothImages[key] = made;
+            return made;
+        }
+
+        private ClothImage PaintCloth(int g, Material[] worn, Material[] body, WalkFigures.HeadCover head, Texture headKey, bool legless, string defName, bool raceSkin = false)
         {
             ClothBody();
             ClothTexels t = TexelsOf(g);
@@ -534,6 +578,38 @@ namespace M3AT
                 float d = 1f / weights;
                 img[t.at[k]] = new Color32((byte)Mathf.Clamp(sum.x * d, 0f, 255f), (byte)Mathf.Clamp(sum.y * d, 0f, 255f), (byte)Mathf.Clamp(sum.z * d, 0f, 255f), 255);
                 have[t.at[k]] = true;
+            }
+            if (raceSkin)
+            {
+                // The hips' skin colour, then every texel below the crotch on the legs divided by it, the rest white.
+                Vector4 skin = Vector4.zero;
+                int skins = 0;
+                float[] legs = new float[t.at.Length];
+                for (int k = 0; k < t.at.Length; k++)
+                {
+                    Vector3 p = t.pos[k];
+                    float h = RigAnkle + (p.y - clothAnkle) / clothScale;
+                    float xl, xh, zl, zh;
+                    ClothWidthAt(p.y, out xl, out xh, out zl, out zh);
+                    bool within = p.x > xl - RaceSkinWide && p.x < xh + RaceSkinWide;
+                    if (within && h > RigCrotch + RaceSkinHips && h < RigWaist)
+                    {
+                        Color32 c = img[t.at[k]];
+                        skin += new Vector4(c.r, c.g, c.b, 0f);
+                        skins++;
+                    }
+                    legs[k] = within ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(RaceSkinFrom, RaceSkinFrom - RaceSkinFade, h)) : 0f;
+                }
+                skin = skins > 0 ? skin / skins : new Vector4(255f, 255f, 255f, 0f);
+                for (int k = 0; k < t.at.Length; k++)
+                {
+                    Color32 c = img[t.at[k]];
+                    float w = legs[k];
+                    float r = Mathf.Lerp(255f, Mathf.Clamp(255f * c.r / Mathf.Max(1f, skin.x), 0f, 255f), w);
+                    float gr = Mathf.Lerp(255f, Mathf.Clamp(255f * c.g / Mathf.Max(1f, skin.y), 0f, 255f), w);
+                    float b = Mathf.Lerp(255f, Mathf.Clamp(255f * c.b / Mathf.Max(1f, skin.z), 0f, 255f), w);
+                    img[t.at[k]] = new Color32((byte)r, (byte)gr, (byte)b, 255);
+                }
             }
             Vector4 mean = Grown(img, have, ClothSize, 4);
             Texture2D tex = new Texture2D(ClothSize, ClothSize, TextureFormat.RGBA32, true);

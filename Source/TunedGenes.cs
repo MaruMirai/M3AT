@@ -7,7 +7,7 @@ namespace M3AT
     // Other mods' ear and tail genes drawn as one of M3AT's own gene parts, picked by hand from their pictures: each is
     // taken as the vanilla gene whose part it is drawn as (EarFileOf, HasCatTail, the furry tail), so it moves, hides and
     // colours as that one does. Shown in the content switcher as "Mapped" (RaceSupport.cs). A gene not here
-    // and not vanilla is not drawn (its pictures are not built, as a race's add-ons are).
+    // and not vanilla with parts of its own is built from its pictures, as a race's add-ons are (AddonParts.cs, BuiltGene).
     public static partial class WalkFigures
     {
         private static readonly Dictionary<string, string> TunedGeneParts = new Dictionary<string, string>
@@ -19,6 +19,10 @@ namespace M3AT
             { "CGEars_FloppyLong", "Ears_Floppy" },
             { "CGEars_MalteseEars", "Ears_Floppy" },
             { "CGTail_Dog", "Tail_Furry" },
+            // AFU Cosmetic Gene Expanded (JintuziLamian.Gene.XenoCosmetic): its elf ears are small skin-coloured points
+            // that, built from their pictures, were lost inside the chibi's hair; the pointed ears key (a gene key,
+            // GeneKeysOf) is the chibi's own ear drawn out to a point. Its other parts are built (AddonParts.cs, BuiltGene).
+            { "AFU_HA_ElfEar", "Ears_Pointed" },
         };
 
         private static Dictionary<string, List<GeneDef>> tunedBy;   // a vanilla gene's defName to the loaded genes drawn as it

@@ -27,17 +27,16 @@ namespace M3AT
     {
         public const string CatEarFile = "ears.txt", PigEarFile = "ears_pig.txt", FloppyEarFile = "ears_floppy.txt";
         // A race's ears drawn from its Humanoid Alien Races ear add-on (Kiiro's: small pointed ears with a fluffy pale
-        // lining): the cat ears, each shrunk RaceEarScale about its own root, the forward-facing side (LiningFacing) made
-        // the lining, and tufts of fluff grown out of the lining's lower part (RaceEarTufts). Not a file of its own.
+        // lining): the cat ears squished, each one's tip pulled in and down with the top of the ear following it, with the
+        // file's lining (or, in a file without one, the forward-facing side, LiningFacing). Not a file of its own.
+        // The squish is Maru's, done by hand in Blender on 2026-11-30 (the tip vertex moved with proportional editing,
+        // Smooth falloff, Connected): in place of shrinking the whole ear 0.8 about its root, which made them look small.
         public const string RaceEarFile = "ears.txt#race";
-        private const float RaceEarScale = 0.8f;
-        private const float LiningFacing = 0.45f;       // a vertex's normal along the front (+z) past this is the lining
-        private const int RaceEarTufts = 7;             // tufts per ear
-        // Short and lying close along the lining, so they stay inside the ear's own outline: longer ones leaning out of it
-        // (0.3 of the ear, half out) stood past the ear as grey shards, outlined dark against the sky.
-        private const float TuftLow = 0.05f, TuftHigh = 0.45f;  // where along the ear they grow from, root to tip
-        private const float TuftLong = 0.16f, TuftWide = 0.05f; // their length and half width at the base, of the ear's length
-        private const float TuftOut = 0.18f;            // how far they lean out of the lining (1: straight out), the rest up the ear
+        // The tip's move, cells (Blender's 0.3796 in, 0.6282 down, 0.0403 back, at the export's 0.0221 cells a unit): in
+        // toward the head's middle (x), down (y), back (+z); the other ear mirrored.
+        private const float RaceTipIn = 0.00839f, RaceTipDown = 0.01388f, RaceTipBack = 0.00089f;
+        private const float RaceSquishReach = 0.0839f;  // cells over the ear's edges from the tip to where the move falls to nothing (Blender's 3.797)
+        private const float LiningFacing = 0.45f;       // a vertex's normal along the front (+z) past this is the lining (a file without one)
         private static readonly Color RaceLining = new Color(1f, 0.9f, 0.88f);   // pale, nearly white
         private const float RacePink = 0.85f;           // the skin's colour this share of the way to RaceLining
         private const float EarPink = 0.5f;   // the lining's colour: the skin's, this share of the way to EarLining
@@ -149,10 +148,11 @@ namespace M3AT
             return ears;
         }
 
-        // Makes the cat ears a race's (RaceEarFile): each ear shrunk about its root, its lining marked, and tufts of fluff
-        // added out of the lining, each a wedge (both ways round, as it is seen from either side) weighted as the lining
-        // vertex it grows from, so it moves with the ear. bones, weights: each vertex's, extended for the new ones.
-        private void RaceEars(Ears e, List<int>[] bones, List<float>[] weights)
+        // Makes the cat ears a race's (RaceEarFile): each ear squished (RaceTipIn..RaceSquishReach), and its lining marked.
+        // Until 2026-11-30 each ear was shrunk 0.8 about its root instead, which looked small, and tufts of fluff were grown
+        // out of the lining (wedges weighted as the vertex each grew from); the ears' own textured lining (EarLining.cs) does
+        // that now, and the tufts hardly showed beside it.
+        private void RaceEars(Ears e, List<int>[] bones)
         {
             Piece piece = e.piece;
             int n = piece.rest.Length;
@@ -160,26 +160,119 @@ namespace M3AT
             for (int v = 0; v < n; v++)
             {
                 sideOf[v] = bones[v][0] < EarMostBones ? 0 : 1;
-                Vector3 root = e.joints[sideOf[v]][0];
-                piece.rest[v] = root + (piece.rest[v] - root) * RaceEarScale;
             }
-            foreach (Vector3[] key in piece.keys.Values)
+            // Distances over the edges from each ear's tip (the vertex nearest its last joint), as Blender's Connected
+            // proportional editing measures them.
+            List<int>[] near = new List<int>[n];
+            for (int v = 0; v < n; v++)
             {
-                for (int v = 0; v < key.Length; v++)
+                near[v] = new List<int>();
+            }
+            for (int t = 0; t < piece.tris.Length; t += 3)
+            {
+                for (int k = 0; k < 3; k++)
                 {
-                    key[v] *= RaceEarScale;
+                    int a = piece.tris[t + k], b = piece.tris[t + (k + 1) % 3];
+                    near[a].Add(b);
+                    near[b].Add(a);
                 }
             }
+            float[] far = new float[n];
+            for (int v = 0; v < n; v++)
+            {
+                far[v] = float.MaxValue;
+            }
+            Vector3[] move = new Vector3[2];
             for (int side = 0; side < 2; side++)
             {
-                Vector3 root = e.joints[side][0];
-                for (int j = 0; j < e.joints[side].Length; j++)
+                Vector3 tipJoint = e.joints[side][e.joints[side].Length - 1];
+                int tip = -1;
+                for (int v = 0; v < n; v++)
                 {
-                    e.joints[side][j] = root + (e.joints[side][j] - root) * RaceEarScale;
+                    if (sideOf[v] == side && (tip < 0 || (piece.rest[v] - tipJoint).sqrMagnitude < (piece.rest[tip] - tipJoint).sqrMagnitude))
+                    {
+                        tip = v;
+                    }
+                }
+                if (tip < 0)
+                {
+                    continue;
+                }
+                far[tip] = 0f;
+                // In toward the head's middle: the tip's x toward 0.
+                move[side] = new Vector3(-Mathf.Sign(piece.rest[tip].x) * RaceTipIn, -RaceTipDown, RaceTipBack);
+            }
+            bool[] done = new bool[n];
+            for (int round = 0; round < n; round++)
+            {
+                int best = -1;
+                for (int v = 0; v < n; v++)
+                {
+                    if (!done[v] && far[v] < float.MaxValue && (best < 0 || far[v] < far[best]))
+                    {
+                        best = v;
+                    }
+                }
+                if (best < 0)
+                {
+                    break;
+                }
+                done[best] = true;
+                foreach (int w in near[best])
+                {
+                    float d = far[best] + (piece.rest[best] - piece.rest[w]).magnitude;
+                    if (d < far[w])
+                    {
+                        far[w] = d;
+                    }
                 }
             }
-            // The normals as the triangles wind, which may be inward: each ear's are turned outward if most point in toward
-            // its own middle, so its lining is the side facing forward whatever way the file winds them.
+            // Blender's Smooth falloff: 3t² - 2t³ of t = 1 - distance / reach.
+            float[] share = new float[n];
+            for (int v = 0; v < n; v++)
+            {
+                float t = Mathf.Clamp01(1f - far[v] / RaceSquishReach);
+                share[v] = t * t * (3f - 2f * t);
+            }
+            // Each joint moves as its nearest vertex does, so the springs still bend the ear about its own joints.
+            for (int side = 0; side < 2; side++)
+            {
+                for (int j = 0; j < e.joints[side].Length; j++)
+                {
+                    int nearest = -1;
+                    for (int v = 0; v < n; v++)
+                    {
+                        if (sideOf[v] == side && (nearest < 0 || (piece.rest[v] - e.joints[side][j]).sqrMagnitude < (piece.rest[nearest] - e.joints[side][j]).sqrMagnitude))
+                        {
+                            nearest = v;
+                        }
+                    }
+                    if (nearest >= 0)
+                    {
+                        e.joints[side][j] += move[side] * share[nearest];
+                    }
+                }
+            }
+            for (int v = 0; v < n; v++)
+            {
+                piece.rest[v] += move[sideOf[v]] * share[v];
+            }
+            if (piece.normal != null)
+            {
+                piece.normal = null;   // worked out again for the squished shape
+            }
+            // The lining: the file's inner group where it has one (the cat ears since 2026-11-30, remesh_ears.py's cup, exact
+            // to the rim); on the remeshed cat ears the forward-facing guess below took in little of the cup, so Kiiro's
+            // lining hardly showed.
+            for (int v = 0; v < n; v++)
+            {
+                if (e.inner[v])
+                {
+                    return;
+                }
+            }
+            // Else the forward-facing side (LiningFacing), the normals as the triangles wind turned outward for each ear if
+            // most point in toward its own middle, whatever way the file winds them.
             Vector3[] normal = Normals(piece.rest, piece.tris);
             for (int side = 0; side < 2; side++)
             {
@@ -202,92 +295,15 @@ namespace M3AT
                         outward += Vector3.Dot(normal[v], piece.rest[v] - middle);
                     }
                 }
-                if (outward < 0f)
-                {
-                    for (int v = 0; v < n; v++)
-                    {
-                        if (sideOf[v] == side)
-                        {
-                            normal[v] = -normal[v];
-                        }
-                    }
-                }
-            }
-            for (int v = 0; v < n; v++)
-            {
-                e.inner[v] = normal[v].z > LiningFacing;
-            }
-            List<Vector3> rest = new List<Vector3>(piece.rest);
-            List<int> tris = new List<int>(piece.tris);
-            List<bool> inner = new List<bool>(e.inner);
-            List<int> from = new List<int>();   // each new vertex's lining vertex
-            for (int side = 0; side < 2; side++)
-            {
-                Vector3 root = e.joints[side][0], tip = e.joints[side][e.joints[side].Length - 1];
-                float length = (tip - root).magnitude;
-                Vector3 along = (tip - root) / Mathf.Max(length, 1e-5f);
-                List<int> lining = new List<int>();
                 for (int v = 0; v < n; v++)
                 {
-                    float t = Vector3.Dot(piece.rest[v] - root, along) / Mathf.Max(length, 1e-5f);
-                    if (sideOf[v] == side && e.inner[v] && t >= TuftLow && t <= TuftHigh)
+                    if (sideOf[v] == side)
                     {
-                        lining.Add(v);
+                        e.inner[v] = (outward < 0f ? -normal[v].z : normal[v].z) > LiningFacing;
                     }
                 }
-                // Spread evenly over the lining by where they are along and across it.
-                lining.Sort((a, b) => Vector3.Dot(piece.rest[a] - root, along).CompareTo(Vector3.Dot(piece.rest[b] - root, along)));
-                int count = Math.Min(RaceEarTufts, lining.Count);
-                for (int k = 0; k < count; k++)
-                {
-                    int v = lining[(int)((k + 0.5f) * lining.Count / count)];
-                    Vector3 at = piece.rest[v], out_ = normal[v];
-                    Vector3 across = Vector3.Cross(along, out_).normalized;
-                    float lean = (k % 3 - 1) * 0.35f;   // fanned a little to either side, so they don't line up
-                    Vector3 to = (out_ * TuftOut + along * (1f - TuftOut) + across * lean).normalized;
-                    float longer = 0.8f + 0.4f * ((k * 7) % 5) / 4f;
-                    int a = rest.Count;
-                    rest.Add(at - across * TuftWide * length + out_ * 0.002f);
-                    rest.Add(at + across * TuftWide * length + out_ * 0.002f);
-                    rest.Add(at + to * TuftLong * length * longer);
-                    for (int i = 0; i < 3; i++)
-                    {
-                        inner.Add(true);
-                        from.Add(v);
-                    }
-                    tris.AddRange(new[] { a, a + 1, a + 2, a, a + 2, a + 1 });
-                }
             }
-            int added = from.Count;
-            piece.rest = rest.ToArray();
-            piece.tris = tris.ToArray();
-            e.inner = inner.ToArray();
-            foreach (string name in new List<string>(piece.keys.Keys))
-            {
-                Vector3[] key = piece.keys[name], longer = new Vector3[n + added];
-                Array.Copy(key, longer, Math.Min(key.Length, n));
-                for (int i = 0; i < added; i++)
-                {
-                    longer[n + i] = key.Length > from[i] ? key[from[i]] : Vector3.zero;
-                }
-                piece.keys[name] = longer;
-            }
-            if (piece.normal != null)
-            {
-                piece.normal = null;   // worked out again with the tufts
-            }
-            Array.Resize(ref bones, n + added);
-            Array.Resize(ref weights, n + added);
-            for (int i = 0; i < added; i++)
-            {
-                bones[n + i] = bones[from[i]];
-                weights[n + i] = weights[from[i]];
-            }
-            raceEarBones = bones;
-            raceEarWeights = weights;
         }
-        private List<int>[] raceEarBones;
-        private List<float>[] raceEarWeights;
 
         private Ears ReadEars(string path, bool race = false)
         {
@@ -354,10 +370,7 @@ namespace M3AT
             }
             if (race)
             {
-                RaceEars(e, bones, weights);
-                bones = raceEarBones;
-                weights = raceEarWeights;
-                n = e.piece.rest.Length;
+                RaceEars(e, bones);
             }
             // A paler, fluffy inside from a texture (EarLining.cs): the inside split from the outside along the rim.
             string lining = LiningTextureOf(Path.GetFileName(path), race);

@@ -113,6 +113,13 @@ namespace M3AT
             return SizeOf(pawn);
         }
 
+        // The share of a standard grown pawn's size its age and stage give (SizeOf's growth alone), and its grown age.
+        internal static float GrowthForTest(Pawn pawn, out float grownAge)
+        {
+            grownAge = GrownAge(pawn);
+            return grownAge > 0f ? Mathf.Lerp(BirthSize, 1f, Growth.Evaluate(Mathf.Clamp01(GrowingAge(pawn) / grownAge))) : 1f;
+        }
+
         internal static Vector3? EyeForTest(Pawn pawn)
         {
             return EyeOf(pawn);

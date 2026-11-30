@@ -1,0 +1,309 @@
+<title>AFU Gene Models</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a workbench list. Setup tasks first, then gene cards grouped by how each gets made; every card is its sprite sheet. */
+:root {
+  --bg: #f2f3f6; --panel: #ffffff; --ink: #1c2230; --muted: #5b6475; --line: #dde1e8;
+  --accent: #94562a; --accent-soft: #f3e6dc;
+  --sheet: #e8ebf0;
+  --map: #2f7d4f; --map-soft: #e2f1e7; --reuse: #2c62a8; --reuse-soft: #e2ebf7;
+  --new: #a8661b; --new-soft: #f7ecdd; --setup: #6b4aa8; --setup-soft: #ece6f6; --done: #6f7787; --done-soft: #eceef2;
+  --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #13161b; --panel: #1b1f26; --ink: #e5e8ee; --muted: #9aa3b2; --line: #2b313b;
+  --accent: #d79a68; --accent-soft: #3a2b20; --sheet: #c9ced8;
+  --map: #6cc591; --map-soft: #1d3326; --reuse: #7eaaf0; --reuse-soft: #1c2840;
+  --new: #e2a55a; --new-soft: #3a2c17; --setup: #b59bf0; --setup-soft: #2b2340; --done: #9aa3b2; --done-soft: #262b33;
+  color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #13161b; --panel: #1b1f26; --ink: #e5e8ee; --muted: #9aa3b2; --line: #2b313b;
+  --accent: #d79a68; --accent-soft: #3a2b20; --sheet: #c9ced8;
+  --map: #6cc591; --map-soft: #1d3326; --reuse: #7eaaf0; --reuse-soft: #1c2840;
+  --new: #e2a55a; --new-soft: #3a2c17; --setup: #b59bf0; --setup-soft: #2b2340; --done: #9aa3b2; --done-soft: #262b33;
+  color-scheme: dark }
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--body); }
+.wrap { max-width: 1240px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 64px; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0 }
+h1 { font-size: clamp(28px, 4vw, 40px); letter-spacing: -0.01em }
+h2 { font-size: 22px; margin-top: 36px }
+.lede { color: var(--muted); max-width: 68ch; margin: 8px 0 0 }
+.lede a { color: var(--accent) }
+code, .mono { font-family: var(--mono); font-size: 0.86em }
+.bar { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin-top: 20px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px }
+.progress { display: flex; align-items: center; gap: 10px; min-width: 220px; flex: 1 }
+.track { flex: 1; height: 8px; background: var(--line); border-radius: 4px; overflow: hidden }
+.fill { height: 100%; background: var(--accent); width: 0; transition: width .3s }
+.count { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap }
+.filters { display: flex; flex-wrap: wrap; gap: 6px }
+.filters button, .toggle { font: 500 13px var(--body); border: 1px solid var(--line); background: transparent; color: var(--ink); padding: 5px 10px; border-radius: 999px; cursor: pointer }
+.filters button[aria-pressed="true"] { background: var(--ink); color: var(--panel); border-color: var(--ink) }
+.toggle { display: inline-flex; gap: 6px; align-items: center }
+button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+.save { color: var(--muted); font-size: 13px }
+.section-note { color: var(--muted); margin: 4px 0 14px; max-width: 72ch }
+.setup { display: grid; gap: 8px }
+.task { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: start; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px }
+.task p { margin: 2px 0 0; color: var(--muted); grid-column: 2 / 4 }
+.task b { font-weight: 600 }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0 }
+.card.is-done { opacity: .62 }
+.head { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: start }
+.head h3 { font-size: 17px; line-height: 1.25 }
+.def { color: var(--muted); grid-column: 2; overflow-wrap: anywhere }
+.chips { display: flex; flex-wrap: wrap; gap: 6px }
+.chip { font: 500 12px var(--body); padding: 2px 8px; border-radius: 999px; background: var(--done-soft); color: var(--muted); white-space: nowrap }
+.chip.map { background: var(--map-soft); color: var(--map) }
+.chip.reuse { background: var(--reuse-soft); color: var(--reuse) }
+.chip.new { background: var(--new-soft); color: var(--new) }
+.chip.setup { background: var(--setup-soft); color: var(--setup) }
+.chip.donechip { background: var(--done-soft); color: var(--done) }
+.note { margin: 0; color: var(--ink) }
+.note .base { color: var(--muted) }
+.sheet { background: var(--sheet); border-radius: 8px; overflow: hidden }
+.facings { display: grid; grid-template-columns: repeat(4, 1fr); font: 500 11px var(--mono); color: #4a5262; text-transform: uppercase; letter-spacing: .06em; padding: 6px 0 0 }
+.facings span { text-align: center }
+.frame { overflow: hidden; transition: height .25s }
+.frame img { display: block; width: 100%; height: auto; max-width: 100% }
+.more { font: 500 13px var(--body); color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; align-self: flex-start }
+details.now summary { cursor: pointer; color: var(--muted); font-size: 13px }
+details.now img { margin-top: 8px; border-radius: 8px; display: block }
+input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); margin: 3px 0 0; cursor: pointer }
+.empty { color: var(--muted); padding: 12px 0 }
+@media (prefers-reduced-motion: reduce) { .fill, .frame { transition: none } }
+</style>
+
+<div class="wrap">
+  <h1>AFU Gene Models</h1>
+  <p class="lede">Handmade models for <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=2880942803">AFU Cosmetic Gene Expanded</a>'s 33 ear, tail and horn genes, which M3AT now builds from their sprites. Each card shows the gene's sprites (rows are the variants the game picks between per pawn; columns are the facings) over a faint vanilla head or body, coloured as the gene colours them. Sheets come from <code>anim_scripts/gene_sprite_sheets.py</code>.</p>
+
+  <div class="bar">
+    <div class="progress"><div class="track"><div class="fill" id="fill"></div></div><span class="count" id="count">0 of 0 done</span></div>
+    <div class="filters" id="filters" role="group" aria-label="Show"></div>
+    <label class="toggle"><input type="checkbox" id="hideDone"> Hide done</label>
+    <span class="save" id="save">Loading ticks…</span>
+  </div>
+
+  <h2>Setup</h2>
+  <p class="section-note">Code work that the gene cards depend on. The quick wins need only the first task; reusing a part or adding a new model needs the second.</p>
+  <div class="setup" id="setup"></div>
+
+  <div id="groups"></div>
+</div>
+
+<script>
+const GENES = __GENES__;
+
+const SETUP = [
+  { id: "setup-quickmap", effort: "XS", title: "Map the quick wins in TunedGeneParts",
+    text: "Six genes already look like a part M3AT has. In Source/TunedGenes.cs: LovelyCatEar, CatEar and LeopardCatEar as Ears_Cat; LovelyCatTail as Tail_Smooth; GnomeEar and HalfDemonEar as Ears_Pointed. No modelling. The pointed ears work since the elf ear change (gene keys honour TunedGeneParts)." },
+  { id: "setup-genemodels", effort: "M", title: "Let a gene name its own model files",
+    text: "A GeneModels table beside RaceModels (RaceTails.cs): gene defName to an ears, tail or horns file in Models/chibi, with lining and tip colours, drawn by DrawModelEars / DrawModelTail on the gene springs and shown as Mapped in the content switcher. Unlocks every Reuse and New card: Miho's, Ratkin's and Wolfein's parts work straight away." },
+  { id: "setup-pipeline", effort: "S", title: "Edit gene models in the rig like race parts",
+    text: "Add the gene parts to import_race_parts.py's PARTS and export_cat.py's write_race_parts, so each is a <Gene>_<Part>_Race mesh in pawnHumanRig.blend's RaceParts collection, copied from the nearest existing ear or tail and reshaped by hand." },
+  { id: "setup-multitail", effort: "M", title: "Several tails on one pawn",
+    text: "For the nine-tailed fox: N copies of one tail fanned out from the root, each on its own springs, N by age (1, 3, 5, 7 and 9 tails from 0, 7, 12, 19 and 25 years)." },
+  { id: "setup-autotest", effort: "XS", title: "Picture any one gene in the autotest",
+    text: "A modgenes_<defName> case, as catears_<gene> has, so each new model gets stills from four sides and close on the head." },
+];
+
+// How each gene gets made: route (map = works now through TunedGeneParts, reuse = an M3AT part once genes can name
+// files, new = a handmade model, done), effort, what the art shows and where to start.
+const PLAN = {
+  AFU_HA_LoverlyCatEar: ["map", "XS", "Cat ears.", "Map to Ears_Cat."],
+  AFU_HA_CatEar: ["map", "XS", "Cat ears, some two-tone (the art has masks; the markings are lost on the 3D ears).", "Map to Ears_Cat."],
+  AFU_HA_LeopardCatEar: ["map", "XS", "Small, rounder cat ears.", "Map to Ears_Cat; a smaller copy later if they read too big."],
+  AFU_BA_LovelyCatTail: ["map", "XS", "An S-curved cat tail in the hair colour; the six variants differ only in curl.", "Map to Tail_Smooth (the cat tail)."],
+  AFU_HA_GnomeEar: ["map", "XS", "Small pointed ears at the sides.", "Map to Ears_Pointed."],
+  AFU_HA_HalfDemonEar: ["map", "XS", "Small pointed ears, swept back.", "Map to Ears_Pointed."],
+  AFU_HA_ElfEar: ["done", "", "Pointed ears.", "Mapped to Ears_Pointed on Nov 29: built from the sprites they were lost in the hair."],
+  AFU_HA_RatEar: ["reuse", "XS", "Big round ears.", "Ratkin's mouse ears (race_ratkin_ears.txt)."],
+  AFU_BA_RatTail: ["reuse", "XS", "Long thin pink tail.", "Ratkin's thin tail (race_ratkin_tail.txt)."],
+  AFU_HA_ShortHairFoxEar: ["reuse", "S", "Big upright fox ears.", "Miho's fox ears (race_miho_ears.txt) or Wolfein's."],
+  AFU_HA_FoxEar: ["reuse", "S", "Fox ears tilted out sideways, nearly flat.", "Miho's ears with a fixed lean out (the ear lean Miho's tilted ears use, RaceParts.earLean)."],
+  AFU_BA_FoxTail: ["reuse", "S", "A bushy pointed fox tail, medium size.", "Miho's tail (race_miho_tail.txt)."],
+  AFU_BA_FluffyFoxTail: ["new", "M", "A huge curled brush, much bigger than Miho's.", "Miho's tail scaled up and fattened through make_miho_parts.py's TAIL_* profile, then more tufts."],
+  AFU_BA_NineTailedFox: ["new", "L", "One to nine fox tails, more with age. Built from one picture they come out as one mass, like a cloak.", "Needs Several tails on one pawn; then Miho's tail N times."],
+  AFU_HA_LongHairRabbitEar: ["new", "M", "Tall upright ears with long fur inside.", "The base for every rabbit ear: a copy of the cat ears stretched about 2.5 times, tufts along the inside (make_ear_textures.py's lining)."],
+  AFU_HA_ShortHairRabbitEar: ["new", "S", "Tall rabbit ears without the fringe.", "The rabbit ear base, smooth."],
+  AFU_HA_LoverlyRabbitEar: ["new", "S", "Short rabbit ears leaning out.", "The rabbit ear base, shortened, with a lean out."],
+  AFU_HA_DwarfRabbitEar: ["new", "S", "Small rounded upright ears.", "The rabbit ear base at about half length."],
+  AFU_HA_DeerEar: ["new", "M", "Leaf-shaped ears sticking out sideways at eye level.", "A flat leaf on each side of the head, drooping a little; the pig ears are the nearest start."],
+  AFU_HA_LovelyDeerEar: ["new", "S", "Smaller, rounder deer ears.", "The deer ear, smaller."],
+  AFU_HA_GoblinEar: ["new", "M", "Long pointed ears straight out sideways, far longer than Ears_Pointed.", "A long ear model, or a second, longer key beside Ears_Pointed. Ears_Pointed meanwhile."],
+  AFU_HA_MerfolkEar: ["new", "M", "Spined fins in place of ears.", "A thin fan with ribs on each side. Ears_Pointed meanwhile."],
+  AFU_BA_RabbitTail: ["new", "S", "A round pom-pom on the tailbone.", "A ball of wedge tufts (make_fluffy_tail.build's tufts on a sphere); serves both rabbit tails."],
+  AFU_BA_LovelyRabbitTail: ["new", "S", "A smaller, smoother pom-pom.", "The rabbit tail scaled down, fewer tufts."],
+  AFU_BA_DeerTail: ["new", "S", "A short tuft flicked up.", "The rabbit pom-pom drawn out into a short wedge."],
+  AFU_BA_LionTail: ["new", "S", "A thin cat tail with a dark tuft at the tip.", "The cat tail plus a tuft ball, the tip darker (the tip colour Wolfein's tail uses)."],
+  AFU_BA_LovelyDevilTail: ["new", "S", "A thin dark tail with an arrowhead tip, in a fixed colour.", "Ratkin's thin tail with a spade on the end."],
+  AFU_BA_PigTail: ["new", "S", "A tiny corkscrew in the skin colour.", "A scripted helix tube on the tail root; could hang still, with no springs."],
+  AFU_BA_SmoothLizardTail: ["new", "M", "Thick at the root and tapering, in the skin colour.", "A profile on the cat tail's joint chain, as make_miho_parts.py does, with no tufts."],
+  AFU_BA_SpikedLizardTail: ["new", "M", "The lizard tail, mottled, with spikes along the top.", "The smooth lizard tail plus a row of spike triangles, placed as the fur tufts are."],
+  AFU_BA_SnakeTail: ["new", "M", "Longer and thinner than the lizard tail, with a scale pattern.", "The lizard tail profile, drawn out."],
+  AFU_HA_SpikedHorn: ["new", "S", "Two dark curved spikes, in a fixed colour.", "The mini horns (horns_mini.txt) bent back and darkened."],
+  AFU_HA_DemonHorn: ["new", "M", "Curled ram horns that grow with age (7 ages by 4 variants).", "One curled horn model; Horns.cs already shrinks horns on the young (HornNewborn)."],
+};
+
+const GROUPS = [
+  { key: "map", title: "Quick wins", note: "Drawn as a part M3AT already has, by a line in TunedGeneParts each." },
+  { key: "reuse", title: "Reuse an M3AT part", note: "A race part M3AT already models, once a gene can name a model file." },
+  { key: "new-ear", title: "New ears", note: "Handmade. The rabbit ear base serves four genes." },
+  { key: "new-tail", title: "New tails", note: "Handmade. The rabbit pom-pom serves three genes, the lizard profile three." },
+  { key: "new-horn", title: "New horns", note: "Handmade." },
+  { key: "done", title: "Done", note: "" },
+];
+const ROUTE_LABEL = { map: "Quick win", reuse: "Reuse", new: "New model", done: "Done" };
+const COLOUR_LABEL = { Hair: "hair colour", Skin: "skin colour", Custom: "fixed colour" };
+
+function groupOf(g) {
+  const p = PLAN[g.defName] || ["new", "", "", ""];
+  if (p[0] !== "new") return p[0];
+  if (/Horn/.test(g.defName)) return "new-horn";
+  return g.head ? "new-ear" : "new-tail";
+}
+
+const done = {};       // item id -> true
+let filter = "all";
+let hideDone = false;
+let save = null;       // async (id, value)
+
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+function box(id, label) {
+  const c = el("input"); c.type = "checkbox"; c.id = "tick-" + id; c.checked = !!done[id];
+  c.setAttribute("aria-label", "Done: " + label);
+  c.addEventListener("change", () => { done[id] = c.checked; render(); if (save) save(id, c.checked); });
+  return c;
+}
+
+function renderSetup() {
+  const host = document.getElementById("setup"); host.replaceChildren();
+  for (const t of SETUP) {
+    if (hideDone && done[t.id]) continue;
+    const row = el("div", "task");
+    row.append(box(t.id, t.title));
+    const title = el("b", null, t.title);
+    row.append(title, el("span", "chip setup", t.effort));
+    row.append(el("p", null, t.text));
+    host.append(row);
+  }
+}
+
+function card(g) {
+  const p = PLAN[g.defName] || ["new", "", "", ""];
+  const c = el("article", "card" + (done[g.defName] ? " is-done" : ""));
+  const head = el("div", "head");
+  head.append(box(g.defName, g.label));
+  head.append(el("h3", null, g.label.charAt(0).toUpperCase() + g.label.slice(1)));
+  head.append(el("span", "def mono", g.defName));
+  c.append(head);
+  const chips = el("div", "chips");
+  chips.append(el("span", "chip " + (p[0] === "done" ? "donechip" : p[0]), ROUTE_LABEL[p[0]]));
+  if (p[1]) chips.append(el("span", "chip", "effort " + p[1]));
+  chips.append(el("span", "chip", (g.head ? "head" : "body") + ", " + (COLOUR_LABEL[g.colour] || g.colour)));
+  chips.append(el("span", "chip", g.variants.length + (g.byAge ? " pictures by age" : g.variants.length === 1 ? " picture" : " variants")));
+  c.append(chips);
+  const note = el("p", "note");
+  note.append(document.createTextNode(p[2] + " "));
+  note.append(el("span", "base", p[3]));
+  c.append(note);
+
+  const sheet = el("div", "sheet");
+  const facings = el("div", "facings");
+  for (const f of ["south", "east", "north", "west"]) facings.append(el("span", null, g.hidden.includes(f) ? f + " (none)" : f));
+  sheet.append(facings);
+  const frame = el("div", "frame");
+  const img = el("img"); img.src = g.sheet; img.alt = g.label + " sprites, " + g.variants.length + " rows"; img.loading = "lazy";
+  img.width = g.size[0]; img.height = g.size[1];
+  frame.append(img);
+  sheet.append(frame);
+  c.append(sheet);
+  const rows = g.variants.length;
+  let open = false;
+  const fit = () => { frame.style.height = open || rows === 1 ? "" : (frame.clientWidth / 4) + "px"; };
+  requestAnimationFrame(fit);
+  new ResizeObserver(fit).observe(frame);
+  if (rows > 1) {
+    const more = el("button", "more", "Show all " + rows + " rows");
+    more.type = "button";
+    more.addEventListener("click", () => { open = !open; more.textContent = open ? "Show the first row" : "Show all " + rows + " rows"; fit(); });
+    c.append(more);
+  }
+  if (g.now) {
+    const d = el("details", "now");
+    d.append(el("summary", null, "How M3AT draws it now"));
+    const im = el("img"); im.src = g.now; im.alt = "M3AT's current " + g.label; im.loading = "lazy";
+    d.append(im);
+    c.append(d);
+  }
+  return c;
+}
+
+function render() {
+  const total = SETUP.length + GENES.length;
+  const n = SETUP.filter(t => done[t.id]).length + GENES.filter(g => done[g.defName] || (PLAN[g.defName] || [])[0] === "done").length;
+  document.getElementById("fill").style.width = (100 * n / total) + "%";
+  document.getElementById("count").textContent = n + " of " + total + " done";
+  renderSetup();
+  const host = document.getElementById("groups"); host.replaceChildren();
+  for (const grp of GROUPS) {
+    if (filter !== "all" && !grp.key.startsWith(filter)) continue;
+    const list = GENES.filter(g => groupOf(g) === grp.key && !(hideDone && (done[g.defName] || grp.key === "done")));
+    if (!list.length) continue;
+    host.append(el("h2", null, grp.title + " · " + list.length));
+    if (grp.note) host.append(el("p", "section-note", grp.note));
+    const grid = el("div", "grid");
+    for (const g of list) grid.append(card(g));
+    host.append(grid);
+  }
+}
+
+function buildFilters() {
+  const host = document.getElementById("filters");
+  const opts = [["all", "All"], ["map", "Quick wins"], ["reuse", "Reuse"], ["new-ear", "Ears"], ["new-tail", "Tails"], ["new-horn", "Horns"]];
+  for (const [k, label] of opts) {
+    const b = el("button", null, label); b.type = "button"; b.setAttribute("aria-pressed", String(k === filter));
+    b.addEventListener("click", () => { filter = k; for (const x of host.children) x.setAttribute("aria-pressed", String(x === b)); render(); });
+    host.append(b);
+  }
+  document.getElementById("hideDone").addEventListener("change", e => { hideDone = e.target.checked; render(); });
+}
+
+function localFallback(note) {
+  try { Object.assign(done, JSON.parse(localStorage.getItem("afu-gene-ticks") || "{}")); } catch (e) {}
+  save = async (id, v) => { try { const all = JSON.parse(localStorage.getItem("afu-gene-ticks") || "{}"); all[id] = v; localStorage.setItem("afu-gene-ticks", JSON.stringify(all)); } catch (e) {} };
+  document.getElementById("save").textContent = note;
+  render();
+}
+
+async function connect() {
+  const db = window.claude && window.claude.use ? await window.claude.use("db") : null;
+  if (!db) { localFallback("Ticks saved in this browser only"); return; }
+  const col = db.collection("todo");
+  const status = document.getElementById("save");
+  const timer = setTimeout(() => { status.textContent = "Ticks can't be reached yet"; }, 10000);
+  col.onSnapshot(snap => {
+    for (const k of Object.keys(done)) delete done[k];
+    for (const d of snap.docs) { const b = d.data(); if (b && b.done) done[d.id] = true; }
+    if (!snap.metadata.fromCache) { clearTimeout(timer); status.textContent = "Ticks saved with the page"; }
+    render();
+  }, err => { clearTimeout(timer); status.textContent = "Ticks can't be saved here (" + err.code + ")"; });
+  let readOnly = false;
+  save = async (id, v) => {
+    if (readOnly) return;
+    try { await col.doc(id).set({ done: v, at: Date.now() }); }
+    catch (e) { if (e && e.code === "invalid_argument") { readOnly = true; status.textContent = "View only: ticks aren't saved"; } }
+  };
+}
+
+buildFilters();
+render();
+connect();
+</script>

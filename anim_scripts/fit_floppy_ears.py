@@ -1,6 +1,8 @@
 # Fits the rig's floppy ear bones (Floppy_Ears_Rig) to their mesh (Floppy_Ears_Gene) as it stands, in place of wherever they are,
 # bones placed by hand included. weight_floppy_ears.py is the other way round, the weights to the bones. Run it in the open session (the Text Editor's Run Script, then save yourself), or on a copy:
-#   blender -b <copy of the rig .blend> --python anim_scripts/fit_floppy_ears.py -- [--ears <mesh> --rig <armature>] <out.blend>
+#   blender -b <copy of the rig .blend> --python anim_scripts/fit_floppy_ears.py -- [--ears <mesh> --rig <armature>] [--even] <out.blend>
+# --even puts the joints between the root ring and the tip evenly along the ear instead of where the weights hand over: for
+# weights carried over from an older shape (remesh_ears.py's), whose hand-overs no longer mean anything.
 #
 # Each ear's line is found from its surface, so the two needn't have the same vertices:
 #   - the distance over the surface from where the ear comes out of the skull (its vertices inside the Head) gives every point
@@ -19,6 +21,9 @@ from mathutils.bvhtree import BVHTree
 
 EARS, EARS_RIG = 'Floppy_Ears_Gene', 'Floppy_Ears_Rig'   # or as --ears <mesh> --rig <armature> give them (a race's, import_race_parts.py)
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+EVEN = '--even' in ARGS   # joints evenly along the ear, not where the weights hand over (weights carried from an older shape)
+if EVEN:
+    ARGS.remove('--even')
 for flag in ('--ears', '--rig'):
     if flag in ARGS:
         at = ARGS.index(flag)
@@ -165,7 +170,7 @@ def fit_side(names, side, points, tris, near, table, head_tree):
 
     levels = [ROOT_RING * length]
     for k in range(len(names) - 1):
-        at = hand_over(table, far, names[k], names[k + 1])
+        at = None if EVEN else hand_over(table, far, names[k], names[k + 1])
         levels.append(at if at is not None else (k + 1) * length / len(names))
     joints = [ring_middle(points, tris, far, level) for level in levels]
     if any(j is None for j in joints):

@@ -562,12 +562,13 @@ Before you start, point the camera at your colonists the way you usually play an
   <M3AT_RaceUntestedTip>Not on M3AT's compatibility list: it gets M3AT's general support for any race, and may look off.</M3AT_RaceUntestedTip>
   <M3AT_NoteTunedParts>Mapped</M3AT_NoteTunedParts>
   <M3AT_HintTunedParts>Drawn as M3AT's own parts, matched by hand to their pictures, so they move like M3AT's gene ears and tails:\n{0}</M3AT_HintTunedParts>
+  <M3AT_HintBuiltGenes>M3AT builds these genes' ears, tails, horns and the like from their pictures, as it does a race's. An early prototype: rougher than M3AT's other automatic parts.\n{0}</M3AT_HintBuiltGenes>
   <M3AT_NoteTunedClothes>Automatched (tuned)</M3AT_NoteTunedClothes>
   <M3AT_HintTunedClothes>M3AT has no models of its own for this pack's clothes: each is drawn as the closest match among M3AT's garments, painted with its art, and for some of them M3AT's garments were picked by hand.</M3AT_HintTunedClothes>
   <M3AT_HintTunedArmour>M3AT has no models of its own for some of this pack's armour and helmets: each is drawn as the closest match among M3AT's garments, and for some of them M3AT's garments were picked by hand.</M3AT_HintTunedArmour>
   <M3AT_NoteTunedArmour>Automatched (tuned)</M3AT_NoteTunedArmour>
   <M3AT_RaceClothesTunedTip>{0} of the mod's {1} pieces of clothing have no M3AT garment of their own: each is drawn as the closest of M3AT's garments, painted with its art. For {2} of them M3AT's garments were picked by hand.</M3AT_RaceClothesTunedTip>
-  <M3AT_ModRowTip>{0}: adds no race of its own. M3AT has tuned matches for its genes or clothing.</M3AT_ModRowTip>
+  <M3AT_ModRowTip>{0}: adds no race of its own. M3AT has tuned matches for its genes or clothing, or builds its genes' parts from their pictures.</M3AT_ModRowTip>
   <M3AT_ModDrawnTip>Its people are humans (its own xenotypes), drawn as M3AT figures.</M3AT_ModDrawnTip>
   <M3AT_ModNoRaceTip>Adds no race of its own.</M3AT_ModNoRaceTip>
   <M3AT_ModFaceTip>Its people are humans, with Facial Animation's human faces.</M3AT_ModFaceTip>

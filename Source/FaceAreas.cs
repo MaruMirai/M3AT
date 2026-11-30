@@ -19,9 +19,12 @@ namespace M3AT
     //
     // So a skin overlay, emotion or head cover texture is read once (cached per texture) and its art split into pieces:
     // pixels within AreaGroup of each other (at 512) are one piece, so a band of shading or a cluster of freckles stays
-    // together. A piece small enough and centred in the mouth's box (MouthArea*) goes with the mouth; one centred round the
-    // eyes (EyeArea*: from under the lower lids to the brows, not out to the ears) with the eyes; anything bigger or
-    // elsewhere (a whole-face tint, stubble round the mouth, earrings, freckles across the face) stays. Each area is then a
+    // together. A piece small enough and centred in the mouth's box (MouthArea*) goes with the mouth, and so does one round
+    // the mouth, whatever its size, that keeps below the eyes (MouthAroundTop): Wanted's stubble, a moustache and jaw line
+    // 0.19 wide with a hole for the mouth, stayed where Facial Animation draws it while the mouth was raised (MouthRaise),
+    // so the hole came out under the chibi's mouth. One centred round the eyes (EyeArea*: from under the lower lids to the
+    // brows, not out to the ears) goes with the eyes; anything else (a whole-face tint, which reaches the eyes, earrings,
+    // freckles across the face) stays. Each area is then a
     // layer of its own: the eye area right after the rest, in the layer's place, with the eye fit (EyeAreaKind, one of
     // SpreadsWithEyes); the mouth area just under the pawn's first mouth layer, with its shift and tuning (MouthAreaKind).
     // Drawing only; the mods' textures are left as they are.
@@ -33,12 +36,15 @@ namespace M3AT
         private const byte AreaAlpha = 16;            // alpha from which a pixel counts as art
         private const int AreaLeast = 4;              // art pixels (at 512) a piece needs to be moved
         // Texture places (u right, v up from the bottom): the mouth's box about MouthCentre, its half sizes, and a piece's
-        // widest and tallest (Wanted's lips 0.035 by 0.016; stubble round the mouth 0.19 wide stays).
+        // widest and tallest (Wanted's lips 0.035 by 0.016; stubble round the mouth, 0.19 wide, goes by MouthAroundTop instead).
         private const float MouthAreaHalfWidth = 0.06f, MouthAreaHalfHeight = 0.03f, MouthAreaWidest = 0.12f, MouthAreaTallest = 0.06f;
         // The eyes': a piece's middle within EyeAreaHalfWidth of the face's middle (the eyes at about 0.06 either side, the
         // brows' middles 0.08; Wanted's earrings at 0.13 stay) and from EyeAreaBelow under the eye line (FacePivot) to
         // EyeAreaAbove over it (the blush 0.03 under, the gloomy shadow 0.06 over); at most EyeAreaWidest across both eyes
         // (the blush and the shadow 0.23) and EyeAreaTallest.
+        // A piece round the mouth (its box holding MouthCentre) goes with it if its top is at least this far under the eye
+        // line (FacePivot), texture heights: Wanted's stubble reaches 0.038 under it, a face tint over it.
+        private const float MouthAroundTop = 0.02f;
         private const float EyeAreaHalfWidth = 0.115f, EyeAreaBelow = 0.06f, EyeAreaAbove = 0.11f, EyeAreaWidest = 0.3f, EyeAreaTallest = 0.13f;
 
         private class AreaSplit
@@ -205,8 +211,12 @@ namespace M3AT
                     }
                     float w = (box[2] - box[0] + 1f) / n, h = (box[3] - box[1] + 1f) / n;
                     float cu = (box[0] + box[2] + 1f) * 0.5f / n, cv = (box[1] + box[3] + 1f) * 0.5f / n;
-                    if (Mathf.Abs(cu - MouthCentre.x) <= MouthAreaHalfWidth && Mathf.Abs(cv - MouthCentre.y) <= MouthAreaHalfHeight
-                        && w <= MouthAreaWidest && h <= MouthAreaTallest)
+                    bool small = Mathf.Abs(cu - MouthCentre.x) <= MouthAreaHalfWidth && Mathf.Abs(cv - MouthCentre.y) <= MouthAreaHalfHeight
+                        && w <= MouthAreaWidest && h <= MouthAreaTallest;
+                    bool around = box[0] <= MouthCentre.x * n && (box[2] + 1f) >= MouthCentre.x * n
+                        && box[1] <= MouthCentre.y * n && (box[3] + 1f) >= MouthCentre.y * n
+                        && (box[3] + 1f) / n <= FacePivot.y - MouthAroundTop;
+                    if (small || around)
                     {
                         area[b + 1] = 2;
                         mouth = true;

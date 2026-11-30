@@ -562,12 +562,13 @@
   <M3AT_RaceUntestedTip>不在 M3AT 的兼容性列表中：它获得 M3AT 对任意种族的通用支持，可能显示异常。</M3AT_RaceUntestedTip>
   <M3AT_NoteTunedParts>对应</M3AT_NoteTunedParts>
   <M3AT_HintTunedParts>以 M3AT 自己的部件绘制，按其图片手动匹配，因此会像 M3AT 的基因耳朵和尾巴一样活动：\n{0}</M3AT_HintTunedParts>
+  <M3AT_HintBuiltGenes>M3AT 根据这些基因的图片生成其耳朵、尾巴、角等部件，与种族部件的做法相同。仍是早期原型：比 M3AT 其他自动生成的部分粗糙。\n{0}</M3AT_HintBuiltGenes>
   <M3AT_NoteTunedClothes>自动匹配（已调整）</M3AT_NoteTunedClothes>
   <M3AT_HintTunedClothes>M3AT 没有为此内容包的服装制作模型：每件都以 M3AT 服装中最接近的一件绘制并使用其贴图，其中部分服装是手动挑选的。</M3AT_HintTunedClothes>
   <M3AT_HintTunedArmour>M3AT 没有该模组部分护甲和头盔的专属模型：每件都以 M3AT 最接近的服装绘制，其中部分服装是手动挑选的。</M3AT_HintTunedArmour>
   <M3AT_NoteTunedArmour>自动匹配（已调整）</M3AT_NoteTunedArmour>
   <M3AT_RaceClothesTunedTip>该模组 {1} 件服装中有 {0} 件没有 M3AT 专属服装：每件以最接近的 M3AT 服装绘制，并使用其贴图。其中 {2} 件的 M3AT 服装是手动挑选的。</M3AT_RaceClothesTunedTip>
-  <M3AT_ModRowTip>{0}：不添加自己的种族。M3AT 已为其基因或服装做过调校匹配。</M3AT_ModRowTip>
+  <M3AT_ModRowTip>{0}：不添加自己的种族。M3AT 已为其基因或服装做过调校匹配，或根据其基因的图片生成部件。</M3AT_ModRowTip>
   <M3AT_ModDrawnTip>其人物是人类（其自有的异种），以 M3AT 人物绘制。</M3AT_ModDrawnTip>
   <M3AT_ModNoRaceTip>不添加自己的种族。</M3AT_ModNoRaceTip>
   <M3AT_ModFaceTip>其人物是人类，使用 Facial Animation 的人类面孔。</M3AT_ModFaceTip>

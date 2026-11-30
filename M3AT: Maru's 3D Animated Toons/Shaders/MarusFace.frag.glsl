@@ -28,7 +28,7 @@
 // _Smooth 1 (set per draw for the runtime-skinned chibi, FaceLayers.Patch.smooth): shaded by the patch's own normals,
 // rounded to _ShadeBands levels, as MarusSmooth.frag.glsl shades the body under it.
 // _EyeCut (set per draw): halves of the face left out, so a missing eye's eyeball and open lid go and Facial Animation's
-// closed lid is drawn on that half only.
+// closed lid is drawn on that half only (1 the left, 2 the right); 4 fades the layer where the patch turns under (UnderFrom).
 // Night and lamp light: none here. The layers write no depth, so the head's own light pass (IsoRim, queue 3099)
 // multiplies them with the head.
 
@@ -37,6 +37,7 @@ layout(location = 1) in vec2 vUv;
 layout(location = 2) in vec3 vWorldPos;
 layout(location = 3) in vec3 vSmoothNormal;   // the patch's normal, drawn space (squashed), not normalised
 layout(location = 4) in vec2 vLocal;   // a wound's place in its own square (mode 6)
+layout(location = 5) in float vUnder;   // how far the patch turns under here: 1 - 1 / the art's stretch down it (FaceLayers.UnderOf)
 
 layout(location = 0) out vec4 outColor;
 
@@ -54,7 +55,7 @@ layout(set = 2, binding = 0) uniform MaterialUniforms
     vec4 _IsoEye;     // global, no default: xyz = the eye in drawn space, w = 1 with a perspective camera (IsoRim's figure shader contract)
     float _Smooth;    // @default = 0.0   1: shade by vSmoothNormal (the skinned chibi)
     float _ShadeBands; // @default = 0.0  as MarusSmooth.frag.glsl
-    float _EyeCut;    // @default = 0.0   set per draw (FaceLayers.EyeCut): 1 leaves out the texture's left half, 2 its right
+    float _EyeCut;    // @default = 0.0   set per draw (FaceLayers.EyeCut): 1 leaves out the texture's left half, 2 its right; 4 fades under
     float _IsoFlash;   // @default = 0.0   per draw (FaceLayers.Flash): how red a hit figure is now, as MarusSmooth.frag.glsl; not on wounds (modes 6, 7)
     float _Recolour;   // @default = 0.0   mode 7: 1 redraws the iris under it (_MaskTex) in its cell's colours rather than drawing the cell's art
     float _MarusFaceSharp;   // global, no default (FaceLayers.SetSharpness): 1 reads the art sharper (FaceArt), 0 as it was, the sharpFaceArt mod option
@@ -183,6 +184,13 @@ vec2 Strip(vec4 cell, float across, float up)
 const float ArtMipBias = -0.5;
 const float SharpFrom = 1.25;   // screen pixels a texel from which edges start being sharpened
 const float SharpFull = 2.0;    // and are wholly
+// An overlay that fades where the face patch turns under (FaceLayers.FadesUnder: _EyeCut's 4, the stacked code's 64): from
+// art stretched UnderFrom times down the surface (1 - 1 / stretch) to gone at UnderGone. The patch's texture places are
+// projected from the front, so under the chin a few rows of the art (Wanted's stubble on the sprite head's jaw line) were
+// spread over the whole underside. The chin's front is stretched under 1.5 times, its underside 5 to 10.
+const float UnderFrom = 0.5;   // stretched twice
+const float UnderGone = 0.8;   // five times
+
 const float SharpEdge = 0.9;
 const float SharpMost = 6.0;
 const float SharpFaint = 0.04;
@@ -368,6 +376,8 @@ void main()
     {
         c = t * tint;
     }
+    if ((cut & 4) != 0)
+        c.a *= 1.0 - smoothstep(UnderFrom, UnderGone, vUnder);
 
     // The game's damage flash (HitFlash), as the head under it; the game does not flash its wound overlays.
     if (mode != 6 && mode != 7)

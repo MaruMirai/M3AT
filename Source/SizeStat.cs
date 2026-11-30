@@ -76,7 +76,7 @@ namespace M3AT
 
             float grown = GrownAge(pawn);
             float growth = grown > 0f
-                ? Mathf.Lerp(BirthSize, 1f, Growth.Evaluate(Mathf.Clamp01(pawn.ageTracker.AgeBiologicalYearsFloat / grown)))
+                ? Mathf.Lerp(BirthSize, 1f, Growth.Evaluate(Mathf.Clamp01(GrowingAge(pawn) / grown)))
                 : Api.FigureSizeFor(pawn.ageTracker.CurLifeStage != null ? pawn.ageTracker.CurLifeStage.bodySizeFactor : 1f);
             System.Text.StringBuilder report = new System.Text.StringBuilder();
             report.AppendLine("M3AT_SizeDesc".Translate());

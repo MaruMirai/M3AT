@@ -219,7 +219,7 @@ namespace M3AT
         }
 
         // M3AT_NO_AUTOGRIP=1 turns it off for a run without touching the saved options (to compare autotest pictures).
-        private static readonly bool NoAutoGrips = Environment.GetEnvironmentVariable("M3AT_NO_AUTOGRIP") == "1";
+        private static readonly bool NoAutoGrips = LaunchEnv.Get("M3AT_NO_AUTOGRIP") == "1";
 
         // How far to slide the slab of a weapon with no hold of its own (held by its kind's) along its sprite's own
         // axes (x along the art's right, y its up; the same units as the slab's draw size, DrawSlab's), so that the grip

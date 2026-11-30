@@ -63,7 +63,7 @@ namespace M3AT
         // Garment g's rest pose in shape s (shaped, as GarmentShape gave it) kept under the garments in over.
         internal PieceShape TuckedShape(Shape s, int g, GarmentMask over, PieceShape shaped)
         {
-            if (TuckOff || over == 0 || g <= 0 || g > MaxHiding || g == CoatPiece || pieces[g].defs.Length == 0
+            if (TuckOff || over == 0 || g <= 0 || g > MaxHiding || IsCoat(g) || pieces[g].defs.Length == 0
                 || shaped != ShapedPiece(s, g))
             {
                 return shaped;   // (a let-out garment goes over what is under it, so it has its own shape)

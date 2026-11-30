@@ -10,6 +10,8 @@ layout(location = 0) in vec3 inPosition; // @vertex Position required
 layout(location = 1) in vec3 inNormal;   // @vertex Normal optional @default = vec4(0.0, 0.0, 0.0, 0.0)
 layout(location = 2) in vec4 inColor; // @vertex Color optional @default = vec4(1.0, 1.0, 1.0, 1.0)
 layout(location = 3) in vec4 inUv0; // @vertex TexCoord0 optional @default = vec4(0.0, 0.0, 0.0, 0.0)
+// The roof clip tag (xyz, IsoRim's) and how far the patch turns under there (w, FaceLayers.UnderOf; 0 on meshes without it).
+layout(location = 4) in vec4 inUv1; // @vertex TexCoord1 optional @default = vec4(0.0, 0.0, 0.0, 0.0)
 // GPU skinning of the face patch (SkinnedFigure's FaceOnGpu), as MarusSmooth.vert.glsl skins the body: up to twelve bones
 // a vertex, packed one to a number as bone + weight / 2, in texture coordinates 2 and 3 and the tangent (those of the body
 // vertex the face vertex was made from). Zero is no bone; a mesh without them (a wound decal, a patch posed on the CPU,
@@ -25,6 +27,7 @@ layout(location = 1) out vec2 vUv;
 layout(location = 2) out vec3 vWorldPos;
 layout(location = 3) out vec3 vSmoothNormal;   // drawn space (squashed); not normalised
 layout(location = 4) out vec2 vLocal;   // a wound's place in its own square, 0 .. 1 (zero for the face layers)
+layout(location = 5) out float vUnder;   // how far the patch turns under here (FaceLayers.UnderOf)
 
 layout(set = 0, binding = 0) uniform VertexUniforms
 {
@@ -91,4 +94,5 @@ void main()
     vWorldPos = world.xyz;
     vSmoothNormal = mat3(push.modelMatrix) * normal;
     vLocal = inUv0.zw;
+    vUnder = inUv1.w;
 }

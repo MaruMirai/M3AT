@@ -51,6 +51,11 @@ done
 # runs, which take pictures of their own.
 [ -z "$stills" ] && [ "$which" != shots ] && [ "$which" != perf ] && args+=(-m3atTestVideo)
 [ "$seed" != none ] && args+=("-isorimseed=$seed")
+# M3AT_* settings the game reads (LaunchEnv.cs) passed on as -M3AT_NAME=value: the game launched through Steam doesn't get
+# this shell's environment. Not the ones this script reads itself.
+while IFS='=' read -r name value; do
+    case "$name" in M3AT_SKIP_MODS|M3AT_ADD_MODS) ;; *) args+=("-$name=$value") ;; esac
+done < <(env | grep '^M3AT_[A-Z0-9_]*=' || true)
 # One run at a time: the test build goes into the mod's own DLL and the results are read from the one Player.log,
 # so a second run (another session) waits here for the first to finish. The lock is held until the script exits,
 # after the trap below has put the normal build back.
@@ -63,7 +68,13 @@ if ! flock -n 9; then
 fi
 # (9>&-: the build leaves dotnet's compiler server running, which would otherwise keep the lock open after this exits,
 # and every later run would wait on it for good)
-dotnet build Source/M3AT.csproj -p:DefineConstants=AUTOTEST -v q -nologo 9>&- | grep -E " error |Build succeeded" | sort -u
+# A failed build would leave the last DLL in place and the game launched on it, its results looking like this code's.
+if ! build_out=$(dotnet build Source/M3AT.csproj -p:DefineConstants=AUTOTEST -v q -nologo 9>&-); then
+    echo "$build_out" | grep -E " error " | sort -u
+    echo "The test build failed; not launching the game."
+    exit 1
+fi
+echo "$build_out" | grep -E " error |Build succeeded" | sort -u
 # Mods left out of test runs, as they draw over the pictures (Center Marker's marks at the map's middle, where the test
 # patch is): taken out of ModsConfig.xml for the run and the file put back as it was by the trap.
 skip_mods=(jia.center.marker)

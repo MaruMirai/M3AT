@@ -1860,7 +1860,7 @@ namespace M3AT
             float grown = GrownAge(pawn);
             if (grown > 0f)
             {
-                return Mathf.Lerp(BirthSize, 1f, Growth.Evaluate(Mathf.Clamp01(pawn.ageTracker.AgeBiologicalYearsFloat / grown))) * ScaleUp * PawnSize * GenderSize(pawn) * HeightSize(pawn) * AgeSize(pawn) * ArmourSizeOf(pawn);
+                return Mathf.Lerp(BirthSize, 1f, Growth.Evaluate(Mathf.Clamp01(GrowingAge(pawn) / grown))) * ScaleUp * PawnSize * GenderSize(pawn) * HeightSize(pawn) * AgeSize(pawn) * ArmourSizeOf(pawn);
             }
             float factor = pawn.ageTracker != null && pawn.ageTracker.CurLifeStage != null ? pawn.ageTracker.CurLifeStage.bodySizeFactor : 1f;
             float size = Api.FigureSizeFor(factor);
@@ -1893,7 +1893,7 @@ namespace M3AT
             }
             float gap = SettingsMod.Settings == null || SettingsMod.Settings.genderSizes ? GenderGap : 0f;
             float grown = GrownAge(pawn);
-            float amount = grown > 0f ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(GenderFrom, GenderFull, pawn.ageTracker.AgeBiologicalYearsFloat / grown)) : 1f;
+            float amount = grown > 0f ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(GenderFrom, GenderFull, GrowingAge(pawn) / grown)) : 1f;
             return 1f + side * gap * amount;
         }
 
@@ -1929,12 +1929,15 @@ namespace M3AT
             return x;
         }
 
-        // Years: the age the pawn's race is grown at (its last life stage's), or 0 if it has no stages to grow through.
+        // Years: the age the pawn's race is grown at (its last adult life stage's), or 0 if it has no stages to grow through.
         private static float GrownAge(Pawn pawn)
         {
-            // The last stage of a believable age: Character Editor adds its body-size stages to the end of the race's list at
-            // float.MaxValue, so the game never ages a pawn into them, and taking the last as the grown age drew every pawn of
-            // that race at its newborn size.
+            // The last adult stage of a believable age. Character Editor adds its body-size stages to the end of the race's
+            // list at float.MaxValue, so the game never ages a pawn into them, and taking the last as the grown age drew every
+            // pawn of that race at its newborn size. Maru Race ends its list with a child stage (MR_EternalChild) at 9999
+            // years, which only a hediff puts a pawn into: under MostGrownAge, so the age alone let it through, and every
+            // grown Maru was drawn at 0.3% grown, a newborn. Vanilla's teenager stage is adult too (the default), so this
+            // is the last adult stage, not the first.
             List<LifeStageAge> stages = pawn.ageTracker != null ? pawn.RaceProps.lifeStageAges : null;
             if (stages == null || stages.Count < 2)
             {
@@ -1942,12 +1945,34 @@ namespace M3AT
             }
             for (int i = stages.Count - 1; i > 0; i--)
             {
-                if (stages[i].minAge < MostGrownAge)
+                if (stages[i].minAge < MostGrownAge && (stages[i].def == null || stages[i].def.developmentalStage.Adult()))
                 {
                     return stages[i].minAge;
                 }
             }
             return 0f;
+        }
+
+        // Years: the age the pawn is drawn grown to. Its own, but a pawn kept in a child's life stage past its race's first
+        // adult stage (Maru Race's eternal children) stays drawn as at the end of childhood, rather than growing up by age
+        // while the game keeps it a child.
+        private static float GrowingAge(Pawn pawn)
+        {
+            float age = pawn.ageTracker.AgeBiologicalYearsFloat;
+            LifeStageDef current = pawn.ageTracker.CurLifeStage;
+            if (current == null || current.developmentalStage.Adult())
+            {
+                return age;
+            }
+            List<LifeStageAge> stages = pawn.RaceProps.lifeStageAges;
+            for (int i = 0; i < stages.Count; i++)
+            {
+                if (stages[i].def != null && stages[i].def.developmentalStage.Adult() && stages[i].minAge < MostGrownAge)
+                {
+                    return Mathf.Min(age, stages[i].minAge);
+                }
+            }
+            return age;
         }
 
         private static bool Baby(Pawn pawn)
@@ -2015,6 +2040,13 @@ namespace M3AT
         private const string NosePig = "Nose_Pig";   // also the gene whose nostrils go on the face patch (NoseDesign)
         private const string NoseDesign = "snout";   // ridges_snout.png, the Nose_Pig key's nostrils on the face patch
         private const string NoHumanEarsKey = "No_Human_Ears";
+
+        // For the autotest: the gene keys the pawn's body takes, none an empty list.
+        internal static List<string> GeneKeysFor(Pawn pawn)
+        {
+            return GeneKeysOf(pawn) ?? new List<string>();
+        }
+
         private static List<string> GeneKeysOf(Pawn pawn)
         {
             if (pawn.genes == null)
@@ -2025,7 +2057,7 @@ namespace M3AT
             List<string> keys = null;
             for (int i = 0; i < GeneKeys.Length; i++)
             {
-                if (defs[i] != null && pawn.genes.HasActiveGene(defs[i]))
+                if (HasGeneOrTuned(pawn, defs[i], GeneKeys[i]))   // (a mod's gene drawn as it too: AFU's elf ears as Ears_Pointed)
                 {
                     (keys = keys ?? new List<string>()).Add(GeneKeys[i]);
                 }
@@ -4775,7 +4807,7 @@ namespace M3AT
         // meditate_sit, laid over the sit as seated work is), and so is visiting a grave (VisitGrave: sat cross-legged
         // beside it, facing it).
         // Trial only: feeding a patient played with the taming clips (FeedPatient in WorkOf).
-        internal static readonly bool FeedAsTame = Environment.GetEnvironmentVariable("M3AT_FEED_TAME") == "1";
+        internal static readonly bool FeedAsTame = LaunchEnv.Get("M3AT_FEED_TAME") == "1";
 
         private static string WorkOf(Pawn pawn, out float face, out Vector3? beside, bool coming = false, bool approaching = false)
         {
@@ -7045,7 +7077,8 @@ namespace M3AT
             bool headless = pawn.health != null && !pawn.health.hediffSet.HasHead;
             HairDef hair = skin.HidesHair(mask) || headless || Baby(pawn) ? null : HairBuilder.HairOf(pawn);   // with a race's hair add-ons (AddonHair.cs)
             skin.HairUnderHats(fig, hair, mask);
-            Color hairColour = HairColourOf(pawn);   // greyed with age (GreyingHair.cs)
+            // Greyed with age (GreyingHair.cs); white for a race's hair painted in its own colours (Maru's), as HAR draws it.
+            Color hairColour = HairBuilder.UntintedHair(hair) ? Color.white : HairColourOf(pawn);
             // Other mods' gene parts (ModGarments.cs) hide the skin under them as a garment does.
             GarmentMask geneParts = skin.GenePartsOf(pawn);
             skin.HideUnder(fig, mask | geneParts, hair);
@@ -7071,9 +7104,14 @@ namespace M3AT
             skin.HideGarments(fig, mask, wornBuffer, wornVersion);
             int fur = FurOf(pawn);
             int coat = fur > 0 ? skin.CoatPiece : -1;
+            SkinnedFigure.ClothImage coatArt = null;
+            if (coat < 0)
+            {
+                coat = RaceCoatFor(skin, pawn, out coatArt);   // a race's markings (Maru's fur legs, RaceCoats.cs)
+            }
             if (coat > 0)
             {
-                skin.DrawCoat(fig, coat, mask, hair, at, yaw, size, skinColour);   // furred: the painted coat (FurCoat.cs)
+                skin.DrawCoat(fig, coat, mask, hair, at, yaw, size, skinColour, coatArt);   // furred: the painted coat (FurCoat.cs)
             }
             else
             {

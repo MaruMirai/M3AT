@@ -9,6 +9,7 @@ the head and the tufts of Models/garments/Furskin.glb, so that a tuft shows what
     blender -b <copy of the rig .blend> --python anim_scripts/make_fur_texture.py -- game <out folder> <fur.png> <chibi folder>
     blender -b <copy of the rig .blend> --python anim_scripts/make_fur_texture.py -- view <out folder> <fur.png> <prefix> [--bare]
     blender -b <copy of the rig .blend> --python anim_scripts/make_fur_texture.py -- carry <out folder>
+    blender -b <copy of the rig .blend> --python anim_scripts/make_fur_texture.py -- racecoat <out folder> <name> <chibi folder> [size]
 
 `carry` moves the atlas onto a body changed in a few places, keeping the painting (see `carry`); then `game` again.
 
@@ -30,6 +31,9 @@ strand grain laid over it along the fur's way (`GRAIN_`: as HairBuilder's Strand
 cell of it across), and fur.txt, each body triangle's corners' places on it, matched to skin.txt by place. Run it again after
 painting or after an export that changes the body (SkinnedFigure.ReadCoat warns when they no longer match); the tufts find
 their places on it in the game (StrandGrain.cs, CoatTufts), so changing them needs only an export.
+
+`racecoat` paints a race's coat (`RACE_COATS`: maru) as a coloured image on the same atlas, white where it is plain skin, into
+<chibi folder>/coat_<name>.png, which the game draws in place of the body for that race (Source/RaceCoats.cs).
 
 `baked` bakes from a mesh Meshy textured (the upload from `strip`, the chibi's own mesh and nothing else, with a text prompt), where the place is the place itself as it comes back on the same triangles.
 
@@ -974,6 +978,157 @@ def view(folder, path, prefix, tufted=True):
         os.remove(shot)
 
 
+# ---- Race coats (racecoat): a whole-body image on the same atlas, coloured, the skin white (the game multiplies it by the
+# skin's colour, as the body), drawn by SkinnedFigure in place of the body for a race and gene (Source/RaceCoats.cs) from
+# <chibi folder>/coat_<name>.png. Only the places the coat changes are painted; elsewhere it is white, the plain skin.
+
+# Maru Race (VAMV.MaruRaceMod): snow-leopard fur from mid-thigh down over the feet, as its body sprite (Naked_Female) has it
+# unless the pawn has Gene_Maru_nonfur. Colours are shares of the sprite's skin colour (242, 224, 224), read off its north
+# view: the fur a pale blue-grey, paler toward the feet; open grey rings (rosettes) and small dots, more on the outside
+# and back of the leg than the inside.
+MARU_FUR = np.array((0.85, 0.905, 0.925))       # the fur's colour
+MARU_FUR_PALE = np.array((0.93, 0.975, 0.985))  # toward the feet
+MARU_RING = np.array((0.70, 0.745, 0.775))      # a rosette's ring and a dot
+MARU_FROM = (0.08, 0.30)     # shares down the leg (hip to ankle) over which the skin turns to fur
+MARU_PALE_FROM = 0.65        # share down the leg below which the fur pales toward the feet
+MARU_RING_R = (0.026, 0.014) # cells: a rosette's radius at the top of the fur and at the ankle
+MARU_RING_W = 0.30           # a ring's width, a share of its radius
+MARU_RING_INNER = 0.88       # the rosette's middle, a share of the fur's colour (a little darker)
+MARU_SPACING = 2.6           # rosettes this many radii apart at least
+MARU_DOTS = 1.6              # dots per rosette, between them
+MARU_DOT_R = 0.42            # a dot's radius, a share of the rosettes' there
+MARU_INNER_SPARSE = 0.35     # the share of rosettes kept on the leg's inner side (outside: all)
+MARU_STRAND = 0.08           # the strands' brightening or darkening on the fur
+
+
+def maru_coat(chibi, uv, size, seed=7):
+    from mathutils.kdtree import KDTree
+    c = fur_setup(chibi)
+    rng = np.random.default_rng(seed)
+    v, tris, sides = c['v'], chibi.tris, c['sides']
+
+    def leg_share(p):
+        """Share down the nearer leg (hip 0, ankle 1, on the foot 1), its side's sign and how far round from its inner side."""
+        along = np.zeros(len(p))
+        round_ = np.zeros(len(p))
+        for side, d in sides.items():
+            mine = np.sign(p[:, 0]) == d['sign']
+            if not mine.any():
+                continue
+            a, off, way = on_chain(p[mine], d['leg'])
+            along[mine] = a
+            round_[mine] = angle_from(off, way, np.array((-d['sign'], 0.0, 0.0)))   # 0 at the inner side, 180 the outer
+        return along, round_
+
+    # Rosette middles: points scattered over the legs by area, kept MARU_SPACING radii apart, fewer on the inner side.
+    corners = v[tris]
+    mids = corners.mean(1)
+    along_t, round_t = leg_share(mids)
+    on_leg = (along_t > MARU_FROM[0]) & (np.abs(mids[:, 0]) > 0.005) & (mids[:, 2] < c['crotch'])
+    area = np.linalg.norm(np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0]), axis=1) / 2 * on_leg
+    picks = rng.choice(len(tris), size=6000, p=area / area.sum())
+    r1, r2 = rng.random(6000), rng.random(6000)
+    s1 = np.sqrt(r1)
+    pts = corners[picks, 0] * (1 - s1)[:, None] + corners[picks, 1] * (s1 * (1 - r2))[:, None] + corners[picks, 2] * (s1 * r2)[:, None]
+    along_p, round_p = leg_share(pts)
+    radius_p = MARU_RING_R[0] + (MARU_RING_R[1] - MARU_RING_R[0]) * np.clip((along_p - MARU_FROM[1]) / (1 - MARU_FROM[1]), 0, 1)
+    keep_p = rng.random(6000) < (MARU_INNER_SPARSE + (1 - MARU_INNER_SPARSE) * smooth_edge((round_p - 70) / 40, 1))
+    rosettes = []
+    for k in np.argsort(rng.random(6000)):
+        if not keep_p[k] or along_p[k] < MARU_FROM[0] + 0.05:
+            continue
+        q = pts[k]
+        if all(np.linalg.norm(q - r[0]) > MARU_SPACING * max(radius_p[k], r[1]) for r in rosettes):
+            rosettes.append((q, radius_p[k]))
+    dots = []
+    for k in rng.permutation(6000)[:int(len(rosettes) * MARU_DOTS * 3)]:
+        q, r = pts[k], radius_p[k] * MARU_DOT_R
+        if len(dots) >= len(rosettes) * MARU_DOTS or along_p[k] < MARU_FROM[1]:
+            continue
+        if all(np.linalg.norm(q - o[0]) > o[1] * 1.25 + r for o in rosettes) and all(np.linalg.norm(q - o[0]) > 2.5 * (o[1] + r) for o in dots):
+            dots.append((q, r))
+    print('RACECOAT maru: %d rosettes, %d dots' % (len(rosettes), len(dots)))
+    marks = rosettes + dots
+    tree = KDTree(len(marks))
+    for i, (q, r) in enumerate(marks):
+        tree.insert(Vector(q.tolist()), i)
+    tree.balance()
+    is_dot = np.array([False] * len(rosettes) + [True] * len(dots))
+
+    img = np.ones((size, size, 3), np.float32)
+    known = np.zeros((size, size), bool)
+    for t, ys, xs, shares in texels(chibi, uv, size):
+        p, n, w, on_head, way = fur_at(c, chibi, t, shares)
+        along, round_ = leg_share(p)
+        below = p[:, 2] < c['crotch'] + 0.02
+        fur = smooth_edge((along - (MARU_FROM[0] + MARU_FROM[1]) / 2) / ((MARU_FROM[1] - MARU_FROM[0]) / 2), 1) * below
+        if not fur.any():
+            known[ys, xs] = True
+            continue
+        pale = smooth_edge((along - MARU_PALE_FROM) / (1 - MARU_PALE_FROM), 1)[:, None]
+        colour = MARU_FUR * (1 - pale) + MARU_FUR_PALE * pale
+        # The nearest mark: a ring for a rosette (its middle a little darker), filled for a dot.
+        mark = np.zeros(len(p))
+        inner = np.zeros(len(p))
+        for k in range(len(p)):
+            for (co, i, d) in tree.find_n(Vector(p[k].tolist()), 3):
+                r = marks[i][1]
+                if is_dot[i]:
+                    mark[k] = max(mark[k], float(smooth_edge(np.array([r - d]), r * 0.25)[0]))
+                else:
+                    ring = MARU_RING_W * r / 2 - abs(d - r * (1 - MARU_RING_W / 2))
+                    mark[k] = max(mark[k], float(smooth_edge(np.array([ring]), r * 0.12)[0]))
+                    inner[k] = max(inner[k], float(smooth_edge(np.array([r * (1 - MARU_RING_W) - d]), r * 0.15)[0]))
+        colour = colour * (1 - (1 - MARU_RING_INNER) * inner)[:, None]
+        colour = colour + (MARU_RING - colour) * mark[:, None]
+        colour = colour * (1 + MARU_STRAND * strands(p, way))[:, None]
+        out = 1 + (colour - 1) * fur[:, None]
+        img[ys, xs] = np.clip(out, 0, 1)
+        known[ys, xs] = True
+    return img
+
+
+def race_coat_image(chibi, uv, rgb):
+    """The coat with the hair's strand grain where it differs from plain skin (row 0 at the bottom)."""
+    size = rgb.shape[0]
+    out = rgb.copy()
+    c = fur_setup(chibi)
+    for t, ys, xs, shares in texels(chibi, uv, size):
+        here = out[ys, xs]
+        furred = np.clip((1 - here.min(1)) * 8, 0, 1)
+        if not furred.any():
+            continue
+        p, n, w, on_head, way = fur_at(c, chibi, t, shares)
+        thin = streaked(p, way, GRAIN_PIXEL, GRAIN_PIXEL * GRAIN_LENGTH, 51, 1)
+        wide = streaked(p, way, 3 * GRAIN_PIXEL, 2 * GRAIN_PIXEL * GRAIN_LENGTH, 54, 1)
+        out[ys, xs] = np.clip(here * (1 + GRAIN * furred * (0.6 * thin + 0.4 * wide))[:, None], 0, 1)
+    return out
+
+
+def png_write_colour(path, rgb):
+    """An RGB image, row 0 at the top."""
+    h, w, _ = rgb.shape
+    a = (np.clip(rgb, 0, 1) * 255 + 0.5).astype(np.uint8)
+    raw = b''.join(b'\0' + a[y].tobytes() for y in range(h))
+
+    def chunk(t, d):
+        return struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
+    with open(path, 'wb') as f:
+        f.write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(raw, 6)) + chunk(b'IEND', b''))
+
+
+RACE_COATS = {'maru': maru_coat}
+
+
+def race_coat(folder, name, chibi_folder, size):
+    chibi = Chibi()
+    uv = np.load(os.path.join(folder, 'fur_atlas.npz'))['uv']
+    game_places(chibi, uv, chibi_folder)   # (only to check the atlas still fits skin.txt, as fur.txt must)
+    rgb = race_coat_image(chibi, uv, RACE_COATS[name](chibi, uv, size))
+    png_write_colour(os.path.join(chibi_folder, 'coat_%s.png' % name), rgb[::-1])
+    print('RACECOAT coat_%s.png (%d px) in %s' % (name, size, chibi_folder))
+
+
 def main(a):
     what, folder = a[0], a[1]
     os.makedirs(folder, exist_ok=True)
@@ -1001,6 +1156,8 @@ def main(a):
         png_write(os.path.join(folder, 'fur_painted.png'), grey[::-1])
     elif what == 'game':
         game(folder, a[2], a[3])
+    elif what == 'racecoat':
+        race_coat(folder, a[2], a[3], int(a[4]) if len(a) > 4 else 2048)
     elif what == 'carry':
         carry(folder)
     elif what == 'paintfile':

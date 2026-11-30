@@ -905,6 +905,7 @@ namespace M3AT
                 case "eyetypes": return EyeTypesTest();
                 case "furskin": return FurskinTest();
                 case "catears": return CatEarsTest("Ears_Cat");
+                case "modgenes": return ModGenesTest();
                 case "facefur": return FaceFurTest();
                 case "fatseam": return FatSeamTest();
                 case "tuckunder": return TuckUnderTest();
@@ -934,6 +935,7 @@ namespace M3AT
                 case "armourgrip": return ArmourGripTest();
                 case "faceab": return FaceAbTest();
                 case "beard": return BeardTest();
+                case "stubble": return StubbleTest();
                 case "fringe": return FringeTest();
                 case "beardhair": return FringeTest("beardhair", new[] { "wolf2", "wolf", "loss2", "allback2", "allback3", "Smith" },
                     "Look: no beard, moustache or goatee on the face from the hair (wolf2, loss2, allback2, allback3, Smith draw one into the hair's sprites, HairBuilder.Beardless), the side locks ending in points; wolf, which has none, as before.");
@@ -995,6 +997,10 @@ namespace M3AT
             if (name.StartsWith("race_"))
             {
                 return RaceTest(name.Substring("race_".Length));
+            }
+            if (name == "racecoat")
+            {
+                return RaceCoatTest();
             }
             if (name == "namedhair")
             {
@@ -3733,6 +3739,91 @@ namespace M3AT
         // Races race's hair add-ons, AddonHair.cs; its face mod's layers).
         private static IEnumerator RaceTest(string race) => RaceStills(race);
 
+        // Maru Race's fur legs (RaceCoats.cs): two undressed Maru, the second given Gene_Maru_nonfur (Ancestral Form, no fur),
+        // from the front, side and back, with the hand-made coat, the coat painted from the body sprite and the plain body.
+        // Wants M3AT_ADD_MODS="erdelf.humanoidalienraces vamv.maruracemod nslm.maru.facialanimation".
+        private static IEnumerator RaceCoatTest()
+        {
+            ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail("Maru");
+            PawnKindDef kind = RaceKindOf(def);
+            GeneDef nonfur = DefDatabase<GeneDef>.GetNamedSilentFail("Gene_Maru_nonfur");
+            if (kind == null)
+            {
+                Check("racecoat", false, "needs Maru Race: M3AT_ADD_MODS=\"erdelf.humanoidalienraces vamv.maruracemod\"");
+                yield break;
+            }
+            bool otherRacesWas = SettingsMod.Settings.otherRaces;
+            SettingsMod.Settings.otherRaces = true;
+            WalkFigures.OtherRacesChanged();
+            int modeWas = WalkFigures.RaceCoatMode;
+            List<Pawn> pawns = new List<Pawn>();
+            Rand.PushState(20261130);
+            try
+            {
+                for (int i = 0; i < 2; i++)
+                {
+                    Pawn pawn = PawnGenerator.GeneratePawn(new PawnGenerationRequest(kind, Faction.OfPlayer, forceGenerateNewPawn: true, fixedGender: Gender.Female));
+                    pawn.equipment.DestroyAllEquipment();
+                    foreach (Apparel worn in pawn.apparel.WornApparel.ToList())
+                    {
+                        pawn.apparel.Remove(worn);
+                        worn.Destroy();
+                    }
+                    if (nonfur != null && pawn.genes != null)
+                    {
+                        Gene has = pawn.genes.GetGene(nonfur);
+                        if (i == 1 && has == null)
+                        {
+                            pawn.genes.AddGene(nonfur, false);
+                        }
+                        else if (i == 0 && has != null)
+                        {
+                            pawn.genes.RemoveGene(has);
+                        }
+                    }
+                    Spawn(pawn, middle + new IntVec3(6 * i - 3, 0, 0));
+                    pawn.Rotation = Rot4.South;
+                    pawn.Drawer.renderer.SetAllGraphicsDirty();
+                    Hold(pawn);
+                    pawns.Add(pawn);
+                }
+            }
+            finally
+            {
+                Rand.PopState();
+            }
+            Check("racecoat_furred", WalkFigures.RaceCoatOf(pawns[0]) == "maru", "pawn 0's coat " + (WalkFigures.RaceCoatOf(pawns[0]) ?? "none"));
+            Check("racecoat_nonfur", nonfur == null || WalkFigures.RaceCoatOf(pawns[1]) == null, "pawn 1 (Ancestral Form) " + (WalkFigures.RaceCoatOf(pawns[1]) ?? "none"));
+            Look(pawns[0], 0f);
+            yield return Ticks(30, "racecoat", pawns[0]);
+            string[] modes = { "made", "sprite", "plain" };
+            float[] yaws = { 0f, 90f, 180f };
+            string[] views = { "front", "side", "back" };
+            lookDistance = 2.2f;
+            lookHeight = 0.6f;
+            lookPitch = 12f;
+            oneView = true;
+            for (int mode = 0; mode < 3; mode++)
+            {
+                WalkFigures.RaceCoatMode = mode;
+                yield return Ticks(5, "racecoat", pawns[0]);   // (the sprite painting is made on the first draw)
+                for (int k = 0; k < yaws.Length; k++)
+                {
+                    Look(pawns[0], yaws[k]);
+                    yield return Ticks(2, "racecoat", pawns[0]);
+                    yield return Shot(modes[mode] + "_" + views[k]);
+                }
+            }
+            WalkFigures.RaceCoatMode = 0;
+            Look(pawns[1], 0f);
+            yield return Ticks(2, "racecoat", pawns[1]);
+            yield return Shot("ancestral_front");
+            oneView = false;
+            WalkFigures.RaceCoatMode = modeWas;
+            SettingsMod.Settings.otherRaces = otherRacesWas;
+            WalkFigures.OtherRacesChanged();
+        }
+
         // A Milira as generated and one given a named character's backstory (Milira Imperium's Amy), with its expansions'
         // named hair add-ons loaded (player report, Nov 2026): HAR makes every add-on's graphic whatever its conditions, so
         // each was laid with all ~15 named characters' hair, under a 543 character cache name Windows couldn't save, and
@@ -3897,6 +3988,17 @@ namespace M3AT
                         + ", body type " + (pawn.story.bodyType != null ? pawn.story.bodyType.defName : "none") + ", " + pawn.gender
                         + ", FA faces: " + FaceTypesOf(pawn));
                     Check("race_figure_" + i, IsoRim.Api.FigureModeOf(pawn) != IsoRim.FigureMode.Card, "IsoRim draws it as " + IsoRim.Api.FigureModeOf(pawn));
+                    // A grown pawn is drawn grown: a race whose life stage list ends in one no pawn ages into (Character
+                    // Editor's at float.MaxValue, Maru Race's eternal child at 9999) once drew every grown pawn as a newborn.
+                    float grownAge;
+                    float growth = WalkFigures.GrowthForTest(pawn, out grownAge);
+                    string stage = pawn.ageTracker.CurLifeStage != null ? pawn.ageTracker.CurLifeStage.defName + " (" + pawn.ageTracker.CurLifeStage.developmentalStage + ")" : "none";
+                    Note("pawn " + i + ": age " + pawn.ageTracker.AgeBiologicalYearsFloat.ToString("0.0") + ", stage " + stage + ", grown at " + grownAge.ToString("0.##")
+                        + ", growth " + growth.ToStringPercent() + ", size " + WalkFigures.SizeOfForTest(pawn).ToString("F3"));
+                    if (pawn.DevelopmentalStage.Adult() && grownAge > 0f && pawn.ageTracker.AgeBiologicalYearsFloat >= grownAge)
+                    {
+                        Check("race_grown_" + i, growth > 0.99f, "growth " + growth.ToStringPercent() + " at " + pawn.ageTracker.AgeBiologicalYearsFloat.ToString("0.0") + ", grown at " + grownAge);
+                    }
                 }
             }
             finally
@@ -4273,7 +4375,7 @@ namespace M3AT
             {
                 for (int i = 0; i < hairs.Length; i++)
                 {
-                    pawns.Add(NewPawn(middle + new IntVec3(3 * i, 0, 0), null));
+                    pawns.Add(NewPawn(middle + new IntVec3(3 * (i % 6), 0, 3 * (i / 6)), null));   // rows of six
                 }
             }
             finally
@@ -4322,6 +4424,124 @@ namespace M3AT
                 yield return Ticks(3, "catears", pawns[i]);
                 yield return Shot(names[i] + "_above");
                 Check("catears_" + names[i], pawns[i].genes.HasActiveGene(gene), geneName + " active");
+            }
+        }
+
+        // Another mod's gene parts built from their pictures (AddonParts.cs, BuiltGene) on humans: AFU Cosmetic Gene
+        // Expanded's ears, horns and tails (wants M3AT_ADD_MODS="telardo.BetterGeneGraphicsFramework
+        // JintuziLamian.Gene.XenoCosmetic"), else any loaded mod's genes with parts. A pawn a pair (a head part and a body
+        // part), bareheaded, from the front, three quarters, the side and behind; each part's triangles in the report and
+        // its pictures saved for the first pawn; checks something was built and the chibi's own ears are off under built ears.
+        private static readonly string[][] ModGenePairs =
+        {
+            new[] { "AFU_HA_LongHairRabbitEar", "AFU_BA_RabbitTail" },
+            new[] { "AFU_HA_FoxEar", "AFU_BA_FluffyFoxTail" },
+            new[] { "AFU_HA_ElfEar", "AFU_BA_NineTailedFox" },
+            new[] { "AFU_HA_SpikedHorn", "AFU_BA_SpikedLizardTail" },
+        };
+
+        private static IEnumerator ModGenesTest()
+        {
+            List<GeneDef[]> pairs = new List<GeneDef[]>();
+            // M3AT_GENES="A+B C ...": the genes to try instead, a pawn a group (genes of the same pawn joined by +).
+            string chosen = LaunchEnv.Get("M3AT_GENES");
+            string[][] groups = string.IsNullOrEmpty(chosen) ? ModGenePairs
+                : chosen.Split(new[] { ' ', ',' }, StringSplitOptions.RemoveEmptyEntries).Select(g => g.Split('+')).ToArray();
+            foreach (string[] pair in groups)
+            {
+                GeneDef[] defs = pair.Select(n => DefDatabase<GeneDef>.GetNamedSilentFail(n)).Where(d => d != null).ToArray();
+                if (defs.Length > 0)
+                {
+                    pairs.Add(defs);
+                }
+            }
+            if (pairs.Count == 0)
+            {
+                // No AFU: up to four of any mod's genes with parts, one a pawn.
+                foreach (GeneDef d in DefDatabase<GeneDef>.AllDefsListForReading.Where(WalkFigures.BuiltGene).Take(4))
+                {
+                    pairs.Add(new[] { d });
+                }
+            }
+            if (pairs.Count == 0)
+            {
+                Check("modgenes", false, "no mod's gene with parts loaded (AFU Cosmetic Gene Expanded off?)");
+                yield break;
+            }
+            List<Pawn> pawns = new List<Pawn>();
+            Rand.PushState(20261129);
+            try
+            {
+                for (int i = 0; i < pairs.Count; i++)
+                {
+                    pawns.Add(NewPawn(middle + new IntVec3(3 * (i % 6), 0, 3 * (i / 6)), null));   // rows of six
+                }
+            }
+            finally
+            {
+                Rand.PopState();
+            }
+            for (int i = 0; i < pawns.Count; i++)
+            {
+                Pawn pawn = pawns[i];
+                foreach (GeneDef d in pairs[i])
+                {
+                    pawn.genes.AddGene(d, true);
+                }
+                pawn.story.hairDef = DefDatabase<HairDef>.GetNamedSilentFail("Bob") ?? pawn.story.hairDef;
+                foreach (Apparel worn in pawn.apparel.WornApparel.ToList())
+                {
+                    if (worn.def.apparel.layers.Any(l => l == ApparelLayerDefOf.Overhead || l == ApparelLayerDefOf.EyeCover))
+                    {
+                        pawn.apparel.Remove(worn);
+                        worn.Destroy();
+                    }
+                }
+                pawn.Drawer.renderer.SetAllGraphicsDirty();
+                pawn.Rotation = Rot4.South;
+                Hold(pawn);
+            }
+            Look(pawns[0], 0f);
+            yield return Ticks(5, "modgenes", pawns[0]);
+            for (int wait = 0; wait < 60 && WalkFigures.HairBuilding > 0; wait++)
+            {
+                yield return WaitReal(1f);
+            }
+            float[] yaws = { 0f, 35f, 90f, 180f };
+            string[] views = { "front", "three_quarter", "side", "back" };
+            for (int i = 0; i < pawns.Count; i++)
+            {
+                Pawn pawn = pawns[i];
+                string label = string.Join("+", pairs[i].Select(d => d.defName));
+                lookDistance = 1.3f;
+                lookHeight = 0.9f;
+                lookPitch = 12f;
+                for (int k = 0; k < yaws.Length; k++)
+                {
+                    Look(pawn, yaws[k]);
+                    yield return Ticks(3, "modgenes", pawn);
+                    yield return Shot(i + "_" + views[k]);
+                }
+                lookDistance = 0.75f;
+                lookHeight = 1.2f;
+                lookPitch = 8f;
+                Look(pawn, 30f);
+                yield return Ticks(3, "modgenes", pawn);
+                yield return Shot(i + "_head");
+                string parts = WalkFigures.RacePartNames(pawn);
+                Note("pawn " + i + " (" + label + ") parts: " + (parts.Length > 0 ? parts : "none"));
+                if (i == 0)
+                {
+                    WalkFigures.SaveRaceParts(pawn, outDir, "part");
+                }
+                Check("modgenes_built_" + i, parts.Contains("triangles"), label + ": " + (parts.Length > 0 ? parts : "nothing gathered"));
+                bool ears = pairs[i].Any(d => d.exclusionTags != null && d.exclusionTags.Contains("Ears"));
+                if (ears)
+                {
+                    // Built ears take the chibi's own off; ears mapped to the pointed ears key (AFU's elf ears) reshape them.
+                    List<string> keys = WalkFigures.GeneKeysFor(pawn);
+                    Check("modgenes_ears_" + i, keys.Contains("No_Human_Ears") || keys.Contains("Ears_Pointed"), label + ": keys " + string.Join(", ", keys));
+                }
             }
         }
 
@@ -8395,7 +8615,7 @@ namespace M3AT
             Hold(pawn);
             pawn.story.hairDef = DefDatabase<HairDef>.GetNamedSilentFail("Bald") ?? pawn.story.hairDef;
             Note("Pawn: " + pawn.gender + ", head " + pawn.story.headType?.defName + ", body " + pawn.story.bodyType?.defName);
-            string widen = Environment.GetEnvironmentVariable("M3AT_WIDEN");   // HairBuilder.WidenEyes, to compare (the cache keeps the first built)
+            string widen = LaunchEnv.Get("M3AT_WIDEN");   // HairBuilder.WidenEyes, to compare (the cache keeps the first built)
             if (!string.IsNullOrEmpty(widen))
             {
                 HairBuilder.WidenEyes = float.Parse(widen, System.Globalization.CultureInfo.InvariantCulture);
@@ -8407,7 +8627,10 @@ namespace M3AT
             lookHeight = 0.95f;
             lookPitch = 10f;
             Look(pawn, 0f);
-            foreach (string name in new[] { "Circle", "Anchor", "Full", "Moustache", "MuttonChops", "SideWhiskers", "Wizard" })
+            string only = LaunchEnv.Get("M3AT_BEARDS");   // other beards' defNames, comma separated
+            string[] names = string.IsNullOrEmpty(only) ? new[] { "Circle", "Anchor", "Full", "Moustache", "MuttonChops", "SideWhiskers", "Wizard" }
+                : only.Split(',');
+            foreach (string name in names)
             {
                 BeardDef def = DefDatabase<BeardDef>.GetNamedSilentFail(name);
                 if (def == null)
@@ -8441,6 +8664,85 @@ namespace M3AT
             lookPitch = pitch;
             lookHeight = height;
             Note("Look: the mouth (shut, then open) in the gap between the moustache and the chin beard of Circle and Anchor, under Moustache, the same in _flat and _3d and in _open and _open_layers.");
+        }
+
+        // Facial Animation skin types drawn round the mouth and jaw (Wanted: A facial anim. Extension's stubble, run with
+        // M3AT_ADD_MODS="stom13.wantedfacialanim.fr"; M3AT_SKINS for other defNames, comma separated), each on a bald man
+        // with no beard, close from the front, from below (as a freecam often sees a face) and at IsoRim's pitch, then
+        // the skin type he had. Each is set on FA's skin controller by name and its textures reloaded.
+        private static IEnumerator StubbleTest()
+        {
+            Rand.PushState(20261129);
+            Pawn pawn;
+            try
+            {
+                pawn = NewPawn(middle, null);
+            }
+            finally
+            {
+                Rand.PopState();
+            }
+            pawn.apparel.DestroyAll();
+            Hold(pawn);
+            pawn.story.hairDef = DefDatabase<HairDef>.GetNamedSilentFail("Bald") ?? pawn.story.hairDef;
+            pawn.style.beardDef = BeardDefOf.NoBeard;
+            pawn.gender = Gender.Male;   // the stubble is for men only (its textures are in Male folders alone)
+            pawn.story.headType = DefDatabase<HeadTypeDef>.GetNamedSilentFail("Male_AverageNormal") ?? pawn.story.headType;
+            pawn.story.skinColorOverride = new Color(0.96f, 0.84f, 0.72f);   // light, so the stubble shows
+            pawn.Drawer.renderer.SetAllGraphicsDirty();
+            Look(pawn, 0f);
+            yield return Ticks(3, "stubble", pawn);   // FA's controllers set up on the first draws
+            ThingComp skin = pawn.AllComps.FirstOrDefault(c => c.GetType().Name == "SkinControllerComp");
+            if (skin == null)
+            {
+                Note("no Facial Animation skin controller on the pawn");
+                yield break;
+            }
+            Type st = skin.GetType();
+            PropertyInfo byName = st.GetProperty("FaceTypeDefName");
+            MethodInfo dirty = st.GetMethod("SetDirty"), reload = st.GetMethod("ReloadIfNeed");
+            string had = (string)byName.GetValue(skin);
+            Note("Pawn: " + pawn.gender + ", head " + pawn.story.headType?.defName + ", skin type " + had);
+            string only = LaunchEnv.Get("M3AT_SKINS");
+            List<string> names = new List<string>(string.IsNullOrEmpty(only) ? new[] { "SkinUnshavenA_M", "SkinUnshavenB_M" } : only.Split(','));
+            names.Add(had);
+            float distance = lookDistance, pitch = lookPitch, height = lookHeight;
+            lookDistance = 0.9f;
+            lookHeight = 0.95f;
+            foreach (string name in names)
+            {
+                byName.SetValue(skin, name);
+                if ((string)byName.GetValue(skin) != name)
+                {
+                    Note("no skin type " + name);
+                    continue;
+                }
+                dirty.Invoke(skin, null);
+                reload.Invoke(skin, null);
+                Note(name + ": FA faces " + FaceTypesOf(pawn));
+                foreach (float p in new[] { 10f, -20f, LookPitch })
+                {
+                    lookPitch = p;
+                    Look(pawn, 0f);
+                    yield return Ticks(3, "stubble", pawn);
+                    yield return Shot(name + "_pitch" + Mathf.RoundToInt(p));
+                    if (p < 0f)
+                    {
+                        FaceLayers.StackLayers = false;   // the layers drawn one by one (MarusFace) as well as stacked
+                        yield return Ticks(2, "stubble", pawn);
+                        yield return Shot(name + "_pitch" + Mathf.RoundToInt(p) + "_layers");
+                        FaceLayers.StackLayers = true;
+                        FaceLayers.TestNoUnder = true;   // as before the overlays faded where the patch turns under
+                        yield return Ticks(2, "stubble", pawn);
+                        yield return Shot(name + "_pitch" + Mathf.RoundToInt(p) + "_nofade");
+                        FaceLayers.TestNoUnder = false;
+                    }
+                }
+            }
+            lookDistance = distance;
+            lookPitch = pitch;
+            lookHeight = height;
+            Note("Look: the stubble on the jaw and round the mouth, as on Facial Animation's own head (FaceAreas.cs).");
         }
 
         // Hairstyles with a fringe, worn in turn by one pawn with no beard, to see where each fringe ends against the eyes
@@ -10792,7 +11094,7 @@ namespace M3AT
         private static IEnumerator WithSlabScale(IEnumerator inner)
         {
             float was = SettingsMod.Settings.slabScale, set;
-            string env = Environment.GetEnvironmentVariable("M3AT_SLAB_SCALE");
+            string env = LaunchEnv.Get("M3AT_SLAB_SCALE");
             if (env != null && float.TryParse(env, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out set))
             {
                 SettingsMod.Settings.slabScale = set;

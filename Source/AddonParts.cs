@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using IsoRim;
@@ -18,6 +19,7 @@ namespace M3AT
     // chibi's own, CatEars.cs, CatTail.cs), and an add-on that lies on the head or body in every picture it has, as face
     // markings do, which a hull would stand out of the face as a lump. Looked at again every AddonLook ticks or when what
     // is worn changes. The chibi's own ears are taken off (No_Human_Ears) for a race with ears among them.
+    // Other mods' gene parts (BuiltGene: AFU Cosmetic Gene Expanded's ears and tails) are built the same way, on humans too.
     public static partial class WalkFigures
     {
         private const int AddonLook = 600;           // ticks between looks at a pawn's add-ons
@@ -50,6 +52,62 @@ namespace M3AT
         internal static bool RacePartsOn
         {
             get { return SettingsMod.Settings == null || SettingsMod.Settings.raceParts; }
+        }
+
+        // Another mod's gene with parts of its own in the render tree (its renderNodeProperties: AFU Cosmetic Gene
+        // Expanded's ears, tails and horns, through Better Gene Graphics Framework's nodes), built from its pictures as a
+        // race's add-ons are, on any pawn, humans too. Not an official gene: M3AT draws the vanilla parts itself (CatEars.cs,
+        // CatTail.cs, Horns.cs, the gene keys) and leaves out the rest, as before. Nor one TunedGenes.cs draws as M3AT's own.
+        private static readonly Dictionary<GeneDef, bool> builtGenes = new Dictionary<GeneDef, bool>();
+        private static int anyBuiltGenes = -1;   // whether any loaded gene is one (-1: not looked yet)
+
+        internal static bool BuiltGene(GeneDef d)
+        {
+            if (d == null)
+            {
+                return false;
+            }
+            bool built;
+            if (!builtGenes.TryGetValue(d, out built))
+            {
+                built = d.renderNodeProperties != null && d.renderNodeProperties.Count > 0 && d.modContentPack != null
+                    && !d.modContentPack.IsOfficialMod && !TunedGeneParts.ContainsKey(d.defName);
+                builtGenes[d] = built;
+            }
+            return built;
+        }
+
+        // Every loaded gene that is one, by mod (for the content switcher's notes).
+        internal static List<GeneDef> BuiltGenesOf(ModContentPack mod)
+        {
+            return DefDatabase<GeneDef>.AllDefsListForReading.Where(d => d.modContentPack == mod && BuiltGene(d)).ToList();
+        }
+
+        internal static IEnumerable<ModContentPack> ModsWithBuiltGenes()
+        {
+            return DefDatabase<GeneDef>.AllDefsListForReading.Where(BuiltGene).Select(d => d.modContentPack).Distinct();
+        }
+
+        // True if the pawn has an active gene whose parts are built (BuiltGene).
+        private static bool HasBuiltGenes(Pawn pawn)
+        {
+            if (anyBuiltGenes < 0)
+            {
+                anyBuiltGenes = DefDatabase<GeneDef>.AllDefsListForReading.Any(BuiltGene) ? 1 : 0;
+            }
+            if (anyBuiltGenes == 0 || pawn.genes == null)
+            {
+                return false;
+            }
+            List<Gene> genes = pawn.genes.GenesListForReading;
+            for (int i = 0; i < genes.Count; i++)
+            {
+                if (genes[i].Active && BuiltGene(genes[i].def))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         // True if the pawn's race parts (as last looked at) have ears, so the chibi's own are taken off.
@@ -153,12 +211,6 @@ namespace M3AT
             {
                 return;
             }
-            if (!adjustLooked)
-            {
-                adjustLooked = true;
-                MethodInfo m = AccessTools.Method(typeof(PawnRenderTree), "AdjustParms");
-                adjustParms = m != null ? (AdjustParmsCall)Delegate.CreateDelegate(typeof(AdjustParmsCall), null, m) : null;
-            }
             PawnRenderNode headNode, bodyNode;
             tree.TryGetNodeByTag(PawnRenderNodeTagDefOf.Head, out headNode);
             tree.TryGetNodeByTag(PawnRenderNodeTagDefOf.Body, out bodyNode);
@@ -167,6 +219,7 @@ namespace M3AT
             bool[] onHead = new bool[nodes.Count];
             string[] skip = new string[nodes.Count];
             bool[] hairAddon = new bool[nodes.Count];
+            bool[] headAddon = new bool[nodes.Count];   // the race's head drawn as an add-on (Maru's): read for the head's box, never built
             string[] model = new string[nodes.Count];
             bool[] modelIsEars = new bool[nodes.Count];
             // Ears or a tail the pawn has already, from its genes or a content pack (its ears and tail for the race, by
@@ -177,53 +230,50 @@ namespace M3AT
             {
                 PawnRenderNode n = nodes[i];
                 onHead[i] = headNode != null && Under(n, headNode);
-                object addon = AddonOf(n);
+                GeneDef fromGene = n.gene != null ? n.gene.def : null;   // a gene's part (BuiltGene), not a HAR add-on
+                object addon = fromGene == null ? AddonOf(n) : null;
                 Graphic g = n.PrimaryGraphic;
                 string path = g != null ? g.path : n.Props != null ? n.Props.texPath : null;
-                if ((addon != null && HairBuilder.HairAddon(addon)) || HairBuilder.HairGraphic(pawn.def, path))
+                List<string> named = path != null ? HairBuilder.AddonWords(System.IO.Path.GetFileName(path)) : new List<string>();
+                // An ear or tail by its file's name, or for a gene also by the exclusion tags the vanilla ear and tail genes
+                // share (Ears, Tail), which a mod's ear and tail genes carry so they can't be had with them.
+                bool isTail = named.Contains("tail") || named.Contains("tails") || (fromGene != null && !onHead[i] && fromGene.exclusionTags != null && fromGene.exclusionTags.Contains("Tail"));
+                bool isEar = named.Contains("ear") || named.Contains("ears") || (fromGene != null && onHead[i] && fromGene.exclusionTags != null && fromGene.exclusionTags.Contains("Ears"));
+                if (fromGene == null && ((addon != null && HairBuilder.HairAddon(addon)) || HairBuilder.HairGraphic(pawn.def, path)))
                 {
                     skip[i] = "hair";   // unless it is small (below), which the hair leaves out: a tuft (an ahoge) is built as a part
                     hairAddon[i] = true;
                 }
+                else if (fromGene == null && onHead[i] && addon != null && HairBuilder.HeadAddon(addon))
+                {
+                    skip[i] = "the race's head";   // the chibi's head is its head
+                    headAddon[i] = true;
+                }
                 else if (path != null)
                 {
-                    List<string> words = HairBuilder.AddonWords(System.IO.Path.GetFileName(path));
                     foreach (string w in new[] { "ear", "tail" })
                     {
-                        if ((words.Contains(w) || words.Contains(w + "s")) && HairBuilder.CatLikeAddon(pawn.def, w))
+                        bool part = w == "ear" ? isEar : isTail;
+                        if (part && fromGene == null && HairBuilder.CatLikeAddon(pawn.def, w))
                         {
                             skip[i] = "the chibi's own " + w;
                         }
-                        else if ((words.Contains(w) || words.Contains(w + "s")) && (w == "ear" ? earsElsewhere : tailElsewhere))
+                        else if (part && (w == "ear" ? earsElsewhere : tailElsewhere))
                         {
                             skip[i] = w + " from genes or a content pack";
                         }
                     }
                 }
-                if (skip[i] == null && path != null)
+                if (skip[i] == null && path != null && fromGene == null)
                 {
                     model[i] = ModelFileFor(pawn.def, System.IO.Path.GetFileName(path), out modelIsEars[i]);   // its pictures still read, for its colour
                 }
-                List<string> named = path != null ? HairBuilder.AddonWords(System.IO.Path.GetFileName(path)) : new List<string>();
-                bool thin = named.Exists(w => w == "ear" || w == "ears" || w == "wing" || w == "wings" || w == "fin" || w == "fins" || w == "feather" || w == "feathers");
-                bool isTail = named.Contains("tail") || named.Contains("tails");
-                bool isEar = named.Contains("ear") || named.Contains("ears");
+                bool thin = isEar || named.Exists(w => w == "wing" || w == "wings" || w == "fin" || w == "fins" || w == "feather" || w == "feathers");
                 made[i] = new SkinnedFigure.AddonSource { onHead = onHead[i], thin = thin, tail = isTail, ear = isEar, name = pawn.def.defName + "/" + (path != null ? System.IO.Path.GetFileName(path) : "addon" + i) };
             }
             for (int f = 0; f < 4; f++)
             {
-                PawnDrawParms parms = PawnDrawParms.Default;
-                parms.pawn = pawn;
-                parms.matrix = Matrix4x4.identity;
-                parms.facing = new Rot4(f);
-                parms.rotDrawMode = RotDrawMode.Fresh;
-                parms.posture = PawnPosture.Standing;
-                parms.flags = PawnRenderFlags.Clothes | PawnRenderFlags.Headgear;
-                parms.dead = false;
-                if (adjustParms != null)
-                {
-                    adjustParms(tree, ref parms);
-                }
+                PawnDrawParms parms = StandingParms(pawn, tree, f);
                 Matrix4x4 headM = Matrix4x4.identity, bodyM = Matrix4x4.identity;
                 bool haveHead = headNode != null && tree.TryGetMatrix(headNode, parms, out headM);
                 bool haveBody = bodyNode != null && tree.TryGetMatrix(bodyNode, parms, out bodyM);
@@ -232,7 +282,7 @@ namespace M3AT
                 for (int i = 0; i < nodes.Count; i++)
                 {
                     PawnRenderNode n = nodes[i];
-                    if ((skip[i] != null && !hairAddon[i]) || (onHead[i] && !haveHead) || (!onHead[i] && !haveBody) || !n.Worker.CanDrawNow(n, parms))
+                    if ((skip[i] != null && !hairAddon[i] && !headAddon[i]) || (onHead[i] && !haveHead) || (!onHead[i] && !haveBody) || !n.Worker.CanDrawNow(n, parms))
                     {
                         continue;
                     }
@@ -259,11 +309,45 @@ namespace M3AT
                         }
                     }
                     made[i].toUv[f] = toUv;
-                    made[i].reference[f] = onHead[i] ? headBox : bodyBox;
                     if (f == 2 || colours[i].a == 0f)
                     {
                         colours[i] = mat.color;
                     }
+                }
+                // A race whose head node and head type both draw nothing (Maru Race: its head types' art is an invisible
+                // picture, the head itself an add-on) takes the head's box from its head add-on, the largest if there are
+                // several (HAR makes every add-on's graphic, a ghoul's or a blank one among them). Without it every head
+                // part (Maru's ears) was built against no head and came out as nothing.
+                if (haveHead && headBox.y <= headBox.x)
+                {
+                    float most = 0f;
+                    for (int i = 0; i < nodes.Count; i++)
+                    {
+                        if (headAddon[i] && made[i].px[f] != null)
+                        {
+                            Vector4 b = BoxOn(made[i].px[f], made[i].toUv[f]);
+                            float area = (b.y - b.x) * (b.w - b.z);
+                            if (area > most)
+                            {
+                                most = area;
+                                headBox = b;
+                            }
+                        }
+                    }
+                }
+                // Else (Maru with its Facial Animation patch, which blanks the head add-on too) Facial Animation's head.
+                if (haveHead && headBox.y <= headBox.x)
+                {
+                    Color32[] faPx;
+                    float[] faMap;
+                    if (FaHeadPicture(tree, headNode, headM, parms, out faPx, out faMap))
+                    {
+                        headBox = BoxOn(faPx, faMap);
+                    }
+                }
+                for (int i = 0; i < nodes.Count; i++)
+                {
+                    made[i].reference[f] = onHead[i] ? headBox : bodyBox;
                 }
             }
             for (int i = 0; i < nodes.Count; i++)
@@ -322,10 +406,8 @@ namespace M3AT
                 s.key = key.ToString();
                 r.sources.Add(s);
                 r.tints.Add(colours[i]);
-                List<string> words = HairBuilder.AddonWords(s.name.Substring(s.name.IndexOf('/') + 1));
-                bool tail = words.Contains("tail") || words.Contains("tails");
-                r.tails.Add(!s.onHead && tail);
-                r.ears |= s.onHead && (words.Contains("ear") || words.Contains("ears"));
+                r.tails.Add(!s.onHead && s.tail);
+                r.ears |= s.onHead && s.ear;
             }
         }
 
@@ -383,14 +465,177 @@ namespace M3AT
             return h;
         }
 
-        // Every HAR body add-on node under the root.
+        // Every HAR body add-on node under the root, and every node of an active gene whose parts are built (BuiltGene).
+        // The parameters the race parts are read with in facing f (Rot4 order): standing, dressed, as the game would draw it.
+        private static PawnDrawParms StandingParms(Pawn pawn, PawnRenderTree tree, int f)
+        {
+            if (!adjustLooked)
+            {
+                adjustLooked = true;
+                MethodInfo m = AccessTools.Method(typeof(PawnRenderTree), "AdjustParms");
+                adjustParms = m != null ? (AdjustParmsCall)Delegate.CreateDelegate(typeof(AdjustParmsCall), null, m) : null;
+            }
+            PawnDrawParms parms = PawnDrawParms.Default;
+            parms.pawn = pawn;
+            parms.matrix = Matrix4x4.identity;
+            parms.facing = new Rot4(f);
+            parms.rotDrawMode = RotDrawMode.Fresh;
+            parms.posture = PawnPosture.Standing;
+            parms.flags = PawnRenderFlags.Clothes | PawnRenderFlags.Headgear;
+            parms.dead = false;
+            if (adjustParms != null)
+            {
+                adjustParms(tree, ref parms);
+            }
+            return parms;
+        }
+
+        // ---- Facial Animation's head, for a race whose head is FA's alone. Maru Race's head types' art is an invisible
+        // picture and its head an add-on, which both its FA patches (Maru Facial Animation 512 and Continued) replace with
+        // a clear picture, so the head drawn is FA's blank head and nothing else: the race parts are laid by it and the
+        // add-on hair fitted to it (AddonHair.cs).
+
+        private static Type faPartType;
+        private static FieldInfo faControllerField, faLayerField;
+        private static bool faLooked;
+
+        // FA's head shape (the head controller's Basic layer) under the head node, or null.
+        private static PawnRenderNode FaHeadNode(PawnRenderNode headNode)
+        {
+            if (!faLooked)
+            {
+                faLooked = true;
+                faPartType = GenTypes.GetTypeInAnyAssembly("FacialAnimation.NLFacialAnimationPartNode");
+                faControllerField = faPartType != null ? faPartType.GetField("controller") : null;
+                faLayerField = faPartType != null ? faPartType.GetField("layerType") : null;
+            }
+            if (headNode == null || faControllerField == null || faLayerField == null)
+            {
+                return null;
+            }
+            Stack<PawnRenderNode> open = new Stack<PawnRenderNode>();
+            open.Push(headNode);
+            while (open.Count > 0)
+            {
+                PawnRenderNode n = open.Pop();
+                if (faPartType.IsInstanceOfType(n))
+                {
+                    object controller = faControllerField.GetValue(n);
+                    object layer = faLayerField.GetValue(n);
+                    if (controller != null && controller.GetType().Name == "HeadControllerComp" && layer != null && layer.ToString() == "Basic")
+                    {
+                        return n;
+                    }
+                }
+                if (n.children != null)
+                {
+                    for (int i = 0; i < n.children.Length; i++)
+                    {
+                        open.Push(n.children[i]);
+                    }
+                }
+            }
+            return null;
+        }
+
+        // FA's head picture as drawn with parms (rows bottom first, AddonTexSize) and the map from the head node's frame to
+        // its uv; false if the pawn has none.
+        private static bool FaHeadPicture(PawnRenderTree tree, PawnRenderNode headNode, Matrix4x4 headM, PawnDrawParms parms, out Color32[] px, out float[] map)
+        {
+            px = null;
+            map = null;
+            PawnRenderNode fa = FaHeadNode(headNode);
+            Matrix4x4 fm;
+            if (fa == null || fa.Worker == null || !tree.TryGetMatrix(fa, parms, out fm))
+            {
+                return false;
+            }
+            Material mat = fa.Worker.GetFinalizedMaterial(fa, parms);
+            Mesh mesh = fa.GetMesh(parms);
+            if (mat == null || mat.mainTexture == null || mesh == null)
+            {
+                return false;
+            }
+            map = UvMap(mesh, headM.inverse * fm);
+            px = map != null ? PixelsOf(mat.mainTexture) : null;
+            return px != null;
+        }
+
+        // For the hair builder (AddonHair.cs): FA's head as drawn, laid in the frame of a hair add-on's pictures (each
+        // texel of the add-on's picture taken back through its node's map to the head node's frame, then on to FA's
+        // picture), its south, east and north views, size x size, rows top first as the builder reads sprites; null if
+        // the pawn has no FA head or the add-on isn't in its render tree.
+        internal static Color32[][] FaHeadInFrameOf(Pawn pawn, Graphic g, int size)
+        {
+            PawnRenderTree tree = pawn.Drawer != null && pawn.Drawer.renderer != null ? pawn.Drawer.renderer.renderTree : null;
+            if (tree == null || g == null || g.path == null)
+            {
+                return null;
+            }
+            if (!tree.Resolved)
+            {
+                tree.EnsureInitialized(PawnRenderFlags.None);
+            }
+            PawnRenderNode headNode;
+            if (tree.rootNode == null || !tree.TryGetNodeByTag(PawnRenderNodeTagDefOf.Head, out headNode))
+            {
+                return null;
+            }
+            List<PawnRenderNode> nodes = new List<PawnRenderNode>();
+            Walk(tree.rootNode, nodes);
+            PawnRenderNode addon = nodes.Find(n => n.PrimaryGraphic != null && n.PrimaryGraphic.path == g.path);
+            if (addon == null)
+            {
+                return null;
+            }
+            int[] facings = { Rot4.SouthInt, Rot4.EastInt, Rot4.NorthInt };
+            int s = SkinnedFigure.AddonTexSize;
+            Color32[][] views = new Color32[3][];
+            for (int v = 0; v < 3; v++)
+            {
+                PawnDrawParms parms = StandingParms(pawn, tree, facings[v]);
+                Matrix4x4 headM, nm;
+                Color32[] faPx;
+                float[] faMap;
+                if (!tree.TryGetMatrix(headNode, parms, out headM) || !tree.TryGetMatrix(addon, parms, out nm)
+                    || !FaHeadPicture(tree, headNode, headM, parms, out faPx, out faMap))
+                {
+                    return null;
+                }
+                Mesh mesh = addon.GetMesh(parms);
+                float[] a = mesh != null ? UvMap(mesh, headM.inverse * nm) : null;
+                float det = a != null ? a[1] * a[5] - a[2] * a[4] : 0f;
+                if (Mathf.Abs(det) < 1e-9f)
+                {
+                    return null;
+                }
+                Color32[] px = new Color32[size * size];
+                for (int r = 0; r < size; r++)
+                {
+                    for (int c = 0; c < size; c++)
+                    {
+                        float u = (c + 0.5f) / size - a[0], w = 1f - (r + 0.5f) / size - a[3];
+                        float X = (a[5] * u - a[2] * w) / det, Z = (-a[4] * u + a[1] * w) / det;
+                        float fu = faMap[0] + faMap[1] * X + faMap[2] * Z, fv = faMap[3] + faMap[4] * X + faMap[5] * Z;
+                        if (fu >= 0f && fu < 1f && fv >= 0f && fv < 1f)
+                        {
+                            px[r * size + c] = faPx[(int)(fv * s) * s + (int)(fu * s)];
+                        }
+                    }
+                }
+                views[v] = px;
+            }
+            return views;
+        }
+
         private static void Walk(PawnRenderNode n, List<PawnRenderNode> into)
         {
             if (n == null)
             {
                 return;
             }
-            if (n.GetType().Name.IndexOf("BodyAddon", StringComparison.Ordinal) >= 0)
+            if (n.GetType().Name.IndexOf("BodyAddon", StringComparison.Ordinal) >= 0
+                || (n.gene != null && n.gene.Active && BuiltGene(n.gene.def)))
             {
                 into.Add(n);
             }
@@ -403,13 +648,21 @@ namespace M3AT
             }
         }
 
+        // A HAR add-on node's BodyAddon: on its properties (AlienPawnRenderNodeProperties_BodyAddon.addon), not the node,
+        // which has no such field, so this gave null for every add-on until 2026-11-30 and the hair add-ons were found by
+        // their paths alone (HairGraphic).
         private static object AddonOf(PawnRenderNode n)
         {
-            if (addonField == null || !addonField.DeclaringType.IsInstanceOfType(n))
+            object props = n.Props;
+            if (props == null)
             {
-                addonField = AccessTools.Field(n.GetType(), "addon");
+                return null;
             }
-            return addonField != null ? addonField.GetValue(n) : null;
+            if (addonField == null || !addonField.DeclaringType.IsInstanceOfType(props))
+            {
+                addonField = AccessTools.Field(props.GetType(), "addon");
+            }
+            return addonField != null ? addonField.GetValue(props) : null;
         }
 
         private static bool Under(PawnRenderNode n, PawnRenderNode ancestor)
@@ -444,12 +697,6 @@ namespace M3AT
             {
                 return null;
             }
-            if (!adjustLooked)
-            {
-                adjustLooked = true;
-                MethodInfo m = AccessTools.Method(typeof(PawnRenderTree), "AdjustParms");
-                adjustParms = m != null ? (AdjustParmsCall)Delegate.CreateDelegate(typeof(AdjustParmsCall), null, m) : null;
-            }
             PawnRenderNode headNode, bodyNode;
             if (!tree.TryGetNodeByTag(PawnRenderNodeTagDefOf.Head, out headNode) || !tree.TryGetNodeByTag(PawnRenderNodeTagDefOf.Body, out bodyNode)
                 || headNode == null || bodyNode == null)
@@ -460,18 +707,7 @@ namespace M3AT
             string[] suffix = { "_north", "_east", "_south", "_west" };
             for (int f = 0; f < 4; f++)
             {
-                PawnDrawParms parms = PawnDrawParms.Default;
-                parms.pawn = pawn;
-                parms.matrix = Matrix4x4.identity;
-                parms.facing = new Rot4(f);
-                parms.rotDrawMode = RotDrawMode.Fresh;
-                parms.posture = PawnPosture.Standing;
-                parms.flags = PawnRenderFlags.Clothes | PawnRenderFlags.Headgear;
-                parms.dead = false;
-                if (adjustParms != null)
-                {
-                    adjustParms(tree, ref parms);
-                }
+                PawnDrawParms parms = StandingParms(pawn, tree, f);
                 Matrix4x4 headM, bodyM;
                 Mesh headMesh = headNode.GetMesh(parms), bodyMesh = bodyNode.GetMesh(parms);
                 if (headMesh == null || bodyMesh == null || !tree.TryGetMatrix(headNode, parms, out headM) || !tree.TryGetMatrix(bodyNode, parms, out bodyM))
@@ -661,7 +897,7 @@ namespace M3AT
         // or with no head; a tail under the armour that hides the cat tail; none under a blanket.
         private static void DrawRaceParts(Pawn pawn, SkinnedFigure.Posed fig, GarmentMask mask, int worn, bool headless, Vector3 at, float yaw, float size, float sat, float tailFloor, bool tailOnGround)
         {
-            if ((!RacePartsOn && !RaceModelsOn) || racePartsFailed || fig.tucked || !(pawn.def is ThingDef) || pawn.def.defName == "Human"
+            if ((!RacePartsOn && !RaceModelsOn) || racePartsFailed || fig.tucked || !(pawn.def is ThingDef) || (pawn.def.defName == "Human" && !HasBuiltGenes(pawn))
                 || ContentSources.PackOwnsGeneParts(pawn))
             {
                 return;   // (the pack's race with its gene parts on: only the pack's are drawn)

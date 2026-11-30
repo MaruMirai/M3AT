@@ -499,11 +499,15 @@ namespace M3AT
         private static Mesh MeshOf(List<Vector3> verts, List<Vector2> uvs, List<int> tris)
         {
             List<Color32> colors = new List<Color32>(verts.Count);
-            List<Vector3> tags = new List<Vector3>(verts.Count);
+            List<Vector4> tags = new List<Vector4>(verts.Count);
+            float[] under = UnderOf(verts, uvs, tris);
             for (int i = 0; i < verts.Count; i++)
             {
                 colors.Add(new Color32(255, 255, 255, 255));
-                tags.Add(Api.MovingMeshTag);   // clipped under the roof over where it is drawn, as IsoRim's moving models are
+                // Clipped under the roof over where it is drawn, as IsoRim's moving models are (xyz; IsoRim reads no more),
+                // and how far the patch turns under there (w).
+                Vector3 tag = Api.MovingMeshTag;
+                tags.Add(new Vector4(tag.x, tag.y, tag.z, under[i]));
             }
             Mesh m = new Mesh();
             m.SetVertices(verts);
@@ -514,6 +518,67 @@ namespace M3AT
             m.RecalculateBounds();
             return m;
         }
+
+        // How far the patch turns under at each vertex: 1 - 1 / the stretch of the art down the surface there, 0 facing the
+        // front, towards 1 on a surface seen edge-on from the front. The patch's texture places are a projection from the
+        // front (v by height alone), so where it turns under, under the chin or the nose, a few rows of the art are drawn
+        // across the whole of that surface. Stretch: the length of a step of v along a triangle over its rise (v is
+        // height times a constant, so no scale is needed), each vertex the mean of its triangles' by their area. Rest pose.
+        private static float[] UnderOf(List<Vector3> verts, List<Vector2> uvs, List<int> tris)
+        {
+            float[] sum = new float[verts.Count], weight = new float[verts.Count];
+            for (int t = 0; t + 2 < tris.Count; t += 3)
+            {
+                int a = tris[t], b = tris[t + 1], c = tris[t + 2];
+                Vector3 e1 = verts[b] - verts[a], e2 = verts[c] - verts[a];
+                Vector2 d1 = uvs[b] - uvs[a], d2 = uvs[c] - uvs[a];
+                float area = Vector3.Cross(e1, e2).magnitude;
+                float det = d1.x * d2.y - d1.y * d2.x;
+                float turned;
+                if (Mathf.Abs(det) < 1e-9f)
+                {
+                    turned = 1f;   // edge on to the front
+                }
+                else
+                {
+                    // The surface's step for a step of v (u held): the second column of the inverse of [d1 d2], through [e1 e2].
+                    Vector3 alongV = (e2 * d1.x - e1 * d2.x) / det;
+                    float rise = Mathf.Abs(alongV.y);
+                    turned = rise > 1e-9f ? Mathf.Clamp01(1f - rise / alongV.magnitude) : 1f;
+                }
+                foreach (int v in new[] { a, b, c })
+                {
+                    sum[v] += turned * area;
+                    weight[v] += area;
+                }
+            }
+            for (int i = 0; i < sum.Length; i++)
+            {
+                sum[i] = weight[i] > 0f ? sum[i] / weight[i] : 0f;
+            }
+            return sum;
+        }
+
+        // Which layers fade where the patch turns under (MarusFace.frag.glsl's UnderFrom): the overlays of FaceAreas.cs
+        // (skin overlays, emotions, the head's cover) and the pieces split from them. Their art reaches below the mouth (Wanted:
+        // A facial anim. Extension's stubble and goatee, drawn to the sprite head's jaw line), which the projection smeared
+        // over the underside of the chin, seen from below as a dark patch over the whole lower face. Not the eyes, brows,
+        // mouth or nose, which keep their art where the patch turns under them (the nose's underside).
+        private static bool FadesUnder(string kind, string layer)
+        {
+#if AUTOTEST
+            if (TestNoUnder)
+            {
+                return false;
+            }
+#endif
+            return HasAreas(kind, layer) || kind == EyeAreaKind || kind == MouthAreaKind;
+        }
+
+#if AUTOTEST
+        internal static bool TestNoUnder;   // the stubble autotest's before: nothing fades under
+#endif
+        private const int CutUnder = 4;   // with the eye cut (CutLeft, CutRight): the layer fades under (FadesUnder)
 
         private static void Prune()
         {
@@ -1018,6 +1083,7 @@ namespace M3AT
             public Color colour, colourTwo;
             public int mode, cut;
             public bool mouth;
+            public bool under;   // faded where the patch turns under (FadesUnder)
             public int call;   // its LayerCall, for one drawn on its own (Solo)
             public Vector2 shift;
             public float spread;   // its halves moved apart (RaceEyeSpread)
@@ -1114,7 +1180,7 @@ namespace M3AT
                 {
                     colour *= whiteTint;
                 }
-                stack.Add(new Stacked { tex = call.tex != null ? call.tex : call.kind == "MouthControllerComp" ? MouthTexture(call.g, gm.mainTexture, call.layer) : gm.mainTexture, mask = mask, colour = colour, colourTwo = two, mode = mode, cut = call.cut, mouth = OnMouthPatch(call.kind), call = i, shift = call.shift, spread = SpreadOf(call.kind), tune = call.tune });
+                stack.Add(new Stacked { tex = call.tex != null ? call.tex : call.kind == "MouthControllerComp" ? MouthTexture(call.g, gm.mainTexture, call.layer) : gm.mainTexture, mask = mask, colour = colour, colourTwo = two, mode = mode, cut = call.cut, mouth = OnMouthPatch(call.kind), under = FadesUnder(call.kind, call.layer), call = i, shift = call.shift, spread = SpreadOf(call.kind), tune = call.tune });
             }
             Vector4 mouthMap = MouthMap(mouth == patch.mouthLow ? MouthRaisePig : MouthRaise);
 #if AUTOTEST
@@ -1205,7 +1271,7 @@ namespace M3AT
                 key = Mix(key, l.mask != null ? System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(l.mask) : 0);
                 key = Mix(key, ColourKey(l.colour));
                 key = Mix(key, ColourKey(l.colourTwo));
-                key = Mix(key, l.mode * 16 + l.cut * 2 + (l.mouth ? 1 : 0));
+                key = Mix(key, l.mode * 32 + l.cut * 4 + (l.mouth ? 1 : 0) + (l.under ? 2 : 0));
             }
             key = Mix(key, count);
             Material m;
@@ -1240,7 +1306,8 @@ namespace M3AT
             m.name = "MarusFace_stack_" + chunk;
             m.renderQueue = LayerQueue + chunk;   // in the stack's order, as the layers were
             m.SetVector(mouthMapId, mouthMap);
-            // Each layer's mode, eye cut and whether it is on the mouth's places, one number each (0: not in use).
+            // Each layer's mode, eye cut, whether it is on the mouth's places and whether it fades under, one number each (0: not
+        // in use).
             Vector4[] q = { Vector4.zero, Vector4.zero };
             for (int i = 0; i < count; i++)
             {
@@ -1248,7 +1315,7 @@ namespace M3AT
                 m.SetTexture(stackT[i], l.tex);
                 m.SetTexture(stackM[i], l.mask != null ? l.mask : BaseContent.WhiteTex);
                 m.SetColor(stackC[i], l.colour);
-                q[i / 4][i % 4] = 1 + l.mode + 8 * l.cut + (l.mouth ? 32 : 0);
+                q[i / 4][i % 4] = 1 + l.mode + 8 * l.cut + (l.mouth ? 32 : 0) + (l.under ? 64 : 0);
             }
             m.SetVector(stackQ[0], q[0]);
             m.SetVector(stackQ[1], q[1]);
@@ -1447,7 +1514,7 @@ namespace M3AT
             {
                 mat.color *= whiteTint;   // (LitFor copies the colour afresh each draw)
             }
-            MaterialPropertyBlock block = mode >= 0 ? BlockFor(patch, patch.smooth, cut) : null;
+            MaterialPropertyBlock block = mode >= 0 ? BlockFor(patch, patch.smooth, cut | (FadesUnder(kind, layer) ? CutUnder : 0)) : null;
             SetShift(block, shift, SpreadOf(kind), tune);
             Api.SubmitFigureMesh(OnMouthPatch(kind) ? mouth : patch.face, mat, placed * local, block,
                 FigureMeshFlags.NoCull, 0, mode >= 0 ? Flash : 0f);
@@ -1598,7 +1665,7 @@ namespace M3AT
 
         // The per-draw settings: smooth shading (the skinned chibi), the halves left out and the hit flash (Flash, which
         // MarusFace.frag.glsl leaves off the wounds that share these blocks). Null for none of them.
-        private static readonly MaterialPropertyBlock[] blocks = new MaterialPropertyBlock[8 * (FlashSteps + 1)];
+        private static readonly MaterialPropertyBlock[] blocks = new MaterialPropertyBlock[16 * (FlashSteps + 1)];
         // The same for a patch posed on the graphics card: a block of the patch's own, with the pawn's bones too (set again
         // when they have changed); a patch posed on the CPU takes the shared ones.
         internal static MaterialPropertyBlock BlockFor(Patch patch, bool smooth, int cut)
@@ -1608,7 +1675,7 @@ namespace M3AT
                 return BlockFor(smooth, cut);
             }
             int step = Mathf.RoundToInt(Flash * FlashSteps);
-            int i = (smooth ? 4 : 0) + cut + 8 * step;
+            int i = (smooth ? 8 : 0) + cut + 16 * step;   // cut: the halves left out, and CutUnder
             if (patch.blocks == null)
             {
                 patch.blocks = new MaterialPropertyBlock[blocks.Length];
@@ -1639,7 +1706,7 @@ namespace M3AT
         internal static MaterialPropertyBlock BlockFor(bool smooth, int cut)
         {
             int step = Mathf.RoundToInt(Flash * FlashSteps);
-            int i = (smooth ? 4 : 0) + cut + 8 * step;
+            int i = (smooth ? 8 : 0) + cut + 16 * step;   // cut: the halves left out, and CutUnder
             if (blocks[i] == null)
             {
                 MaterialPropertyBlock b = new MaterialPropertyBlock();

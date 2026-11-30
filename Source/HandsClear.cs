@@ -33,7 +33,7 @@ namespace M3AT
 
         // Off for now: moved every frame, the hands looked restless, always adjusting. M3AT_HANDCLEAR set turns it on (to
         // look at it again, ./autotest.sh handholster).
-        private static readonly bool NoHandsClear = string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("M3AT_HANDCLEAR"));
+        private static readonly bool NoHandsClear = string.IsNullOrEmpty(LaunchEnv.Get("M3AT_HANDCLEAR"));
 
         private static readonly string[] HandPoints = { "hand.{0}", "hand.{0}.001", "hand.{0}.002" };
         private static readonly Vector3[] handAt = new Vector3[HandPoints.Length + 1];

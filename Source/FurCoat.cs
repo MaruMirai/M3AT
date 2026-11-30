@@ -150,6 +150,47 @@ namespace M3AT
             return c;
         }
 
+        // Race coats (RaceCoats.cs): coat_<name>.png beside fur.png, each a copy of the coat (the same mesh and atlas) with
+        // that image, coloured, white where it is plain skin, as the body is multiplied by the skin's colour.
+        private const string RaceCoatDef = "M3AT_RaceCoat_";   // + its name: never apparel
+        private readonly Dictionary<string, int> raceCoats = new Dictionary<string, int>();
+
+        private void ReadRaceCoats(Piece coat)
+        {
+            foreach (string path in Directory.GetFiles(folder, "coat_*.png"))
+            {
+                string name = Path.GetFileNameWithoutExtension(path).Substring("coat_".Length);
+                Piece copy = coat.Copy();
+                copy.name = "RaceCoat_" + name;
+                copy.defs = new[] { RaceCoatDef + name };
+                copy.texture = null;
+                ReadTexture(copy, path);
+                if (copy.texture == null)
+                {
+                    continue;
+                }
+                raceCoats[name] = pieces.Length;
+                garmentOf[RaceCoatDef + name] = pieces.Length;
+                Piece[] all = new Piece[pieces.Length + 1];
+                Array.Copy(pieces, all, pieces.Length);
+                all[pieces.Length] = copy;
+                pieces = all;
+            }
+        }
+
+        // The race coat of this name's piece, or -1 if the export has none.
+        public int RaceCoatPiece(string name)
+        {
+            int g;
+            return name != null && raceCoats.TryGetValue(name, out g) ? g : -1;
+        }
+
+        // Whether a piece is the coat or a race coat: the skin, not a garment.
+        public bool IsCoat(int index)
+        {
+            return index >= 0 && (index == CoatPiece || raceCoats.ContainsValue(index));
+        }
+
         // The coat's piece, or -1 if the export has none.
         public int CoatPiece
         {
@@ -278,6 +319,7 @@ namespace M3AT
                 Array.Copy(pieces, all, pieces.Length);
                 all[pieces.Length] = coat;
                 pieces = all;
+                ReadRaceCoats(coat);
             }
             catch (Exception e)
             {
@@ -295,7 +337,9 @@ namespace M3AT
 
         // Draws the coat in the body's place (DrawBody), its triangles left out as the body's are (HideUnder: call that
         // first, it poses the body, which what reads the posed body still goes by), its prosthetics painted as the body's.
-        public void DrawCoat(Posed p, int coat, GarmentMask mask, HairDef hairStyle, Vector3 position, float yaw, float size, Color tint)
+        // art: an image painted for this pawn in place of the coat's own (a race's skin painted from its body sprite,
+        // RaceSkinImageOf), multiplied by the tint as the coat's is; null: the coat's own.
+        public void DrawCoat(Posed p, int coat, GarmentMask mask, HairDef hairStyle, Vector3 position, float yaw, float size, Color tint, ClothImage art = null)
         {
             if (p.face != null && p.faceScalp != null)
             {
@@ -322,18 +366,26 @@ namespace M3AT
                 m.tucked = p.tucked;
                 m.bare = p.bare;
             }
-            Material textured = TexturedMaterial(g);
+            Piece look = art != null && TexturedMaterial(art.holder) != null ? art.holder : g;
+            Color mean = look == g ? g.mean : art.mean;
+            Material textured = TexturedMaterial(look);
             if (textured == null)
             {
-                DrawMeshes(p, m, g.rest.Length, SolidMaterial(), position, yaw, size, tint * g.mean, null, default(Color), null, default(Color), null, CoatPaintOf(PaintOf(p.limbs)));
+                DrawMeshes(p, m, g.rest.Length, SolidMaterial(), position, yaw, size, tint * mean, null, default(Color), null, default(Color), null, CoatPaintOf(PaintOf(p.limbs)));
                 return;
             }
-            if (!m.textureMarked && g.mark != null)
+            if (look.mark != null)
             {
-                m.parts.Add(new MeshPart { mesh = m.solid, material = g.mark, outline = false });
-                m.textureMarked = true;
+                // Its light pass, with the image drawn (Draw does the same for painted clothes).
+                if (m.textureMarkAt < 0)
+                {
+                    m.textureMarkAt = m.parts.Count;
+                    m.parts.Add(new MeshPart { mesh = m.solid, material = look.mark, outline = false });
+                    m.textureMarked = true;
+                }
+                m.parts[m.textureMarkAt].material = look.mark;
             }
-            DrawMeshes(p, m, g.rest.Length, textured, position, yaw, size, tint, null, default(Color), null, default(Color), tint * g.mean,
+            DrawMeshes(p, m, g.rest.Length, textured, position, yaw, size, tint, null, default(Color), null, default(Color), tint * mean,
                 CoatPaintOf(PaintOf(p.limbs)));
         }
 

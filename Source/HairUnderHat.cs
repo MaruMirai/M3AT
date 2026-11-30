@@ -152,7 +152,7 @@ namespace M3AT
         private const float RimCrown = 0.5f;
 
 #if AUTOTEST
-        internal static readonly bool Legacy = Environment.GetEnvironmentVariable("M3AT_LEGACY_HATS") == "1";
+        internal static readonly bool Legacy = LaunchEnv.Get("M3AT_LEGACY_HATS") == "1";
 #else
         private const bool Legacy = false;
 #endif

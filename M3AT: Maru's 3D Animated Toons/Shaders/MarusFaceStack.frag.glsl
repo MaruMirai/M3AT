@@ -18,6 +18,7 @@ layout(location = 1) in vec2 vUv;
 layout(location = 2) in vec3 vWorldPos;
 layout(location = 3) in vec3 vSmoothNormal;   // the patch's normal, drawn space (squashed), not normalised
 layout(location = 4) in vec2 vLocal;   // a wound's place in its own square (mode 6)
+layout(location = 5) in float vUnder;   // how far the patch turns under here: 1 - 1 / the art's stretch down it (FaceLayers.UnderOf)
 
 layout(location = 0) out vec4 outColor;
 
@@ -200,6 +201,13 @@ vec3 ToEye(vec3 p)
 const float ArtMipBias = -0.5;
 const float SharpFrom = 1.25;   // screen pixels a texel from which edges start being sharpened
 const float SharpFull = 2.0;    // and are wholly
+// An overlay that fades where the face patch turns under (FaceLayers.FadesUnder: _EyeCut's 4, the stacked code's 64): from
+// art stretched UnderFrom times down the surface (1 - 1 / stretch) to gone at UnderGone. The patch's texture places are
+// projected from the front, so under the chin a few rows of the art (Wanted's stubble on the sprite head's jaw line) were
+// spread over the whole underside. The chin's front is stretched under 1.5 times, its underside 5 to 10.
+const float UnderFrom = 0.5;   // stretched twice
+const float UnderGone = 0.8;   // five times
+
 const float SharpEdge = 0.9;
 const float SharpMost = 6.0;
 const float SharpFaint = 0.04;
@@ -267,7 +275,8 @@ bool LayerColour(sampler2D tex, vec4 texST, sampler2D mask, vec4 maskST, vec4 co
     packed -= 1;
     int mode = packed % 8;
     int cut = (packed / 8) % 4;
-    bool mouth = packed >= 32;
+    bool mouth = (packed & 32) != 0;
+    bool under = (packed & 64) != 0;
     vec2 place = TuneOf(layer, mouth ? vUv * uMaterial._MouthMap.xy + uMaterial._MouthMap.zw : vUv);
     if (((cut & 1) != 0 && place.x < 0.5) || ((cut & 2) != 0 && place.x >= 0.5))
         return false;
@@ -299,6 +308,8 @@ bool LayerColour(sampler2D tex, vec4 texST, sampler2D mask, vec4 maskST, vec4 co
         c = t * tint;
     }
     c = clamp(c, 0.0, 1.0);
+    if (under)
+        c.a *= 1.0 - smoothstep(UnderFrom, UnderGone, vUnder);
     return true;
 }
 
