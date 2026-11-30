@@ -996,6 +996,10 @@ namespace M3AT
             {
                 return RaceTest(name.Substring("race_".Length));
             }
+            if (name == "namedhair")
+            {
+                return NamedHairTest();
+            }
             if (name.StartsWith("romance_"))
             {
                 return RomanceTest(name.Substring("romance_".Length).Split('+'));
@@ -3728,6 +3732,110 @@ namespace M3AT
         // from the front, three quarters, the side, behind and IsoRim's camera, once its hair is built (a Humanoid Alien
         // Races race's hair add-ons, AddonHair.cs; its face mod's layers).
         private static IEnumerator RaceTest(string race) => RaceStills(race);
+
+        // A Milira as generated and one given a named character's backstory (Milira Imperium's Amy), with its expansions'
+        // named hair add-ons loaded (player report, Nov 2026): HAR makes every add-on's graphic whatever its conditions, so
+        // each was laid with all ~15 named characters' hair, under a 543 character cache name Windows couldn't save, and
+        // rebuilt every frame. Checks each stand-in is only its own add-ons (HairBuilder.DrawsFor), the name is short, and
+        // the hair is built and read back from the cache once.
+        private static IEnumerator NamedHairTest()
+        {
+            ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail("Milira_Race");
+            PawnKindDef kind = RaceKindOf(def);
+            BackstoryDef amy = DefDatabase<BackstoryDef>.GetNamedSilentFail("Milira_ImperiumBackstoryAdult_04_OC");
+            if (kind == null || amy == null)
+            {
+                Check("namedhair", false, "needs Milira and Milira Imperium: M3AT_ADD_MODS=\"ancot.milirarace ariandel.miliraimperium ...\" (race " + (kind != null) + ", Amy's backstory " + (amy != null) + ")");
+                yield break;
+            }
+            bool otherRacesWas = SettingsMod.Settings.otherRaces;
+            SettingsMod.Settings.otherRaces = true;
+            WalkFigures.OtherRacesChanged();
+            List<Pawn> pawns = new List<Pawn>();
+            Rand.PushState(20261130);
+            try
+            {
+                for (int i = 0; i < 2; i++)
+                {
+                    Pawn pawn = PawnGenerator.GeneratePawn(new PawnGenerationRequest(kind, Faction.OfPlayer, forceGenerateNewPawn: true, fixedGender: Gender.Female));
+                    pawn.equipment.DestroyAllEquipment();
+                    foreach (Apparel worn in pawn.apparel.WornApparel.ToList())
+                    {
+                        if (worn.def.apparel.bodyPartGroups.Contains(BodyPartGroupDefOf.UpperHead) || worn.def.apparel.bodyPartGroups.Contains(BodyPartGroupDefOf.FullHead))
+                        {
+                            pawn.apparel.Remove(worn);
+                            worn.Destroy();
+                        }
+                    }
+                    if (i == 1)
+                    {
+                        pawn.story.Adulthood = amy;
+                    }
+                    else if (pawn.story.Adulthood != null && pawn.story.Adulthood.defName.EndsWith("_OC"))
+                    {
+                        pawn.story.Adulthood = null;   // (not a named character's by chance)
+                    }
+                    Spawn(pawn, middle + new IntVec3(2 * i - 1, 0, 0));
+                    pawn.Rotation = Rot4.South;
+                    pawn.Drawer.renderer.SetAllGraphicsDirty();
+                    Hold(pawn);
+                    pawns.Add(pawn);
+                }
+            }
+            finally
+            {
+                Rand.PopState();
+            }
+            Look(pawns[0], 0f);
+            yield return Ticks(30, "namedhair", pawns[0]);   // (HAR makes its add-on graphics as the pawn is first rendered)
+            string[] names = { "plain", "amy" };
+            HairDef[] drawn = new HairDef[2];
+            for (int i = 0; i < 2; i++)
+            {
+                drawn[i] = HairBuilder.HairOf(pawns[i]);
+                string path = drawn[i] != null ? drawn[i].texPath : "";
+                string file = System.IO.Path.GetFileName(path);
+                Note(names[i] + ": " + pawns[i].LabelShort + ", adulthood " + (pawns[i].story.Adulthood != null ? pawns[i].story.Adulthood.defName : "none") + ", hair drawn as " + path);
+                Check("namedhair_" + names[i] + "_short", file.Length > 0 && file.Length <= 120, file.Length + " characters: " + file);
+                bool hasAmy = path.Contains("MiliraHairAmy");
+                bool hasOthers = new[] { "Dellin", "Lumi", "Kindseal", "Remiel", "Christina", "Huibing", "Katia", "Linhe", "Luselyte", "Lydia", "Micha", "QingNiao", "Sariel" }.Any(n => path.Contains("MiliraHair" + n) || path.Contains("MiliraHairBG" + n));
+                Check("namedhair_" + names[i] + "_own", path.StartsWith("M3AT_HAR/") && !hasOthers && (i == 1 ? hasAmy : !hasAmy), path);
+            }
+            for (int wait = 0; wait < 90; wait++)
+            {
+                bool all = true;
+                for (int i = 0; i < 2; i++)
+                {
+                    all &= drawn[i] != null && WalkFigures.HairBuilt(drawn[i]);
+                }
+                if (all)
+                {
+                    break;
+                }
+                yield return Ticks(1, "namedhair", pawns[0]);
+                yield return WaitReal(1f);
+            }
+            for (int i = 0; i < 2; i++)
+            {
+                Check("namedhair_" + names[i] + "_built", drawn[i] != null && WalkFigures.HairBuilt(drawn[i]), "built and read back from the cache");
+            }
+            lookDistance = 1.3f;
+            lookHeight = 0.9f;
+            lookPitch = 12f;
+            float[] yaws = { 0f, 35f, 90f, 180f };
+            string[] views = { "front", "three_quarter", "side", "back" };
+            for (int i = 0; i < 2; i++)
+            {
+                for (int k = 0; k < yaws.Length; k++)
+                {
+                    Look(pawns[i], yaws[k]);
+                    yield return Ticks(2, "namedhair", pawns[i]);
+                    yield return Shot(names[i] + "_" + views[k]);
+                }
+            }
+            SettingsMod.Settings.otherRaces = otherRacesWas;
+            WalkFigures.OtherRacesChanged();
+        }
 
         // A pawn kind of the race, or null.
         private static PawnKindDef RaceKindOf(ThingDef def)

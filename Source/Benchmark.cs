@@ -32,6 +32,14 @@ namespace M3AT
         {
             get { return skin == null ? 0 : skin.HairBuilding; }
         }
+
+#if AUTOTEST
+        // Whether this hairstyle has its mesh (built and read back from the cache); asks for its build if not.
+        internal static bool HairBuilt(HairDef def)
+        {
+            return skin != null && skin.HairBuilt(def);
+        }
+#endif
     }
 
     public sealed partial class SkinnedFigure
@@ -40,6 +48,13 @@ namespace M3AT
         {
             get { return (builder != null ? builder.BusyCount : 0) + (beardBuilder != null ? beardBuilder.BusyCount : 0); }
         }
+
+#if AUTOTEST
+        internal bool HairBuilt(HairDef def)
+        {
+            return Hair(def) != null;
+        }
+#endif
     }
 
     // A frame rate test for players, from the mod options: the game as it is, with M3AT's chibis and with IsoRim's own

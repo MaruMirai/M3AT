@@ -29,6 +29,10 @@ namespace M3AT
     {
         private const float AddonLeast = 0.15f;   // of the race's head's solid pixels, in the front view
         private const string AddonPrefix = "M3AT_HAR/";   // the stand-in hairstyles' texPath (and so cache folder)
+        // The longest add-on name list kept readable in a stand-in's key, in characters. The key is a cache file's name, and
+        // Windows takes at most 255 characters in one; a Milira with its expansions' add-ons had 31 hair add-ons, a 543
+        // character name that could never be saved (player report, Nov 2026). Longer lists are the first name and a hash.
+        private const int KeyLongest = 96;
 
         private static readonly Dictionary<string, Sprites> combined = new Dictionary<string, Sprites>();
         private static readonly Dictionary<Pawn, AddonHairOf> addonHairs = new Dictionary<Pawn, AddonHairOf>();
@@ -52,6 +56,7 @@ namespace M3AT
         private static FieldInfo nodePropsField, propsGraphicField;   // AlienComp.nodeProps and each one's graphic (optional)
         private static readonly List<Graphic> scratchGraphics = new List<Graphic>();
         private static PropertyInfo colorChannelProp, universalProp;
+        private static MethodInfo canDrawStaticMethod;   // BodyAddon.CanDrawAddonStatic(Pawn) (optional)
         private static bool harTried;
 
         // The hairstyle to draw for this pawn: its hair add-ons with its own hairstyle, or its own hairstyle if it has none.
@@ -210,6 +215,7 @@ namespace M3AT
             alignWithHeadField = addon.GetField("alignWithHead", all);
             inFrontField = addon.GetField("inFrontOfBody", all);
             colorChannelProp = addon.GetProperty("ColorChannel", all);
+            canDrawStaticMethod = addon.GetMethod("CanDrawAddonStatic", BindingFlags.Public | BindingFlags.Instance, null, new[] { typeof(Pawn) }, null);
             universalProp = utilities != null ? utilities.GetProperty("UniversalBodyAddons", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static) : null;
             if (alienRaceField == null || generalSettingsField == null || partGeneratorField == null || bodyAddonsField == null || addonGraphicsField == null
                 || addonPathField == null || alignWithHeadField == null || inFrontField == null || colorChannelProp == null)
@@ -477,6 +483,30 @@ namespace M3AT
             return WordsOf(name ?? "");
         }
 
+        // Whether HAR would give this pawn the add-on at all: its conditions that can't change from moment to moment
+        // (backstory, genes, gender, body part, head and body type...), which HAR tests before making its render node.
+        // Those that can (posture, rot) are left out, as the chibi is drawn in every posture. HAR makes every add-on's
+        // graphic whatever its conditions, so without this a Milira with Milira Imperium and its kin had the hair of each
+        // of their ~15 named characters (each kept to that character's backstory, the race's own hair kept from them by a
+        // Not) laid into one (player report, Nov 2026). True if it can't be asked.
+        private static bool DrawsFor(object addon, Pawn pawn)
+        {
+            if (canDrawStaticMethod == null || addon == null)
+            {
+                return true;
+            }
+            try
+            {
+                return (bool)canDrawStaticMethod.Invoke(addon, new object[] { pawn });
+            }
+            catch (Exception e)
+            {
+                canDrawStaticMethod = null;
+                Log.Warning(Tag + "couldn't ask Humanoid Alien Races whether an add-on is drawn for a pawn, so every hair add-on is laid: " + (e.InnerException ?? e).Message);
+                return true;
+            }
+        }
+
         private static bool IsHairAddon(object addon)
         {
             string path = addonPathField.GetValue(addon) as string;
@@ -487,6 +517,28 @@ namespace M3AT
         private static string OwnKey(HairDef own)
         {
             return own != null && own.texPath != null ? "+" + GenText.SanitizeFilename(own.defName) : "";
+        }
+
+        // The add-on names' part of a stand-in's key: as it is if short, else the first name, how many and a hash of them
+        // all (FNV-1a, the same every session: string.GetHashCode is not), so a change in the list still makes a new key.
+        private static string BoundedKey(string names, int count)
+        {
+            if (names.Length <= KeyLongest)
+            {
+                return names;
+            }
+            ulong h = 14695981039346656037UL;
+            foreach (char c in names)
+            {
+                h ^= c;
+                h *= 1099511628211UL;
+            }
+            string first = names.Split('+')[0];
+            if (first.Length > 48)
+            {
+                first = first.Substring(0, 48);
+            }
+            return first + "+" + (count - 1) + "more-" + h.ToString("x16");
         }
 
         // The stand-in hairstyle for these add-on graphics, its sprites put together; null if none of them is hair.
@@ -516,6 +568,10 @@ namespace M3AT
                     continue;
                 }
                 object best = AddonOfPath(addons, g.path);
+                if (best != null && !DrawsFor(best, pawn))
+                {
+                    continue;   // not this pawn's (a named character's hair, a gene's)
+                }
                 if (best != null && IsHairAddon(best))
                 {
                     hair.Add(g);
@@ -628,7 +684,7 @@ namespace M3AT
                     ownHair |= LayOwn(layers[v], ownSprites, v);
                 }
             }
-            key = AddonPrefix + GenText.SanitizeFilename(pawn.def.defName) + "/" + GenText.SanitizeFilename(key) + (ownHair ? OwnKey(own) : "");
+            key = AddonPrefix + GenText.SanitizeFilename(pawn.def.defName) + "/" + BoundedKey(GenText.SanitizeFilename(key), keyNames.Count) + (ownHair ? OwnKey(own) : "");
             HairDef def;
             if (standIns.TryGetValue(key, out def))
             {

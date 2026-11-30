@@ -242,6 +242,10 @@ namespace M3AT
         private readonly Queue<Job> waiting = new Queue<Job>();
         private readonly List<Job> done = new List<Job>();
         private readonly HashSet<string> busy = new HashSet<string>();
+        // Styles built whose files couldn't be written (Finish), not built again this session: SkinnedFigure finds a style
+        // only in its cache file, so without this it asked again on the next draw and built it again, about a second each,
+        // over and over (a 543 character file name Windows refused, player report, Nov 2026).
+        private readonly HashSet<string> unsaved = new HashSet<string>();
         private Thread worker;
 
         // Styles queued or being built and not yet written (Finish), for the benchmark to wait on.
@@ -707,7 +711,8 @@ namespace M3AT
             get { return beard ? "beard" : "hairstyle"; }
         }
 
-        // Queues a style to be built into the cache folder dir (main thread). False if it can't be (no head to fit to).
+        // Queues a style to be built into the cache folder dir (main thread). False if it can't be (no head to fit to, or
+        // its build couldn't be saved before: unsaved).
         public bool Start(string style, Sprites sprites, string dir)
         {
             if (!HeadReady())
@@ -716,6 +721,10 @@ namespace M3AT
             }
             lock (waiting)
             {
+                if (unsaved.Contains(style))
+                {
+                    return false;
+                }
                 if (!busy.Add(style))
                 {
                     return true;
@@ -777,7 +786,11 @@ namespace M3AT
                 }
                 catch (Exception e)
                 {
-                    Log.Warning(Tag + "could not save the " + What + " " + j.style + ": " + e.Message);
+                    Log.Warning(Tag + "could not save the " + What + " " + j.style + ", so it is left off this session: " + e.Message);
+                    lock (waiting)
+                    {
+                        unsaved.Add(j.style);
+                    }
                 }
                 lock (waiting)
                 {
