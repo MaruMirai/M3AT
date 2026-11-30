@@ -19,6 +19,7 @@ The game's own sprites (to model a garment after) are packed in each expansion's
 - `clips.md`: `walk.py`'s clips and `export_frames.py`'s output (`anim.txt`, `skin.txt`, garments, holsters, weapon types), the preview tool (`preview.py`), motion capture.
 - `skinning.md`: `SkinnedFigure.cs`, GPU skinning, body shapes, garments drawn and hidden, hats over hair, outlines and shaders, horns, hit flash, occlusion.
 - `garment_scripts.md`: every `make_*.py` and Blender script that makes or mends garments, body keys, ears, the skeleton.
+- `body_v2.md`: the loop-body remake and Maru's v2 body working copies; the elbow and knee joint work (ring placement, weights, skinning methods) and its joint lab, `anim_scripts/joint_lab/`.
 - `hair.md`: hair and beards built from sprites (`HairBuilder.cs`), hairline walls, race add-on hair.
 - `options.md`: every mod option, the options window, bug reports, benchmark, the expansion API, freecam, first-person eye.
 - `body.md`: size, armour bulk and ceilings, other races and their parts, age, skeletons, gene parts (ears, tails, fur, horns), missing limbs, prosthetics, wounds.
