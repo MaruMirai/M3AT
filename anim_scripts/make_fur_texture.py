@@ -8,6 +8,9 @@ the head and the tufts of Models/garments/Furskin.glb, so that a tuft shows what
     blender -b <copy of the rig .blend> --python anim_scripts/make_fur_texture.py -- paintfile <out folder> <fur.png>
     blender -b <copy of the rig .blend> --python anim_scripts/make_fur_texture.py -- game <out folder> <fur.png> <chibi folder>
     blender -b <copy of the rig .blend> --python anim_scripts/make_fur_texture.py -- view <out folder> <fur.png> <prefix> [--bare]
+    blender -b <copy of the rig .blend> --python anim_scripts/make_fur_texture.py -- carry <out folder>
+
+`carry` moves the atlas onto a body changed in a few places, keeping the painting (see `carry`); then `game` again.
 
 The fur's atlas is its own, not the rig's UV map, as it takes in the tufts too: `atlas` makes it and keeps it in <out folder>/fur_atlas.npz; every other
 command reads that, so all the images fit one layout. It also writes fur_body.glb and fur_tufts.glb, the meshes with that atlas.
@@ -784,6 +787,64 @@ def game(folder, painted_path, chibi_folder):
     print('GAME fur.txt (%d triangles) and fur.png (%d px) in %s' % (len(lines), out.shape[0], chibi_folder))
 
 
+def carry(folder):
+    """The atlas carried onto the rig's body as it is now, keeping the painting: for a body changed in a few places (the belly
+    cut of Nov 2026 split 6 triangles into 12 round 3 new vertices, every other vertex where it was). Each triangle the old
+    body had keeps its places on the atlas exactly; a vertex the old body had keeps its place; a new one takes the place of
+    the nearest point on the old triangles that are gone, so the new triangles cover the same painted patch. The painted
+    image is not touched. Stops if an old vertex has moved, or the gone triangles' places disagree (they span a seam)."""
+    a = np.load(os.path.join(folder, 'fur_atlas.npz'))
+    chibi = Chibi()
+    old_places, old_tris, old_uv = a['places'], a['tris'], a['uv']
+    d = np.linalg.norm(chibi.places[:, None, :] - old_places[None, :, :], axis=2)
+    to_old = d.argmin(1)
+    kept = d.min(1) < 1e-4
+    if len(set(to_old[kept].tolist())) != len(old_places):
+        raise SystemExit('CARRY some of the old body\'s vertices have moved: make the atlas again (the painting is lost)')
+    by_set = {frozenset(t.tolist()): i for i, t in enumerate(old_tris)}
+    same = [by_set.get(frozenset(to_old[t].tolist())) if kept[t].all() else None for t in chibi.tris]
+    gone = sorted(set(range(len(old_tris))) - {s for s in same if s is not None})
+    # Each old vertex's place on the gone triangles (one, unless they span a seam).
+    place_of = {}
+    for i in gone:
+        for k, v in enumerate(old_tris[i]):
+            if v in place_of and np.abs(place_of[v] - old_uv[i, k]).max() > 1e-6:
+                raise SystemExit('CARRY the changed triangles span a seam of the atlas: make the atlas again')
+            place_of[v] = old_uv[i, k]
+    gone_tree = BVHTree.FromPolygons([Vector(p) for p in old_places], [old_tris[i].tolist() for i in gone])
+    uv = np.zeros((len(chibi.tris), 3, 2))
+    made = 0
+    for t, tri in enumerate(chibi.tris):
+        if same[t] is not None:
+            o = same[t]
+            for k, v in enumerate(tri):   # the corners in the new triangle's order
+                uv[t, k] = old_uv[o, list(old_tris[o]).index(to_old[v])]
+            continue
+        made += 1
+        for k, v in enumerate(tri):
+            if kept[v]:
+                if to_old[v] not in place_of:
+                    raise SystemExit('CARRY a new triangle reaches a vertex off the changed patch: make the atlas again')
+                uv[t, k] = place_of[to_old[v]]
+            else:
+                hit = gone_tree.find_nearest(Vector(chibi.places[v]))
+                i = gone[hit[2]]
+                abc = old_places[old_tris[i]]
+                uv[t, k] = closest_on_triangle_uv(np.array(hit[0][:]), abc[0], abc[1], abc[2], *old_uv[i])
+                print('CARRY new vertex %d, %.4f off the old surface' % (v, hit[3]))
+    # The new triangles should face the way the old ones did on the atlas (none mirrored).
+    def turn(u):
+        e1, e2 = u[:, 1] - u[:, 0], u[:, 2] - u[:, 0]
+        return e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]
+    old_way = np.sign(turn(old_uv[gone])).mean()
+    new_turns = turn(uv[[t for t in range(len(same)) if same[t] is None]])
+    print('CARRY %d triangles kept, %d gone, %d made; old ones turned %+.0f, new %s' % (len(same) - made, len(gone), made, old_way, np.sign(new_turns).astype(int).tolist()))
+    if (np.sign(new_turns) != np.sign(old_way)).any() or (np.abs(new_turns) < 1e-9).any():
+        raise SystemExit('CARRY a new triangle came out mirrored or flat on the atlas')
+    np.savez(os.path.join(folder, 'fur_atlas.npz'), uv=uv, places=chibi.places, tris=chibi.tris, parts=chibi.parts,
+             tuft_places=a['tuft_places'], tuft_tris=a['tuft_tris'], tuft_uv=a['tuft_uv'])
+
+
 def save_atlas(folder, chibi, uv, tuft_places, tuft_tris, tuft_uv):
     np.savez(os.path.join(folder, 'fur_atlas.npz'), uv=uv, places=chibi.places, tris=chibi.tris, parts=chibi.parts,
              tuft_places=tuft_places, tuft_tris=tuft_tris, tuft_uv=tuft_uv)
@@ -940,6 +1001,8 @@ def main(a):
         png_write(os.path.join(folder, 'fur_painted.png'), grey[::-1])
     elif what == 'game':
         game(folder, a[2], a[3])
+    elif what == 'carry':
+        carry(folder)
     elif what == 'paintfile':
         paint_file(folder, a[2])
     elif what == 'view':
