@@ -34,6 +34,10 @@ namespace M3AT
         // scoring picked is kept (the sleeves still go by the art).
         private const float HugRun = 0.12f;
         private const int HugSlack = 1;
+        // Drawn for the same apparel as a skirt or dress, these are what its art comes down to the feet with, so the
+        // length named with them is kept: Maru Race's skirts over leggings and laced boots, which stand out past the
+        // body's outline (no HugRun), all measured as reaching the feet (0.99 to 1.00) and so took the longest skirt.
+        private static readonly string[] LegwearNames = { "Tights", "Stockings", "Pants" };
         private const float SleeveBand = 0.3f;
         private const int HemSize = 128;          // sprites read at this many pixels a side
         private const float HemLeast = 0.3f;      // a measure outside these is taken for art that isn't a skirt's or a dress's
@@ -92,7 +96,8 @@ namespace M3AT
                         continue;
                     }
                     float share = HemShareOn(apparel, pawn);
-                    if (!float.IsNaN(share) && LegwearDrawnIn(apparel, pawn))
+                    if (!float.IsNaN(share) && (Array.Exists(found, f => Array.IndexOf(LegwearNames, pieces[f].name) >= 0)
+                        || LegwearDrawnIn(apparel, pawn)))
                     {
                         share = pieces[found[k]].hemShare + HemShorter;   // (the scoring's length, as unreadable)
                     }

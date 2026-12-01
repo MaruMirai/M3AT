@@ -349,7 +349,7 @@ namespace M3AT
             {
                 return named;
             }
-            if (NeverStoodIn(def))
+            if (NeverStoodIn(def) || DrawnClear(def))
             {
                 return NoStandIns;
             }

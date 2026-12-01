@@ -18,6 +18,7 @@ namespace M3AT
         private readonly Dictionary<string, string> typeHolsters = new Dictionary<string, string>();
         private readonly List<string> typeOrder = new List<string>();
         private readonly Dictionary<string, string> holsterWeapons = new Dictionary<string, string>();   // by type
+        private readonly Dictionary<string, string> weaponKinds = new Dictionary<string, string>();   // by weapon name (<name>_slab: its slab's)
 
         // The weapon a type's holster slots and draw clips are posed for (walk.HOLSTER_WEAPON, anim.txt's holster_weapon
         // lines; an older export's are walk.py's as they were); null for none.
@@ -47,6 +48,10 @@ namespace M3AT
             {
                 weaponTypes[p[1]] = p[2];
             }
+            else if (p[0] == "weapon_kind" && p.Length > 2)
+            {
+                weaponKinds[p[1]] = p[2];
+            }
             else if (p[0] == "holster_weapon" && p.Length > 2)
             {
                 holsterWeapons[p[1]] = p[2];
@@ -67,6 +72,14 @@ namespace M3AT
         {
             string type;
             return weaponTypes.TryGetValue(name, out type) ? type : null;
+        }
+
+        // The drafted kind the export gives a weapon name (walk.DRAFTED's 'kind'; '<name>_slab' its sprite slab's where that
+        // names another); null if it doesn't say (another mod's weapon, an export from before the lines).
+        public string WeaponKindOf(string name)
+        {
+            string kind;
+            return name != null && weaponKinds.TryGetValue(name, out kind) ? kind : null;
         }
 
         // A type's size as exported, against the weapon on the floor (the mod option's default); -1 if it has none.
@@ -164,6 +177,7 @@ namespace M3AT
         {
             float scale;
             SizesToHeight();
+            SplitGunSizes();
             if (SettingsMod.Settings == null || !SettingsMod.Settings.weaponScales.TryGetValue(type, out scale))
             {
                 scale = skin != null ? skin.TypeScale(type) : FileTypeScale(type);
@@ -177,8 +191,17 @@ namespace M3AT
         private static readonly Dictionary<string, string> GripReference = new Dictionary<string, string>
         {
             { "rifle", "Gun_AssaultRifle" },
+            { "launcher", "Gun_TripleRocket" },
+            { "heavy", "Gun_Minigun" },
             { "melee", "MeleeWeapon_Knife" },
         };
+
+        // The two-handed gun kinds (walk.DRAFTED: the rifle, and the launcher and heavy gun made from the triple rocket
+        // launcher and the minigun): their grips are found as a gun's, their other hand along the barrel.
+        internal static bool GunKind(string kind)
+        {
+            return kind == "rifle" || kind == "launcher" || kind == "heavy";
+        }
 
         public static bool AutoGrips   // false: a weapon with no hold of its own takes its kind's as it is (the mod's options set it)
         {
@@ -218,6 +241,33 @@ namespace M3AT
             Log.Message(Tag + "weapon sizes now follow the pawn height: the saved ones divided by " + share.ToString("F2") + " to keep their size.");
         }
 
+        // The types made from the rifle's (walk.TYPE_SCALE: launcher, heavy), whose weapons were sized as rifles before.
+        private static readonly string[] SplitFromRifle = { "launcher", "heavy" };
+
+        // Once, for options saved before launchers and heavy guns had sizes of their own (Settings.gunSizesSplit): a rifle
+        // size the player set is copied to each, so those weapons keep the size they had. Not as the options load, as
+        // SizesToHeight isn't.
+        internal static void SplitGunSizes()
+        {
+            Settings s = SettingsMod.Settings;
+            if (s == null || s.gunSizesSplit)
+            {
+                return;
+            }
+            s.gunSizesSplit = true;
+            float rifle;
+            if (s.weaponScales.TryGetValue("rifle", out rifle))
+            {
+                foreach (string type in SplitFromRifle)
+                {
+                    if (!s.weaponScales.ContainsKey(type))
+                    {
+                        s.weaponScales[type] = rifle;
+                    }
+                }
+            }
+        }
+
         // M3AT_NO_AUTOGRIP=1 turns it off for a run without touching the saved options (to compare autotest pictures).
         private static readonly bool NoAutoGrips = LaunchEnv.Get("M3AT_NO_AUTOGRIP") == "1";
 
@@ -247,20 +297,21 @@ namespace M3AT
             {
                 return Vector2.zero;
             }
-            // A plain tube held as StandInTube is measured against that one's own art, which its hold was made on.
-            bool tube = WeaponName(def) == StandInTube && OwnName(def) != StandInTube;
-            if (!tube && HoldOf(WeaponName(def), slab) != null)
+            // A weapon held as another (a plain tube as StandInTube, or the player's choice, LookOf) is measured against
+            // that one's own art, which its hold was made on; one the player put on a generic kind, against the kind's.
+            string name = WeaponName(def), kind = KindOf(def), refName;
+            bool lent = name != OwnName(def) && !(LookOf(def, out refName) && LookKind(refName) != null);
+            if (!lent && name == OwnName(def) && HoldOf(name, slab) != null)
             {
                 return Vector2.zero;
             }
-            string kind = KindOf(def), refName;
-            if (tube)
+            if (lent)
             {
-                if (holdName != StandInTube)
+                if (holdName != name || (!GunKind(kind) && kind != "melee"))
                 {
-                    return Vector2.zero;
+                    return Vector2.zero;   // held by the stance's or the kind's hold instead, or a pistol or bow: kept as it is
                 }
-                refName = StandInTube;
+                refName = name;
             }
             else if (holdName != kind || !GripReference.TryGetValue(kind, out refName))
             {
@@ -274,15 +325,16 @@ namespace M3AT
                 return Vector2.zero;
             }
             string type = TypeOf(def);
-            string find = kind == "rifle" ? "gun" : type == "melee_2h" ? "melee2" : "melee";
-            // The reference's own art: the game's at its path for a kind's (another mod may put its own there), a tube's
-            // (Combat Extended's, a mod's) as its def draws it.
-            Graphic refGraphic = tube ? refDef.graphicData.Graphic : null;
-            Texture refArt = tube ? (refGraphic != null && refGraphic.MatSingle != null ? refGraphic.MatSingle.mainTexture : null)
-                : OwnArt(refDef.graphicData.texPath);
+            string find = kind != "melee" ? "gun" : type == "melee_2h" ? "melee2" : "melee";
+            // The reference's own art: the game's at its path for one of the game's weapons (another mod may put its own
+            // there), any other's (Combat Extended's tube, a mod's) as its def draws it.
+            bool official = refDef.modContentPack != null && refDef.modContentPack.IsOfficialMod;
+            Graphic refGraphic = official ? null : refDef.graphicData.Graphic;
+            Texture refArt = official ? OwnArt(refDef.graphicData.texPath)
+                : (refGraphic != null && refGraphic.MatSingle != null ? refGraphic.MatSingle.mainTexture : null);
             Vector2 grip, refGrip;
             if (!GripFinder.Find(mat.mainTexture, find, def.equippedAngleOffset, out grip)
-                || !GripFinder.Find(refArt, kind == "rifle" ? "gun" : "melee", refDef.equippedAngleOffset, out refGrip))
+                || !GripFinder.Find(refArt, kind != "melee" ? "gun" : "melee", refDef.equippedAngleOffset, out refGrip))
             {
                 return Vector2.zero;
             }

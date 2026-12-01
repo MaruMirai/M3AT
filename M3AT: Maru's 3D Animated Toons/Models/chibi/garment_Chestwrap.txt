@@ -7,7 +7,7 @@ groups Torso
 # like: the apparel its kind (tech level, stuff) is taken from when none of its defs is loaded.
 like Apparel_BasicShirt
 # stands_for: apparel it is drawn for as a stand-in whatever the scoring says.
-stands_for Kiiro_SimpleUnderwear Wolfein_Bandage Miho_Apparel_Under_Tribal
+stands_for Kiiro_SimpleUnderwear Wolfein_Bandage Miho_Apparel_Under_Tribal MR_Innerwear
 # texture: its image (t lines, a place on it per vertex); tint: whether the apparel's colour tints it.
 texture garment_Chestwrap.png
 # hide k ...: body triangles (skin.txt's f lines, from 0) left out while it is worn.

@@ -38,12 +38,14 @@ namespace M3AT
             {
                 return h;
             }
-            string path = Path.Combine(folder, "horns_" + name + ".txt");
+            // "<name>#<key>": the file's shape key applied in full (a gene's horn shapes, make_gene_parts.py).
+            int hash = name.IndexOf('#');
+            string path = Path.Combine(folder, "horns_" + (hash >= 0 ? name.Substring(0, hash) : name) + ".txt");
             if (File.Exists(path))
             {
                 try
                 {
-                    h = ReadHorns(path);
+                    h = ReadHorns(path, hash >= 0 ? name.Substring(hash + 1) : null);
                 }
                 catch (Exception e)
                 {
@@ -54,7 +56,7 @@ namespace M3AT
             return h;
         }
 
-        private Horns ReadHorns(string path)
+        private Horns ReadHorns(string path, string key)
         {
             Horns h = new Horns();
             h.piece = ReadMesh(path, false, null);
@@ -104,6 +106,33 @@ namespace M3AT
             h.roots = roots.ToArray();
             h.first = first.ToArray();
             h.count = count.ToArray();
+            if (key != null)
+            {
+                Vector3[] moves;
+                if (!h.piece.keys.TryGetValue(key, out moves))
+                {
+                    throw new InvalidDataException(path + " has no " + key + " key");
+                }
+                // Each root moves as its horn's nearest vertex does, so the horn still fits the head by it.
+                for (int r = 0; r < h.roots.Length; r++)
+                {
+                    int nearest = h.first[r];
+                    for (int i = h.first[r]; i < h.first[r] + h.count[r]; i++)
+                    {
+                        if ((h.piece.rest[i] - h.roots[r]).sqrMagnitude < (h.piece.rest[nearest] - h.roots[r]).sqrMagnitude)
+                        {
+                            nearest = i;
+                        }
+                    }
+                    h.roots[r] += moves[nearest];
+                }
+                for (int i = 0; i < n; i++)
+                {
+                    h.piece.rest[i] += moves[i];
+                }
+                h.piece.normal = null;
+            }
+            h.piece.keys.Clear();   // drawn as they are: no key moves them after
             h.plain = ShapePiece(h.piece, new List<KeyValuePair<string, float>>());
             Shape b = BaseShape();
             MeasureHead(b);
@@ -146,8 +175,8 @@ namespace M3AT
             return shape;
         }
 
-        // Draws a kind of horns on the head.
-        public void DrawHorns(Posed p, string name, Vector3 position, float yaw, float size)
+        // Draws a kind of horns on the head; colour: their own (a mod's gene's, GenePictures.cs), null for the game's horns'.
+        public void DrawHorns(Posed p, string name, Color? colour, Vector3 position, float yaw, float size)
         {
             Horns h = HornsOf(name);
             Material solid = h != null ? SolidMaterial() : null;
@@ -163,7 +192,8 @@ namespace M3AT
             }
             Pose(p, h.piece, HornShape(h, p.shape), p.horns);
             // The root goes in the scalp's place: DrawMeshes shades that ScalpShade, which is taken back out here.
-            DrawMeshes(p, p.horns, h.piece.rest.Length, solid, position, yaw, size, HornColour, null, default(Color), h.root, HornColour * HornRootShade / ScalpShade);
+            Color tint = colour ?? HornColour;
+            DrawMeshes(p, p.horns, h.piece.rest.Length, solid, position, yaw, size, tint, null, default(Color), h.root, tint * HornRootShade / ScalpShade);
         }
 
         private static void RetireHorns(Posed p)
@@ -182,12 +212,14 @@ namespace M3AT
         private static GeneDef miniHornsGene, centerHornGene;
         private static bool hornGenesLooked;
 
-        // The horns the pawn's genes give it, by horns_<name>.txt's name; null none.
+        // The horns the pawn's genes give it, by horns_<name>.txt's name; null none. Vanilla's, else a mod's gene's
+        // (TunedGenes.cs), with their colour (null for vanilla's).
         internal static readonly string[] HornGenes = { "Headbone_MiniHorns", "Headbone_CenterHorn" };
         internal static readonly string[] EarGenes = { "Ears_Cat", "Ears_Pig", "Ears_Floppy" };
 
-        private static string HornsOf(Pawn pawn)
+        private static string HornsOf(Pawn pawn, out Color? colour)
         {
+            colour = null;
             if (!hornGenesLooked)
             {
                 hornGenesLooked = true;
@@ -202,7 +234,16 @@ namespace M3AT
             {
                 return "mini";
             }
-            return centerHornGene != null && pawn.genes.HasActiveGene(centerHornGene) ? "center" : null;
+            if (centerHornGene != null && pawn.genes.HasActiveGene(centerHornGene))
+            {
+                return "center";
+            }
+            string horns = TunedHornsOf(pawn, out Color own);
+            if (horns != null)
+            {
+                colour = own;
+            }
+            return horns;
         }
     }
 }

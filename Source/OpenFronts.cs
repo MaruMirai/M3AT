@@ -22,6 +22,10 @@ namespace M3AT
         // The body types whose sprite is looked for, in order (Graphic_Multi's <path>_<body>_south), then the path alone.
         private static readonly string[] OpenBodies = { "Male", "Female", "Thin", "Hulk", "Fat" };
 
+        private const float BlankFront = -2f;         // OpenFrontShare for a sprite with nothing on it
+        private const int BlankAlpha = 8;             // DrawnClear: the most alpha a clear sprite's pixels have
+        private static readonly string[] BlankSides = { "_south", "_north", "_east", "_west" };
+
         private static readonly Dictionary<ThingDef, float> openShares = new Dictionary<ThingDef, float>();
 
         // True if garment g may stand in for the apparel by its front: any garment not open-fronted, an open-fronted one
@@ -32,7 +36,8 @@ namespace M3AT
         }
 
         // How far up from its hem the clear gap down the middle of the apparel's front sprite reaches, as a share of the
-        // garment's height (only rows with art either side of the gap counted); 0 for a closed front, -1 for no sprite.
+        // garment's height (only rows with art either side of the gap counted); 0 for a closed front, -1 for no sprite,
+        // BlankFront for one with nothing on it.
         public static float OpenFrontShare(ThingDef def)
         {
             float share;
@@ -63,19 +68,55 @@ namespace M3AT
 
         private static Texture FrontSprite(string path)
         {
+            return SideSprite(path, "_south");
+        }
+
+        private static Texture SideSprite(string path, string side)
+        {
             if (path.NullOrEmpty())
             {
                 return null;
             }
             foreach (string body in OpenBodies)
             {
-                Texture2D t = ContentFinder<Texture2D>.Get(path + "_" + body + "_south", false);
+                Texture2D t = ContentFinder<Texture2D>.Get(path + "_" + body + side, false);
                 if (t != null)
                 {
                     return t;
                 }
             }
-            return ContentFinder<Texture2D>.Get(path + "_south", false);
+            return ContentFinder<Texture2D>.Get(path + side, false);
+        }
+
+        // True if the apparel's worn art is there but clear all over, so the game shows nothing on the pawn (Maru Race's
+        // transparent bulletproof fibres and field generator, which took flak and power armour): nothing stands in for it,
+        // unless a stands_for line names it (its space helmet, drawn by the race as an add-on) or it has render nodes of
+        // its own to show it. Every side there is has to be clear, as Ratkin's sacks show only from the side and back. The
+        // sides are only read once the front is blank (OpenFrontShare's BlankFront), which few are.
+        private static bool DrawnClear(ThingDef def)
+        {
+            if (!def.apparel.RenderNodeProperties.NullOrEmpty() || OpenFrontShare(def) != BlankFront)
+            {
+                return false;
+            }
+            try
+            {
+                foreach (string side in BlankSides)
+                {
+                    Texture tex = SideSprite(def.apparel.wornGraphicPath, side);
+                    Color32[] px = tex != null ? Api.ReadSpritePixels(tex, OpenSize) : null;
+                    if (tex != null && (px == null || Array.Exists(px, p => p.a > BlankAlpha)))
+                    {
+                        return false;   // (art that can't be read isn't known to be clear)
+                    }
+                }
+                return true;
+            }
+            catch (Exception e)
+            {
+                Log.WarningOnce(Tag + "reading the sides of " + def.defName + "'s sprite failed: " + e, 61530123);
+                return false;
+            }
         }
 
         // px: rows bottom first. From the garment's lowest row up, while the middle is clear: the rows with art either
@@ -100,7 +141,7 @@ namespace M3AT
             }
             if (low < 0)
             {
-                return 0f;
+                return BlankFront;
             }
             int open = 0;
             for (int j = low; j <= high; j++)

@@ -30,6 +30,8 @@ The game's own sprites (to model a garment after) are packed in each expansion's
 
 Mod compatibility for players and modders (which mods are supported, how well, what each needs) is in the shipped `Docs/Compatibility.csv` (one row a mod, the at-a-glance table) and `Docs/Compatibility.md` (detail): **update both when support for another mod is added or changes**: edit the CSV (the one list), then run `python3 anim_scripts/compat_table.py`, which rewrites the page's per-category tables from it. `python3 anim_scripts/compat_html.py` writes the same list as a self-contained web page (`previews/compatibility.html`) to open in a browser or publish as an artifact from any account.
 
+**Keep `CHANGELOG.md` (repository root) up to date as you work**: in the same change as any work a player could notice (and briefly, under "Behind the scenes", tools and scripts), add or amend a dated line under **Unreleased**, written for players. Its top says how. Release notes are written from it.
+
 Rules that are easy to break (detail in the notes):
 - **The .glb files in `Models/garments/` are often hand-edited after a `make_*.py` script wrote them, and many are not in git**, so re-running a make script over one loses those edits for good. Copy it aside (e.g. `Models/unused/<name>_before.glb`) or ask first.
 - **When adding a new clip, enable it in the preview tool too** (`anim_scripts/preview.py`; `dev_notes/clips.md`).

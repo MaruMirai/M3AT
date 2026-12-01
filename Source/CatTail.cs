@@ -34,6 +34,7 @@ namespace M3AT
             public float laid;      // how far it is draped as on the ground, 0 .. 1
             public float outSide;   // the side it lies out to, +1 or -1
             public int frame = -1;  // the frame it was last drawn in
+            public float hug;       // 0 .. 1: how far it is swung round to the mouth, held (TailHug.cs)
 
             public TailState(int bones)
             {
@@ -117,8 +118,18 @@ namespace M3AT
             return furTail ?? TailOf();
         }
 
+        internal const string FanMark = "#fan:";   // after a tail's file: "roll,pitch", degrees (WalkFigures.FanTail)
+
         private Tail LoadTail(string file)
         {
+            Quaternion turned = Quaternion.identity;
+            int fan = file.LastIndexOf(FanMark, StringComparison.Ordinal);
+            if (fan >= 0)
+            {
+                string[] by = file.Substring(fan + FanMark.Length).Split(',');
+                turned = Quaternion.AngleAxis(Num(by[0]), Vector3.forward) * Quaternion.AngleAxis(Num(by[1]), Vector3.right);
+                file = file.Substring(0, fan);
+            }
             string path = Path.Combine(folder, file);
             if (!File.Exists(path) || !boneIndex.TryGetValue(TailBoneName, out hipsBone))
             {
@@ -126,7 +137,7 @@ namespace M3AT
             }
             try
             {
-                return ReadTail(path);
+                return ReadTail(path, turned);
             }
             catch (Exception e)
             {
@@ -135,10 +146,15 @@ namespace M3AT
             }
         }
 
-        private Tail ReadTail(string path)
+        // turned: how the whole tail is turned about its root, joints and all (one of a fan).
+        private Tail ReadTail(string path, Quaternion turned)
         {
             Tail t = new Tail { bone = hipsBone };
             t.piece = ReadMesh(path, false, null);
+            if (t.piece.textureFile != null && t.piece.uvs != null)
+            {
+                ReadTexture(t.piece, Path.Combine(Path.GetDirectoryName(path), t.piece.textureFile));   // a marked tail (Maru's, make_long_tail.py --texture)
+            }
             if (turnRound)
             {
                 TurnRound(t.piece.tris);
@@ -208,6 +224,18 @@ namespace M3AT
             {
                 t.joints[j.Key] = j.Value;
             }
+            if (turned != Quaternion.identity)
+            {
+                Vector3 root = t.joints[0];
+                for (int j = 0; j < t.joints.Length; j++)
+                {
+                    t.joints[j] = root + turned * (t.joints[j] - root);
+                }
+                for (int i = 0; i < n; i++)
+                {
+                    t.piece.rest[i] = root + turned * (t.piece.rest[i] - root);
+                }
+            }
             List<int> allBones = new List<int>();
             List<float> allWeights = new List<float>();
             t.firstWeight = new int[n + 1];
@@ -232,8 +260,11 @@ namespace M3AT
             t.weightBone = allBones.ToArray();
             t.weight = allWeights.ToArray();
             t.baseShape = ShapePiece(t.piece, new List<KeyValuePair<string, float>>());
-            t.piece.uvs = StrandUvsTube(t.piece.rest, t.joints);   // the hair's strand grain (StrandGrain.cs)
-            Grain(t.piece);
+            if (t.piece.texture == null && !t.plain)
+            {
+                t.piece.uvs = StrandUvsTube(t.piece.rest, t.joints);   // the hair's strand grain (StrandGrain.cs)
+                Grain(t.piece);
+            }
             t.bones = new Matrix4x4[t.joints.Length - 1];
             RootWeights(t);
             return t;
@@ -379,9 +410,9 @@ namespace M3AT
             turn = hips.rotation;
         }
 
-        // Draws the tail as the state has it, in the hair's colour. floor: what it must stay above (model units, as the
+        // Draws the tail as the state has it, in tint, its tip (inner) in tip if given. floor: what it must stay above (model units, as the
         // figure is posed); negative infinity for nothing.
-        public void DrawTail(Posed p, TailState s, float floor, Vector3 position, float yaw, float size, Color tint)
+        public void DrawTail(Posed p, TailState s, float floor, Vector3 position, float yaw, float size, Color tint, Color? tip = null)
         {
             Tail t = TailOf(p);
             if (t == null)
@@ -398,9 +429,24 @@ namespace M3AT
                 p.tail = NewPieceMeshes(t.piece);
                 p.tailMadeFrom = t;
             }
-            Material solid = GrainedMaterial(t.piece, p.tail);
             PoseTail(p, p.tail, t, s, floor);
-            DrawMeshes(p, p.tail, t.piece.rest.Length, solid, position, yaw, size, tint);
+            bool[] inner = tip.HasValue ? t.inner : null;
+            Color innerTint = tip.HasValue ? tip.Value / ScalpShade : default(Color);   // (in the scalp's place, as the ears' lining)
+            Material textured = t.piece.texture != null ? TexturedMaterial(t.piece) : null;
+            if (textured != null)
+            {
+                // Its own markings (their strand grain painted in), times the tint; outlined in the tint times its mean.
+                if (t.piece.mark != null && p.tail.textureMarkAt < 0)
+                {
+                    p.tail.textureMarkAt = p.tail.parts.Count;
+                    p.tail.parts.Add(new MeshPart { mesh = p.tail.solid, material = t.piece.mark, outline = false });
+                    p.tail.textureMarked = true;
+                }
+                DrawMeshes(p, p.tail, t.piece.rest.Length, textured, position, yaw, size, tint, null, default(Color), inner, innerTint, tint * t.piece.mean, null);
+                return;
+            }
+            Material solid = GrainedMaterial(t.piece, p.tail);
+            DrawMeshes(p, p.tail, t.piece.rest.Length, solid, position, yaw, size, tint, null, default(Color), inner, innerTint);
         }
 
         // Turns each bone about its joint, down the chain from the hips, and skins the tail to them.
@@ -413,9 +459,25 @@ namespace M3AT
             {
                 chain = LaidOut(chain, f, s);
             }
+            Quaternion[] turns = new Quaternion[t.bones.Length];
+            for (int j = 0; j < turns.Length; j++)
+            {
+                turns[j] = Quaternion.AngleAxis(s.side[j] * t.mirror, Vector3.up) * Quaternion.AngleAxis(s.pitch[j], Vector3.right);
+            }
+            if (s.hug > 0f && s.laid <= 0f)
+            {
+                // Held: reached round to the mouth, eased in from the springs' turns (TailHug.cs).
+                Quaternion[] held = (Quaternion[])turns.Clone();
+                HugTurns(p, t, f, chain, held, s.outSide);
+                float k = Mathf.SmoothStep(0f, 1f, s.hug);
+                for (int j = 0; j < turns.Length; j++)
+                {
+                    turns[j] = Quaternion.Slerp(turns[j], held[j], k);
+                }
+            }
             for (int j = 0; j < t.bones.Length; j++)
             {
-                Quaternion turn = Quaternion.AngleAxis(s.side[j] * t.mirror, Vector3.up) * Quaternion.AngleAxis(s.pitch[j], Vector3.right);
+                Quaternion turn = turns[j];
                 chain = chain * TurnAbout(f.joints[j], turn);
                 if (s.laid > 0f || !float.IsNegativeInfinity(floor))
                 {
@@ -559,6 +621,11 @@ namespace M3AT
                     return true;   // another mod's tail gene drawn as ours (TunedGenes.cs)
                 }
             }
+            string geneTail = ModelPartOf(pawn, GenePartKind.Tail, out GeneDef _);
+            if (geneTail != null && skin.HasModelTail(geneTail))
+            {
+                return true;   // another mod's tail gene drawn as a race's tail (TunedGenes.cs)
+            }
             // A cat-like race with a Humanoid Alien Races tail add-on (Kiiro's slender one) gets the smooth tail.
             return HairBuilder.CatLikeAddon(pawn.def, "tail");
         }
@@ -688,13 +755,39 @@ namespace M3AT
         private static void DrawCatTail(Pawn pawn, SkinnedFigure.Posed fig, GarmentMask mask, Apparel[] worn, Vector3 at, float yaw, float size, float sat, float floor, bool onGround)
         {
             fig.furTail = HasGeneOrTuned(pawn, furTailGene, "Tail_Furry");
-            fig.packTail = ExpansionApi.TailFileFor(pawn);
+            // A pack's, else a gene's drawn as a race's tail (TunedGenes.cs), else the race's own (RaceCoats.cs).
+            string packTail = ExpansionApi.TailFileFor(pawn);
+            GeneDef tailGene = null;
+            string geneTail = packTail == null ? ModelPartOf(pawn, GenePartKind.Tail, out tailGene) : null;
+            // Several tails (the nine-tailed fox's, by its picture) fan out, this one in the middle and the others below.
+            GenePick pick = GenePickOf(pawn, tailGene);
+            int tails = geneTail != null && pick != null ? pick.tails : 1;
+            fig.packTail = packTail ?? (geneTail != null ? FanTail(geneTail, tails / 2, tails) : null) ?? RaceTailFile(pawn);
             StepTail(pawn, fig, at, yaw, size, sat, onGround);
-            if (ArmourHidesTail && skin.HidesTail(mask, worn))
+            if (fig.tailState != null)
+            {
+                // Toward the arms' carry ease, at its rate: with the arms as they ease in and out, and swung down rather
+                // than dropped at once when the hug stops all of a sudden (a load picked up takes the arms at once).
+                fig.tailState.hug = Mathf.MoveTowards(fig.tailState.hug, TailHugOf(pawn), CarryEase * Time.deltaTime);
+            }
+            bool hidden = ArmourHidesTail && skin.HidesTail(mask, worn);
+            Color tint = tailGene != null ? GenePartColour(pawn, tailGene) : WalkFigures.PartColourOf(pawn);
+            for (int i = 0; i < tails; i++)
+            {
+                if (i != tails / 2)
+                {
+                    string other = FanTail(geneTail, i, tails);
+                    if (skin.HasModelTail(other))
+                    {
+                        DrawModelTail(pawn, fig, other, other, hidden, at, yaw, size, sat, floor, onGround, tint, tint, (uint)(i + 1));
+                    }
+                }
+            }
+            if (hidden)
             {
                 return;
             }
-            skin.DrawTail(fig, fig.tailState, floor, at, yaw, size, WalkFigures.HairColourOf(pawn));
+            skin.DrawTail(fig, fig.tailState, floor, at, yaw, size, tint, TailTipOf(geneTail, tint));
         }
     }
 }

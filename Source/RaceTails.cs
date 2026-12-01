@@ -773,8 +773,9 @@ namespace M3AT
         }
 
         // And its model tail, on the gene tail's, stepped while hidden too.
+        // seed: tells several tails of one pawn apart, so they don't sway as one.
         // stateKey: the springs it moves on, which a pair of wings share so they move together (each stepped once a draw).
-        private static void DrawModelTail(Pawn pawn, SkinnedFigure.Posed fig, string file, string stateKey, bool hidden, Vector3 at, float yaw, float size, float sat, float floor, bool onGround, Color tint, Color tip)
+        private static void DrawModelTail(Pawn pawn, SkinnedFigure.Posed fig, string file, string stateKey, bool hidden, Vector3 at, float yaw, float size, float sat, float floor, bool onGround, Color tint, Color tip, uint seed = 0x7A11u)
         {
             SkinnedFigure.TailState s;
             int bones = skin.ModelTailBones(file);
@@ -790,7 +791,7 @@ namespace M3AT
                 Vector3 probe;
                 Quaternion turn;
                 skin.ModelTailProbe(fig, file, out probe, out turn);
-                StepTailState(pawn, s, probe, turn, at, yaw, size, sat, onGround, 0x7A11u);
+                StepTailState(pawn, s, probe, turn, at, yaw, size, sat, onGround, seed);
             }
             if (!hidden)
             {

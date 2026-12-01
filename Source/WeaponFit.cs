@@ -75,6 +75,83 @@ namespace M3AT
             return soup;
         }
 
+        // Where to put a carried model's origin so it rests on two palms (x and y, in the carrier's frame; z is left to the
+        // caller): turned yaw degrees about the vertical and scaled by scale, centred across between the palms, then lifted
+        // until its underside over either palm (its corners within halfWidth across of that palm) is on it, the higher
+        // wins, so it goes through neither. When nothing of it is over a palm (a pistol, shorter than the hands are apart),
+        // its lowest point is put at the palms' height. False for a model with no faces.
+        public static bool RestOn(ModelHandle m, float yaw, float scale, Vector3 palmA, Vector3 palmB, float halfWidth, out Vector2 origin)
+        {
+            origin = Vector2.zero;
+            Vector3[] soup = m != null ? SoupOf(m) : null;
+            if (soup == null)
+            {
+                return false;
+            }
+            float sin = Mathf.Sin(yaw * Mathf.Deg2Rad);
+            float cos = Mathf.Cos(yaw * Mathf.Deg2Rad);
+            float minX = float.MaxValue, maxX = float.MinValue, minY = float.MaxValue;
+            for (int i = 0; i < soup.Length; i++)
+            {
+                float x = (cos * soup[i].x + sin * soup[i].z) * scale;
+                minX = Mathf.Min(minX, x);
+                maxX = Mathf.Max(maxX, x);
+                minY = Mathf.Min(minY, soup[i].y * scale);
+            }
+            float shift = (palmA.x + palmB.x) * 0.5f - (minX + maxX) * 0.5f;
+            float lowA = float.MaxValue, lowB = float.MaxValue;
+            for (int i = 0; i < soup.Length; i++)
+            {
+                float x = (cos * soup[i].x + sin * soup[i].z) * scale + shift;
+                float y = soup[i].y * scale;
+                if (Mathf.Abs(x - palmA.x) < halfWidth)
+                {
+                    lowA = Mathf.Min(lowA, y);
+                }
+                if (Mathf.Abs(x - palmB.x) < halfWidth)
+                {
+                    lowB = Mathf.Min(lowB, y);
+                }
+            }
+            float lift = float.MinValue;
+            if (lowA < float.MaxValue)
+            {
+                lift = Mathf.Max(lift, palmA.y - lowA);
+            }
+            if (lowB < float.MaxValue)
+            {
+                lift = Mathf.Max(lift, palmB.y - lowB);
+            }
+            if (lift == float.MinValue)
+            {
+                lift = (palmA.y + palmB.y) * 0.5f - minY;
+            }
+            origin = new Vector2(shift, lift);
+            return true;
+        }
+
+        // How far the model reaches back from its middle toward -z once turned yaw degrees about the vertical (model units, 0
+        // if none of it does): the side of a thing carried before a pawn that faces its chest, IsoRim drawing it at the
+        // carrier's yaw plus its own. Unlike ReachOf, a rifle held across the arms reaches back only its turned depth, not
+        // half its length.
+        public static float BackOf(ModelHandle m, float yaw)
+        {
+            Vector3[] soup = m != null ? SoupOf(m) : null;
+            if (soup == null)
+            {
+                return 0f;
+            }
+            float sin = Mathf.Sin(yaw * Mathf.Deg2Rad);
+            float cos = Mathf.Cos(yaw * Mathf.Deg2Rad);
+            float most = 0f;
+            for (int i = 0; i < soup.Length; i++)
+            {
+                // Quaternion.AngleAxis(yaw, up) * v, its z only.
+                most = Mathf.Max(most, -(cos * soup[i].z - sin * soup[i].x));
+            }
+            return most;
+        }
+
         // How far the model reaches out from its middle along the ground (the most of |x| and |z| over its corners, model
         // space, so for any quarter turn), or 0 for one with no faces. Cached with its faces.
         public static float ReachOf(ModelHandle m)

@@ -6,6 +6,8 @@ layer OnSkin
 groups Legs
 # like: the apparel its kind (tech level, stuff) is taken from when none of its defs is loaded.
 like Apparel_Pants
+# stands_for: apparel it is drawn for as a stand-in whatever the scoring says.
+stands_for MR_Decipherslifeclothes MR_cookclothes
 # texture: its image (t lines, a place on it per vertex); tint: whether the apparel's colour tints it.
 texture garment_SkirtMini.png
 # hem_share: how far down the body its hem comes (0 the top, 1 the feet), for picking a length by the art.

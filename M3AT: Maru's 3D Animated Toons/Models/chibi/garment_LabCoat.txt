@@ -3,7 +3,7 @@
 # its own worn on that layer and covering one of those body part groups.
 defs Apparel_LabCoat
 # stands_for: apparel it is drawn for as a stand-in whatever the scoring says.
-stands_for RK_ResearchGown Wolfein_Labgown Wolfein_MedicalUniform Kiiro_WhiteGown
+stands_for RK_ResearchGown Wolfein_Labgown Wolfein_MedicalUniform Kiiro_WhiteGown MR_durumagi MR_sanitarycoat
 # texture: its image (t lines, a place on it per vertex); tint: whether the apparel's colour tints it.
 texture garment_LabCoat.png
 # hide k ...: body triangles (skin.txt's f lines, from 0) left out while it is worn.

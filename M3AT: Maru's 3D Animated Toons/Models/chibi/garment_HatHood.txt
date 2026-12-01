@@ -3,7 +3,7 @@
 # its own worn on that layer and covering one of those body part groups.
 defs Apparel_HatHood
 # stands_for: apparel it is drawn for as a stand-in whatever the scoring says.
-stands_for Wolfein_RedCombatHelmet Milira_HunterCap Miho_Apparel_Hat_Sorceress
+stands_for Wolfein_RedCombatHelmet Milira_HunterCap Miho_Apparel_Hat_Sorceress MR_DeciphersLC MR_thermalhat MR_ChildAPP MR_ChildAPP_Vacsuit
 hide_hair tuck
 # hide k ...: body triangles (skin.txt's f lines, from 0) left out while it is worn.
 hide 341 556 743 869 876 881 886 887 888 890 900 902 903 914 915 919 920 921 923 924 925 930 931 932 933 934 935 938 939 940 942 943

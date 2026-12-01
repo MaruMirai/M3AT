@@ -34,7 +34,7 @@ namespace M3AT
     // every -m3atShotEvery (2) ticks (from -m3atShotFrom ticks in, 0; each file named by its tick), for picking the best
     // still (a Workshop picture) out of a run.
     [StaticConstructorOnStartup]
-    internal static class AutoTest
+    internal static partial class AutoTest
     {
         private const string Tag = "[M3AT] [AutoTest] ";
         private const float LookHeight = 0.6f;   // cells over the ground the camera looks at
@@ -838,6 +838,7 @@ namespace M3AT
                 case "hunker": return HunkerTest();
                 case "cuddle": return CuddleTest();
                 case "read": return ReadTest();
+                case "carryitems": return CarryItemsTest();
                 case "hygiene": return HygieneTest(null);
                 case "hygiene_toilet": return HygieneTest("toilet");
                 case "hygiene_latrine": return HygieneTest("latrine");
@@ -896,6 +897,7 @@ namespace M3AT
                 case "slicecap": return SlicecapTest();
                 case "hats": return HatsTest();
                 case "hatshrink": return HatsShrunkTest();
+                case "keptheight": return KeptHeightTest();
                 case "garmenttex": return GarmentTexTest();
                 case "soles": return SolesTest();
                 case "outlines": return OutlinesTest();
@@ -918,6 +920,7 @@ namespace M3AT
                 case "raceclothes": return RaceClothesTest();
                 case "clothesdevlog": return ClothesDevlogTest(DevlogOutfits, "clothesdevlog");
                 case "packclothes": return ClothesDevlogTest(PackOutfits, "packclothes");
+                case "milira3d": return Milira3DTest();
                 case "addoncost": return AddOnCostTest(false);
                 case "contentsources": return ContentSourcesTest();
                 case "contentui": return ContentUiTest();
@@ -1001,6 +1004,14 @@ namespace M3AT
             if (name == "racecoat")
             {
                 return RaceCoatTest();
+            }
+            if (name == "maruparts")
+            {
+                return MaruPartsTest();
+            }
+            if (name == "maruhug")
+            {
+                return MaruHugTest();
             }
             if (name == "namedhair")
             {
@@ -3739,6 +3750,222 @@ namespace M3AT
         // Races race's hair add-ons, AddonHair.cs; its face mod's layers).
         private static IEnumerator RaceTest(string race) => RaceStills(race);
 
+        // Maru Race as a cat-like race (the chibi's ears and its own long tail, RaceCoats.cs), its tail hug (TailHug.cs), hunt
+        // eye glow (EyeGlow.cs), vacsuit helmet and a child. Checks no Maru ear or tail add-on is built as a part (the chibi's
+        // own instead), nor its helmet add-on. Wants M3AT_ADD_MODS="erdelf.humanoidalienraces vamv.maruracemod
+        // nslm.maru.facialanimation" (and Odyssey for the helmet).
+        private static IEnumerator MaruPartsTest()
+        {
+            ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail("Maru");
+            PawnKindDef kind = RaceKindOf(def);
+            if (kind == null)
+            {
+                Check("maruparts", false, "needs Maru Race: M3AT_ADD_MODS=\"erdelf.humanoidalienraces vamv.maruracemod\"");
+                yield break;
+            }
+            bool otherRacesWas = SettingsMod.Settings.otherRaces;
+            SettingsMod.Settings.otherRaces = true;
+            WalkFigures.OtherRacesChanged();
+            string[] names = { "plain", "hug", "glow", "helmet", "child" };
+            List<Pawn> pawns = new List<Pawn>();
+            Rand.PushState(20261201);
+            try
+            {
+                for (int i = 0; i < names.Length; i++)
+                {
+                    bool child = names[i] == "child";
+                    Pawn pawn = PawnGenerator.GeneratePawn(new PawnGenerationRequest(kind, Faction.OfPlayer, forceGenerateNewPawn: true, fixedGender: Gender.Female,
+                        fixedBiologicalAge: child ? 8f : 24f, fixedChronologicalAge: child ? 8f : 24f, developmentalStages: child ? DevelopmentalStage.Child : DevelopmentalStage.Adult));
+                    pawn.equipment.DestroyAllEquipment();
+                    foreach (Apparel worn in pawn.apparel.WornApparel.ToList())
+                    {
+                        if (worn.def.apparel.bodyPartGroups.Contains(BodyPartGroupDefOf.UpperHead) || worn.def.apparel.bodyPartGroups.Contains(BodyPartGroupDefOf.FullHead))
+                        {
+                            pawn.apparel.Remove(worn);
+                            worn.Destroy();
+                        }
+                    }
+                    if (names[i] == "helmet")
+                    {
+                        ThingDef helmet = DefDatabase<ThingDef>.GetNamedSilentFail("MR_Apparel_VacsuitHelmet");
+                        Note("vacsuit helmet " + (helmet != null ? "worn" : "not loaded (Odyssey off?)"));
+                        if (helmet != null)
+                        {
+                            Apparel a = (Apparel)ThingMaker.MakeThing(helmet, helmet.MadeFromStuff ? GenStuff.DefaultStuffFor(helmet) : null);
+                            pawn.apparel.Wear(a, false);
+                        }
+                    }
+                    Spawn(pawn, middle + new IntVec3(3 * i - 6, 0, 0));
+                    pawn.Rotation = Rot4.South;
+                    pawn.Drawer.renderer.SetAllGraphicsDirty();
+                    Hold(pawn);
+                    pawns.Add(pawn);
+                    if (names[i] == "hug")
+                    {
+                        WalkFigures.TestTailHug.Add(pawn.thingIDNumber);
+                    }
+                    if (names[i] == "glow")
+                    {
+                        WalkFigures.TestEyeGlow.Add(pawn.thingIDNumber);
+                    }
+                }
+            }
+            finally
+            {
+                Rand.PopState();
+            }
+            Look(pawns[0], 0f);
+            yield return Ticks(120, "maruparts", pawns[0]);   // (the hug eases in with the carry)
+            for (int wait = 0; wait < 60 && WalkFigures.HairBuilding > 0; wait++)
+            {
+                yield return WaitReal(1f);
+            }
+            for (int i = 0; i < pawns.Count; i++)
+            {
+                string parts = WalkFigures.RacePartNames(pawns[i]);
+                Note(names[i] + ": race parts " + (parts.Length > 0 ? parts.Split(new[] { " f0" }, StringSplitOptions.None)[0] : "none") + "; tail hug " + WalkFigures.TailHugging(pawns[i])
+                    + ", eye glow " + WalkFigures.EyeGlowOf(pawns[i]).HasValue + ", coat " + (WalkFigures.RaceCoatOf(pawns[i]) ?? "none"));
+                Check("maruparts_" + names[i] + "_no_addon_ears_tail", !parts.Contains("Ear") && !parts.Contains("MRTail") && !parts.Contains("Spacehead"), parts.Length > 0 ? parts.Substring(0, Math.Min(200, parts.Length)) : "none built");
+            }
+            Check("maruparts_hug", WalkFigures.TailHugging(pawns[1]), "the hug pawn holds its tail");
+            oneView = true;
+            lookPitch = 10f;
+            float[] yaws = { 0f, 45f, 90f, 180f };
+            string[] views = { "front", "three_quarter", "side", "back" };
+            for (int i = 0; i < pawns.Count; i++)
+            {
+                bool child = names[i] == "child";
+                lookDistance = child ? 1.5f : 1.9f;
+                lookHeight = child ? 0.5f : 0.7f;
+                for (int k = 0; k < yaws.Length; k++)
+                {
+                    if (names[i] == "glow" && k > 0)
+                    {
+                        break;
+                    }
+                    Look(pawns[i], yaws[k]);
+                    yield return Ticks(2, "maruparts", pawns[i]);
+                    yield return Shot(names[i] + "_" + views[k]);
+                }
+            }
+            // The face close for the glow, and the hugging one's face.
+            lookDistance = 0.8f;
+            lookHeight = 1.0f;
+            lookPitch = 5f;
+            Look(pawns[2], 0f);
+            yield return Ticks(2, "maruparts", pawns[2]);
+            yield return Shot("glow_face");
+            Look(pawns[1], 20f);
+            yield return Ticks(2, "maruparts", pawns[1]);
+            yield return Shot("hug_face");
+            oneView = false;
+            WalkFigures.TestTailHug.Clear();
+            WalkFigures.TestEyeGlow.Clear();
+            SettingsMod.Settings.otherRaces = otherRacesWas;
+            WalkFigures.OtherRacesChanged();
+        }
+
+        // A Maru holding its tail (TailHug.cs, carry_tail) on video: standing, walking, drafted (both arms and
+        // tail let go together), undrafted, hit (a flinch laid over the arms), then given a load to carry. Notes the tail's
+        // hug and the arms' carry at each step and checks they go together. Wants Maru Race (see maruparts).
+        private static IEnumerator MaruHugTest()
+        {
+            PawnKindDef kind = RaceKindOf(DefDatabase<ThingDef>.GetNamedSilentFail("Maru"));
+            if (kind == null)
+            {
+                Check("maruhug", false, "needs Maru Race: M3AT_ADD_MODS=\"erdelf.humanoidalienraces vamv.maruracemod\"");
+                yield break;
+            }
+            bool otherRacesWas = SettingsMod.Settings.otherRaces;
+            SettingsMod.Settings.otherRaces = true;
+            WalkFigures.OtherRacesChanged();
+            Rand.PushState(20261202);
+            Pawn pawn;
+            try
+            {
+                pawn = PawnGenerator.GeneratePawn(new PawnGenerationRequest(kind, Faction.OfPlayer, forceGenerateNewPawn: true, fixedGender: Gender.Female,
+                    fixedBiologicalAge: 24f, fixedChronologicalAge: 24f, developmentalStages: DevelopmentalStage.Adult));
+            }
+            finally
+            {
+                Rand.PopState();
+            }
+            pawn.equipment.DestroyAllEquipment();
+            foreach (Apparel worn in pawn.apparel.WornApparel.ToList())
+            {
+                if (worn.def.apparel.bodyPartGroups.Contains(BodyPartGroupDefOf.UpperHead) || worn.def.apparel.bodyPartGroups.Contains(BodyPartGroupDefOf.FullHead))
+                {
+                    pawn.apparel.Remove(worn);
+                    worn.Destroy();
+                }
+            }
+            Spawn(pawn, middle);
+            pawn.Rotation = Rot4.South;
+            Hold(pawn);
+            WalkFigures.TestTailHug.Add(pawn.thingIDNumber);
+            lookDistance = 1.7f;
+            lookHeight = 0.7f;
+            lookPitch = 8f;
+            Look(pawn, 20f);
+            yield return Ticks(60, "maruhug", pawn);
+            Note("held: " + WalkFigures.TailHugStateForTest(pawn));
+            Check("maruhug_held", WalkFigures.TailHugForTest(pawn) > 0.9f, WalkFigures.TailHugStateForTest(pawn));
+            yield return Ticks(180, "maruhug_stand", pawn);   // the hold, close
+            // Walking: the hug kept on the move.
+            Job walk = JobMaker.MakeJob(JobDefOf.Goto, middle + new IntVec3(5, 0, 0));
+            walk.playerForced = true;
+            pawn.jobs.StartJob(walk, JobCondition.InterruptForced);
+            lookDistance = 2.4f;
+            float leastWalking = 1f;
+            for (int i = 0; i < 20 && (i == 0 || pawn.pather.Moving); i++)
+            {
+                yield return Ticks(8, "maruhug_walk", pawn);
+                if (pawn.pather.Moving)
+                {
+                    leastWalking = Mathf.Min(leastWalking, WalkFigures.TailHugForTest(pawn));
+                }
+            }
+            Note("walking: least tail hug " + leastWalking.ToString("F2") + "; stopped: " + WalkFigures.TailHugStateForTest(pawn));
+            Check("maruhug_walking", leastWalking > 0.9f, "least " + leastWalking.ToString("F2"));
+            Hold(pawn);
+            yield return Ticks(30, "maruhug", pawn);
+            // Drafted: the hug gives way, arms and tail together.
+            pawn.drafter.Drafted = true;
+            yield return Ticks(12, "maruhug_draft", pawn);
+            Note("drafted, 12 ticks: " + WalkFigures.TailHugStateForTest(pawn));
+            yield return Ticks(80, "maruhug_draft", pawn);
+            Note("drafted: " + WalkFigures.TailHugStateForTest(pawn));
+            Check("maruhug_drafted_lets_go", WalkFigures.TailHugForTest(pawn) < 0.05f, WalkFigures.TailHugStateForTest(pawn));
+            pawn.drafter.Drafted = false;
+            Hold(pawn);
+            yield return Ticks(12, "maruhug_undraft", pawn);
+            Note("undrafted, 12 ticks: " + WalkFigures.TailHugStateForTest(pawn));
+            yield return Ticks(100, "maruhug_undraft", pawn);
+            Note("undrafted: " + WalkFigures.TailHugStateForTest(pawn));
+            Check("maruhug_back", WalkFigures.TailHugForTest(pawn) > 0.9f, WalkFigures.TailHugStateForTest(pawn));
+            // Hit: a flinch laid over the arms while the tail stays.
+            pawn.TakeDamage(new DamageInfo(DamageDefOf.Blunt, 1f));
+            yield return Ticks(6, "maruhug_hit", pawn);
+            Note("hit, 6 ticks: " + WalkFigures.TailHugStateForTest(pawn));
+            yield return Ticks(60, "maruhug_hit", pawn);
+            // A load: the carry takes the arms and the tail lets go.
+            Thing steel = ThingMaker.MakeThing(ThingDefOf.Steel);
+            steel.stackCount = 20;
+            bool took = pawn.carryTracker.innerContainer.TryAdd(steel);
+            yield return Ticks(3, "maruhug_load", pawn);
+            Note("carrying (" + took + ", " + (pawn.carryTracker.CarriedThing != null ? pawn.carryTracker.CarriedThing.LabelShort : "nothing") + "), 3 ticks: " + WalkFigures.TailHugStateForTest(pawn));
+            yield return Ticks(60, "maruhug_load", pawn);
+            Note("carrying: " + WalkFigures.TailHugStateForTest(pawn));
+            Check("maruhug_load_lets_go", WalkFigures.TailHugForTest(pawn) < 0.05f, WalkFigures.TailHugStateForTest(pawn));
+            Thing dropped;
+            pawn.carryTracker.TryDropCarriedThing(pawn.Position, ThingPlaceMode.Near, out dropped);
+            yield return Ticks(100, "maruhug_after", pawn);
+            Note("set down: " + WalkFigures.TailHugStateForTest(pawn));
+            WalkFigures.TestTailHug.Clear();
+            SettingsMod.Settings.otherRaces = otherRacesWas;
+            WalkFigures.OtherRacesChanged();
+        }
+
         // Maru Race's fur legs (RaceCoats.cs): two undressed Maru, the second given Gene_Maru_nonfur (Ancestral Form, no fur),
         // from the front, side and back, with the hand-made coat, the coat painted from the body sprite and the plain body.
         // Wants M3AT_ADD_MODS="erdelf.humanoidalienraces vamv.maruracemod nslm.maru.facialanimation".
@@ -4431,28 +4658,67 @@ namespace M3AT
         // Expanded's ears, horns and tails (wants M3AT_ADD_MODS="telardo.BetterGeneGraphicsFramework
         // JintuziLamian.Gene.XenoCosmetic"), else any loaded mod's genes with parts. A pawn a pair (a head part and a body
         // part), bareheaded, from the front, three quarters, the side and behind; each part's triangles in the report and
-        // its pictures saved for the first pawn; checks something was built and the chibi's own ears are off under built ears.
+        // its pictures saved for the first pawn; checks something was built (or, for genes mapped to M3AT's own parts,
+        // TunedGenes.cs, that those are drawn) and the chibi's own ears are off under built or mapped ears. The last four
+        // pairs are mapped: cat ears and the lovely cat tail as ours, the lovely and leopard cat ears as Kiiro's and
+        // Maru's, fox parts as Miho's, rat parts as Ratkin's.
         private static readonly string[][] ModGenePairs =
         {
             new[] { "AFU_HA_LongHairRabbitEar", "AFU_BA_RabbitTail" },
-            new[] { "AFU_HA_FoxEar", "AFU_BA_FluffyFoxTail" },
             new[] { "AFU_HA_ElfEar", "AFU_BA_NineTailedFox" },
             new[] { "AFU_HA_SpikedHorn", "AFU_BA_SpikedLizardTail" },
+            new[] { "AFU_HA_CatEar", "AFU_BA_LovelyCatTail" },
+            new[] { "AFU_HA_LoverlyCatEar", "AFU_BA_FoxTail" },
+            new[] { "AFU_HA_LeopardCatEar", "AFU_BA_RatTail" },
+            new[] { "AFU_HA_RatEar", "AFU_BA_FluffyFoxTail" },
         };
+
+        private static void ModGeneNodes(PawnRenderNode n, List<string> into)
+        {
+            if (n == null)
+            {
+                return;
+            }
+            if (n.gene != null || n.hediff != null || n.GetType().Assembly != typeof(PawnRenderNode).Assembly)
+            {
+                Graphic g = n.PrimaryGraphic;
+                into.Add(n.GetType().Name + (n.gene != null ? " gene " + n.gene.def.defName : "") + (n.hediff != null ? " hediff " + n.hediff.def.defName : "")
+                    + " " + (g != null ? g.path : "no graphic"));
+            }
+            if (n.children != null)
+            {
+                foreach (PawnRenderNode c in n.children)
+                {
+                    ModGeneNodes(c, into);
+                }
+            }
+        }
 
         private static IEnumerator ModGenesTest()
         {
             List<GeneDef[]> pairs = new List<GeneDef[]>();
-            // M3AT_GENES="A+B C ...": the genes to try instead, a pawn a group (genes of the same pawn joined by +).
+            // M3AT_GENES="A+B C@Thin ...": the genes to try instead, a pawn a group (genes of the same pawn joined by +),
+            // with @ and a BodyTypeDef's name after a group for that body type (parts are laid on the body's own sprite).
+            // A gene can have =<picture's file name> after it, for the model that picture picks (GenePictures.cs).
+            // M3AT_NO_GENE_MODELS=1: without M3AT's models of mods' genes, to compare. M3AT_GENES_DOWN=1: also lying downed.
+            if (LaunchEnv.Get("M3AT_NO_GENE_MODELS") == "1")
+            {
+                WalkFigures.DropGeneModels();
+            }
+            List<string[]> pictures = new List<string[]>();
+            List<BodyTypeDef> bodies = new List<BodyTypeDef>();
             string chosen = LaunchEnv.Get("M3AT_GENES");
             string[][] groups = string.IsNullOrEmpty(chosen) ? ModGenePairs
                 : chosen.Split(new[] { ' ', ',' }, StringSplitOptions.RemoveEmptyEntries).Select(g => g.Split('+')).ToArray();
             foreach (string[] pair in groups)
             {
-                GeneDef[] defs = pair.Select(n => DefDatabase<GeneDef>.GetNamedSilentFail(n)).Where(d => d != null).ToArray();
+                string[] last = pair[pair.Length - 1].Split('@');
+                GeneDef[] defs = pair.Select(n => DefDatabase<GeneDef>.GetNamedSilentFail(n.Split('@', '=')[0])).Where(d => d != null).ToArray();
                 if (defs.Length > 0)
                 {
                     pairs.Add(defs);
+                    pictures.Add(pair.Select(n => n.Split('@')[0]).Where(n => n.Contains('=')).ToArray());
+                    bodies.Add(last.Length > 1 ? DefDatabase<BodyTypeDef>.GetNamedSilentFail(last[1]) : null);
                 }
             }
             if (pairs.Count == 0)
@@ -4488,6 +4754,17 @@ namespace M3AT
                 {
                     pawn.genes.AddGene(d, true);
                 }
+                if (i < pictures.Count)
+                {
+                    foreach (string p in pictures[i])
+                    {
+                        WalkFigures.TestGenePictures[pawn.thingIDNumber + p.Split('=')[0]] = p.Split('=')[1];
+                    }
+                }
+                if (i < bodies.Count && bodies[i] != null)
+                {
+                    pawn.story.bodyType = bodies[i];
+                }
                 pawn.story.hairDef = DefDatabase<HairDef>.GetNamedSilentFail("Bob") ?? pawn.story.hairDef;
                 foreach (Apparel worn in pawn.apparel.WornApparel.ToList())
                 {
@@ -4503,6 +4780,13 @@ namespace M3AT
             }
             Look(pawns[0], 0f);
             yield return Ticks(5, "modgenes", pawns[0]);
+            for (int i = 0; i < pawns.Count; i++)
+            {
+                // The render nodes not the game's own for every pawn, to see why a part wasn't gathered.
+                List<string> nodes = new List<string>();
+                ModGeneNodes(pawns[i].Drawer.renderer.renderTree.rootNode, nodes);
+                Note("nodes " + i + " (" + pawns[i].def.defName + ", " + pawns[i].story.bodyType.defName + "): " + string.Join("; ", nodes));
+            }
             for (int wait = 0; wait < 60 && WalkFigures.HairBuilding > 0; wait++)
             {
                 yield return WaitReal(1f);
@@ -4513,8 +4797,8 @@ namespace M3AT
             {
                 Pawn pawn = pawns[i];
                 string label = string.Join("+", pairs[i].Select(d => d.defName));
-                lookDistance = 1.3f;
-                lookHeight = 0.9f;
+                lookDistance = 2.2f;   // wide enough for tall ears and a fan of tails
+                lookHeight = 0.8f;
                 lookPitch = 12f;
                 for (int k = 0; k < yaws.Length; k++)
                 {
@@ -4522,8 +4806,8 @@ namespace M3AT
                     yield return Ticks(3, "modgenes", pawn);
                     yield return Shot(i + "_" + views[k]);
                 }
-                lookDistance = 0.75f;
-                lookHeight = 1.2f;
+                lookDistance = 1.25f;
+                lookHeight = 1.3f;
                 lookPitch = 8f;
                 Look(pawn, 30f);
                 yield return Ticks(3, "modgenes", pawn);
@@ -4534,13 +4818,43 @@ namespace M3AT
                 {
                     WalkFigures.SaveRaceParts(pawn, outDir, "part");
                 }
-                Check("modgenes_built_" + i, parts.Contains("triangles"), label + ": " + (parts.Length > 0 ? parts : "nothing gathered"));
+                string mapped = WalkFigures.MappedPartsNote(pawn);
+                Note("pawn " + i + " (" + label + ") mapped: " + mapped);
+                if (pairs[i].Any(WalkFigures.BuiltGene))
+                {
+                    Check("modgenes_built_" + i, parts.Contains("triangles"), label + ": " + (parts.Length > 0 ? parts : "nothing gathered"));
+                }
+                if (pairs[i].Any(d => !WalkFigures.BuiltGene(d) && d.modContentPack != null && !d.modContentPack.IsOfficialMod))
+                {
+                    // (AFU's elf ears are mapped to the pointed ears key, not an ear file.)
+                    Check("modgenes_mapped_" + i, mapped != "none" || WalkFigures.GeneKeysFor(pawn).Contains("Ears_Pointed"), label + ": " + mapped);
+                }
                 bool ears = pairs[i].Any(d => d.exclusionTags != null && d.exclusionTags.Contains("Ears"));
                 if (ears)
                 {
                     // Built ears take the chibi's own off; ears mapped to the pointed ears key (AFU's elf ears) reshape them.
                     List<string> keys = WalkFigures.GeneKeysFor(pawn);
                     Check("modgenes_ears_" + i, keys.Contains("No_Human_Ears") || keys.Contains("Ears_Pointed"), label + ": keys " + string.Join(", ", keys));
+                }
+            }
+            if (LaunchEnv.Get("M3AT_GENES_DOWN") == "1")
+            {
+                // Each downed on the ground, where its tails drape (or fan over it), from its side and above.
+                foreach (Pawn pawn in pawns)
+                {
+                    HealthUtility.AdjustSeverity(pawn, HediffDefOf.Anesthetic, 1f);
+                }
+                yield return Ticks(240, "modgenes", pawns[0]);
+                for (int i = 0; i < pawns.Count; i++)
+                {
+                    lookDistance = 2.2f;
+                    lookHeight = 0.2f;
+                    lookPitch = 35f;
+                    Look(pawns[i], 60f);
+                    // A ragdoll moves on frame time, so stepped paused it stays standing at the start of its fall.
+                    yield return Unpaused(pawns[i], () => false, 3f);
+                    yield return Shot(i + "_downed");
+                    Check("modgenes_downed_" + i, pawns[i].Downed, string.Join("+", pairs[i].Select(d => d.defName)));
                 }
             }
         }
@@ -6594,7 +6908,7 @@ namespace M3AT
         {
             string race = apparel.StartsWith("RK_") ? "Ratkin" : apparel.StartsWith("Kiiro") ? "Kiiro_Race"
                 : apparel.StartsWith("Mili") ? "Milira_Race" : apparel.StartsWith("Wolfein") ? "Wolfein_Race"
-                : apparel.StartsWith("Miho_") ? "Alien_Miho" : null;
+                : apparel.StartsWith("Miho_") ? "Alien_Miho" : apparel.StartsWith("MR_") ? "Maru" : null;
             ThingDef def = race == null ? null : DefDatabase<ThingDef>.GetNamedSilentFail(race);
             return (def == null ? null : DefDatabase<PawnKindDef>.AllDefs.FirstOrDefault(k => k.race == def)) ?? PawnKindDefOf.Colonist;
         }
@@ -6818,6 +7132,31 @@ namespace M3AT
                 new[] { "Miho_Apparel_OnSkin_OrnatedTwo", "Miho_Apparel_Shell_Sorceress", "Miho_Apparel_Hat_Sorceress" },
                 new[] { "Miho_Apparel_Middle_Powered", "Miho_Apparel_Hat_Worker", "Miho_Apparel_Special_Visor" },
                 new[] { "Miho_Apparel_Under_Tribal", "Miho_Apparel_Shell_Padding", "Miho_Apparel_Special_Toxmask" },
+                // Maru Race, matched by hand (2026-11-30), six rows of four.
+                new[] { "MR_Decipherslifeclothes", "MR_DeciphersLC" },
+                new[] { "MR_sanitaryclothing", "MR_Musicianhat" },
+                new[] { "MR_farmclothes", "MR_Gadabouthat" },
+                new[] { "MR_merchantsclothes", "MR_thermalhat" },
+                new[] { "MR_cookclothes", "MR_controldevice" },
+                new[] { "MR_workclothes", "MR_huntingmask" },
+                new[] { "MR_engineeringclothes", "MR_huntingmaskR" },
+                new[] { "MR_MaruCustomCasual", "MR_DeciphersHD" },
+                new[] { "MR_Innerwear" },
+                new[] { "MR_successorclothes", "MR_successorhat" },
+                new[] { "MR_Musicianclo" },
+                new[] { "MR_GadaboutClo", "MR_Gadabouthel" },
+                new[] { "MR_RangedCombatSuit" },
+                new[] { "MR_MeleeCombatSuit" },
+                new[] { "MR_huntingsuit", "MR_HuntingCoat" },
+                new[] { "MR_workclothes", "MR_GadaboutCoa" },
+                new[] { "MR_Decipherslifeclothes", "MR_durumagi" },
+                new[] { "MR_sanitaryclothing", "MR_sanitarycoat" },
+                new[] { "MR_successorclothes", "MR_successorcoat" },
+                new[] { "MR_Musicianclo", "MR_Musiciancoat" },
+                new[] { "MR_Innerwear", "MR_workclothes" },   // (the innerwear under it)
+                new[] { "MR_workclothes", "MR_EBF" },         // (clear art: drawn as nothing)
+                new[] { "MR_workclothes", "MR_NFG" },
+                new[] { "MR_Apparel_Vacsuit", "MR_Apparel_VacsuitHelmet" },
             };
             // What the rules were made for: the apparel and the garments it should be drawn as.
             Dictionary<string, string> want = new Dictionary<string, string>
@@ -6871,6 +7210,38 @@ namespace M3AT
                 { "Miho_Apparel_Hat_Worker", "SimpleHelmet" }, { "Miho_Apparel_Special_Visor", "Goggles" },
                 { "Miho_Apparel_Under_Tribal", "Chestwrap+Underwear" }, { "Miho_Apparel_Shell_Padding", "Parka" },
                 { "Miho_Apparel_Special_Toxmask", "GasMask" },
+                { "MR_Decipherslifeclothes", "Tanktop+SkirtMini+Tights" },
+                { "MR_sanitaryclothing", "CollarShirt+SkirtMedium+Tights" },
+                { "MR_farmclothes", "BasicShirt+SkirtMedium+Tights" },
+                { "MR_merchantsclothes", "BasicShirt+Skirt+Tights" },
+                { "MR_cookclothes", "CollarShirt+SkirtMini+Tights" },
+                { "MR_workclothes", "Tanktop+Pants" },
+                { "MR_engineeringclothes", "CropTop+Pants" },
+                { "MR_MaruCustomCasual", "CropTop+ShortShorts" },
+                { "MR_Innerwear", "Chestwrap+ShortShorts" },
+                { "MR_successorclothes", "Tanktop+SkirtLong" },
+                { "MR_Musicianclo", "Tanktop+Pants+Sash" },
+                { "MR_GadaboutClo", "FlakJacket+FlakPants" },
+                { "MR_RangedCombatSuit", "Cape+BasicShirt+Pants" },
+                { "MR_MeleeCombatSuit", "Jacket+Pants" },
+                { "MR_HuntingCoat", "Scarf+Bandolier" },
+                { "MR_GadaboutCoa", "Cape" },
+                { "MR_durumagi", "LabCoat" },
+                { "MR_sanitarycoat", "LabCoat" },
+                { "MR_successorcoat", "Duster" },
+                { "MR_DeciphersLC", "HatHood" },
+                { "MR_thermalhat", "HatHood" },
+                { "MR_Musicianhat", "Headwrap" },
+                { "MR_Gadabouthat", "Shadecone" },
+                { "MR_Gadabouthel", "SimpleHelmet+WarMask" },
+                { "MR_huntingmask", "WarMask" },
+                { "MR_huntingmaskR", "GasMask" },
+                { "MR_DeciphersHD", "IntegratorHeadset" },
+                { "MR_successorhat", "EltexSkullcap" },
+                { "MR_controldevice", "Coronet" },
+                { "MR_Apparel_Vacsuit", "Vacsuit" },
+                { "MR_Apparel_VacsuitHelmet", "VacsuitHelmet" },
+                { "MR_EBF", "none" }, { "MR_NFG", "none" },
             };
             List<string[]> loaded = new List<string[]>();
             foreach (string[] outfit in outfits)
@@ -6884,7 +7255,7 @@ namespace M3AT
             }
             if (loaded.Count == 0)
             {
-                Check("a race mod active", false, "none of Ratkin, Kiiro, Milira, Wolfein or Miho is active");
+                Check("a race mod active", false, "none of Ratkin, Kiiro, Milira, Wolfein, Miho or Maru Race is active");
                 yield break;
             }
             const int Row = 4;
@@ -6936,7 +7307,7 @@ namespace M3AT
                         string wanted;
                         if (want.TryGetValue(name, out wanted))
                         {
-                            bool ok = Array.Exists(wanted.Split('|'), w => SameGarments(got, "stand-in " + w));
+                            bool ok = Array.Exists(wanted.Split('|'), w => w == got || SameGarments(got, "stand-in " + w));
                             Check(name + ": " + wanted, ok, got);
                             if (!ok)
                             {
@@ -6968,6 +7339,17 @@ namespace M3AT
                 SettingsMod.Settings.spriteClothes = artWas;
                 foreach (Pawn pawn in shown)
                 {
+                    // A skirt named with legwear keeps its length (HemLengths.cs's LegwearNames), read now its body is drawn.
+                    foreach (Apparel a in pawn.apparel.WornApparel)
+                    {
+                        string named;
+                        if (want.TryGetValue(a.def.defName, out named) && named.Contains("Skirt") && named.Contains("+Tights"))
+                        {
+                            string on = WalkFigures.AutoStandInsOn(a, pawn);
+                            Check(a.def.defName + " drawn at its named length", SameGarments("on " + on.Split('@')[0], "on " + named), on);
+                        }
+                    }
+                    Note("row" + row + " " + pawn.LabelShort + " drawn: " + WalkFigures.AutoDrawnReport(pawn).Trim());
                     Check("row" + row + " " + pawn.LabelShort + " still dressed", pawn.apparel.WornApparelCount > 0,
                         pawn.apparel.WornApparelCount + " worn");
                 }
@@ -8504,6 +8886,52 @@ namespace M3AT
         }
 
         // The hats test at the whole Shrinkhead key, as a player reported hats cutting the hair off a shrunk head.
+        // One pawn side on at head shrink 0, 0.5 and 1 under the same camera: with the height kept (KeptHeightScale) its
+        // crown stays at the same height in each picture while its head gets smaller and its body bigger.
+        private static IEnumerator KeptHeightTest()
+        {
+            float was = SettingsMod.Settings.headShrink;
+            Rand.PushState(20261201);
+            Pawn pawn;
+            try
+            {
+                pawn = NewPawn(middle, null);
+            }
+            finally
+            {
+                Rand.PopState();
+            }
+            pawn.apparel.DestroyAll();
+            if (pawn.story != null)
+            {
+                pawn.story.bodyType = BodyTypeDefOf.Male;
+            }
+            pawn.Drawer.renderer.SetAllGraphicsDirty();
+            Hold(pawn);
+            Look(pawn, 0f);
+            lookDistance = 3.2f;
+            lookHeight = 0.75f;
+            lookPitch = 0f;
+            try
+            {
+                foreach (float shrink in new[] { 0f, 0.5f, 1f })
+                {
+                    SettingsMod.Settings.headShrink = shrink;
+                    yield return WaitReal(shrink == 0f ? 4f : 1f);   // its hair built (and rebuilt for the shape)
+                    yield return Ticks(5, "keptheight", pawn);
+                    Note("shrink " + shrink + ": size " + WalkFigures.SizeForApi(pawn).ToString("0.000"));
+                    lookYaw = 90f;
+                    yield return Shot("shrink_" + shrink.ToString("0.0") + "_side");
+                    lookYaw = 0f;
+                    yield return Shot("shrink_" + shrink.ToString("0.0") + "_front");
+                }
+            }
+            finally
+            {
+                SettingsMod.Settings.headShrink = was;
+            }
+        }
+
         private static IEnumerator HatsShrunkTest()
         {
             float was = SettingsMod.Settings.headShrink;
@@ -9775,6 +10203,72 @@ namespace M3AT
                 }
             }
             Note("Look: the open book on the left palm under the chin, tipped up to the face, the head bowed to it; the right hand on the right page, once a loop lifted over to the left and back. Seated the same over the sit.");
+        }
+
+        // Hauled things of several sizes held in turn (carry_item): guns, whose models are long across the arms, a stack of
+        // steel and a meal. Notes how far each is held out (WalkFigures.CarriedBackOf, against its longest reach, which held a
+        // rifle half its length out in front of the hands), pictured from the front and the side.
+        private static IEnumerator CarryItemsTest()
+        {
+            ClearPatch();
+            Pawn pawn = NewPawn(middle, null);
+            MethodInfo back = AccessTools.Method(typeof(WalkFigures), "CarriedBackOf");
+            MethodInfo reach = AccessTools.Method(typeof(WalkFigures), "CarriedReachOf");
+            string[] defs = { "Gun_AssaultRifle", "Gun_SniperRifle", "Gun_Autopistol", "Gun_ChainShotgun", "MeleeWeapon_LongSword", "Steel", "MealSimple" };
+            foreach (string defName in defs)
+            {
+                ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(defName);
+                if (def == null)
+                {
+                    Note(defName + ": not loaded");
+                    continue;
+                }
+                Thing t = ThingMaker.MakeThing(def, def.MadeFromStuff ? GenStuff.DefaultStuffFor(def) : null);
+                if (def.stackLimit > 1)
+                {
+                    t.stackCount = Mathf.Min(10, def.stackLimit);
+                }
+                pawn.carryTracker.TryStartCarry(t);
+                yield return Ticks(60, "carry_" + defName, pawn);
+                Check(defName + ": carried", pawn.carryTracker.CarriedThing == t, "carrying " + (pawn.carryTracker.CarriedThing != null ? pawn.carryTracker.CarriedThing.def.defName : "nothing"));
+                Note(defName + ": held back reach " + ((float)back.Invoke(null, new object[] { t })).ToString("F3") + " cells (longest reach "
+                    + ((float)reach.Invoke(null, new object[] { t })).ToString("F3") + ")");
+                Look(pawn, 0f);
+                yield return WaitReal(1f);
+                yield return Shot(defName + "_front");
+                Look(pawn, 90f);
+                yield return WaitReal(0.5f);
+                yield return Shot(defName + "_side");
+                // Close on the hands, from the front quarter and the side: rested on the palms, then as before (at the
+                // wrists, WalkFigures.TestPalmRestOff) to compare.
+                lookDistance = 1.6f;
+                lookHeight = 0.45f;
+                lookPitch = 12f;
+                try
+                {
+                    foreach (bool off in new[] { false, true })
+                    {
+                        WalkFigures.TestPalmRestOff = off;
+                        string how = off ? "_wrists" : "_palms";
+                        Look(pawn, 30f);
+                        yield return WaitReal(0.5f);
+                        yield return Shot(defName + how + "_close");
+                        Look(pawn, 90f);
+                        yield return WaitReal(0.5f);
+                        yield return Shot(defName + how + "_closeside");
+                    }
+                }
+                finally
+                {
+                    WalkFigures.TestPalmRestOff = false;
+                    lookDistance = LookDistance;
+                    lookHeight = LookHeight;
+                    lookPitch = LookPitch;
+                }
+                pawn.carryTracker.DestroyCarriedThing();
+                yield return Ticks(10, "carry_none", pawn);
+            }
+            Note("Look: each thing on the palms, centred between the hands, its back edge just off the chest; the guns across the arms, not floating out in front or sunk through the hands (_palms against _wrists, the hold before).");
         }
 
         // Dubs Bad Hygiene (Dubwise.DubsBadHygiene): a colonist on a toilet, a pit latrine, in a bath, a hot tub and a swimming

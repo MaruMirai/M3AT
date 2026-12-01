@@ -3,7 +3,7 @@
 # its own worn on that layer and covering one of those body part groups.
 defs Apparel_Headwrap
 # stands_for: apparel it is drawn for as a stand-in whatever the scoring says.
-stands_for GW_AM_TDR_GogglesHeadwrap
+stands_for GW_AM_TDR_GogglesHeadwrap MR_Musicianhat
 hide_hair yes
 # hide k ...: body triangles (skin.txt's f lines, from 0) left out while it is worn.
 hide 869 874 875 876 877 878 881 884 885 886 887 888 890 917 918 919 924 925 928 929 930 931 934 935 938 942 943 955 956 957 958 959

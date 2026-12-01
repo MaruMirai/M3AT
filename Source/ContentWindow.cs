@@ -1038,8 +1038,9 @@ namespace M3AT
                     return a.races.Any(ContentSources.FacialAnimationHas) ? "M3AT_HintFace" : "M3AT_HintNoFace";
                 case ContentPart.GeneParts:
                     // M3AT's own ears and tails for the races it has them for (Wolfein's, Ratkin's), else built from the art.
+                    // A cat-like race has the chibi's cat ears and tail (Kiiro, Maru), as the race list says (RaceSupport.Parts).
                     // A pack with no races (gene parts alone) has M3AT's own cat ears, tails and horns: nothing to say.
-                    return pack || a.races.Count == 0 ? null : a.races.All(WalkFigures.HasOwnEarsTail) ? "M3AT_HintModelEars" : "M3AT_HintBuiltEars";
+                    return pack || a.races.Count == 0 ? null : a.races.All(HasModelParts) ? "M3AT_HintModelEars" : "M3AT_HintBuiltEars";
                 case ContentPart.Clothing:
                     // Automatched (tuned) where any of those had its garments picked by hand (a stands_for line), as the
                     // race list says (RaceSupport.Clothes).
@@ -1060,6 +1061,16 @@ namespace M3AT
                 default:
                     return null;
             }
+        }
+
+        private static bool HasModelParts(string race)
+        {
+            if (WalkFigures.HasOwnEarsTail(race))
+            {
+                return true;
+            }
+            ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(race);
+            return HairBuilder.CatLikeAddon(def, "ear") || HairBuilder.CatLikeAddon(def, "tail");
         }
 
         // The hint for a pack's Clothing or Armour row as M3AT draws it: Automatched (tuned) where any piece matched had its garments

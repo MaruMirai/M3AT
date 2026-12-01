@@ -278,7 +278,7 @@ namespace M3AT
         // The races whose ears and tail have been looked at and are cat-like enough to be drawn as the chibi's cat ears
         // and tail. Any race with an ear or tail add-on would get them otherwise, which for rabbit or fox ears or a lizard's
         // tail would look like poor support rather than a stand-in, so a race not here keeps neither until it is checked.
-        private static readonly HashSet<string> CatLikeRaces = new HashSet<string> { "Kiiro_Race" };
+        private static readonly HashSet<string> CatLikeRaces = new HashSet<string> { "Kiiro_Race", "Maru" };
 
         // True if the race is one of CatLikeRaces and has an add-on with this word ("ear", "tail"): RaceHasAddon.
         internal static bool CatLikeAddon(ThingDef race, string word)
@@ -340,7 +340,12 @@ namespace M3AT
             for (int i = 0; i < name.Length; i++)
             {
                 char c = name[i];
-                if (!char.IsLetter(c) || char.IsUpper(c) && w.Length > 0 && !char.IsUpper(name[i - 1]))
+                // A capital starts a word after a small letter, or after capitals when a small letter follows it (the last
+                // capital of an acronym run begins the next word: Maru's MRTail is mr and tail, not mrtail, which no add-on
+                // test knew for a tail).
+                bool starts = char.IsUpper(c) && w.Length > 0
+                    && (!char.IsUpper(name[i - 1]) || (i + 1 < name.Length && char.IsLower(name[i + 1])));
+                if (!char.IsLetter(c) || starts)
                 {
                     if (w.Length > 0)
                     {

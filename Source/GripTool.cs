@@ -218,6 +218,8 @@ namespace M3AT
         private static readonly Dictionary<string, string> KindLook = new Dictionary<string, string>
         {
             { "rifle", "Gun_AssaultRifle" },
+            { "launcher", "Gun_TripleRocket" },
+            { "heavy", "Gun_Minigun" },
             { "pistol", "Gun_Autopistol" },
             { "bow", "Bow_Recurve" },
             { "melee", "MeleeWeapon_Knife" },
@@ -267,7 +269,7 @@ namespace M3AT
         {
             shift = Vector3.zero;
             ThingWithComps weapon = placed.weapon;
-            if (!AutoGrips || KindOf(weapon.def) != "rifle" || Thrown(weapon.def) || design.def.graphicData == null)
+            if (!AutoGrips || !GunKind(KindOf(weapon.def)) || Thrown(weapon.def) || design.def.graphicData == null)
             {
                 return false;
             }
@@ -553,7 +555,7 @@ namespace M3AT
         private const float ArtBox = 320f;
         private const float TurnMost = 90f;   // degrees either way
 
-        public override Vector2 InitialSize => new Vector2(380f, 700f);
+        public override Vector2 InitialSize => new Vector2(380f, 770f);
 
         public static void Open(Pawn pawn)
         {
@@ -651,6 +653,17 @@ namespace M3AT
             list.Label(key + (weapon.def.modContentPack != null ? " (" + weapon.def.modContentPack.Name + ")" : ""));
             GUI.color = Color.white;
             Text.Font = GameFont.Small;
+
+            // Whose animations it plays: its own (automatic), or a generic sort of weapon's.
+            if (!WalkFigures.ThrownWeapon(weapon.def))
+            {
+                list.Label("M3AT_LookNow".Translate(WalkFigures.LookNow(weapon.def)), -1f, "M3AT_LookTip".Translate());
+                if (list.ButtonText("M3AT_LookChoose".Translate()))
+                {
+                    Find.WindowStack.Add(new FloatMenu(LookOptions(weapon.def)));
+                }
+                list.Gap(4f);
+            }
 
             // Which hand a click places.
             Rect hands = list.GetRect(30f);
@@ -789,6 +802,11 @@ namespace M3AT
             if (list.ButtonText("M3AT_GripRestoreDefault".Translate()))
             {
                 changed |= grips.Remove(key) | offs.Remove(key);
+                if (SettingsMod.Settings.weaponLooks.ContainsKey(key))
+                {
+                    WalkFigures.SetLook(weapon.def, null);
+                    changed = true;
+                }
             }
             // Nothing of the player's left: no entry at all.
             if (grips.TryGetValue(key, out own) && own.x < 0f && own.z == 0f)
@@ -805,6 +823,35 @@ namespace M3AT
             GUI.color = Color.white;
             Text.Font = GameFont.Small;
             list.End();
+        }
+
+        // The animations menu: Automatic, then the generic choices that suit the weapon (melee or ranged) and the export
+        // has. The one in use is marked.
+        private List<FloatMenuOption> LookOptions(ThingDef def)
+        {
+            List<FloatMenuOption> options = new List<FloatMenuOption>();
+            string current;
+            if (!WalkFigures.LookOf(def, out current))
+            {
+                current = null;
+            }
+            options.Add(new FloatMenuOption((current == null ? "> " : "") + "M3AT_LookAutomatic".Translate(), () => PickLook(def, null)));
+            foreach (WalkFigures.LookPreset p in WalkFigures.LookPresets)
+            {
+                string look = p.look;
+                if (p.melee == def.IsMeleeWeapon && WalkFigures.LookSuits(def, look) && WalkFigures.LookUsable(look))
+                {
+                    options.Add(new FloatMenuOption((current == look ? "> " : "") + WalkFigures.LookLabel(look), () => PickLook(def, look)));
+                }
+            }
+            return options;
+        }
+
+        private void PickLook(ThingDef def, string look)
+        {
+            WalkFigures.SetLook(def, look);
+            changed = true;
+            Save();
         }
 
         // A line of the key under the art: a swatch of the mark's colour and what it means.

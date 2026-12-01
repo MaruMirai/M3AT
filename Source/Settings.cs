@@ -142,6 +142,9 @@ namespace M3AT
         public Dictionary<string, Vector3> gripOverrides = new Dictionary<string, Vector3>();
         // Where the other hand holds a weapon on its art (0..1, y up), by weapon defName (GripTool.cs, GripOffHand).
         public Dictionary<string, Vector2> offHandGrips = new Dictionary<string, Vector2>();
+        // Whose animations a weapon borrows, by weapon defName (GripTool.cs, WalkFigures.LookOf): "kind:<kind>" for a
+        // generic drafted kind (pistol, rifle, bow, melee), else another weapon's name in the export. Set in the grip tool.
+        public Dictionary<string, string> weaponLooks = new Dictionary<string, string>();
         // The player's tuning of each face mod's art on the chibi's face (FaceTuning.cs, FaceLayers.TuneOf), by the mod's
         // packageId: x and y the move (face texture widths, + right and up), z the size (1 as it is); the whole face's, and
         // the mouth's on top of it.
@@ -220,6 +223,9 @@ namespace M3AT
         // the standard height. Older saves (before 2026-11, this false) held them as sizes at the saved height, and
         // WalkFigures.SizesToHeight divides them by that height's share once, so each weapon keeps the size it had.
         public bool weaponSizesAtStandard = true;
+        // Whether the launcher and heavy gun types (split off the rifle's, 2026-12-01) have had a rifle size the player set
+        // copied to them, so their weapons keep the size they had (WalkFigures.SplitGunSizes). True for new options.
+        public bool gunSizesSplit = true;
 
         // The edge pass's numbers set to the defaults or the faster ones (the options' two buttons).
         public void SetFasterOutlines(bool faster)
@@ -375,6 +381,7 @@ namespace M3AT
             Scribe_Values.Look(ref freecamCutaway, "freecamCutaway", false);
             Scribe_Values.Look(ref slabScale, "slabScale", DefaultSlabScale);
             Scribe_Values.Look(ref weaponSizesAtStandard, "weaponSizesAtStandard", false, true);   // (absent: an older save)
+            Scribe_Values.Look(ref gunSizesSplit, "gunSizesSplit", false, true);   // (absent: saved before the split)
             Scribe_Collections.Look(ref weaponScales, "weaponGroundScales", LookMode.Value, LookMode.Value);
             Scribe_Values.Look(ref gripToolButton, "gripToolButton", true);
             Scribe_Values.Look(ref gripTool, "gripTool", false);
@@ -387,6 +394,11 @@ namespace M3AT
             if (offHandGrips == null)
             {
                 offHandGrips = new Dictionary<string, Vector2>();
+            }
+            Scribe_Collections.Look(ref weaponLooks, "weaponLooks", LookMode.Value, LookMode.Value);
+            if (weaponLooks == null)
+            {
+                weaponLooks = new Dictionary<string, string>();
             }
             Scribe_Collections.Look(ref faceTunes, "faceTunes", LookMode.Value, LookMode.Value);
             if (faceTunes == null)
@@ -660,7 +672,7 @@ namespace M3AT
             foreach (System.Reflection.FieldInfo field in typeof(Settings).GetFields(fields))
             {
                 if (field.IsInitOnly || field.Name == nameof(Settings.freecamOn) || field.Name == nameof(Settings.freecam3D)
-                    || field.Name == nameof(Settings.gripOverrides) || field.Name == nameof(Settings.offHandGrips)
+                    || field.Name == nameof(Settings.gripOverrides) || field.Name == nameof(Settings.offHandGrips) || field.Name == nameof(Settings.weaponLooks)
                     || field.Name == nameof(Settings.clothingChoices) || field.Name == nameof(Settings.plainClothes)
                     || field.Name == nameof(Settings.paintedPackClothes) || field.Name == nameof(Settings.contentNoticeShown) || field.Name == nameof(Settings.packCosts)
                     || field.Name == nameof(Settings.faceTunes) || field.Name == nameof(Settings.mouthTunes)
@@ -976,13 +988,15 @@ namespace M3AT
                 "M3AT_HitFlashTip".Translate());
             list.CheckboxLabeled("M3AT_AutoGrips".Translate(), ref Settings.autoGrips,
                 "M3AT_AutoGripsTip".Translate());
-            int adjusted = Settings.gripOverrides.Keys.Union(Settings.offHandGrips.Keys).Count();
+            int adjusted = Settings.gripOverrides.Keys.Union(Settings.offHandGrips.Keys).Union(Settings.weaponLooks.Keys).Count();
             if (adjusted > 0 && list.ButtonText("M3AT_GripClearAll".Translate(adjusted)))
             {
                 Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation("M3AT_GripClearAllConfirm".Translate(adjusted), () =>
                 {
                     Settings.gripOverrides.Clear();
                     Settings.offHandGrips.Clear();
+                    Settings.weaponLooks.Clear();
+                    WalkFigures.ForgetWeaponLooks();
                 }, true));
             }
             int clothed = Settings.clothingChoices.Keys.Union(Settings.plainClothes).Union(Settings.paintedPackClothes).Count();
@@ -1056,6 +1070,7 @@ namespace M3AT
         private static void WeaponSizesSection(Listing_Standard list)
         {
             WalkFigures.SizesToHeight();
+            WalkFigures.SplitGunSizes();
             List<KeyValuePair<string, float>> types = WalkFigures.TypeDefaults();
             if (types.Count > 0)
             {

@@ -16,7 +16,7 @@ The description drafts (`workshop_description*.txt` at the root, not in git) are
 
 ## Workshop change notes
 
-The finished notes are kept in `previews/workshop_change_notes/<version>.txt` (not in git), pasted into each note's Edit box on the Workshop changelog page (the API can't edit one). Steam draws everything before a note's first `[list]` in a dark header box, which holds the whole title, so a note is laid out as:
+A release's note is written from `CHANGELOG.md`'s **Unreleased** section (kept as work happens, since 2026-11-30), which is then renamed to the version. The finished notes are kept in `previews/workshop_change_notes/<version>.txt` (not in git), pasted into each note's Edit box on the Workshop changelog page (the API can't edit one). Steam draws everything before a note's first `[list]` in a dark header box, which holds the whole title, so a note is laid out as:
 
 ```
 [b]0.4.0: short summary of the update[/b]

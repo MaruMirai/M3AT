@@ -35,9 +35,10 @@ namespace M3AT
         // not the front, so it is the rig's `inner` group (anim_scripts/mark_floppy_inner.py), not the forward-facing guess.
         private static string LiningTextureOf(string file, bool race)
         {
-            if (race || file == CatEarFile || file == FloppyEarFile || file == "race_wolfein_ears.txt" || file == "race_miho_ears.txt")
+            if (race || file == CatEarFile || file == FloppyEarFile || file == "race_wolfein_ears.txt" || file == "race_miho_ears.txt"
+                || file.StartsWith("gene_", StringComparison.Ordinal))
             {
-                return FluffyEars;   // the gene's cat ears, Kiiro's (made from them), the Wolfein's and Miho's (from Wolfein's)
+                return FluffyEars;   // the gene's cat ears, Kiiro's (made from them), the Wolfein's and Miho's (from Wolfein's), other genes' furred ones
             }
             return file == "race_ratkin_ears.txt" ? MouseEars : null;
         }

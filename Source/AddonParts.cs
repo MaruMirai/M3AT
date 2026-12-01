@@ -237,7 +237,8 @@ namespace M3AT
                 List<string> named = path != null ? HairBuilder.AddonWords(System.IO.Path.GetFileName(path)) : new List<string>();
                 // An ear or tail by its file's name, or for a gene also by the exclusion tags the vanilla ear and tail genes
                 // share (Ears, Tail), which a mod's ear and tail genes carry so they can't be had with them.
-                bool isTail = named.Contains("tail") || named.Contains("tails") || (fromGene != null && !onHead[i] && fromGene.exclusionTags != null && fromGene.exclusionTags.Contains("Tail"));
+                // (Maru's MRTailbitU/D, its tail curled to the mouth while it bites it, count as its tail: TailHug.cs)
+                bool isTail = named.Contains("tail") || named.Contains("tails") || named.Contains("tailbit") || (fromGene != null && !onHead[i] && fromGene.exclusionTags != null && fromGene.exclusionTags.Contains("Tail"));
                 bool isEar = named.Contains("ear") || named.Contains("ears") || (fromGene != null && onHead[i] && fromGene.exclusionTags != null && fromGene.exclusionTags.Contains("Ears"));
                 if (fromGene == null && ((addon != null && HairBuilder.HairAddon(addon)) || HairBuilder.HairGraphic(pawn.def, path)))
                 {
@@ -263,6 +264,17 @@ namespace M3AT
                             skip[i] = w + " from genes or a content pack";
                         }
                     }
+                }
+                if (skip[i] == null && path != null && fromGene == null && onHead[i] && named.Exists(w => w.EndsWith("eye", StringComparison.Ordinal) || w.EndsWith("eyes", StringComparison.Ordinal)))
+                {
+                    skip[i] = "eyes, which the face draws";   // (Maru's hunt glints, Female_MReye: an eye glow, EyeGlow.cs)
+                }
+                if (skip[i] == null && path != null && fromGene == null
+                    && (path.IndexOf("apparel", StringComparison.OrdinalIgnoreCase) >= 0 || path.IndexOf("helmet", StringComparison.OrdinalIgnoreCase) >= 0))
+                {
+                    // A garment drawn as an add-on (Maru's vacsuit helmet, MR_SpaceheadA, shown while its apparel is worn):
+                    // the apparel is drawn as a garment, so its picture is not built as a part of the body as well.
+                    skip[i] = "apparel, drawn as a garment";
                 }
                 if (skip[i] == null && path != null && fromGene == null)
                 {

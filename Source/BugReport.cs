@@ -129,7 +129,8 @@ namespace M3AT
             {
                 return "none";
             }
-            return weapon.def.defName + " name=" + WeaponName(weapon.def) + " kind=" + KindOf(weapon.def) + " type=" + TypeOf(weapon.def)
+            string look;
+            return weapon.def.defName + " name=" + WeaponName(weapon.def) + (LookOf(weapon.def, out look) ? " (player's choice: " + look + ")" : "") + " kind=" + KindOf(weapon.def) + " type=" + TypeOf(weapon.def)
                 + " slab=" + AsSlab(weapon) + " from=" + (weapon.def.modContentPack?.PackageIdPlayerFacing ?? "?");
         }
 

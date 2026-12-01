@@ -486,6 +486,12 @@ namespace M3AT
             return clips.ContainsKey(clip);
         }
 
+        // Every clip's name (the grip tool lists the weapons with a drafted stance of their own).
+        public IEnumerable<string> ClipNames
+        {
+            get { return clips.Keys; }
+        }
+
         // The clip or one of its variants (<clip>~2, <clip>~3 ...), picked by roll (any number, such as a hash of the pawn
         // and the tick the event began on): the same roll picks the same one, so an event keeps its variant all through,
         // and clips with the same number of variants (the four flinches, bend and bend_walk) pick alike. The clip itself
@@ -842,7 +848,7 @@ namespace M3AT
         // The body layer a layer counts as, for what is kept on in bed, the shoes and the stand-ins: the game's own as they
         // are; a mod's by what it is called first, as Kiiro draws its trousers and skirts on a layer of its own (Kiiro_Pants)
         // under the skin layer, only so a shirt hangs over them, and has its own OnSkin, Middle and Shell layers beside the
-        // game's: "under" in its name or label is "Underwear", a word of BodyLayerWords that body layer; else, drawn under
+        // game's: "under" or "innerwear" in its name or label is "Underwear", a word of BodyLayerWords that body layer; else, drawn under
         // the skin layer, "Underwear"; else its own name (a belt, a backpack, webbing: a layer of its own). Cached per layer.
         public static string BodyLayerOf(ApparelLayerDef layer)
         {
@@ -863,7 +869,7 @@ namespace M3AT
                 // the nun's veil) never shared a layer with any hat and stood in for nothing.
                 found = layer.defName;
             }
-            else if (text.Contains("under"))
+            else if (text.Contains("under") || text.Contains("innerwear"))
             {
                 found = UnderwearLayer;
             }
@@ -919,13 +925,15 @@ namespace M3AT
             return ap != null && ap.layers != null && ap.layers.Exists(l => BodyLayerOf(l) == "OnSkin" || UnderSkin(l));
         }
 
-        // The draw order of the outermost layer the apparel is worn on.
+        // The draw order of the outermost layer the apparel is worn on. An underwear layer is always under the skin layer:
+        // Maru Race's Innerwear (MRNeck) has a draw order over it, which put its underwear over the shirt.
         private static float OuterLayer(ApparelProperties ap)
         {
             float outer = float.MinValue;
             for (int i = 0; ap.layers != null && i < ap.layers.Count; i++)
             {
-                outer = Mathf.Max(outer, ap.layers[i].drawOrder);
+                float order = ap.layers[i].drawOrder;
+                outer = Mathf.Max(outer, UnderSkin(ap.layers[i]) ? Mathf.Min(order, ApparelLayerDefOf.OnSkin.drawOrder - 1f) : order);
             }
             return outer;
         }
@@ -1718,7 +1726,7 @@ namespace M3AT
                     ShieldGrab = Num(p[1]);
                     ShieldSlide = Num(p[2]);
                 }
-                else if (p[0] == "weapon_type" || p[0] == "type_scale" || p[0] == "holster_weapon")
+                else if (p[0] == "weapon_type" || p[0] == "type_scale" || p[0] == "holster_weapon" || p[0] == "weapon_kind")
                 {
                     ReadType(p);
                 }

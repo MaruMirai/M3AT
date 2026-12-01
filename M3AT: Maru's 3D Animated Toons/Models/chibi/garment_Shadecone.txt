@@ -3,7 +3,7 @@
 # its own worn on that layer and covering one of those body part groups.
 defs Apparel_Shadecone
 # stands_for: apparel it is drawn for as a stand-in whatever the scoring says.
-stands_for Wolfein_PsionicCombatHelmet
+stands_for Wolfein_PsionicCombatHelmet MR_Gadabouthat
 hide_hair tuck
 # hide k ...: body triangles (skin.txt's f lines, from 0) left out while it is worn.
 hide 869 876 877 878 882 884 885 886 887 894 917 925 930 934 935 955 957 958 959 964 966 976 978 985 990 1005 1006 1007 1011 1022 1023 1030

@@ -201,6 +201,7 @@ namespace M3AT
         private const float MealTableTurn = 0f;   // .. and one on a table: its long side across the eater, not toward it
         private const float MealFromEdge = 0.15f;   // cells in from the table's edge on the eater's side to a meal's middle there
         private const float EatCloser = 0.2f;   // cells a pawn sat eating at a table is drawn toward it, so its hands reach the meal (eat_sit)
+        private const float PalmHalfWidth = 0.035f;   // model units: how far across from a palm's middle a carried thing's underside counts as over it (RestOnPalms)
         private const float PalmLift = 0.022f;   // model units from the hand's bone up to its palm's face (walk.HAND_HALF), where a meal eaten standing sits
         private const float CarriedItemScale = 0.8f;   // as IsoRim draws a carried item: its share of the game's size
         private const float EatEase = 3f;   // how fast a pawn takes up eating (or leaves it), per real second
@@ -530,6 +531,7 @@ namespace M3AT
             public string aimName;   // the weapon or kind its aim clips are for (kept while it lowers it)
             public float carry;   // 0 empty-handed .. 1 in the carrying pose
             public string carryClip;   // the carry loop for what it holds, or last held while it eases out of it
+            public bool tailHug;      // and that carry is its own tail held (TailHug.cs), or was while it eases out of it
             public float play;   // 0 .. 1: how far a cradled baby is rocked in its arms (carry_play: PlaysWithBaby)
             public int load;   // what it holds (thingIDNumber), 0 nothing
             public int loadCount;   // and how many (a stack topped up or partly set down changes it)
@@ -904,7 +906,40 @@ namespace M3AT
         // weapons it lets a shield go with) or one not of the game's RangedHeavy class whose art is drawn shorter than
         // PistolLongest (a sidearm with no telling name or tag: Spacer Arsenal's sonic stunner; the class keeps a short
         // SMG two-handed), any other gun two-handed; nothing equipped, fists.
+        // A weapon whose animations the player chose to borrow (the grip tool, LookOf) takes that kind, or the kind of the
+        // weapon it borrows from, so every fallback by kind (aim, blows, the shield stance, the holster) agrees. Else one
+        // the export names (by WeaponName, so a stand-in's: weapon_kind lines, walk.DRAFTED's 'kind') takes that kind: the
+        // triple rocket launcher, with nothing of its own, plays drafted_launcher. Else by its own signs (OwnKindOf).
         private static string KindOf(ThingDef weapon)
+        {
+            string look, kind;
+            if (weapon != null && LookOf(weapon, out look))
+            {
+                return LookKind(look) ?? (skin != null ? skin.WeaponKindOf(look) : null) ?? OwnKindOf(LookDef(look) ?? weapon);
+            }
+            if (weapon != null && skin != null && (kind = skin.WeaponKindOf(WeaponName(weapon))) != null)
+            {
+                return kind;
+            }
+            return OwnKindOf(weapon);
+        }
+
+        // The kind a weapon's slab clips fall back to: its sprite slab's own in the export where that differs (the Doomsday
+        // rocket launcher's sprite is held as a heavy gun, its model as a launcher), else its KindOf.
+        private static string SlabKindOf(ThingDef weapon)
+        {
+            string look;
+            return (!LookOf(weapon, out look) && skin != null ? skin.WeaponKindOf(WeaponName(weapon) + Slab) : null) ?? KindOf(weapon);
+        }
+
+        // Words in a two-handed gun's defName or label that make it a launcher or a heavy gun (walk.DRAFTED's launcher and
+        // heavy kinds, the triple rocket launcher's and the minigun's), for another mod's weapon the export doesn't name.
+        // A plain tube (another mod's AT4) is held as StandInTube instead (WeaponName).
+        private static readonly string[] LauncherWords = { "launcher", "rocket", "missile", "bazooka", "rpg", "panzerfaust", "recoilless" };
+        private static readonly string[] HeavyWords = { "minigun", "gatling", "rotary", "vulcan", "chaingun", "autocannon" };
+
+        // The kind the weapon's own signs give, the player's choice and the export left out.
+        private static string OwnKindOf(ThingDef weapon)
         {
             if (weapon == null || (!weapon.IsMeleeWeapon && !weapon.IsRangedWeapon))
             {
@@ -930,7 +965,31 @@ namespace M3AT
                 float length = ArtLength(weapon);
                 oneHanded = length > 0f && length < PistolLongest;
             }
-            return oneHanded ? "pistol" : "rifle";
+            if (oneHanded)
+            {
+                return "pistol";
+            }
+            if (skin == null || skin.Has("drafted_heavy"))
+            {
+                for (int i = 0; i < HeavyWords.Length; i++)
+                {
+                    if (name.Contains(HeavyWords[i]))
+                    {
+                        return "heavy";
+                    }
+                }
+            }
+            if (skin == null || skin.Has("drafted_launcher"))
+            {
+                for (int i = 0; i < LauncherWords.Length; i++)
+                {
+                    if (name.Contains(LauncherWords[i]))
+                    {
+                        return "launcher";
+                    }
+                }
+            }
+            return "rifle";
         }
 
         private const string OneHandedTag = "CE_OneHandedWeapon";   // Combat Extended's (Apparel_Shield.OneHandedTag)
@@ -1081,7 +1140,8 @@ namespace M3AT
         // A two-handed gun whose art is a plain tube (GripFinder.IsTube: nothing hangs below a long thin body).
         private static bool PlainTube(ThingDef weapon)
         {
-            if (!weapon.IsRangedWeapon || Thrown(weapon) || KindOf(weapon) != "rifle")
+            string kind;
+            if (!weapon.IsRangedWeapon || Thrown(weapon) || ((kind = OwnKindOf(weapon)) != "rifle" && kind != "launcher"))
             {
                 return false;
             }
@@ -1102,8 +1162,13 @@ namespace M3AT
             {
                 return name;
             }
+            string look;
             name = OwnName(weapon);
-            if (skin != null && name != StandInGrenade && Grenade(weapon) && !skin.Has("drafted_" + name)
+            if (LookOf(weapon, out look))
+            {
+                name = LookKind(look) ?? look;   // the player's choice (the grip tool): a generic kind by its own name, or another weapon's
+            }
+            else if (skin != null && name != StandInGrenade && Grenade(weapon) && !skin.Has("drafted_" + name)
                 && skin.HoldOf(name) == null && skin.WeaponTypeOf(name) == null)
             {
                 name = StandInGrenade;
@@ -1259,7 +1324,7 @@ namespace M3AT
         private static string SlabName(ThingDef weapon, string prefix, string plain)
         {
             return skin.Has(prefix + WeaponName(weapon) + Slab) ? WeaponName(weapon) + Slab
-                : skin.Has(prefix + KindOf(weapon) + Slab) ? KindOf(weapon) + Slab : plain;
+                : skin.Has(prefix + SlabKindOf(weapon) + Slab) ? SlabKindOf(weapon) + Slab : plain;
         }
 
         // The export's hold for a weapon by name (walk.WEAPONS), its slab hold first if it is drawn as a slab.
@@ -1860,11 +1925,20 @@ namespace M3AT
             float grown = GrownAge(pawn);
             if (grown > 0f)
             {
-                return Mathf.Lerp(BirthSize, 1f, Growth.Evaluate(Mathf.Clamp01(GrowingAge(pawn) / grown))) * ScaleUp * PawnSize * GenderSize(pawn) * HeightSize(pawn) * AgeSize(pawn) * ArmourSizeOf(pawn);
+                return Mathf.Lerp(BirthSize, 1f, Growth.Evaluate(Mathf.Clamp01(GrowingAge(pawn) / grown))) * ScaleUp * PawnSize * GenderSize(pawn) * HeightSize(pawn) * AgeSize(pawn) * ArmourSizeOf(pawn) * KeptHeight(pawn);
             }
             float factor = pawn.ageTracker != null && pawn.ageTracker.CurLifeStage != null ? pawn.ageTracker.CurLifeStage.bodySizeFactor : 1f;
             float size = Api.FigureSizeFor(factor);
-            return size * ScaleUp * PawnSize * GenderSize(pawn) * HeightSize(pawn) * AgeSize(pawn) * ArmourSizeOf(pawn);
+            return size * ScaleUp * PawnSize * GenderSize(pawn) * HeightSize(pawn) * AgeSize(pawn) * ArmourSizeOf(pawn) * KeptHeight(pawn);
+        }
+
+        // Of the standard size: grown so a pawn whose head the mod options shrink stands as tall as with the full chibi
+        // head (SkinnedFigure.KeptHeightScale), at the shrink its own shape takes (a baby's is less, HeadShrinkOf), not
+        // the more an armoured giant's head is shrunk to stay a normal pawn's size (ArmouredHeadShrink): that is
+        // relative to its size, so its head comes out as big as an unarmoured pawn's. 1 drawing the baked frames.
+        private static float KeptHeight(Pawn pawn)
+        {
+            return skin != null ? skin.KeptHeightScale(HeadShrinkOf(BabyLimbsOf(pawn))) : 1f;
         }
 
         private const float MostGrownAge = 10000f;   // years: a life stage starting later than this is not one a pawn ages into (GrownAge)
@@ -2284,6 +2358,16 @@ namespace M3AT
                 carryClip = null;
                 carry = 0f;
             }
+            // Holding its own tail (a Maru low on recreation or cold, TailHug.cs), when its hands are free of everything else.
+            bool tailHug = false;
+            if (skin != null && carryClip == null && strikeClip == null && !aiming && workKind == null && eatClip == null && talking <= 0f
+                && tossing <= 0f && cowering <= 0f && leading <= 0f && skin.Has("carry_tail") && TailHugging(pawn))
+            {
+                carryClip = "carry_tail";   // the forearms crossed over it in front of the chest (walk.py's CARRY['tail']; carry_tail_shiver, the same trembling, isn't played)
+                carry = 1f;
+                tailHug = true;
+                playing = 0f;
+            }
             // Anything else it is doing takes the place of the stance, the weapon put away first and drawn again after,
             // unless it is fighting with it. Work it is about to reach counts, so it arrives with its hands free; work it is
             // already at, or the like, wants them now (StepDraw hurries). A wound or the cold doesn't: they are only
@@ -2325,6 +2409,7 @@ namespace M3AT
                 e.aimName = aimName;
                 e.carry = carry;
                 e.carryClip = carryClip;
+                e.tailHug = tailHug;
                 e.play = playing;
                 LoadOf(pawn, out e.load, out e.loadCount);
                 e.limpBy = LimpOf(pawn, out e.limpClip);
@@ -2394,6 +2479,7 @@ namespace M3AT
                 e.drafted = recent ? Mathf.MoveTowards(e.drafted, drafted, DraftEase * Time.deltaTime) : drafted;
                 e.carry = recent ? Mathf.MoveTowards(e.carry, carry, CarryEase * Time.deltaTime) : carry;
                 e.carryClip = carryClip ?? e.carryClip;   // a new load's pose straight away; set down, eased out of the last
+                e.tailHug = carryClip != null ? tailHug : e.tailHug;
                 e.play = recent ? Mathf.MoveTowards(e.play, playing, PlayEase * Time.deltaTime) : playing;
                 int load, loadCount;
                 LoadOf(pawn, out load, out loadCount);
@@ -6382,7 +6468,8 @@ namespace M3AT
                 {
                     string blow = verb.maneuver != null && verb.maneuver.defName == "Poke" ? "jab" : "butt";
                     string own = "melee_" + blow + "_" + WeaponName(source.def);
-                    clip = skin.Has(own) ? own : "melee_" + blow + "_" + KindOf(source.def);
+                    string kind = "melee_" + blow + "_" + KindOf(source.def);
+                    clip = skin.Has(own) ? own : skin.Has(kind) ? kind : "melee_" + blow + "_rifle";   // a launcher is clubbed as a rifle (walk.GUN_STRIKE_KIND)
                 }
                 else
                 {
@@ -7085,18 +7172,19 @@ namespace M3AT
             string earFile = headless ? null : EarFileOf(pawn);
             // A content pack's gene part for a gene M3AT draws itself (cat ears, a tail, horns) is drawn in its place.
             bool geneTail = HasCatTail(pawn);
-            string geneHorns = headless ? null : HornsOf(pawn);
+            Color? hornColour = null;
+            string geneHorns = headless ? null : HornsOf(pawn, out hornColour);
             if (geneParts != 0)
             {
-                if (earFile != null && skin.GenePartCovers(geneParts, pawn, earGenesTuned ?? (earGenesTuned = WithTuned(EarGenes))))
+                if (earFile != null && skin.GenePartCovers(geneParts, pawn, earGenesTuned ?? (earGenesTuned = WithTuned(EarGenes, GenePartKind.Ears))))
                 {
                     earFile = null;
                 }
-                if (geneTail && skin.GenePartCovers(geneParts, pawn, tailGenesTuned ?? (tailGenesTuned = WithTuned(TailGenes))))
+                if (geneTail && skin.GenePartCovers(geneParts, pawn, tailGenesTuned ?? (tailGenesTuned = WithTuned(TailGenes, GenePartKind.Tail))))
                 {
                     geneTail = false;
                 }
-                if (geneHorns != null && skin.GenePartCovers(geneParts, pawn, HornGenes))
+                if (geneHorns != null && skin.GenePartCovers(geneParts, pawn, hornGenesTuned ?? (hornGenesTuned = WithTuned(HornGenes, GenePartKind.Horns))))
                 {
                     geneHorns = null;
                 }
@@ -7169,7 +7257,7 @@ namespace M3AT
             string horns = geneHorns;
             if (horns != null && !skin.HidesEars(mask))
             {
-                skin.DrawHorns(fig, horns, at, yaw, size);   // through the hair, but not through a hat
+                skin.DrawHorns(fig, horns, hornColour, at, yaw, size);   // through the hair, but not through a hat
             }
             DrawRaceParts(pawn, fig, mask, wornVersion, headless, at, yaw, size, sat, tailFloor, tailOnGround);   // a race's ears, tails, horns and wings from its sprites (AddonParts.cs)
             if (geneTail && !fig.tucked)
@@ -7262,8 +7350,10 @@ namespace M3AT
             if (held == null && size > 0.01f)
             {
                 // A hauled thing is held out like a tray, its back edge clear of the chest: IsoRim draws its middle at the
-                // point given, and a meal, a third of a cell across, put its back half into the body.
-                hands.z = Mathf.Max(hands.z, ChestFront + CarriedReachOf(load) / size);
+                // point given, and a meal, a third of a cell across, put its back half into the body. Only the side facing
+                // the chest counts (CarriedBackOf): measured by its longest reach, a rifle lying across the arms was held
+                // half its length out, floating well in front of the hands.
+                hands.z = Mathf.Max(hands.z, ChestFront + CarriedBackOf(load) / size);
             }
             // A cuddled pet sits along the left forearm (cuddle_pet), its head to the carrier's left, its trunk's middle
             // there (IsoRim's backAt, from its base point, as last drawn).
@@ -7302,6 +7392,10 @@ namespace M3AT
                 {
                     hands.z = Mathf.Max(hands.z, HandMealFront + CarriedReachOf(load) / CarriedShare * CarriedItemScale * EatenShareOf(load) / size);
                 }
+            }
+            if (held == null && !eatenInHand && (ease.eatClip == null || ease.eat < 0.5f) && size > 0.01f && !TestPalmRestOff)
+            {
+                RestOnPalms(load, fig, size, ref hands);
             }
             try
             {
@@ -7365,6 +7459,79 @@ namespace M3AT
             }
             Vector2 drawn = t.def.graphicData != null ? t.def.graphicData.drawSize : Vector2.one;
             return Mathf.Max(drawn.x, drawn.y) * 0.5f * CarriedShare;
+        }
+
+        // A hauled thing put on the palms (carry_item turns them up under it): its model as IsoRim draws it carried (upright,
+        // turned by its own yaw, at its scale times CarriedShare) centred across between them and lifted until it rests on
+        // them (WeaponFit.RestOn); a thing with no model, its bottom at their height. Guns are modelled with their origin at
+        // the grip, the stock, magazine and grip hanging below it, and IsoRim puts that origin where it is told the bottom
+        // is: at the wrists, the gun sat low, through the hands, and off to one side of them. hands: model units, the
+        // carrier's frame; its depth (z) is kept.
+        private static void RestOnPalms(Thing load, SkinnedFigure.Posed fig, float size, ref Vector3 hands)
+        {
+            Vector3 palmR, palmL;
+            if (!PalmOf(fig, "R", out palmR) || !PalmOf(fig, "L", out palmL))
+            {
+                return;
+            }
+            try
+            {
+                ThingModelInfo info;
+                Vector2 origin;
+                if (Api.ReadThingModel(load, ThingModelUse.Ground, out info) && info.Model != null
+                    && WeaponFit.RestOn(info.Model, info.Yaw, info.Scale * CarriedShare / size, palmR, palmL, PalmHalfWidth, out origin))
+                {
+                    hands.x = origin.x;
+                    hands.y = origin.y;
+                    return;
+                }
+            }
+            catch (Exception e)
+            {
+                Log.ErrorOnce(Tag + "Resting a carried thing on the palms failed: " + e, 0x4d3a7e04);
+            }
+            hands.x = (palmR.x + palmL.x) * 0.5f;
+            hands.y = (palmR.y + palmL.y) * 0.5f;
+        }
+
+        // A hand's palm (model units, the carrier's frame): between the wrist and the fingers' joint, PalmLift up from the
+        // hand's bone, as a meal eaten standing sits (carry_item and eat_stand turn the palms up).
+        private static bool PalmOf(SkinnedFigure.Posed fig, string side, out Vector3 palm)
+        {
+            Vector3 fingers;
+            if (!skin.JointOf(fig, "hand." + side, out palm))
+            {
+                return false;
+            }
+            if (skin.JointOf(fig, "hand." + side + ".001", out fingers))
+            {
+                palm = (palm + fingers) * 0.5f;
+            }
+            palm.y += PalmLift;
+            return true;
+        }
+
+        internal static bool TestPalmRestOff;   // (autotest carryitems: the hold as before, at the wrists, to compare)
+
+        // How far a hauled thing reaches back from its middle toward the carrier's chest as IsoRim draws it carried (cells):
+        // its model, upright and turned by its own yaw (Carried.Draw: the carrier's yaw plus the model's rotation), measured
+        // on that side only (WeaponFit.BackOf), at its scale; else half its picture's depth, lying flat, at CarriedShare.
+        private static float CarriedBackOf(Thing t)
+        {
+            try
+            {
+                ThingModelInfo info;
+                if (Api.ReadThingModel(t, ThingModelUse.Ground, out info) && info.Model != null && WeaponFit.ReachOf(info.Model) > 0f)
+                {
+                    return WeaponFit.BackOf(info.Model, info.Yaw) * info.Scale * CarriedShare;
+                }
+            }
+            catch (Exception e)
+            {
+                Log.ErrorOnce(Tag + "Measuring a carried thing failed: " + e, 0x4d3a7e03);
+            }
+            Vector2 drawn = t.def.graphicData != null ? t.def.graphicData.drawSize : Vector2.one;
+            return drawn.y * 0.5f * CarriedShare;
         }
 
         // A meal being eaten is drawn at MealScale of its carried size (the game's FoodMeals category), any other food at
@@ -8983,7 +9150,7 @@ namespace M3AT
                         // Seated, the carry gives way to the sit, but for a baby being fed, which the game sits down with
                         // in its arms (FeedsBaby): for now the cradle laid over the sit.
                         // A cuddled pet is held sat on a chair too (Cuddling), and stroked while still (carry_cuddle_stroke).
-                        float seatedCarry = (ease.carryClip == "carry_cradle" && FeedsBaby(pawn)) || ease.carryClip == "carry_cuddle" ? 1f : 1f - sat;
+                        float seatedCarry = (ease.carryClip == "carry_cradle" && FeedsBaby(pawn)) || ease.carryClip == "carry_cuddle" || ease.carryClip == "carry_tail" ? 1f : 1f - sat;
                         float carried = ease.carry * seatedCarry * (person ? 1f : 1f - bend) * land * (1f - eat);
                         string carryOver = CarryOverOf(ease.carryClip);
                         float play = carryOver != null && skin.Has(carryOver) ? ease.play : 0f;

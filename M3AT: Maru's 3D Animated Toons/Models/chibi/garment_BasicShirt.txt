@@ -5,7 +5,7 @@ defs Apparel_BasicShirt
 layer OnSkin
 groups Torso
 # stands_for: apparel it is drawn for as a stand-in whatever the scoring says.
-stands_for Wolfein_SailorSuit Wolfein_RebelGuerrillaUniform
+stands_for Wolfein_SailorSuit Wolfein_RebelGuerrillaUniform MR_farmclothes MR_merchantsclothes MR_RangedCombatSuit
 # texture: its image (t lines, a place on it per vertex); tint: whether the apparel's colour tints it.
 texture garment_BasicShirt.png
 # hide k ...: body triangles (skin.txt's f lines, from 0) left out while it is worn.

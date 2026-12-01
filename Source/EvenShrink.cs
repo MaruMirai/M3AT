@@ -21,6 +21,66 @@ namespace M3AT
         // until worked out, or for an export without the key.
         private float headScale = 1f;
 
+        // How much a figure is grown to stand as tall with its head shrunk as with the full chibi head (Maru, 2026-12-01:
+        // a smaller head makes a pawn more grown-up in proportion, not shorter). The body's height (lowest to highest rest
+        // vertex, so the feet to the crown) with none of the Shrinkhead key over its height with this much of it. Grown
+        // evenly, so the head keeps the share of the height the key gives it. Worked out once for every amount ShapeOf
+        // rounds to (hundredths, up to MostShrink); 1 for an export without the key.
+        private float[] keptHeights;
+        private readonly object keptHeightsLock = new object();
+
+        public float KeptHeightScale(float shrink)
+        {
+            if (keptHeights == null)
+            {
+                lock (keptHeightsLock)
+                {
+                    if (keptHeights == null)
+                    {
+                        keptHeights = KeptHeights();
+                    }
+                }
+            }
+            int at = Mathf.Clamp(Mathf.RoundToInt(shrink * 100f), 0, keptHeights.Length - 1);
+            return keptHeights[at];
+        }
+
+        private float[] KeptHeights()
+        {
+            int steps = Mathf.RoundToInt(MostShrink * 100f) + 1;
+            float[] scales = new float[steps];
+            Vector3[] moves;
+            Piece body = pieces != null && pieces.Length > 0 ? pieces[0] : null;
+            if (body == null || body.rest == null || !body.keys.TryGetValue(ShrinkKey, out moves) || moves.Length != body.rest.Length)
+            {
+                for (int s = 0; s < steps; s++)
+                {
+                    scales[s] = 1f;
+                }
+                return scales;
+            }
+            float full = HeightWith(body.rest, moves, 0f);
+            for (int s = 0; s < steps; s++)
+            {
+                float height = HeightWith(body.rest, moves, s / 100f);
+                scales[s] = height > 0f && full > 0f ? full / height : 1f;
+            }
+            Log.Message(Tag + "a pawn with the whole Shrinkhead key is grown " + scales[100].ToString("0.000") + " times to keep its height.");
+            return scales;
+        }
+
+        private static float HeightWith(Vector3[] rest, Vector3[] moves, float shrink)
+        {
+            float low = float.MaxValue, high = float.MinValue;
+            for (int i = 0; i < rest.Length; i++)
+            {
+                float y = rest[i].y + moves[i].y * shrink;
+                low = Mathf.Min(low, y);
+                high = Mathf.Max(high, y);
+            }
+            return high - low;
+        }
+
         // Every piece (and its visor) with weight on the head bone takes the head's even shrink in its Shrinkhead key by that weight.
         private void EvenHeadShrink(List<Piece> all)
         {

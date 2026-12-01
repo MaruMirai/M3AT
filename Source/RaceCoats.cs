@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using RimWorld;
+using UnityEngine;
 using Verse;
 
 namespace M3AT
@@ -25,6 +27,29 @@ namespace M3AT
         {
             new RaceCoat { race = "Maru", unlessGene = "Gene_Maru_nonfur", coat = "maru" },
         };
+
+        // A cat-like race's own tail (HairBuilder.CatLikeRaces, which takes the chibi's cat tail in place of its add-on):
+        // a file in Models/chibi read as a content pack's tail is (CatTail.cs, packTail). Maru's: the cat tail 1.3 times as
+        // long, 1.55 as thick and curled up at the end, a snow leopard's (anim_scripts/make_long_tail.py).
+        private static readonly Dictionary<string, string> RaceTailFiles = new Dictionary<string, string> { { "Maru", "tail_maru.txt" } };
+
+        // The colour a race's chibi ears and tail are drawn in, where its hair is painted in its own colours (base-channel
+        // add-ons, drawn white: HairBuilder.UntintedHair) and the pawn's hair colour says nothing: its art's (Maru's pale
+        // grey-white hair, tail and ears, read off its sprites, about 0.8 to 0.85 of white, a little blue).
+        private static readonly Dictionary<string, Color> RacePartColours = new Dictionary<string, Color> { { "Maru", new Color(0.83f, 0.83f, 0.855f) } };
+
+        internal static string RaceTailFile(Pawn pawn)
+        {
+            string file;
+            return pawn != null && RaceTailFiles.TryGetValue(pawn.def.defName, out file) ? file : null;
+        }
+
+        // The colour the pawn's cat ears and tail are drawn in: its race's own (RacePartColours), else its hair's.
+        internal static Color PartColourOf(Pawn pawn)
+        {
+            Color c;
+            return pawn != null && RacePartColours.TryGetValue(pawn.def.defName, out c) ? c : HairColourOf(pawn);
+        }
 
         // 0: the hand-made coat image; 1: painted from the pawn's body sprite (SpriteClothes.cs); 2: none, the plain body.
         internal static int RaceCoatMode;

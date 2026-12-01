@@ -1028,6 +1028,14 @@ namespace M3AT
                         continue;   // an overlay's eye and mouth areas, drawn with the eyes and the mouth (FaceAreas.cs)
                     }
                     Layer(stacking, g, kind, f.layers[i], cut, shift, patch, mouth, placed, ref place);
+                    if (kind == "EyeballControllerComp" && f.layers[i].EndsWith("_Basic", StringComparison.Ordinal) && cut != CutBoth)
+                    {
+                        Color? glow = WalkFigures.EyeGlowOf(pawn);   // Maru's eyes on the hunt (EyeGlow.cs)
+                        if (glow.HasValue)
+                        {
+                            DrawEyeGlow(g, kind, cut, shift, WithEyeFit(TuneOf(g, kind, MouthRaise), kind), patch, placed, glow.Value);
+                        }
+                    }
                 }
                 if (pendingMouth.Count > 0)
                 {
@@ -1519,6 +1527,39 @@ namespace M3AT
             Api.SubmitFigureMesh(OnMouthPatch(kind) ? mouth : patch.face, mat, placed * local, block,
                 FigureMeshFlags.NoCull, 0, mode >= 0 ? Flash : 0f);
             place++;
+        }
+
+        // ---- An eye glow: the iris drawn again in the glow shader, added on after the light pass, in a colour of its own
+        // (WalkFigures.EyeGlowOf: Maru Race's eyes while it readies for a hunt). Its own material per iris texture, as
+        // LitFor's are kept by place for the layer's own drawing.
+        private static readonly Dictionary<Material, Material> eyeGlows = new Dictionary<Material, Material>();
+
+        private static void DrawEyeGlow(Graphic g, string kind, int cut, Vector2 shift, Vector3 tune, Patch patch, Matrix4x4 placed, Color colour)
+        {
+            Material gm = g != null ? g.MatSouth : null;
+            if (gm == null || gm.mainTexture == null || IsDummy(g) || glowShader == null)
+            {
+                return;
+            }
+            Material m;
+            if (!eyeGlows.TryGetValue(gm, out m))
+            {
+                if (eyeGlows.Count > 256)
+                {
+                    eyeGlows.Clear();
+                }
+                m = new Material(glowShader);
+                m.name = "MarusFace_EyeGlow_" + gm.name;
+                m.SetFloat(faceModeId, ModeGlow);
+                eyeGlows[gm] = m;
+            }
+            m.mainTexture = gm.mainTexture;
+            m.color = colour;
+            float grow = 1.004f;
+            Matrix4x4 local = Matrix4x4.Translate(patch.centre) * Matrix4x4.Scale(new Vector3(grow, grow, grow)) * Matrix4x4.Translate(-patch.centre);
+            MaterialPropertyBlock block = BlockFor(patch, patch.smooth, cut);
+            SetShift(block, shift, SpreadOf(kind), tune);
+            Api.SubmitFigureMesh(patch.face, m, placed * local, block, FigureMeshFlags.NoCull, 0, 0f);
         }
 
         // ---- A wound on the eye itself. Unlike the other wounds it is laid on the face patch by texture place, not on the

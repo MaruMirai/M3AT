@@ -5,7 +5,7 @@ defs Apparel_Pants
 layer OnSkin
 groups Legs
 # stands_for: apparel it is drawn for as a stand-in whatever the scoring says.
-stands_for CGSuit CGSingleSuit Wolfein_SpecialmilitaryUniform Wolfein_Labgown Wolfein_MedicalUniform
+stands_for CGSuit CGSingleSuit Wolfein_SpecialmilitaryUniform Wolfein_Labgown Wolfein_MedicalUniform MR_workclothes MR_engineeringclothes MR_Musicianclo MR_RangedCombatSuit MR_MeleeCombatSuit
 # texture: its image (t lines, a place on it per vertex); tint: whether the apparel's colour tints it.
 texture garment_Pants.png
 # hide k ...: body triangles (skin.txt's f lines, from 0) left out while it is worn.

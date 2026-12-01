@@ -1005,7 +1005,8 @@ namespace M3AT
         }
 
         // The clip that draws this weapon from its slot: draw_<slot>_<type>, each made for that type's placeholder (walk.
-        // HOLSTER_WEAPON); null on an older export or with no slot of its size. Cached per ThingDef, with a pack or not and a belt or not.
+        // HOLSTER_WEAPON), else the rifle's for a type with none of its own in a big slot (the launcher and heavy gun
+        // types, split from the rifle's for their sizes); null on an older export or with no slot of its size. Cached per ThingDef, with a pack or not and a belt or not.
         private static string DrawClipOf(ThingDef def, bool pack, bool belt)
         {
             string clip;
@@ -1013,6 +1014,10 @@ namespace M3AT
             {
                 int slot = EquippedSlot(def, pack, belt);
                 clip = slot >= 0 ? "draw_" + skin.HolsterName(slot) + "_" + TypeOf(def) : null;
+                if (clip != null && !skin.Has(clip) && skin.HolsterSize(slot) == "big")
+                {
+                    clip = "draw_" + skin.HolsterName(slot) + "_rifle";
+                }
                 clip = clip != null && skin.Has(clip) ? clip : null;
                 drawClips[(def, pack, belt)] = clip;
             }

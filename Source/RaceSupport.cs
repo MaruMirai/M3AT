@@ -175,8 +175,7 @@ namespace M3AT
             List<GeneDef> built = WalkFigures.BuiltGenesOf(mod);
             string mapped = genes.Count == 0 ? null : "M3AT_HintTunedParts".Translate(string.Join("\n", genes.Select(kv =>
             {
-                GeneDef as_ = DefDatabase<GeneDef>.GetNamedSilentFail(kv.Value);
-                return "  " + kv.Key.LabelCap + " → " + (as_ != null ? as_.label : kv.Value);
+                return "  " + kv.Key.LabelCap + " → " + WalkFigures.TunedPartLabel(kv.Value);
             }))).ToString();
             if (built.Count > 0)
             {

@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LanguageData>
   <M3AT_WeaponType_handgun>Handguns</M3AT_WeaponType_handgun>
-  <M3AT_WeaponType_rifle>Rifles and launchers</M3AT_WeaponType_rifle>
+  <M3AT_WeaponType_rifle>Rifles</M3AT_WeaponType_rifle>
+  <M3AT_WeaponType_launcher>Launchers</M3AT_WeaponType_launcher>
+  <M3AT_WeaponType_heavy>Heavy guns (minigun)</M3AT_WeaponType_heavy>
   <M3AT_WeaponType_bow>Bows</M3AT_WeaponType_bow>
   <M3AT_WeaponType_grenade>Grenades</M3AT_WeaponType_grenade>
   <M3AT_WeaponType_melee_1h>One-handed melee</M3AT_WeaponType_melee_1h>
@@ -277,7 +279,7 @@ Before you start, point the camera at your colonists the way you usually play an
   <M3AT_GripTool>M3AT tool buttons on pawns</M3AT_GripTool>
   <M3AT_GripToolTip>Gives a colonist holding a weapon an "Adjust grip" button, to set where the hand holds that weapon and how it is angled, and anyone wearing clothes from another mod an "Adjust clothing" button, to pick which of M3AT's clothes they are drawn as. The same as the toggle at the bottom right of the map.</M3AT_GripToolTip>
   <M3AT_GripClearAll>Clear adjusted grips ({0})</M3AT_GripClearAll>
-  <M3AT_GripClearAllConfirm>Forget the grips you set on {0} weapons? They go back to their usual hold.</M3AT_GripClearAllConfirm>
+  <M3AT_GripClearAllConfirm>Forget the grips and animations you set on {0} weapons? They go back to their usual hold.</M3AT_GripClearAllConfirm>
   <M3AT_ToolsToggleTip>M3AT tools: show "Adjust grip" on colonists holding a weapon, and "Adjust clothing" on anyone wearing clothes from another mod.</M3AT_ToolsToggleTip>
   <M3AT_ClothesAdjust>M3AT look</M3AT_ClothesAdjust>
   <M3AT_ClothesAdjustDesc>How M3AT draws this person: the content packs for its race or clothes, and each piece of clothing from other mods, drawn as the closest of M3AT's own or a content pack's. Pick a different one, or none, for any of them. Kept for that piece of clothing on everyone, in every game.</M3AT_ClothesAdjustDesc>
@@ -352,6 +354,21 @@ Before you start, point the camera at your colonists the way you usually play an
   <M3AT_GripRestoreDefault>Restore default for this weapon</M3AT_GripRestoreDefault>
   <M3AT_GripSeenStance>Where the hand goes when drafted.</M3AT_GripSeenStance>
   <M3AT_GripOffSeenStance>Where the other hand goes when drafted.</M3AT_GripOffSeenStance>
+  <M3AT_LookNow>Animated as: {0}</M3AT_LookNow>
+  <M3AT_LookTip>Which weapon's animations this one uses: how it is carried, aimed, fired and swung, how big it is drawn and where it is holstered. For a weapon from another mod held the wrong way (a heavy gun held like a rifle, say). The grip you set below stays this weapon's own, and the weapon it borrows from is left as it is.</M3AT_LookTip>
+  <M3AT_LookChoose>Animate as another weapon type...</M3AT_LookChoose>
+  <M3AT_LookAutomatic>Automatic</M3AT_LookAutomatic>
+  <M3AT_LookOwn>its own</M3AT_LookOwn>
+  <M3AT_LookPistol>Pistol</M3AT_LookPistol>
+  <M3AT_LookRifle>Rifle</M3AT_LookRifle>
+  <M3AT_LookMinigun>Heavy hip fire (minigun)</M3AT_LookMinigun>
+  <M3AT_LookRocketLauncher>Shoulder-fired launcher</M3AT_LookRocketLauncher>
+  <M3AT_LookTubeLauncher>Tube launcher</M3AT_LookTubeLauncher>
+  <M3AT_LookBow>Bow</M3AT_LookBow>
+  <M3AT_LookMelee1h>One-handed melee</M3AT_LookMelee1h>
+  <M3AT_LookMelee2h>Two-handed sword</M3AT_LookMelee2h>
+  <M3AT_LookSpear>Spear or staff</M3AT_LookSpear>
+  <M3AT_LookHammer>Heavy hammer or axe</M3AT_LookHammer>
   <M3AT_PowerArmourBulk>Power armour makes the wearer bigger</M3AT_PowerArmourBulk>
   <M3AT_PowerArmourBulkTip>A pawn in power armour (Spacer-tech armour over the body, arms and legs, such as marine, cataphract and recon armour) is drawn bigger and broader, with a smaller head for its size, as the armoured giant it is. Off by default, as the game's own armour is worn by ordinary people.</M3AT_PowerArmourBulkTip>
   <M3AT_ArmourBulk>Armoured size</M3AT_ArmourBulk>
@@ -562,6 +579,31 @@ Before you start, point the camera at your colonists the way you usually play an
   <M3AT_RaceUntestedTip>Not on M3AT's compatibility list: it gets M3AT's general support for any race, and may look off.</M3AT_RaceUntestedTip>
   <M3AT_NoteTunedParts>Mapped</M3AT_NoteTunedParts>
   <M3AT_HintTunedParts>Drawn as M3AT's own parts, matched by hand to their pictures, so they move like M3AT's gene ears and tails:\n{0}</M3AT_HintTunedParts>
+  <M3AT_PartKiiroEars>Kiiro's ears (cat ears, small and pointed)</M3AT_PartKiiroEars>
+  <M3AT_PartMaruEars>Maru's ears (cat ears, small and rounded)</M3AT_PartMaruEars>
+  <M3AT_PartMihoEars>Miho's fox ears</M3AT_PartMihoEars>
+  <M3AT_PartMihoTail>Miho's fox tail</M3AT_PartMihoTail>
+  <M3AT_PartRatkinEars>Ratkin's ears</M3AT_PartRatkinEars>
+  <M3AT_PartRatkinTail>Ratkin's tail</M3AT_PartRatkinTail>
+  <M3AT_PartRabbitEarsShaggy>M3AT's shaggy rabbit ears</M3AT_PartRabbitEarsShaggy>
+  <M3AT_PartRabbitEars>M3AT's tall rabbit ears</M3AT_PartRabbitEars>
+  <M3AT_PartRabbitEarsLean>M3AT's slim rabbit ears (folded or upright, as its picture)</M3AT_PartRabbitEarsLean>
+  <M3AT_PartRabbitEarsDwarf>M3AT's short rabbit ears</M3AT_PartRabbitEarsDwarf>
+  <M3AT_PartDeerEars>M3AT's deer ears (with antlers where its picture has them)</M3AT_PartDeerEars>
+  <M3AT_PartDeerEarsSmall>M3AT's small deer ears (with antlers where its picture has them)</M3AT_PartDeerEarsSmall>
+  <M3AT_PartGoblinEars>M3AT's goblin ears</M3AT_PartGoblinEars>
+  <M3AT_PartFinEars>M3AT's fin ears</M3AT_PartFinEars>
+  <M3AT_PartRabbitTail>M3AT's fluffy rabbit tail</M3AT_PartRabbitTail>
+  <M3AT_PartRabbitTailSmall>M3AT's small rabbit tail</M3AT_PartRabbitTailSmall>
+  <M3AT_PartDeerTail>M3AT's deer tail</M3AT_PartDeerTail>
+  <M3AT_PartLionTail>M3AT's lion tail</M3AT_PartLionTail>
+  <M3AT_PartDevilTail>M3AT's devil tail</M3AT_PartDevilTail>
+  <M3AT_PartPigTail>M3AT's curly pig tail</M3AT_PartPigTail>
+  <M3AT_PartLizardTail>M3AT's lizard tail</M3AT_PartLizardTail>
+  <M3AT_PartLizardTailSpiked>M3AT's spiked lizard tail</M3AT_PartLizardTailSpiked>
+  <M3AT_PartSnakeTail>M3AT's snake tail</M3AT_PartSnakeTail>
+  <M3AT_PartSpikedHorns>M3AT's spiked horns (one side or both, as its picture)</M3AT_PartSpikedHorns>
+  <M3AT_PartDemonHorns>M3AT's demon horns (shaped as its picture)</M3AT_PartDemonHorns>
   <M3AT_HintBuiltGenes>M3AT builds these genes' ears, tails, horns and the like from their pictures, as it does a race's. An early prototype: rougher than M3AT's other automatic parts.\n{0}</M3AT_HintBuiltGenes>
   <M3AT_NoteTunedClothes>Automatched (tuned)</M3AT_NoteTunedClothes>
   <M3AT_HintTunedClothes>M3AT has no models of its own for this pack's clothes: each is drawn as the closest match among M3AT's garments, painted with its art, and for some of them M3AT's garments were picked by hand.</M3AT_HintTunedClothes>

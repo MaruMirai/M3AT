@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LanguageData>
   <M3AT_WeaponType_handgun>手枪</M3AT_WeaponType_handgun>
-  <M3AT_WeaponType_rifle>步枪与发射器</M3AT_WeaponType_rifle>
+  <M3AT_WeaponType_rifle>步枪</M3AT_WeaponType_rifle>
+  <M3AT_WeaponType_launcher>发射器</M3AT_WeaponType_launcher>
+  <M3AT_WeaponType_heavy>重型枪械（转管机枪）</M3AT_WeaponType_heavy>
   <M3AT_WeaponType_bow>弓</M3AT_WeaponType_bow>
   <M3AT_WeaponType_grenade>手雷</M3AT_WeaponType_grenade>
   <M3AT_WeaponType_melee_1h>单手近战</M3AT_WeaponType_melee_1h>
@@ -277,7 +279,7 @@
   <M3AT_GripTool>在小人上显示 M3AT 工具按钮</M3AT_GripTool>
   <M3AT_GripToolTip>为持有武器的殖民者加上"调整握把"按钮，可设置手握住该武器的位置和角度；为穿着其他模组服装的小人加上"调整服装"按钮，可选择用 M3AT 的哪件服装来显示。与地图右下角的开关相同。</M3AT_GripToolTip>
   <M3AT_GripClearAll>清除已调整的握把（{0}）</M3AT_GripClearAll>
-  <M3AT_GripClearAllConfirm>忘记你为 {0} 种武器设置的握把？它们将恢复通常握法。</M3AT_GripClearAllConfirm>
+  <M3AT_GripClearAllConfirm>忘记你为 {0} 种武器设置的握把和动画？它们将恢复通常握法。</M3AT_GripClearAllConfirm>
   <M3AT_ToolsToggleTip>M3AT 工具：在持有武器的殖民者上显示"调整握把"，在穿着其他模组服装的小人上显示"调整服装"。</M3AT_ToolsToggleTip>
   <M3AT_ClothesAdjust>M3AT 外观</M3AT_ClothesAdjust>
   <M3AT_ClothesAdjustDesc>M3AT 如何绘制此人：其种族或服装对应的内容包，以及来自其他模组的每件服装（显示为最接近的 M3AT 模型或内容包的模型）。可为任意一件选择其他模型或不绘制。该选择对所有穿着这件服装的人、所有存档都有效。</M3AT_ClothesAdjustDesc>
@@ -352,6 +354,21 @@
   <M3AT_GripRestoreDefault>将此武器恢复默认</M3AT_GripRestoreDefault>
   <M3AT_GripSeenStance>征召时手的位置。</M3AT_GripSeenStance>
   <M3AT_GripOffSeenStance>征召时另一只手的位置。</M3AT_GripOffSeenStance>
+  <M3AT_LookNow>动画类型：{0}</M3AT_LookNow>
+  <M3AT_LookTip>此武器使用哪种武器的动画：如何携带、瞄准、射击和挥舞，绘制大小以及收纳位置。适用于其他模组中握法不对的武器（例如被当作步枪握持的重型枪械）。你在下方设置的握把仍属于此武器本身，被借用动画的武器保持不变。</M3AT_LookTip>
+  <M3AT_LookChoose>按其他武器类型播放动画...</M3AT_LookChoose>
+  <M3AT_LookAutomatic>自动</M3AT_LookAutomatic>
+  <M3AT_LookOwn>自身的</M3AT_LookOwn>
+  <M3AT_LookPistol>手枪</M3AT_LookPistol>
+  <M3AT_LookRifle>步枪</M3AT_LookRifle>
+  <M3AT_LookMinigun>重型腰射（转管机枪）</M3AT_LookMinigun>
+  <M3AT_LookRocketLauncher>肩扛式发射器</M3AT_LookRocketLauncher>
+  <M3AT_LookTubeLauncher>筒式发射器</M3AT_LookTubeLauncher>
+  <M3AT_LookBow>弓</M3AT_LookBow>
+  <M3AT_LookMelee1h>单手近战</M3AT_LookMelee1h>
+  <M3AT_LookMelee2h>双手剑</M3AT_LookMelee2h>
+  <M3AT_LookSpear>长矛或法杖</M3AT_LookSpear>
+  <M3AT_LookHammer>重锤或斧</M3AT_LookHammer>
   <M3AT_PowerArmourBulk>动力装甲使穿戴者变大</M3AT_PowerArmourBulk>
   <M3AT_PowerArmourBulkTip>穿着动力装甲（覆盖躯干、手臂和腿部的太空科技装甲，例如海军陆战队装甲、重装甲和侦察装甲）的小人会被画得更高大、更魁梧，头部相对更小，像一位全副武装的巨人。默认关闭，因为游戏本身的装甲是普通人穿的。</M3AT_PowerArmourBulkTip>
   <M3AT_ArmourBulk>装甲体型</M3AT_ArmourBulk>
@@ -562,6 +579,31 @@
   <M3AT_RaceUntestedTip>不在 M3AT 的兼容性列表中：它获得 M3AT 对任意种族的通用支持，可能显示异常。</M3AT_RaceUntestedTip>
   <M3AT_NoteTunedParts>对应</M3AT_NoteTunedParts>
   <M3AT_HintTunedParts>以 M3AT 自己的部件绘制，按其图片手动匹配，因此会像 M3AT 的基因耳朵和尾巴一样活动：\n{0}</M3AT_HintTunedParts>
+  <M3AT_PartKiiroEars>Kiiro 的耳朵（小而尖的猫耳）</M3AT_PartKiiroEars>
+  <M3AT_PartMaruEars>Maru 的耳朵（小而圆的猫耳）</M3AT_PartMaruEars>
+  <M3AT_PartMihoEars>Miho 的狐耳</M3AT_PartMihoEars>
+  <M3AT_PartMihoTail>Miho 的狐尾</M3AT_PartMihoTail>
+  <M3AT_PartRatkinEars>Ratkin 的耳朵</M3AT_PartRatkinEars>
+  <M3AT_PartRatkinTail>Ratkin 的尾巴</M3AT_PartRatkinTail>
+  <M3AT_PartRabbitEarsShaggy>M3AT 的长毛兔耳</M3AT_PartRabbitEarsShaggy>
+  <M3AT_PartRabbitEars>M3AT 的长兔耳</M3AT_PartRabbitEars>
+  <M3AT_PartRabbitEarsLean>M3AT 的细长兔耳（按图片折下或竖起）</M3AT_PartRabbitEarsLean>
+  <M3AT_PartRabbitEarsDwarf>M3AT 的短兔耳</M3AT_PartRabbitEarsDwarf>
+  <M3AT_PartDeerEars>M3AT 的鹿耳（图片有鹿角时带鹿角）</M3AT_PartDeerEars>
+  <M3AT_PartDeerEarsSmall>M3AT 的小鹿耳（图片有鹿角时带鹿角）</M3AT_PartDeerEarsSmall>
+  <M3AT_PartGoblinEars>M3AT 的哥布林耳</M3AT_PartGoblinEars>
+  <M3AT_PartFinEars>M3AT 的鳍状耳</M3AT_PartFinEars>
+  <M3AT_PartRabbitTail>M3AT 的蓬松兔尾</M3AT_PartRabbitTail>
+  <M3AT_PartRabbitTailSmall>M3AT 的小兔尾</M3AT_PartRabbitTailSmall>
+  <M3AT_PartDeerTail>M3AT 的鹿尾</M3AT_PartDeerTail>
+  <M3AT_PartLionTail>M3AT 的狮尾</M3AT_PartLionTail>
+  <M3AT_PartDevilTail>M3AT 的恶魔尾</M3AT_PartDevilTail>
+  <M3AT_PartPigTail>M3AT 的卷曲猪尾</M3AT_PartPigTail>
+  <M3AT_PartLizardTail>M3AT 的蜥蜴尾</M3AT_PartLizardTail>
+  <M3AT_PartLizardTailSpiked>M3AT 的带刺蜥蜴尾</M3AT_PartLizardTailSpiked>
+  <M3AT_PartSnakeTail>M3AT 的蛇尾</M3AT_PartSnakeTail>
+  <M3AT_PartSpikedHorns>M3AT 的尖刺角（按图片单侧或双侧）</M3AT_PartSpikedHorns>
+  <M3AT_PartDemonHorns>M3AT 的恶魔角（形状随图片）</M3AT_PartDemonHorns>
   <M3AT_HintBuiltGenes>M3AT 根据这些基因的图片生成其耳朵、尾巴、角等部件，与种族部件的做法相同。仍是早期原型：比 M3AT 其他自动生成的部分粗糙。\n{0}</M3AT_HintBuiltGenes>
   <M3AT_NoteTunedClothes>自动匹配（已调整）</M3AT_NoteTunedClothes>
   <M3AT_HintTunedClothes>M3AT 没有为此内容包的服装制作模型：每件都以 M3AT 服装中最接近的一件绘制并使用其贴图，其中部分服装是手动挑选的。</M3AT_HintTunedClothes>

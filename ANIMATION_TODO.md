@@ -118,6 +118,41 @@ IsoRim's `Poses.cs` decides who is sitting: any `isSittable` building (stools, c
 - [x] Cower, crouched with the hands drawn up in front of the chest: **FleeAndCower** — body (`hunker`, `walk.hunker_at`: crouched on bent knees, hunched forward with the head a little bowed and the cower's hands, in place of the idle when it stands still; on the move `cower` over the run)
 - [ ] Shivering (hypothermia), panting (heatstroke) — add (first pass in for the cold: `rub`, `walk.rub_at`, the hands rubbed for warmth now and then while hypothermic or colder than comfortable, `WalkFigures.ColdOf`, `BoutOf`. Not yet a shiver, or panting)
 
+## Rimbody (workouts)
+[Rimbody](https://steamcommunity.com/sharedfiles/filedetails/?id=3354086860) (Maux, `Maux36.Rimbody`) adds exercise. Someone else is making the 3D models of its equipment, so our side is the clips and fitting them to those models. The installed copy (1.2.13) lists 1.5 and 1.6 only: check it runs on 1.7 before starting.
+
+Each workout is listed in a `ModExtensionRimbodyTarget` on its building or item (`workouts`, `name`). That entry says which way the pawn faces (`pawnDirection`, e.g. `FaceOpposite`, `LyingFrontSame`), how Rimbody bobs the 2D pawn (`pawnAnimOffset`, `pawnAnimPeak`), and where the moving part (the bar) sits (`movingpartAnimOffset`, `movingpartAnimPeak`). Key our clips by that `name`, not by job: the job classes (`Rimbody_DoStrengthBuilding`, `_DoBalanceBuilding`, `_DoCardioBuilding`, `_DoStrengthLifting`, `_DoBalanceLifting`) are shared by many workouts.
+
+To agree with the modeller first:
+- [ ] Hand and foot places on each model (bar, handles, pedals, pull-up bar), as named empties or a short list of points, so the hands can be IK'd to them as the instruments are (`walk.MUSIC`)
+- [ ] Heights: bench top, bike seat, treadmill belt, bar at rest and at the top of a lift
+- [ ] Who draws the moving part (the barbell bar, the dumbbells): their model on Rimbody's offsets, or ours in the hands like the tools (`DrawTool`). Either way the bar and the hands must keep the same stroke timing (Rimbody's tick, the deadlift's `DeadliftTickhandler`)
+- [ ] Whether IsoRim draws the equipment from their files, or they need an Api hook
+
+On equipment (body unless marked):
+- [ ] Treadmill (`treadmill_name`): the run in place, the figure not moved
+- [ ] Exercise bike (`cycling_name`): seated pedalling, hands on the bars
+- [ ] Weight bench (`benchpress_name`): lying on the back, bench press
+- [ ] Barbell and primitive barbell (`deadlift_name`, `squats_name`): deadlift, back squat with the bar on the shoulders
+- [ ] Pull-up bars (`pullups_name`, `dips_name`): hanging pull-up, dips
+- [ ] Spinning dummy (`reactivetraining_name`): blocks and strikes, likely our melee blows aimed at the dummy's arms
+
+With carried items (upper over the idle unless marked):
+- [ ] Dumbbells and halteres (`bicepcurl_name` one arm at a time, `overheadshoulderpress_name` both)
+- [ ] Kettlebell (`kettlebellswing_name`) — body
+- [ ] Exercise ball (`sbll_name`) — body, lying on or balanced on the ball
+
+Without equipment (each its own `JobDef`):
+- [ ] **Rimbody_Jogging**: the run at a jogging pace (maybe just a run level)
+- [ ] **Rimbody_DoStrengthPushUps**, **Rimbody_DoBodyWeightPlank** — body, on the ground (and on the exercise mat when there is one)
+- [ ] **Rimbody_DoChunkLifting**, **Rimbody_DoChunkOverheadPress**, **Rimbody_DoChunkSquats**: a stone chunk held in both hands, drawn as a carried item (`DrawLoad`)
+- [ ] **Rimbody_RecoverWander**, **Rimbody_RecoverWait**: tired, hands on the knees or hips, panting (`work_vomit`'s Catching_Breath pose without the heave)
+- [ ] Workouts its `Mods/` folders add for other mods (Get Rimped, Dubs Bad Hygiene, Combat Training...), once the base set is in
+
+Beyond animation:
+- [ ] Body shape from Rimbody's fat and muscle values: it switches the body type at thresholds, but our shape keys can blend (Thin to Fat, to Hulk) so a pawn slims or bulks gradually
+- [ ] A row in `Docs/Compatibility.csv` once anything works
+
 ## Ages and builds
 These are not new actions but variants of the clips above.
 

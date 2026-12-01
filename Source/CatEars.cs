@@ -26,16 +26,21 @@ namespace M3AT
     public sealed partial class SkinnedFigure
     {
         public const string CatEarFile = "ears.txt", PigEarFile = "ears_pig.txt", FloppyEarFile = "ears_floppy.txt";
-        // A race's ears drawn from its Humanoid Alien Races ear add-on (Kiiro's: small pointed ears with a fluffy pale
-        // lining): the cat ears squished, each one's tip pulled in and down with the top of the ear following it, with the
-        // file's lining (or, in a file without one, the forward-facing side, LiningFacing). Not a file of its own.
-        // The squish is Maru's, done by hand in Blender on 2026-11-30 (the tip vertex moved with proportional editing,
-        // Smooth falloff, Connected): in place of shrinking the whole ear 0.8 about its root, which made them look small.
-        public const string RaceEarFile = "ears.txt#race";
-        // The tip's move, cells (Blender's 0.3796 in, 0.6282 down, 0.0403 back, at the export's 0.0221 cells a unit): in
-        // toward the head's middle (x), down (y), back (+z); the other ear mirrored.
-        private const float RaceTipIn = 0.00839f, RaceTipDown = 0.01388f, RaceTipBack = 0.00089f;
-        private const float RaceSquishReach = 0.0839f;  // cells over the ear's edges from the tip to where the move falls to nothing (Blender's 3.797)
+        // A race's ears drawn from its Humanoid Alien Races ear add-on, and other mods' genes mapped to them (TunedGenes.cs):
+        // the cat ears with one of their shape keys applied in full ("ears.txt#<key>"), with the file's lining (or, in a
+        // file without one, the forward-facing side, LiningFacing). Not files of their own. The keys are on the rig's
+        // Cat_Ears_Gene, to see and edit in Blender (anim_scripts/ear_variant_keys.py made them from what this file used
+        // to work out, EarSquishes, on 2026-11-30). Kiiro's: small pointed ears, the tip pulled in and down with the top of
+        // the ear following it, as Maru squished them by hand. Maru's: squished much further down over a wider reach and
+        // a little smaller, a snow leopard's small rounded ears, as its art (MRleftEar/MRrightEar) has them.
+        public const string RaceEarFile = CatEarFile + "#kiiro";
+        public const string MaruEarFile = CatEarFile + "#maru";
+
+        // Whether an ear file is a variant of the cat ears (a race's), not a file of its own.
+        public static bool IsRaceEarFile(string file)
+        {
+            return file != null && file.StartsWith(CatEarFile + "#");
+        }
         private const float LiningFacing = 0.45f;       // a vertex's normal along the front (+z) past this is the lining (a file without one)
         private static readonly Color RaceLining = new Color(1f, 0.9f, 0.88f);   // pale, nearly white
         private const float RacePink = 0.85f;           // the skin's colour this share of the way to RaceLining
@@ -75,6 +80,7 @@ namespace M3AT
         {
             public Piece piece;
             public bool flops;          // moved by their curl (PoseEars, StepFlop)
+            public bool plain;          // bare skin, without the hair's strand grain or a fluffy inside (a plain line)
             public float[] share;       // each bone's share of a swing, root first
             public readonly Vector3[][] joints = new Vector3[2][];   // [side][joint], the last the tip
             public int[] firstWeight;   // vertex i's weights are weightBone/weight[firstWeight[i] .. firstWeight[i + 1])
@@ -125,15 +131,16 @@ namespace M3AT
                 return ears;
             }
             earFiles[file] = null;
-            bool race = file == RaceEarFile;
-            string path = Path.Combine(folder, race ? CatEarFile : file);
+            // "<file>#<key>": a file's shape key applied in full (the cat ears' race variants, a gene's, make_gene_parts.py).
+            int hash = file.IndexOf('#');
+            string path = Path.Combine(folder, hash >= 0 ? file.Substring(0, hash) : file);
             if (!File.Exists(path))
             {
                 return null;
             }
             try
             {
-                ears = ReadEars(path, race);
+                ears = ReadEars(path, hash >= 0 ? file.Substring(hash + 1) : null);
                 if (file == FloppyEarFile)
                 {
                     ears.flops = true;
@@ -148,93 +155,25 @@ namespace M3AT
             return ears;
         }
 
-        // Makes the cat ears a race's (RaceEarFile): each ear squished (RaceTipIn..RaceSquishReach), and its lining marked.
-        // Until 2026-11-30 each ear was shrunk 0.8 about its root instead, which looked small, and tufts of fluff were grown
-        // out of the lining (wedges weighted as the vertex each grew from); the ears' own textured lining (EarLining.cs) does
-        // that now, and the tufts hardly showed beside it.
-        private void RaceEars(Ears e, List<int>[] bones)
+        // Makes the cat ears a race's (RaceEarFile): its shape key applied in full, and its lining marked. Each joint moves
+        // as its nearest vertex does, so the springs still bend the ear about its own joints. Until 2026-11-30 the squish
+        // was worked out here (the tip moved, the rest following by Blender's Smooth falloff over the edges' distance, and
+        // Maru's scaled about the root after: EarSquishes); before that each ear was shrunk 0.8, which looked small, with
+        // tufts of fluff grown out of the lining, which the ears' textured lining (EarLining.cs) does now.
+        private void RaceEars(Ears e, List<int>[] bones, string key, string path)
         {
             Piece piece = e.piece;
             int n = piece.rest.Length;
+            Vector3[] moves;
+            if (!piece.keys.TryGetValue(key, out moves))
+            {
+                throw new InvalidDataException(path + " has no " + key + " key (anim_scripts/ear_variant_keys.py, then export_cat.py)");
+            }
             int[] sideOf = new int[n];
             for (int v = 0; v < n; v++)
             {
                 sideOf[v] = bones[v][0] < EarMostBones ? 0 : 1;
             }
-            // Distances over the edges from each ear's tip (the vertex nearest its last joint), as Blender's Connected
-            // proportional editing measures them.
-            List<int>[] near = new List<int>[n];
-            for (int v = 0; v < n; v++)
-            {
-                near[v] = new List<int>();
-            }
-            for (int t = 0; t < piece.tris.Length; t += 3)
-            {
-                for (int k = 0; k < 3; k++)
-                {
-                    int a = piece.tris[t + k], b = piece.tris[t + (k + 1) % 3];
-                    near[a].Add(b);
-                    near[b].Add(a);
-                }
-            }
-            float[] far = new float[n];
-            for (int v = 0; v < n; v++)
-            {
-                far[v] = float.MaxValue;
-            }
-            Vector3[] move = new Vector3[2];
-            for (int side = 0; side < 2; side++)
-            {
-                Vector3 tipJoint = e.joints[side][e.joints[side].Length - 1];
-                int tip = -1;
-                for (int v = 0; v < n; v++)
-                {
-                    if (sideOf[v] == side && (tip < 0 || (piece.rest[v] - tipJoint).sqrMagnitude < (piece.rest[tip] - tipJoint).sqrMagnitude))
-                    {
-                        tip = v;
-                    }
-                }
-                if (tip < 0)
-                {
-                    continue;
-                }
-                far[tip] = 0f;
-                // In toward the head's middle: the tip's x toward 0.
-                move[side] = new Vector3(-Mathf.Sign(piece.rest[tip].x) * RaceTipIn, -RaceTipDown, RaceTipBack);
-            }
-            bool[] done = new bool[n];
-            for (int round = 0; round < n; round++)
-            {
-                int best = -1;
-                for (int v = 0; v < n; v++)
-                {
-                    if (!done[v] && far[v] < float.MaxValue && (best < 0 || far[v] < far[best]))
-                    {
-                        best = v;
-                    }
-                }
-                if (best < 0)
-                {
-                    break;
-                }
-                done[best] = true;
-                foreach (int w in near[best])
-                {
-                    float d = far[best] + (piece.rest[best] - piece.rest[w]).magnitude;
-                    if (d < far[w])
-                    {
-                        far[w] = d;
-                    }
-                }
-            }
-            // Blender's Smooth falloff: 3t² - 2t³ of t = 1 - distance / reach.
-            float[] share = new float[n];
-            for (int v = 0; v < n; v++)
-            {
-                float t = Mathf.Clamp01(1f - far[v] / RaceSquishReach);
-                share[v] = t * t * (3f - 2f * t);
-            }
-            // Each joint moves as its nearest vertex does, so the springs still bend the ear about its own joints.
             for (int side = 0; side < 2; side++)
             {
                 for (int j = 0; j < e.joints[side].Length; j++)
@@ -249,17 +188,17 @@ namespace M3AT
                     }
                     if (nearest >= 0)
                     {
-                        e.joints[side][j] += move[side] * share[nearest];
+                        e.joints[side][j] += moves[nearest];
                     }
                 }
             }
             for (int v = 0; v < n; v++)
             {
-                piece.rest[v] += move[sideOf[v]] * share[v];
+                piece.rest[v] += moves[v];
             }
             if (piece.normal != null)
             {
-                piece.normal = null;   // worked out again for the squished shape
+                piece.normal = null;   // worked out again for the keyed shape
             }
             // The lining: the file's inner group where it has one (the cat ears since 2026-11-30, remesh_ears.py's cup, exact
             // to the rim); on the remeshed cat ears the forward-facing guess below took in little of the cup, so Kiiro's
@@ -305,8 +244,10 @@ namespace M3AT
             }
         }
 
-        private Ears ReadEars(string path, bool race = false)
+        // variant: the shape key to apply in full (a race's ears, RaceEars), or null.
+        private Ears ReadEars(string path, string variant = null)
         {
+            bool race = variant != null;
             Ears e = new Ears();
             e.piece = ReadMesh(path, false, null);
             if (turnRound)
@@ -332,6 +273,10 @@ namespace M3AT
                 if (p[0] == "ear")
                 {
                     joints[p[1] == "L" ? 0 : 1][int.Parse(p[2])] = Vec(p, 3);
+                }
+                else if (p[0] == "plain")
+                {
+                    e.plain = true;
                 }
                 else if (p[0] == "inner")
                 {
@@ -370,10 +315,19 @@ namespace M3AT
             }
             if (race)
             {
-                RaceEars(e, bones);
+                RaceEars(e, bones, variant, path);
+            }
+            // Only the up and down keys move the ears as drawn; the variants' keys are done with (and the lining split
+            // below doesn't carry keys).
+            foreach (string k in new List<string>(e.piece.keys.Keys))
+            {
+                if (Array.IndexOf(EarKeys, k) < 0)
+                {
+                    e.piece.keys.Remove(k);
+                }
             }
             // A paler, fluffy inside from a texture (EarLining.cs): the inside split from the outside along the rim.
-            string lining = LiningTextureOf(Path.GetFileName(path), race);
+            string lining = e.plain ? null : LiningTextureOf(Path.GetFileName(path), race);
             Texture2D liningTexture = lining != null ? EarTexture(lining) : null;
             List<int> twins = null;
             int unsplit = n;
@@ -451,7 +405,7 @@ namespace M3AT
                 StrandUvsSheet(e.piece.rest, e.joints[side], sideVerts[side], uvs, side * 0.5f);
             }
             e.piece.uvs = uvs;
-            if (Path.GetFileName(path) != PigEarFile)
+            if (Path.GetFileName(path) != PigEarFile && !e.plain)
             {
                 Grain(e.piece);
             }
@@ -664,7 +618,7 @@ namespace M3AT
             Material solid = GrainedMaterial(piece, p.ears);
             PoseEars(p, p.ears, e, s, goneL, goneR);
             // The lining goes in the scalp's place: DrawMeshes shades that ScalpShade, which is taken back out here.
-            Color inner = (file == RaceEarFile ? Color.Lerp(skin, RaceLining, RacePink) : Color.Lerp(skin, EarLining, EarPink)) / ScalpShade;
+            Color inner = (IsRaceEarFile(file) ? Color.Lerp(skin, RaceLining, RacePink) : Color.Lerp(skin, EarLining, EarPink)) / ScalpShade;
             if (piece.lining > 0f)
             {
                 // All in the hair's colour: the shader pales the inside from there, by the texture (EarLining.cs).
@@ -802,10 +756,11 @@ namespace M3AT
             {
                 return PackEars(pawn) ?? RaceEars(pawn);
             }
-            // (Other mods' ear genes drawn as these by hand, TunedGenes.cs, count as them.)
-            string file = HasGeneOrTuned(pawn, catEarsGene, "Ears_Cat") ? SkinnedFigure.CatEarFile
+            // (Other mods' ear genes drawn as these by hand, TunedGenes.cs, count as them, and those drawn as a race's ears
+            // or a variant of the cat ears come first.)
+            string file = ModelPartOf(pawn, GenePartKind.Ears, out GeneDef _) ?? (HasGeneOrTuned(pawn, catEarsGene, "Ears_Cat") ? SkinnedFigure.CatEarFile
                 : HasGeneOrTuned(pawn, pigEarsGene, "Ears_Pig") ? SkinnedFigure.PigEarFile
-                : HasGeneOrTuned(pawn, floppyEarsGene, "Ears_Floppy") ? SkinnedFigure.FloppyEarFile : null;
+                : HasGeneOrTuned(pawn, floppyEarsGene, "Ears_Floppy") ? SkinnedFigure.FloppyEarFile : null);
             return file != null && skin.HasEars(file) ? file : PackEars(pawn) ?? RaceEars(pawn);
         }
 
@@ -819,7 +774,8 @@ namespace M3AT
         // A race's own ears, for a cat-like one with an ear add-on (HairBuilder.CatLikeAddon), or null.
         private static string RaceEars(Pawn pawn)
         {
-            return HairBuilder.CatLikeAddon(pawn.def, "ear") && skin.HasEars(SkinnedFigure.RaceEarFile) ? SkinnedFigure.RaceEarFile : null;
+            string file = pawn.def.defName == "Maru" ? SkinnedFigure.MaruEarFile : SkinnedFigure.RaceEarFile;   // (Maru's rounder, smaller)
+            return HairBuilder.CatLikeAddon(pawn.def, "ear") && skin.HasEars(file) ? file : null;
         }
 
         // How the pawn's state holds its ears: the up key's and the down key's amounts.
@@ -1067,7 +1023,12 @@ namespace M3AT
                     goneR |= side == "R";
                 }
             }
-            Color tint = file == SkinnedFigure.PigEarFile ? skinColour : WalkFigures.HairColourOf(pawn);
+            // A gene's model ears are coloured as its picture is, and leaned out as the one the pawn got is (GenePictures.cs).
+            bool model = ModelPartOf(pawn, GenePartKind.Ears, out GeneDef gene) == file && gene != null;
+            GenePick pick = model ? GenePickOf(pawn, gene) : null;
+            fig.earState.lean[0] = pick != null ? pick.leanL : 0f;
+            fig.earState.lean[1] = pick != null ? pick.leanR : 0f;
+            Color tint = file == SkinnedFigure.PigEarFile ? skinColour : model ? GenePartColour(pawn, gene) : WalkFigures.PartColourOf(pawn);
             skin.DrawEars(fig, file, fig.earState, goneL, goneR, at, yaw, size, tint, skinColour);
         }
     }
