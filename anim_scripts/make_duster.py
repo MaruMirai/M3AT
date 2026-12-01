@@ -173,6 +173,13 @@ if '--no-vents' in argv:
 if '--low' in argv:
     argv.remove('--low')
     globals().update(LOW)
+# --loops <top> cuts the upper part along loops (anim_scripts/loop_garments: garments.json's <top>, loops.json) in
+# place of GROUP's faces, so it follows any body on these bones; the opening is still cut here.
+LOOPS_TOP = None
+if '--loops' in argv:
+    k = argv.index('--loops')
+    LOOPS_TOP = argv[k + 1]
+    del argv[k:k + 2]
 if not argv:
     sys.exit('make_duster.py: give an out .glb')
 out = os.path.abspath(argv[0])
@@ -193,17 +200,34 @@ def weights_of(i):
     total = sum(ws.values())
     return {b: w / total for b, w in ws.items()}
 
-group = next(vg.index for vg in body.vertex_groups if GROUP in vg.name.split())
-inside = {v.index for v in me.vertices if any(g.group == group and g.weight > 0 for g in v.groups)}
-polygons = [list(p.vertices) for p in me.polygons if all(i in inside for i in p.vertices)
-            and (ABOVE is None or all(me.vertices[i].co.z > ABOVE for i in p.vertices))]
+# A corner of the upper part is a place: each body vertex's share of it, as a tuple of (vertex, share) sorted by vertex
+# (one vertex; two, on a body edge; three, inside a triangle, where two loops' cuts meet). The same place is the same tuple.
+def place(ws):
+    return tuple(sorted((i, round(w, 7)) for i, w in ws.items() if w > 1e-9))
 
-# A polygon's corner is a body vertex, or (with WAIST) a place (lo, hi, t) on a body edge, t of the way from lo to hi.
 def co(x):
-    if isinstance(x, tuple):
-        a, b, t = x
-        return me.vertices[a].co.lerp(me.vertices[b].co, t)
-    return me.vertices[x].co
+    return sum((me.vertices[i].co * w for i, w in x), Vector())
+
+def lerp_place(a, b, t):
+    ws = {}
+    for i, w in a:
+        ws[i] = ws.get(i, 0.0) + w * (1 - t)
+    for i, w in b:
+        ws[i] = ws.get(i, 0.0) + w * t
+    return place(ws)
+
+if LOOPS_TOP:
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'loop_garments'))
+    import loop_cut
+    # The loops are laid in world space; the body's mesh is in its own (the rig's Body sits a little up from the origin).
+    polygons = [[place(w) for w in poly] for poly in loop_cut.cut_polygons(LOOPS_TOP)]
+    polygons = [p for p in polygons if ABOVE is None or all(co(c).z > ABOVE for c in p)]
+    print('LOOPS %s: %d faces cut by loops' % (LOOPS_TOP, len(polygons)))
+else:
+    group = next(vg.index for vg in body.vertex_groups if GROUP in vg.name.split())
+    inside = {v.index for v in me.vertices if any(g.group == group and g.weight > 0 for g in v.groups)}
+    polygons = [[place({i: 1.0}) for i in p.vertices] for p in me.polygons if all(i in inside for i in p.vertices)
+                and (ABOVE is None or all(me.vertices[i].co.z > ABOVE for i in p.vertices))]
 
 if WAIST is not None:
     # Each face's part under the cut (its corners within WAIST_SNAP over it whole), the edges it crosses cut where they
@@ -211,7 +235,7 @@ if WAIST is not None:
     def cut_at(c):
         return WAIST - (WAIST_DIP * max(0.0, 1 - abs(c.x) / WAIST_DIP_WIDTH) if c.y < 0 else 0.0)
     def under(i):
-        return me.vertices[i].co.z <= cut_at(me.vertices[i].co) + WAIST_SNAP
+        return co(i).z <= cut_at(co(i)) + WAIST_SNAP
     cut = []
     for vs in polygons:
         kept = []
@@ -221,11 +245,11 @@ if WAIST is not None:
                 kept.append(a)
             if under(a) != under(b):
                 lo, hi = sorted((a, b))
-                cl, ch = me.vertices[lo].co, me.vertices[hi].co
+                cl, ch = co(lo), co(hi)
                 t = 0.5
                 for _ in range(4):   # the cut's height where the edge meets it
                     t = min(1.0, max(0.0, (cut_at(cl.lerp(ch, t)) - cl.z) / (ch.z - cl.z)))
-                kept.append((lo, hi, t))
+                kept.append(lerp_place(lo, hi, t))
         if len(kept) >= 3:
             cut.append(kept)
     polygons = cut
@@ -237,7 +261,8 @@ for f in polygons:
         e = tuple(sorted((f[k], f[(k + 1) % len(f)]), key=str))
         counts[e] = counts.get(e, 0) + 1
 rim = {i for e, c in counts.items() if c == 1 for i in e}
-apex = max((i for i in rim if abs(co(i).x) < 1e-3 and co(i).y < 0), key=lambda i: co(i).z)
+# (Nearest the middle rather than on it: a loop's cut may cross the middle on an edge's point a hair off it.)
+apex = max((i for i in rim if abs(co(i).x) < 0.02 and co(i).y < 0), key=lambda i: co(i).z)
 apex_z = co(apex).z
 
 def beside(i, sign):
@@ -253,13 +278,10 @@ def half_width(z):
         return OPEN_WIDTH * min(1.0, max(0.0, (z - OPEN_LOW) / (apex_z - OPEN_LOW)))
     return OPEN_WIDTH * (apex_z - z) / (apex_z - OPEN_LOW)
 
-# A garment vertex is a body vertex (i, i, 0) or a place on a body edge (a, b, t); `cuts` holds each by that key.
+# A garment vertex is a place (above); `cuts` holds each one's number.
 places = []
 cuts = {}
-def place_of(a, b=None, t=0.0):
-    if isinstance(a, tuple):   # a place on a body edge already
-        a, b, t = a
-    key = (a, a, 0.0) if b is None else (a, b, t)
+def place_of(key):
     if key not in cuts:
         cuts[key] = len(places)
         places.append(key)
@@ -271,14 +293,12 @@ def clip(f, sign):
     for k, a in enumerate(f):
         b = f[(k + 1) % len(f)]
         da, db = beside(a, sign), beside(b, sign)
-        if ((da > 0 and db < 0) or (da < 0 and db > 0)) and (isinstance(a, tuple) or isinstance(b, tuple)):
-            sys.exit('make_duster.py: the opening cuts a face the waist cut made')
         if da >= 0:
             kept.append(place_of(a))
         if (da > 0 and db < 0) or (da < 0 and db > 0):
             lo, hi = sorted((a, b))   # one way along the edge, so the face either side of it gets the same vertex
             dl, dh = beside(lo, sign), beside(hi, sign)
-            kept.append(place_of(lo, hi, dl / (dl - dh)))
+            kept.append(place_of(lerp_place(lo, hi, dl / (dl - dh))))
     return kept if len(kept) >= 3 else None
 
 faces = []
@@ -304,8 +324,7 @@ for f in faces:
             next_of[a] = b
 
 def rest_of(q):
-    a, b, t = places[q]
-    return me.vertices[a].co.lerp(me.vertices[b].co, t)
+    return co(places[q])
 
 def on_line(q, sign):
     p = rest_of(q)
@@ -315,7 +334,7 @@ chain = None
 if CLOSED:
     # The bottom edge is a ring of its own: the open edges' loop through the back's middle that is lowest there (the neck's
     # also goes through it). It starts and ends at that vertex, so the ring's first and last columns are one, parted as a vent.
-    backs = [q for q in next_of if abs(rest_of(q).x) < 1e-3 and rest_of(q).y > 0]
+    backs = [q for q in next_of if abs(rest_of(q).x) < 0.02 and rest_of(q).y > 0]
     s = min(backs, key=lambda q: rest_of(q).z)
     walk_, x = [s], next_of[s]
     while x != s and len(walk_) <= len(next_of):
@@ -377,7 +396,7 @@ def build(pos):
     """The garment's vertices for the body's vertices at pos: the upper part's, then the skirt's ring by ring."""
     n = normals(pos)
     off = [p + d * OFFSET for p, d in zip(pos, n)]
-    upper = [off[a].lerp(off[b], t) for a, b, t in places[:n_upper]]
+    upper = [sum((off[i] * w for i, w in places[q]), Vector()) for q in range(n_upper)]
     top = [upper[q] for q in chain]
     middle = Vector((0, (min(p.y for p in top) + max(p.y for p in top)) / 2, 0))
     floor = min(p.z for p in pos)
@@ -423,6 +442,20 @@ def build(pos):
             if d:
                 way = Vector((pts[q].x - middle.x, pts[q].y - middle.y, 0)).normalized()
                 pts[q] = pts[q] + way * d
+    if LOOPS_TOP:
+        # The skirt never comes back in on its way down: a push over the hip moves only the rings beside it, and on the
+        # V2 body the first ring stood 0.2 further out than the next two, a bulge round the hips. (Only with --loops, so
+        # the garments made from groups build as they were.)
+        for c, j in enumerate(cols):
+            p = top[j]
+            way = Vector((p.x - middle.x, p.y - middle.y, 0)).normalized()
+            out_to = (p - middle).to_2d().dot(way.to_2d())
+            for k in range(1, RINGS + 1):
+                q = at(k, c)
+                r = (pts[q] - middle).to_2d().dot(way.to_2d())
+                if r < out_to:
+                    pts[q] = pts[q] + way * (out_to - r)
+                out_to = max(out_to, r)
     return upper, pts[n_chain:], middle
 
 # The vents: a vent's column (the one nearest the back's or the front's middle) is two from the first ring below its top
@@ -496,8 +529,7 @@ def add_uvs():
     loops_uv = mesh.uv_layers.new(name='UVMap')
     body_seams = {tuple(sorted(e.vertices)) for e in me.edges if e.use_seam}
     def body_of(q):
-        a, b, t = places[q]
-        return {a} if a == b or t == 0.0 else ({b} if t == 1.0 else {a, b})
+        return {i for i, w in places[q]}
     upper_edges, skirt_edges = set(), set()
     for p in mesh.polygons:
         for e in p.edge_keys:
@@ -655,10 +687,10 @@ def put(vi, ws):
             (g.vertex_groups.get(b) or g.vertex_groups.new(name=b)).add([vi], w / total, 'REPLACE')
 
 def upper_weights(q):
-    a, b, t = places[q]
-    ws = {x: w * (1 - t) for x, w in weights_of(a).items()}
-    for x, w in weights_of(b).items():
-        ws[x] = ws.get(x, 0) + w * t
+    ws = {}
+    for i, share in places[q]:
+        for x, w in weights_of(i).items():
+            ws[x] = ws.get(x, 0) + w * share
     return ws
 
 for q in range(n_upper):

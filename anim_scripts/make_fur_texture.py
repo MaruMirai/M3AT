@@ -989,7 +989,8 @@ def view(folder, path, prefix, tufted=True):
 MARU_FUR = np.array((0.85, 0.905, 0.925))       # the fur's colour
 MARU_FUR_PALE = np.array((0.93, 0.975, 0.985))  # toward the feet
 MARU_RING = np.array((0.70, 0.745, 0.775))      # a rosette's ring and a dot
-MARU_FROM = (0.08, 0.30)     # shares down the leg (hip to ankle) over which the skin turns to fur
+MARU_FROM = (0.02, 0.46)     # shares down the leg (hip to ankle) over which the skin fades to fur, as the sprite's does
+MARU_MARKS_FROM = (0.12, 0.50)   # and over which the rosettes and the grain fade in with it (they lag the colour)
 MARU_PALE_FROM = 0.65        # share down the leg below which the fur pales toward the feet
 MARU_RING_R = (0.026, 0.014) # cells: a rosette's radius at the top of the fur and at the ankle
 MARU_RING_W = 0.30           # a ring's width, a share of its radius
@@ -999,16 +1000,41 @@ MARU_DOTS = 1.6              # dots per rosette, between them
 MARU_DOT_R = 0.42            # a dot's radius, a share of the rosettes' there
 MARU_INNER_SPARSE = 0.35     # the share of rosettes kept on the leg's inner side (outside: all)
 MARU_STRAND = 0.08           # the strands' brightening or darkening on the fur
+# The rims smeared as the Furskin coat's stripes were by hand in fur_paint.blend: each edge dragged along the fur's way into
+# tapered flicks, strand by strand. A texel takes the strongest mark found back up the fur's way within its strand's flick
+# length (MARU_SMEAR_LONG, shaped by MARU_SMEAR_SHAPE across strands MARU_SMEAR_ACROSS wide), tapered by how far back
+# (MARU_SMEAR_TAPER), and shorter flicks the other way (MARU_SMEAR_BACK of the length); MARU_SMEAR_DRAG of the mean along
+# the flick is mixed in, the soft drag behind a smudge stroke.
+MARU_SMEAR_LONG = 0.022      # cells
+MARU_SMEAR_ACROSS = 0.006    # cells: a strand's width (about four texels at 2048, so the flicks come to points)
+MARU_SMEAR_SHAPE = 0.8       # the flicks' lengths: tongues' cones (0 to 1) to this power (tongues sits low between its peaks)
+MARU_SMEAR_LEAST = 0.2       # and the shortest's share of MARU_SMEAR_LONG
+MARU_SMEAR_BACK = 0.35
+MARU_SMEAR_TAPER = 0.5       # how a flick fades toward its tip (low: nearly full to its end, a hard-edged tongue)
+MARU_SMEAR_DRAG = 0.12
+MARU_SMEAR_IN = 0.2         # the share of a flick's length a rim is dragged inward (the ring's hole kept)
+MARU_SMEAR_STEPS = 10
+
+
+def maru_marks(q, centres, radii, is_dot):
+    """Each mark at each place (N x K): how much of it is there (0 to 1), how far inside a rosette's ring, and the distance
+    from its middle (cells)."""
+    d = np.linalg.norm(q[:, None, :] - centres[None, :, :], axis=2)
+    r = radii[None, :]
+    ring = smooth_edge(MARU_RING_W * r / 2 - np.abs(d - r * (1 - MARU_RING_W / 2)), r * 0.12)
+    dot = smooth_edge(r - d, r * 0.25)
+    mark = np.where(is_dot[None, :], dot, ring)
+    inner = np.where(is_dot[None, :], 0, smooth_edge(r * (1 - MARU_RING_W) - d, r * 0.15))
+    return mark, inner, d
 
 
 def maru_coat(chibi, uv, size, seed=7):
-    from mathutils.kdtree import KDTree
     c = fur_setup(chibi)
     rng = np.random.default_rng(seed)
     v, tris, sides = c['v'], chibi.tris, c['sides']
 
     def leg_share(p):
-        """Share down the nearer leg (hip 0, ankle 1, on the foot 1), its side's sign and how far round from its inner side."""
+        """Share down the nearer leg (hip 0, ankle 1, on the foot 1) and how far round from its inner side (degrees)."""
         along = np.zeros(len(p))
         round_ = np.zeros(len(p))
         for side, d in sides.items():
@@ -1020,11 +1046,14 @@ def maru_coat(chibi, uv, size, seed=7):
             round_[mine] = angle_from(off, way, np.array((-d['sign'], 0.0, 0.0)))   # 0 at the inner side, 180 the outer
         return along, round_
 
+    def ramp(x, span):
+        return smooth_edge((x - (span[0] + span[1]) / 2) / ((span[1] - span[0]) / 2), 1)
+
     # Rosette middles: points scattered over the legs by area, kept MARU_SPACING radii apart, fewer on the inner side.
     corners = v[tris]
     mids = corners.mean(1)
     along_t, round_t = leg_share(mids)
-    on_leg = (along_t > MARU_FROM[0]) & (np.abs(mids[:, 0]) > 0.005) & (mids[:, 2] < c['crotch'])
+    on_leg = (along_t > MARU_MARKS_FROM[0]) & (np.abs(mids[:, 0]) > 0.005) & (mids[:, 2] < c['crotch'])
     area = np.linalg.norm(np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0]), axis=1) / 2 * on_leg
     picks = rng.choice(len(tris), size=6000, p=area / area.sum())
     r1, r2 = rng.random(6000), rng.random(6000)
@@ -1035,56 +1064,72 @@ def maru_coat(chibi, uv, size, seed=7):
     keep_p = rng.random(6000) < (MARU_INNER_SPARSE + (1 - MARU_INNER_SPARSE) * smooth_edge((round_p - 70) / 40, 1))
     rosettes = []
     for k in np.argsort(rng.random(6000)):
-        if not keep_p[k] or along_p[k] < MARU_FROM[0] + 0.05:
+        if not keep_p[k] or along_p[k] < MARU_MARKS_FROM[0] + 0.05:
             continue
         q = pts[k]
         if all(np.linalg.norm(q - r[0]) > MARU_SPACING * max(radius_p[k], r[1]) for r in rosettes):
             rosettes.append((q, radius_p[k]))
     dots = []
-    for k in rng.permutation(6000)[:int(len(rosettes) * MARU_DOTS * 3)]:
+    for k in rng.permutation(6000):
         q, r = pts[k], radius_p[k] * MARU_DOT_R
-        if len(dots) >= len(rosettes) * MARU_DOTS or along_p[k] < MARU_FROM[1]:
+        if len(dots) >= len(rosettes) * MARU_DOTS or along_p[k] < MARU_MARKS_FROM[1] - 0.1:
             continue
         if all(np.linalg.norm(q - o[0]) > o[1] * 1.25 + r for o in rosettes) and all(np.linalg.norm(q - o[0]) > 2.5 * (o[1] + r) for o in dots):
             dots.append((q, r))
     print('RACECOAT maru: %d rosettes, %d dots' % (len(rosettes), len(dots)))
     marks = rosettes + dots
-    tree = KDTree(len(marks))
-    for i, (q, r) in enumerate(marks):
-        tree.insert(Vector(q.tolist()), i)
-    tree.balance()
+    centres = np.array([m[0] for m in marks])
+    radii = np.array([m[1] for m in marks])
     is_dot = np.array([False] * len(rosettes) + [True] * len(dots))
+    steps = np.linspace(-MARU_SMEAR_BACK, 1, MARU_SMEAR_STEPS)
 
     img = np.ones((size, size, 3), np.float32)
-    known = np.zeros((size, size), bool)
     for t, ys, xs, shares in texels(chibi, uv, size):
         p, n, w, on_head, way = fur_at(c, chibi, t, shares)
         along, round_ = leg_share(p)
-        below = p[:, 2] < c['crotch'] + 0.02
-        fur = smooth_edge((along - (MARU_FROM[0] + MARU_FROM[1]) / 2) / ((MARU_FROM[1] - MARU_FROM[0]) / 2), 1) * below
+        below = (p[:, 2] < c['crotch'] + 0.02) & (np.abs(p[:, 0]) > 0.003)
+        fur = ramp(along, MARU_FROM) * below
         if not fur.any():
-            known[ys, xs] = True
             continue
-        pale = smooth_edge((along - MARU_PALE_FROM) / (1 - MARU_PALE_FROM), 1)[:, None]
+        marked = ramp(along, MARU_MARKS_FROM) * below
+        pale = ramp(along, (MARU_PALE_FROM, 1.0))[:, None]
         colour = MARU_FUR * (1 - pale) + MARU_FUR_PALE * pale
-        # The nearest mark: a ring for a rosette (its middle a little darker), filled for a dot.
-        mark = np.zeros(len(p))
-        inner = np.zeros(len(p))
-        for k in range(len(p)):
-            for (co, i, d) in tree.find_n(Vector(p[k].tolist()), 3):
-                r = marks[i][1]
-                if is_dot[i]:
-                    mark[k] = max(mark[k], float(smooth_edge(np.array([r - d]), r * 0.25)[0]))
-                else:
-                    ring = MARU_RING_W * r / 2 - abs(d - r * (1 - MARU_RING_W / 2))
-                    mark[k] = max(mark[k], float(smooth_edge(np.array([ring]), r * 0.12)[0]))
-                    inner[k] = max(inner[k], float(smooth_edge(np.array([r * (1 - MARU_RING_W) - d]), r * 0.15)[0]))
+        # The smear: each strand's flick length, then the marks sampled back up the fur's way (the fur lies down the leg,
+        # so up the way is where a flick below a rim comes from) and a little down it.
+        a = np.sum(p * way, axis=1)[:, None]
+        # tongues' cones (the Furskin tufts' pointed strokes), stretched so far along the fur that only across it counts:
+        # each flick's length rises to a point in its middle, so the rim's flicks end in points, not a smooth wave.
+        strand = tongues(p, way, MARU_SMEAR_ACROSS, 1000.0, 61)
+        length = MARU_SMEAR_LONG * (MARU_SMEAR_LEAST + (1 - MARU_SMEAR_LEAST) * strand ** MARU_SMEAR_SHAPE)   # pointed flicks of every length
+        _, _, d_here = maru_marks(p, centres, radii, is_dot)
+        best_mark = np.zeros(len(p))
+        best_inner = np.zeros(len(p))
+        drag = np.zeros(len(p))
+        for s in steps:
+            reach = length * s
+            q = p - way * reach[:, None]
+            m, i, d_there = maru_marks(q, centres, radii, is_dot)
+            # Dragged outward only (the texel further from the mark's middle than where its colour came from), but for a
+            # little fluff inward on the inner rim (MARU_SMEAR_IN of the flick), so the ring's hole stays open.
+            outward = (d_here >= d_there - 1e-6) | (np.abs(reach) < MARU_SMEAR_IN * MARU_SMEAR_LONG)[:, None]
+            m = (m * outward).max(1)
+            i = i.max(1)
+            taper = (1 - abs(s) / (MARU_SMEAR_BACK if s < 0 else 1)) ** MARU_SMEAR_TAPER if s != 0 else 1.0
+            best_mark = np.maximum(best_mark, m * taper)
+            if s == 0:
+                best_inner = i
+            drag += m
+        mark = (1 - MARU_SMEAR_DRAG) * best_mark + MARU_SMEAR_DRAG * np.maximum(best_mark, drag / len(steps))
+        mark *= marked
+        inner = best_inner * marked
         colour = colour * (1 - (1 - MARU_RING_INNER) * inner)[:, None]
         colour = colour + (MARU_RING - colour) * mark[:, None]
-        colour = colour * (1 + MARU_STRAND * strands(p, way))[:, None]
-        out = 1 + (colour - 1) * fur[:, None]
-        img[ys, xs] = np.clip(out, 0, 1)
-        known[ys, xs] = True
+        # Strands and the hair's strand grain, faded in with the marks.
+        thin = streaked(p, way, GRAIN_PIXEL, GRAIN_PIXEL * GRAIN_LENGTH, 51, 1)
+        wide = streaked(p, way, 3 * GRAIN_PIXEL, 2 * GRAIN_PIXEL * GRAIN_LENGTH, 54, 1)
+        detail = 1 + marked * (MARU_STRAND * strands(p, way) + GRAIN * (0.6 * thin + 0.4 * wide))
+        colour = colour * detail[:, None]
+        img[ys, xs] = np.clip(1 + (colour - 1) * fur[:, None], 0, 1)
     return img
 
 
@@ -1124,7 +1169,7 @@ def race_coat(folder, name, chibi_folder, size):
     chibi = Chibi()
     uv = np.load(os.path.join(folder, 'fur_atlas.npz'))['uv']
     game_places(chibi, uv, chibi_folder)   # (only to check the atlas still fits skin.txt, as fur.txt must)
-    rgb = race_coat_image(chibi, uv, RACE_COATS[name](chibi, uv, size))
+    rgb = RACE_COATS[name](chibi, uv, size)   # (its grain its own, faded in with its marks)
     png_write_colour(os.path.join(chibi_folder, 'coat_%s.png' % name), rgb[::-1])
     print('RACECOAT coat_%s.png (%d px) in %s' % (name, size, chibi_folder))
 

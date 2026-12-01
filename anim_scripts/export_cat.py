@@ -1,8 +1,9 @@
-# Writes the cat, pig and floppy ears and the cat tail the game draws (Source/CatEars.cs, Source/CatTail.cs) from the meshes on the rig.
+# Writes the animal parts the game draws (ears, tails, wings, horns: Source/CatEars.cs, CatTail.cs, RaceTails.cs, Horns.cs) from
+# the meshes on the rig. Which parts there are, and the files they go to, is animal_parts.py's list (each mesh's m3at_file).
 #   blender -b <copy of the rig .blend> --python anim_scripts/export_cat.py -- "M3AT: Maru's 3D Animated Toons/Models/chibi"
 # export_frames.py calls write() too, so a full export brings them up to date.
 #
-# The parts are not garments: each keeps a small armature of its own (EARS' rigs, TAIL_RIG), parented to a bone of the
+# The parts are not garments: each keeps a small armature of its own (<mesh>_Rig), parented to a bone of the
 # metarig, and is skinned to that armature by vertex groups named for its bones. Only those groups are read (any other is
 # left behind). The game moves the bones itself, so the clips never see them; the file says where each joint sits at rest.
 #
@@ -11,6 +12,8 @@
 #   ear s b x y z          side s (L, R): joint b's rest place (the root of each bone from Ear.s down, then the tip)
 #   ew i s b w ...         vertex i's weights on those joints
 #   inner i ...            the lining's vertices, if the mesh has a vertex group named `inner`
+#   key name, d i x y z    a shape key of the mesh and each vertex's move by it: on the cat ears a race's variant of them
+#                          ("ears.txt#<name>", anim_scripts/ear_variant_keys.py), drawn with the key in full
 # tail.txt (riding the hips):
 #   v, f                   as above
 #   tail b x y z           joint b's rest place, from the root down; the last is the tip
@@ -18,7 +21,10 @@
 # tail_furry.txt:          as tail.txt, the same tail made shorter and tufted (fur_tail.py), for the Tail_Furry gene; left alone
 #                          when anim_scripts/make_fluffy_tail.py made it (from Wolfein's tail, the one shipped since Nov 2026)
 # race_*.txt:              the races' own ears (as the ears) and tails and wings (as the tail, with an inner group the tip and
-#                          bone, mirror and plain lines), from the meshes import_race_parts.py put in (m3at_race_file)
+#                          bone, mirror and plain lines), from the meshes import_race_parts.py put in (m3at_race_file); other
+#                          mods' genes' ears and tails (gene_*.txt) the same way, with their shape keys and a tail's texture
+#                          places (t lines, m3at_texture)
+# horns_<name>.txt:        other mods' genes' horns (m3at_horns_file), in make_horns.py's form, with their shape keys
 # Both are untextured: the game colours them with the pawn's hair.
 import math
 import os
@@ -28,14 +34,12 @@ import bpy
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import animal_parts
 import fur_tail
 import walk
 
 FIGURE_HEIGHT = 1.25   # as export_frames.py's
-EARS = (('ears.txt', 'Cat_Ears_Gene', 'Cat_Ears_Rig', 'Ears_Cat'),   # file, mesh, its rig, the gene that draws it
-        ('ears_pig.txt', 'Pig_Ears_Gene', 'Pig_Ears_Rig', 'Ears_Pig'),
-        ('ears_floppy.txt', 'Floppy_Ears_Gene', 'Floppy_Ears_Rig', 'Ears_Floppy'))
-TAIL, TAIL_RIG = 'Tail', 'Cat_Tail_Rig'
+TAIL, TAIL_RIG = 'Cat_Tail', 'Cat_Tail_Rig'   # the furry tail's source when make_fluffy_tail.py hasn't made it
 TAIL_END = 'Tail.008_end'   # a stub on the last bone: its weights count for the bone before it
 LINING_GROUP = 'inner'
 WEIGHT_LEAST = 1e-4
@@ -95,8 +99,8 @@ def ear_chain(rig, side):
     return chain
 
 
-def write_ears(path, scale, mesh, rig_name, gene):
-    o, rig = bpy.data.objects.get(mesh), bpy.data.objects.get(rig_name)
+def write_ears(path, scale, mesh, rig_name):
+    o, rig = animal_parts.find(bpy.data.objects, mesh), animal_parts.find(bpy.data.objects, rig_name)
     if o is None or rig is None:
         print('CAT no ears (%s on %s)' % (mesh, rig_name))
         return
@@ -115,7 +119,9 @@ def write_ears(path, scale, mesh, rig_name, gene):
     inner = o.vertex_groups.get(LINING_GROUP)
     lined = [v.index for v in o.data.vertices if inner and any(e.group == inner.index and e.weight > 0.5 for e in v.groups)]
     with open(path, 'w') as f:
-        f.write('# M3AT: ears for the %s gene, from the rig\'s %s (anim_scripts/export_cat.py).\n' % (gene, mesh))
+        f.write('# M3AT: ears, from the rig\'s %s (anim_scripts/export_cat.py).\n' % o.name)
+        if o.get('m3at_plain'):
+            f.write('plain\n')      # bare skin: no strand grain or fluff (other mods' gene ears, make_gene_parts.py)
         mesh_lines(o, scale, f)
         for side in ('L', 'R'):
             for k, p in enumerate(joints[side]):
@@ -124,7 +130,27 @@ def write_ears(path, scale, mesh, rig_name, gene):
             f.write('ew %d %s\n' % (i, ' '.join('%s %d %.5f' % (who[0], who[1], x) for who, x in w)))
         for k in range(0, len(lined), 32):
             f.write('inner %s\n' % ' '.join(str(i) for i in lined[k:k + 32]))
-    print('CAT %s: %d vertices, %d triangles, %d in the lining' % (mesh, len(o.data.vertices), len(o.data.polygons), len(lined)))
+        keys = key_lines(o, scale, f)
+    print('CAT %s: %d vertices, %d triangles, %d in the lining%s' % (mesh, len(o.data.vertices), len(o.data.polygons), len(lined),
+                                                                   ', keys ' + ', '.join(keys) if keys else ''))
+
+
+def key_lines(o, scale, f):
+    """Each shape key but the basis as `key <name>` and a `d i x y z` line per vertex it moves (game space, cells)."""
+    if o.data.shape_keys is None:
+        return []
+    ref = o.data.shape_keys.reference_key
+    names = []
+    for kb in o.data.shape_keys.key_blocks:
+        if kb == ref:
+            continue
+        f.write('key %s\n' % kb.name)
+        for i, v in enumerate(o.data.vertices):
+            d = game(o.matrix_world @ kb.data[i].co, scale) - game(o.matrix_world @ v.co, scale)
+            if d.length > 1e-6:
+                f.write('d %d %.5f %.5f %.5f\n' % ((i,) + tuple(d)))
+        names.append(kb.name)
+    return names
 
 
 def tail_rig_of(o, rig):
@@ -140,13 +166,13 @@ def tail_rig_of(o, rig):
 
 def fur_tail_parts(scale):
     """The furry tail made from the smooth one (fur_tail.py), with the rig at rest: vertices, triangles, joints, weights."""
-    o, rig = bpy.data.objects[TAIL], bpy.data.objects[TAIL_RIG]
+    o, rig = animal_parts.find(bpy.data.objects, TAIL), animal_parts.find(bpy.data.objects, TAIL_RIG)
     joints, ws = tail_rig_of(o, rig)
     return fur_tail.build(o, joints, ws, scale)
 
 
 def write_fur_tail(path, scale):
-    if bpy.data.objects.get(TAIL) is None or bpy.data.objects.get(TAIL_RIG) is None:
+    if animal_parts.find(bpy.data.objects, TAIL) is None or animal_parts.find(bpy.data.objects, TAIL_RIG) is None:
         return
     verts, tris, joints, ws = fur_tail_parts(scale)
     with open(path, 'w') as f:
@@ -161,8 +187,8 @@ def write_fur_tail(path, scale):
             f.write('tw %d %s\n' % (i, ' '.join('%d %.5f' % bw for bw in w)))
 
 
-def write_tail(path, scale, mesh=TAIL, rig_name=TAIL_RIG, title='the cat tail'):
-    o, rig = bpy.data.objects.get(mesh), bpy.data.objects.get(rig_name)
+def write_tail(path, scale, mesh=TAIL, rig_name=TAIL_RIG):
+    o, rig = animal_parts.find(bpy.data.objects, mesh), animal_parts.find(bpy.data.objects, rig_name)
     if o is None or rig is None:
         print('CAT no tail (%s on %s)' % (mesh, rig_name))
         return
@@ -171,7 +197,7 @@ def write_tail(path, scale, mesh=TAIL, rig_name=TAIL_RIG, title='the cat tail'):
     inner = o.vertex_groups.get(LINING_GROUP)
     tip = [v.index for v in o.data.vertices if inner and any(e.group == inner.index and e.weight > 0.5 for e in v.groups)]
     with open(path, 'w') as f:
-        f.write('# M3AT: %s, from the rig\'s %s (anim_scripts/export_cat.py).\n' % (title, mesh))
+        f.write('# M3AT: a tail or wing, from the rig\'s %s (anim_scripts/export_cat.py).\n' % o.name)
         # A race part's: the bone it rides when not the hips (its rig's parent bone), its side swing turned round, no grain.
         if rig.parent_type == 'BONE' and rig.parent_bone and rig.parent_bone != 'spine':
             f.write('bone %s\n' % rig.parent_bone)
@@ -179,7 +205,15 @@ def write_tail(path, scale, mesh=TAIL, rig_name=TAIL_RIG, title='the cat tail'):
             f.write('mirror -1\n')
         if o.get('m3at_plain', False):
             f.write('plain\n')
+        if o.get('m3at_texture') and o.data.uv_layers:
+            f.write('texture %s\n' % o['m3at_texture'])   # an image of its own (the snake's scales), by these places
         mesh_lines(o, scale, f)
+        if o.get('m3at_texture') and o.data.uv_layers:
+            uv, at = o.data.uv_layers.active, {}
+            for loop in o.data.loops:
+                at.setdefault(loop.vertex_index, tuple(uv.data[loop.index].uv))
+            for i in range(len(o.data.vertices)):
+                f.write('t %.5f %.5f\n' % at.get(i, (0.0, 0.0)))
         for k, p in enumerate(joints):
             f.write('tail %d %.5f %.5f %.5f\n' % ((k,) + tuple(game(p, scale))))
         for i, w in enumerate(ws):
@@ -189,18 +223,94 @@ def write_tail(path, scale, mesh=TAIL, rig_name=TAIL_RIG, title='the cat tail'):
     print('CAT %s: %d vertices, %d triangles, %d bones' % (mesh, len(o.data.vertices), len(o.data.polygons), len(chain)))
 
 
-def write_race_parts(out, scale):
-    """The race parts import_race_parts.py put in the .blend (a mesh with an m3at_race_file property, on its own rig):
-    ears where the rig has Ear.L, else a tail (or a wing, which is one on another bone)."""
-    for o in bpy.data.objects:
-        file = o.get('m3at_race_file') if o.type == 'MESH' else None
-        rig = o.parent if file else None
-        if rig is None or rig.type != 'ARMATURE':
+def file_of(o):
+    """The game file a mesh is written to: m3at_file, else (a rig not yet tidied by tidy_animal_parts.py) the old
+    properties or animal_parts.py's list by its old name."""
+    if o.type != 'MESH':
+        return None
+    file = o.get('m3at_file') or o.get('m3at_race_file') or o.get('m3at_horns_file')
+    if file:
+        return file
+    p = next((p for p in animal_parts.PARTS if o.name in (p[0], p[3])), None)
+    return p[2] if p else None
+
+
+def animal_meshes():
+    """Every animal part in the .blend with its file: ears, tails and wings (on an armature of their own) and horns."""
+    return [(o, f) for o in bpy.data.objects for f in [file_of(o)] if f]
+
+
+def is_horns(o):
+    """Horns are a mesh with a horn.N group per horn, on the metarig's head bone (no rig of their own)."""
+    return any(g.name.startswith('horn.') for g in o.vertex_groups)
+
+
+def write_animal_parts(out, scale):
+    """Each ear, tail and wing mesh (on its own rig): ears where the rig has Ear.L, else a tail (a wing is one on
+    another bone)."""
+    for o, file in animal_meshes():
+        rig = o.parent
+        if is_horns(o) or rig is None or rig.type != 'ARMATURE':
             continue
         if 'Ear.L' in rig.data.bones:
-            write_ears(os.path.join(out, file), scale, o.name, rig.name, o.name)
+            write_ears(os.path.join(out, file), scale, o.name, rig.name)
         else:
-            write_tail(os.path.join(out, file), scale, o.name, rig.name, o.name)
+            write_tail(os.path.join(out, file), scale, o.name, rig.name)
+
+
+def write_horns(out, scale):
+    """The horns in the rig (a mesh on the head bone with horn.N groups, no rig), in make_horns.py's form: each horn's
+    vertices (its horn.N group) together, its root on the skin (its root group's middle and m3at_root_offsets), the root
+    group darker, and the shape keys as key/d lines ("horns_<name>.txt#<key>" in the game)."""
+    for o, file in animal_meshes():
+        if not is_horns(o):
+            continue
+        groups = {g.index: g.name for g in o.vertex_groups}
+        horns = sorted((int(n.split('.')[1]), i) for i, n in groups.items() if n.startswith('horn.'))
+        root_group = next((i for i, n in groups.items() if n == 'root'), None)
+        horn_of, rooted = {}, set()
+        for v in o.data.vertices:
+            for e in v.groups:
+                if e.weight > 0.5 and groups[e.group].startswith('horn.'):
+                    horn_of.setdefault(v.index, int(groups[e.group].split('.')[1]))
+                if e.group == root_group and e.weight > 0.5:
+                    rooted.add(v.index)
+        missing = [v.index for v in o.data.vertices if v.index not in horn_of]
+        if missing:
+            raise SystemExit('%s: vertex %d is in no horn.N group' % (o.name, missing[0]))
+        order = [i for k, _ in horns for i in sorted(v for v, h in horn_of.items() if h == k)]
+        new = {old: n for n, old in enumerate(order)}
+        place = [game(o.matrix_world @ o.data.vertices[i].co, scale) for i in order]
+        offsets = list(o.get('m3at_root_offsets', []))
+        o.data.calc_loop_triangles()
+        with open(os.path.join(out, file), 'w') as f:
+            f.write('# M3AT: %s, from the rig\'s %s (anim_scripts/export_cat.py).\n' % (file, o.name))
+            for p in place:
+                f.write('v %.5f %.5f %.5f\n' % tuple(p))
+            for t in o.data.loop_triangles:
+                a, b, c = (new[i] for i in t.vertices)
+                f.write('f %d %d %d\n' % (a, c, b))
+            first, lines = 0, []
+            for k, _ in horns:
+                mine = [i for i in order if horn_of[i] == k]
+                ring = [new[i] for i in mine if i in rooted] or [new[i] for i in mine]
+                mid = sum((place[i] for i in ring), Vector()) / len(ring)
+                off = Vector(offsets[3 * k:3 * k + 3]) if len(offsets) >= 3 * k + 3 else Vector()
+                lines.append('horn %.5f %.5f %.5f %d %d\n' % (tuple(mid + off) + (first, len(mine))))
+                first += len(mine)
+            f.writelines(lines)
+            f.write('root %s\n' % ' '.join(str(new[i]) for i in sorted(rooted)))
+            keys = o.data.shape_keys
+            for kb in (keys.key_blocks if keys else []):
+                if kb == keys.reference_key:
+                    continue
+                f.write('key %s\n' % kb.name)
+                for i in order:
+                    d = game(o.matrix_world @ kb.data[i].co, scale) - game(o.matrix_world @ o.data.vertices[i].co, scale)
+                    if d.length > 1e-6:
+                        f.write('d %d %.5f %.5f %.5f\n' % ((new[i],) + tuple(d)))
+        print('CAT %s: %d vertices, %d horns%s' % (o.name, len(order), len(horns), ', keys ' + ', '.join(
+            kb.name for kb in keys.key_blocks if kb != keys.reference_key) if keys else ''))
 
 
 def write(out, scale=None):
@@ -213,9 +323,6 @@ def write(out, scale=None):
         o.data.pose_position = 'REST'
     bpy.context.view_layer.update()
     try:
-        for file, mesh, rig, gene in EARS:
-            write_ears(os.path.join(out, file), scale, mesh, rig, gene)
-        write_tail(os.path.join(out, 'tail.txt'), scale)
         # The furry tail is made from Wolfein's since Nov 2026 (make_fluffy_tail.py, after this export writes
         # race_wolfein_tail.txt): one made so is left alone, as fur_tail.py's from the cat tail would replace it.
         fluffy = os.path.join(out, 'tail_furry.txt')
@@ -223,7 +330,8 @@ def write(out, scale=None):
             print('tail_furry.txt is make_fluffy_tail.py\'s: left alone (run it again if Wolfein\'s tail changed)')
         else:
             write_fur_tail(fluffy, scale)
-        write_race_parts(out, scale)
+        write_animal_parts(out, scale)
+        write_horns(out, scale)
     finally:
         for o, p in was.items():
             o.data.pose_position = p

@@ -570,6 +570,57 @@ for _name, _defs in {
         'Chestwrap': ('Miho_Apparel_Under_Tribal',),
         }.items():
     STANDS_FOR[_name] = STANDS_FOR.get(_name, ()) + _defs
+# Maru Race (2026-11-30; a dress or skirt worn over leggings keeps the length named here, HemLengths.cs's LegwearNames,
+# as its art always comes down to the feet): its decipherer's, forager's, sanitary, cook's and caravan outfits are a top
+# over a short or knee skirt (a poncho, a wrap, an apron or a peplum) over leggings, the successor's a sleeveless top over
+# a long tiered skirt, its work outfit a camisole over loose trousers, its engineering outfit a cropped top and trousers,
+# its casuals a cropped top and dolphin shorts, its musician's a sleeveless top with a sash (all took the collared shirt
+# and trousers); its innerwear a chest wrap and short shorts (nothing). Its ranged suit a pelt cape over trousers, its
+# melee suit a belted jacket, its clown's outfit padded armour with knee plates (the collared shirt and trousers), its
+# clown's coat a ragged cape (the duster), its hunting coat only a fur collar and a strap with pouches (the robe), its
+# durumagi and sanitary coat open coats to the thigh or knee (the robe, the duster), its successor's coat a long open one
+# (the jacket). Its life cap and caravan hat are fur-edged hoods to the neck (the authority cap and the tuque), as is the
+# one on its children's clothes and space suit, whose art is the same cloak (the tuque; the suit a vacsuit); its
+# musician's hat a cloth draped over the head, its clown's hat conical, its clown's helmet a brimmed helmet over a cat
+# mask, as its plain hunting mask is (the gas mask; the other two have filters, so keep it); its decipherer's headdress
+# ear pieces, its successor's hat a small close cap (both the psyfocus helmet), its control device a floating ring on the
+# Belt layer (nothing). Its space helmet's own art is clear, as the race draws it as an add-on (DrawnClear would leave it).
+for _name, _defs in {
+        'CollarShirt': ('MR_sanitaryclothing', 'MR_cookclothes'),
+        'BasicShirt': ('MR_farmclothes', 'MR_merchantsclothes', 'MR_RangedCombatSuit'),
+        'Tanktop': ('MR_Decipherslifeclothes', 'MR_successorclothes', 'MR_workclothes', 'MR_Musicianclo'),
+        'CropTop': ('MR_engineeringclothes', 'MR_MaruCustomCasual'),
+        'Chestwrap': ('MR_Innerwear',),
+        'SkirtMini': ('MR_Decipherslifeclothes', 'MR_cookclothes'),
+        'Skirt': ('MR_merchantsclothes',),
+        'SkirtMedium': ('MR_farmclothes', 'MR_sanitaryclothing'),
+        'SkirtLong': ('MR_successorclothes',),
+        'Tights': ('MR_Decipherslifeclothes', 'MR_cookclothes', 'MR_farmclothes', 'MR_merchantsclothes',
+                   'MR_sanitaryclothing'),
+        'Pants': ('MR_workclothes', 'MR_engineeringclothes', 'MR_Musicianclo', 'MR_RangedCombatSuit',
+                  'MR_MeleeCombatSuit'),
+        'ShortShorts': ('MR_MaruCustomCasual', 'MR_Innerwear'),
+        'Sash': ('MR_Musicianclo',),
+        'Cape': ('MR_RangedCombatSuit', 'MR_GadaboutCoa'),
+        'Jacket': ('MR_MeleeCombatSuit',),
+        'FlakJacket': ('MR_GadaboutClo',),
+        'FlakPants': ('MR_GadaboutClo',),
+        'Scarf': ('MR_HuntingCoat',),
+        'Bandolier': ('MR_HuntingCoat',),
+        'LabCoat': ('MR_durumagi', 'MR_sanitarycoat'),
+        'Duster': ('MR_successorcoat',),
+        'Robe': ('MR_ChildAPP', 'MR_ChildAPP_Vacsuit'),
+        'HatHood': ('MR_DeciphersLC', 'MR_thermalhat', 'MR_ChildAPP', 'MR_ChildAPP_Vacsuit'),
+        'Headwrap': ('MR_Musicianhat',),
+        'Shadecone': ('MR_Gadabouthat',),
+        'SimpleHelmet': ('MR_Gadabouthel',),
+        'WarMask': ('MR_Gadabouthel', 'MR_huntingmask'),
+        'IntegratorHeadset': ('MR_DeciphersHD',),
+        'EltexSkullcap': ('MR_successorhat',),
+        'Coronet': ('MR_controldevice',),
+        'VacsuitHelmet': ('MR_Apparel_VacsuitHelmet',),
+        }.items():
+    STANDS_FOR[_name] = STANDS_FOR.get(_name, ()) + _defs
 for _name, _defs in STANDS_FOR.items():
     GARMENT_PROPS.setdefault(_name, {})['stands_for'] = ' '.join(_defs)
 # Garments that keep the weights on them: loose ones standing well off the skin, which on the body's weights stretch
@@ -1784,6 +1835,16 @@ def write_anim(path, clips):
             # (walk.HOLSTER_WEAPON); WalkFigures.AsHeld lays another of its type in a slot by its hold against this one's.
             for kind, name in getattr(walk, 'HOLSTER_WEAPON', {}).items():
                 f.write('holster_weapon %s %s\n' % (kind, name))
+        # weapon_kind name kind: each weapon's drafted kind (walk.DRAFTED's 'kind'), so the game falls back to the right
+        # kind's clips for one with none of its own (the triple rocket launcher plays drafted_launcher) and sorts it as
+        # that kind (WalkFigures.KindOf); '<name>_slab' where its sprite slab's entry names another (walk.SLAB_DRAFTED).
+        f.write('# weapon_kind name kind: walk.DRAFTED\'s kind per weapon; <name>_slab where SLAB_DRAFTED names another.\n')
+        model_kinds = {n: e['kind'] for n, e in walk.DRAFTED.items() if e.get('kind') and not n.startswith(walk.SHIELD)}
+        for name, kind in model_kinds.items():
+            f.write('weapon_kind %s %s\n' % (name, kind))
+        for name, e in getattr(walk, 'SLAB_DRAFTED', {}).items():
+            if e.get('kind') and name in model_kinds and e['kind'] != model_kinds[name]:
+                f.write('weapon_kind %s%s %s\n' % (name, walk.SLAB, e['kind']))
         if hasattr(walk, 'HOLSTERS'):
             f.write('# holster slot size bone x y z ax ay az roll behind ox oy oz: walk.HOLSTERS, where a\n')
             f.write('# weapon not held is drawn: its place at rest (model space, model units) and its line, out the way the game\n')
@@ -2088,7 +2149,7 @@ for kind in walk.CARRY:
     pose_worst = max(pose_worst, export_loop('carry_' + kind, lambda t, k=kind: walk.carry_at(t, k),
                                              walk.loop_frames(seconds), seconds))
     masks['carry_' + kind] = upper_mask(walk.CARRY[kind].get('hands', walk.CARRY[kind]))
-    if kind != 'item' and not walk.CARRY[kind].get('pet'):
+    if kind != 'item' and not walk.CARRY[kind].get('pet') and not walk.CARRY[kind].get('self'):
         export_loop('carried_' + kind, lambda t, k=kind: (walk.carried_at(k, t), 0.0),
                     walk.loop_frames(seconds), seconds)
 # Hurt: one loop per wounded place and side, from the waist up over whatever the legs do; the arm it leaves free keeps

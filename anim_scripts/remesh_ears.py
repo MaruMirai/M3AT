@@ -1,6 +1,6 @@
 """Rebuilds a pair of upright ears as a clean ring mesh, keeping their shape, weights and bones.
 
-    blender -b <rig .blend> --python anim_scripts/remesh_ears.py -- [--ears Cat_Ears_Gene] [--rig Cat_Ears_Rig]
+    blender -b <rig .blend> --python anim_scripts/remesh_ears.py -- [--ears Cat_Ears] [--rig Cat_Ears_Rig]
         [--rings 7] [--side 4] [--fit 8] [--keep-old] <out.blend>
 
 The left ear (Blender's +x) is sliced across its bone chain (Ear.L, Ear.L.001, ...) at `--rings` heights, each slice
@@ -28,7 +28,7 @@ TIP_SHARE = 0.9       # the last ring this far up the ear (of root to tip); the 
 
 def args():
     a = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
-    opts = {'ears': 'Cat_Ears_Gene', 'rig': 'Cat_Ears_Rig', 'rings': 7, 'side': 4, 'fit': 0, 'keep': False, 'out': None}
+    opts = {'ears': 'Cat_Ears', 'rig': 'Cat_Ears_Rig', 'rings': 7, 'side': 4, 'fit': 0, 'keep': False, 'out': None}
     i = 0
     while i < len(a):
         if a[i] == '--ears':

@@ -2,6 +2,7 @@
 
     blender -b Models/pawnHumanRig.blend --python anim_scripts/reweight_skirt.py -- <skirt.glb> <out.glb>
         [--name Name] [--dress <dress out.glb> --dress-name Name [--dress-top <top.glb>]] [--reference <reference.glb>]
+        [--loops <top>] (the reference made with make_duster.py --loops <top>)
 
 skirt.glb is a skirt edited by hand and saved without the rig (Models/bases/skirts/, Maru's): a closed tube from a ring at
 the waist down to the hem, no weights, its shape keys broken by Symmetrize (they carry a move across without flipping it
@@ -46,6 +47,7 @@ dress_out = option('--dress')
 dress_name = option('--dress-name', 'Dress')
 dress_top = option('--dress-top')   # a dress top made by hand (extract_dress_top.py), welded on in place of the one cut here
 reference_path = option('--reference')
+loops_top = option('--loops')   # the reference skirt's top cut by these loops (make_duster.py --loops) in place of -BasicShirt
 if len(argv) < 2:
     sys.exit('reweight_skirt.py: give <skirt.glb> <out.glb>')
 master_path, out = (os.path.abspath(a) for a in argv[:2])
@@ -93,7 +95,8 @@ if reference_path is None:
     hem = min(v.co.z for v in bm.verts)
     here = os.path.dirname(os.path.abspath(__file__))
     run = subprocess.run([bpy.app.binary_path, '-b', bpy.data.filepath, '--python', os.path.join(here, 'make_duster.py'), '--',
-                          reference_path, '--skirt', 'medium', '--hem', '%.4f' % hem, '--no-vents'], capture_output=True, text=True)
+                          reference_path, '--skirt', 'medium', '--hem', '%.4f' % hem, '--no-vents']
+                         + (['--loops', loops_top] if loops_top else []), capture_output=True, text=True)
     if run.returncode != 0 or not os.path.exists(reference_path):
         sys.exit('reweight_skirt.py: making the reference failed:\n' + run.stdout[-2000:] + run.stderr[-2000:])
     print('REFERENCE make_duster.py --skirt --hem %.2f --no-vents' % hem)

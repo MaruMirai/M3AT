@@ -1,4 +1,4 @@
-# Droops the rig's floppy ears (Floppy_Ears_Gene on Floppy_Ears_Rig) over and to the side of the head.
+# Droops the rig's floppy ears (Floppy_Ears on Floppy_Ears_Rig) over and to the side of the head.
 # Run it in the open session (the Text Editor's Run Script, then save yourself), or on a copy:
 #   blender -b <copy of the rig .blend> --python anim_scripts/droop_floppy_ears.py -- <out.blend>
 #
@@ -22,7 +22,7 @@ import bpy
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
-EARS, EARS_RIG, RIG = 'Floppy_Ears_Gene', 'Floppy_Ears_Rig', 'metarig'
+EARS, EARS_RIG, RIG = 'Floppy_Ears', 'Floppy_Ears_Rig', 'metarig'
 HEAD = 'Head'
 BONES = ('Ear.%s', 'Ear.%s.001', 'Ear.%s.002')
 STORE = 'upright'

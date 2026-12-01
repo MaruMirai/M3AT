@@ -1,4 +1,4 @@
-# Weights the rig's cat tail (Tail) to the bones of Cat_Tail_Rig as they stand, however many there are: Tail, Tail.001, ... in
+# Weights the rig's cat tail (Cat_Tail) to the bones of Cat_Tail_Rig as they stand, however many there are: Tail, Tail.001, ... in
 # order down the chain, the stub TAIL_END (if there) given nothing, as export_cat.py counts its weights for the bone before it.
 # Neither the bones nor the mesh's places change, and any old weights on the rig's bones' groups go.
 # Run it in the open session (the Text Editor's Run Script, then save yourself), or on a copy:
@@ -17,7 +17,7 @@ import bpy
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fur_tail
 
-TAIL, TAIL_RIG = 'Tail', 'Cat_Tail_Rig'
+TAIL, TAIL_RIG = 'Cat_Tail', 'Cat_Tail_Rig'
 TAIL_END = 'Tail.008_end'   # as export_cat.py's
 BLEND = 0.4          # how far either side of a joint the hand over reaches, as a share of the shorter bone there (below 0.5)
 SMOOTH = 2           # passes of smoothing the weights over the edges, for a mesh that is not a tube of rings

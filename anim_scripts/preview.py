@@ -141,7 +141,8 @@ GAME_DATA = os.path.expanduser('~/.local/share/Steam/steamapps/common/RimWorld/D
 GAME_DLCS = ('Core', 'Royalty', 'Ideology', 'Biotech', 'Anomaly', 'Odyssey')
 SPRITE_ROOTS = [os.path.join(os.path.dirname(HERE), 'weapon_sprites', dlc) for dlc in GAME_DLCS]
 SPRITE_PREFIX = 'Things/Item/Equipment/'
-KIND_LOOK = {'rifle': 'Gun_AssaultRifle', 'pistol': 'Gun_Autopistol', 'bow': 'Bow_Recurve', 'melee': 'MeleeWeapon_Knife'}
+KIND_LOOK = {'rifle': 'Gun_AssaultRifle', 'pistol': 'Gun_Autopistol', 'bow': 'Bow_Recurve', 'melee': 'MeleeWeapon_Knife',
+             'launcher': 'Gun_TripleRocket', 'heavy': 'Gun_Minigun'}
 # Entries for another mod's weapon (not in the game's Defs): its sprite in that mod's installed folder, draw size, angle offset.
 WORKSHOP = os.path.expanduser('~/.local/share/Steam/steamapps/workshop/content/294100')
 MOD_LOOKS = {'CE_DisposableRocketLauncher': (os.path.join(WORKSHOP, '3495749827', 'Textures', 'Things', 'Weapons', 'CE_M72.png'), (1.0, 1.0), 0.0)}
@@ -1673,7 +1674,7 @@ def draw_load(p, what, kind):
     shown = p.load and what == 'carry' and kind in walk.CARRY
     pet = shown and walk.CARRY[kind].get('pet')
     item = shown and (kind == 'item' or pet)
-    person = shown and kind != 'item' and not pet
+    person = shown and kind != 'item' and not pet and not walk.CARRY[kind].get('self')
     state.pop('pet_back', None)
     for name, on in ((LOAD + 'Item', item and not (pet and pet_mesh() is not None)), (LOAD + 'Person', person), (PET, pet)):
         obj = bpy.data.objects.get(name)
@@ -1881,7 +1882,7 @@ HOLSTER = 'MaruHolster.'   # + slot: a holstered weapon's slab
 HOLSTER_GRIP = 'MaruHolsterGrip'   # the handle on the slot picked: at its place, x along the weapon, z out of its top
 SIZES = [('small', 'Small', 'Pistols and one-handed melee weapons'), ('big', 'Big', 'Rifles, bows and two-handed melee weapons'),
          ('grenade', 'Grenade', 'Grenades and anything else thrown')]
-TYPE_LABELS = {'handgun': 'Handgun', 'rifle': 'Rifle', 'bow': 'Bow', 'grenade': 'Grenade', 'melee_1h': '1h melee',
+TYPE_LABELS = {'handgun': 'Handgun', 'rifle': 'Rifle', 'launcher': 'Launcher', 'heavy': 'Heavy gun', 'bow': 'Bow', 'grenade': 'Grenade', 'melee_1h': '1h melee',
                'melee_2h': '2h melee'}
 FIGURE_FOLDER = "M3AT: Maru's 3D Animated Toons/Models/chibi"   # the game's files, from the repository's root
 WORN = 'MaruWorn.'   # + garment: a garment the figure has on (draw_worn), and their material
@@ -3266,7 +3267,7 @@ def clip_items():
     items += [('drafted:' + k, 'Drafted: ' + k, 'The drafted stance for a %s (walk.DRAFTED)' % k) for k in walk.DRAFTED]
     items += [('carry:' + k, 'Carrying: ' + k, 'Carrying a load: %s (walk.CARRY)' % k) for k in walk.CARRY]
     items += [('carried:' + k, 'Carried: ' + k, 'The person carried %s, where the carrier holds it (walk.carried_at)' % k)
-              for k in walk.CARRY if k != 'item' and not walk.CARRY[k].get('pet')]
+              for k in walk.CARRY if k != 'item' and not walk.CARRY[k].get('pet') and not walk.CARRY[k].get('self')]
     items += [('sit', 'Sitting', 'The seated loop (walk.sit_at)'),
               ('lie', 'Lying', 'The lying loop, upright: the game lays it down (walk.lie_at)'),
               ('crawl', 'Crawling', 'The crawl, upright: the game tips it face down (walk.crawl_at)')]
@@ -3294,7 +3295,7 @@ def clip_items():
     if hasattr(walk, 'cover_at'):
         items.append(('cover', 'Taking cover', 'Crouched low behind cover, drafted (walk.cover_at); its arms only hang'))
         items += [('cover:' + k, 'Taking cover: ' + k, 'The %s drafted stance with its hips let down over its own feet (walk.crouch_legs), as the game does' % k)
-                  for k in ('rifle', 'pistol', 'bow') if k in walk.DRAFTED]
+                  for k in ('rifle', 'pistol', 'launcher', 'heavy', 'bow') if k in walk.DRAFTED]
     if hasattr(walk, 'lead_at'):
         items.append(('lead', 'Leading', 'The right hand reached a little back on a rope (walk.lead_at), over the gait on that arm only'))
     if hasattr(walk, 'shield_at'):
@@ -4542,7 +4543,7 @@ class MARU_PT_gait(bpy.types.Panel):
         name, _, stage = kind.partition('/')
         box = self.layout.box()
         own = walk.AIMED.get(name)
-        box.label(text='AIMED %s%s' % (name, '' if name in ('rifle', 'pistol', 'heavy', 'bow') else
+        box.label(text='AIMED %s%s' % (name, '' if name in ('rifle', 'pistol', 'launcher', 'heavy', 'bow') else
                                        ' (as %s%s)' % (walk.aimed_kind(name), '' if own else ', nothing of its own yet')))
         bow = 'draw' in (walk.aimed_entry(name) or {})
         col = box.column(align=True)

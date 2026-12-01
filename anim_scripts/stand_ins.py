@@ -162,6 +162,9 @@ OPEN_HALF_WIDTH = 1
 OPEN_BODIES = ['Male', 'Female', 'Thin', 'Hulk', 'Fat']
 TEXTURES = []   # (texture path without extension, lower case) -> where it is: a file, or (zip, info); filled by main
 OPEN_SHARES = {}
+BLANK_FRONT = -2   # open_front_share for a sprite with nothing on it
+BLANK_ALPHA = 8
+BLANK_SIDES = ['_south', '_north', '_east', '_west']
 
 
 def texture_index(folders):
@@ -191,7 +194,8 @@ def texture_index(folders):
 
 def open_front_share(d):
     """How far up from its hem the clear gap down the middle of the apparel's south sprite reaches, as a share of its
-    height (rows with art either side counted); -1 without a sprite (OpenFronts.cs's OpenFrontShare)."""
+    height (rows with art either side counted); -1 without a sprite, BLANK_FRONT with nothing on it (OpenFronts.cs's
+    OpenFrontShare)."""
     if d['name'] in OPEN_SHARES:
         return OPEN_SHARES[d['name']]
     import numpy as np
@@ -209,7 +213,7 @@ def open_front_share(d):
         if im is not None:
             a = np.array(im.convert('RGBA').resize((OPEN_SIZE, OPEN_SIZE)))[::-1, :, 3] > 128   # rows bottom first
             rows = np.where(a.any(1))[0]
-            share = 0
+            share = BLANK_FRONT
             if len(rows):
                 low, high, mid, w = rows[0], rows[-1], OPEN_SIZE // 2, OPEN_HALF_WIDTH
                 n = 0
@@ -221,6 +225,24 @@ def open_front_share(d):
                 share = n / (high - low + 1)
     OPEN_SHARES[d['name']] = share
     return share
+
+
+def drawn_clear(d):
+    """Whether the apparel's worn art is there but clear on every side, so the game shows nothing and nothing stands in
+    for it, unless it has render nodes of its own (OpenFronts.cs's DrawnClear)."""
+    if d['nodes'] or open_front_share(d) != BLANK_FRONT:
+        return False
+    import numpy as np
+    from PIL import Image
+    import game_sprite
+    for side in BLANK_SIDES:
+        where = next((w for s in ['_' + b + side for b in OPEN_BODIES] + [side]
+                      for w in [TEXTURES[0].get((d['worn'] + s).lower())] if w), None)
+        if where:
+            im = Image.open(where) if isinstance(where, str) else game_sprite.read(*where)
+            if im is None or (np.array(im.convert('RGBA'))[:, :, 3] > BLANK_ALPHA).any():
+                return False
+    return True
 
 
 def mod_folders(mod, version='1.7'):
@@ -317,7 +339,8 @@ def read_defs(folders):
                          groups=get(d, 'apparel/bodyPartGroups') or [], cats=get(d, 'thingCategories') or [],
                          tags=get(d, 'apparel/tags') or [], tech=get(d, 'techLevel'), stuff=get(d, 'stuffCategories') or [],
                          stage=get(d, 'apparel/developmentalStageFilter') or 'Child, Adult', comps=get(d, 'comps') or [],
-                         worn=get(d, 'apparel/wornGraphicPath'))
+                         worn=get(d, 'apparel/wornGraphicPath'),
+                         nodes=get(d, 'apparel/renderNodeProperties') is not None)
     return out
 
 
@@ -332,10 +355,10 @@ def groups_of(gs):
 
 
 def under(layer):
-    """The body layer a layer counts as (SkinnedFigure.BodyLayerOf): 'under' in its name or label Underwear, a word of
+    """The body layer a layer counts as (SkinnedFigure.BodyLayerOf): 'under' or 'innerwear' in its name or label Underwear, a word of
     BODY_LAYER_WORDS that layer, else drawn under the skin layer Underwear, else itself."""
     text = (layer + ' ' + LAYER_LABEL.get(layer, '')).lower()
-    if 'under' in text:
+    if 'under' in text or 'innerwear' in text:   # (not "inner": another mod's inner coat layer)
         return 'Underwear'
     for body, words in BODY_LAYER_WORDS:
         if any(w in text for w in words):
@@ -683,7 +706,7 @@ def main():
             print(f'{name:45} own {own[name]}')
             continue
         a = as_hat(profile(d))
-        found = named.get(name) or ([] if never(d) else stand_ins(a, garments, own.get(name)))
+        found = named.get(name) or ([] if never(d) or drawn_clear(d) else stand_ins(a, garments, own.get(name)))
         top = sorted(((score(a, a['groups'], g), g['garment']) for g in garments if g['garment'] != own.get(name) and usable(a, g)), reverse=True)[:3]
         print(f"{'LOO ' if name in own else ''}{name:45} {'+'.join(found) or '-':28} " + '  '.join(f'{n}:{s:.2f}' for s, n in top))
 

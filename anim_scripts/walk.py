@@ -82,6 +82,11 @@ DRAFTED = {
     'bow': {'L': (0.3216, -0.338, 0.0604), 'L_turn': (-63.6771, 49.9648, -101.7576)},       # the bow held low in front on the left
     # A knife fighter's guard: the weapon hand up by the right shoulder, blade up; the other hand up by the chin.
     'melee': {'R': (-0.2946, -0.329, 0.2319), 'R_turn': (-64.6928, 1.9417, 117.7251), 'R_elbow': 3.0, 'L': (0.2748, -0.3776, 0.3486), 'L_turn': (-28.55, -33.9862, -117.3661), 'body': dict(DROP=0.07, NARROW=0.0, STAGGER=0.22, LEAN=4.0)},
+    # A launcher on the right shoulder, the left hand under its front: the triple rocket launcher's (its children: the
+    # game's other launchers). Another mod's launcher is sorted into it by name (WalkFigures.KindOf).
+    'launcher': {'R': (-0.3166, -0.4663, 0.4572), 'R_turn': (105.9551, -174.6567, 11.094), 'R_elbow': 21.0, 'L': (0.2253, -0.3415, 0.1857), 'L_turn': (142.1423, -22.6339, -66.2976)},
+    # A heavy gun from the hip, the left hand on top of the barrel: the minigun's.
+    'heavy': {'R': (-0.1363, -0.4467, 0.4191), 'R_turn': (139.4665, -189.4024, -50.5031), 'R_elbow': 30.0, 'L': (0.13, -0.2651, 0.4852), 'L_turn': (-3.0054, -36.9019, -84.7494), 'L_elbow': 12.0},
     # Open hands up in front of the face, the right a little higher and further out.
     'unarmed': {'R': (-0.1667, -0.3951, 0.5415), 'R_turn': (-27.3696, 45.7186, 145.2212), 'L': (0.1937, -0.236, 0.4861), 'L_turn': (-36.5014, -37.3041, -128.3353), 'body': dict(DROP=0.07, NARROW=0.0, STAGGER=0.22, LEAN=4.0)},
     # With a shield up (Combat Extended's, held in the left fist, walk.shield_at): the one-handed kinds' stances, the
@@ -107,10 +112,10 @@ DRAFTED = {
     'Gun_LMG': {'kind': 'rifle', 'R': (-0.2657, -0.353, 0.496), 'L': (0.1438, -0.2509, 0.1777)},
     'Gun_AssaultRifle': {'kind': 'rifle', 'R': (-0.2628, -0.3558, 0.457), 'L': (0.1168, -0.2704, 0.1386)},
     'Gun_SniperRifle': {'kind': 'rifle', 'R': (-0.301, -0.3231, 0.5345), 'L': (0.1822, -0.2854, 0.1602)},
-    'Gun_Minigun': {'kind': 'rifle', 'R': (-0.1363, -0.4467, 0.4191), 'R_turn': (139.4665, -189.4024, -50.5031), 'R_elbow': 30.0, 'L': (0.13, -0.2651, 0.4852), 'L_turn': (-3.0054, -36.9019, -84.7494), 'L_elbow': 12.0},
-    'Gun_IncendiaryLauncher': {'kind': 'rifle', 'R': (-0.3104, -0.4795, 0.3901), 'R_turn': (105.9551, -174.6567, 11.094), 'L': (0.2253, -0.3415, 0.1857)},
-    'Gun_TripleRocket': {'kind': 'rifle', 'R': (-0.3166, -0.4663, 0.4572), 'R_turn': (105.9551, -174.6567, 11.094), 'L': (0.2253, -0.3415, 0.1857)},
-    'Gun_DoomsdayRocket': {'kind': 'rifle', 'R': (-0.3166, -0.4663, 0.4572), 'R_turn': (105.9551, -174.6567, 11.094), 'L': (0.2423, -0.3174, 0.1642)},
+    'Gun_Minigun': {'kind': 'heavy'},
+    'Gun_IncendiaryLauncher': {'kind': 'launcher', 'R': (-0.3104, -0.4795, 0.3901)},
+    'Gun_TripleRocket': {'kind': 'launcher'},
+    'Gun_DoomsdayRocket': {'kind': 'launcher', 'L': (0.2423, -0.3174, 0.1642)},
     # Combat Extended's disposable rocket launcher, a plain tube, both fists upright on it as on an AT4's grips (the
     # thumb lines along its top, the left the right mirrored; worked out from the rifle's slab stance, the right fist kept
     # where it is), the left as far up it as that arm reaches. Other mods' plain tubes borrow it (WalkFigures.WeaponName).
@@ -132,8 +137,8 @@ DRAFTED = {
     'Gun_Revolver': {'kind': 'pistol', 'R': (-0.0347, -0.4019, 0.3392), 'R_turn': (103.7784, -173.4859, -20.8694), 'R_elbow': 68.0, 'L': (0.1587, -0.2877, 0.1693), 'L_turn': (-122.635, -18.8921, -105.6593), 'L_elbow': 29.0},
     'Gun_Autopistol': {'kind': 'pistol', 'R': (-0.0166, -0.3872, 0.3389), 'R_turn': (103.7784, -173.4859, -20.8694), 'R_elbow': 68.0, 'L': (0.1975, -0.2962, 0.1967), 'L_turn': (-122.635, -18.8921, -105.6593), 'L_elbow': 29.0},
     'Gun_MachinePistol': {'kind': 'pistol', 'R': (-0.0347, -0.4019, 0.3392), 'R_turn': (103.7784, -173.4859, -20.8694), 'R_elbow': 68.0, 'L': (0.1908, -0.2956, 0.204), 'L_turn': (-122.635, -18.8921, -105.6593), 'L_elbow': 29.0},
-    'Gun_SmokeLauncher': {'kind': 'pistol', 'R': (-0.3166, -0.4663, 0.4572), 'R_turn': (105.9551, -174.6567, 11.094), 'R_elbow': 21.0, 'L': (0.2423, -0.3174, 0.1642), 'L_turn': (142.1423, -22.6339, -66.2976)},
-    'Gun_EmpLauncher': {'kind': 'pistol', 'R': (-0.3166, -0.4663, 0.4572), 'R_turn': (105.9551, -174.6567, 11.094), 'R_elbow': 21.0, 'L': (0.2547, -0.3118, 0.1839), 'L_turn': (142.1423, -22.6339, -66.2976)},
+    'Gun_SmokeLauncher': {'kind': 'launcher', 'L': (0.2423, -0.3174, 0.1642)},
+    'Gun_EmpLauncher': {'kind': 'launcher', 'L': (0.2547, -0.3118, 0.1839)},
     'Weapon_GrenadeFrag': {'kind': 'pistol', 'R': (-0.3176, -0.1873, 0.3437), 'R_turn': (-49.1687, -1.08, 115.3258), 'L': (0.1105, -0.4213, 0.3999), 'L_turn': (-56.7964, -35.2724, -136.4743), 'L_elbow': 24.0, 'body': dict(DROP=0.07, NARROW=0.0, STAGGER=0.22, LEAN=4.0)},
     'Weapon_GrenadeMolotov': {'kind': 'pistol', 'R': (-0.3176, -0.1873, 0.3437), 'R_turn': (-49.1687, -1.08, 115.3258), 'L': (0.1105, -0.4213, 0.3999), 'L_turn': (-56.7964, -35.2724, -136.4743), 'L_elbow': 24.0, 'body': dict(DROP=0.07, NARROW=0.0, STAGGER=0.22, LEAN=4.0)},
     'Weapon_GrenadeEMP': {'kind': 'pistol', 'R': (-0.3176, -0.1873, 0.3437), 'R_turn': (-49.1687, -1.08, 115.3258), 'L': (0.1105, -0.4213, 0.3999), 'L_turn': (-56.7964, -35.2724, -136.4743), 'L_elbow': 24.0, 'body': dict(DROP=0.07, NARROW=0.0, STAGGER=0.22, LEAN=4.0)},
@@ -246,7 +251,8 @@ def weapon_scale(name):
 
 # Every weapon is of one type, which sets how big it is drawn (held or holstered) and which holster slots it takes; the
 # game's mod options can change each type's size, starting from these. 'handgun' (pistols, revolvers), 'rifle' (any
-# other gun, launchers too), 'bow', 'grenade' (anything thrown), 'melee_1h' and 'melee_2h'. WEAPON_TYPES names a
+# other gun), 'launcher' and 'heavy' (the launcher and heavy kinds and their children: the rifle's size to start
+# with, a size of their own in the options; no draw clips of their own, so the game draws them with the rifle's), 'bow', 'grenade' (anything thrown), 'melee_1h' and 'melee_2h'. WEAPON_TYPES names a
 # weapon's type by its defName, or a drafted kind's; a weapon not named takes its drafted kind's (DRAFTED's 'kind'),
 # and in the game one the export doesn't name is sorted by WalkFigures.TypeOf: thrown is a grenade, then by its
 # drafted kind (WalkFigures.KindOf), a melee weapon two-handed from WalkFigures.HeavyMelee kg. The preview rewrites
@@ -256,8 +262,8 @@ WEAPON_TYPES = {
     'pistol': 'handgun',
     'bow': 'bow',
     'melee': 'melee_1h',
-    'Gun_SmokeLauncher': 'rifle',
-    'Gun_EmpLauncher': 'rifle',
+    'launcher': 'launcher',
+    'heavy': 'heavy',
     'Weapon_GrenadeFrag': 'grenade',
     'Weapon_GrenadeMolotov': 'grenade',
     'Weapon_GrenadeEMP': 'grenade',
@@ -277,10 +283,6 @@ WEAPON_TYPES = {
     'Gun_LMG': 'rifle',
     'Gun_AssaultRifle': 'rifle',
     'Gun_SniperRifle': 'rifle',
-    'Gun_Minigun': 'rifle',
-    'Gun_IncendiaryLauncher': 'rifle',
-    'Gun_TripleRocket': 'rifle',
-    'Gun_DoomsdayRocket': 'rifle',
     'Gun_ChargeRifle': 'rifle',
     'Gun_ChargeLance': 'rifle',
     'Pila': 'rifle',
@@ -296,6 +298,8 @@ WEAPON_TYPES = {
 TYPE_SCALE = {
     'handgun': 0.5,
     'rifle': 0.85,
+    'launcher': 0.85,
+    'heavy': 0.85,
     'bow': 1.0,
     'grenade': 0.6,
     'melee_1h': 0.6,
@@ -305,6 +309,8 @@ TYPE_SCALE = {
 TYPE_HOLSTER = {
     'handgun': 'small',
     'rifle': 'big',
+    'launcher': 'big',
+    'heavy': 'big',
     'bow': 'big',
     'grenade': 'grenade',
     'melee_1h': 'small',
@@ -324,6 +330,8 @@ WEAPONS = {
     'bow': dict(hand='L', line='hand', drop=0.0, behind=0.0, roll=-88.0681, aim=(0.9286, 0.337, 0.1554), at=(-0.0217, -0.0134, -0.0395)),
     # The blade up, a little forward and out to the right, clear of the head.
     'melee': dict(hand='R', line='hand', aim=(-0.9368, 0.0571, 0.3451), drop=0.0, behind=0.03, roll=79.3857, at=(-0.046, -0.0376, -0.0046)),
+    'launcher': dict(hand='R', line='hand', drop=0.0, behind=0.12, roll=77.3609, aim=(-0.8438, 0.478, 0.244), at=(-0.1096, -0.0403, -0.0022)),
+    'heavy': dict(hand='R', line='hand', drop=0.0, behind=0.12, roll=20.2101, aim=(-0.4586, -0.8711, 0.176), at=(-0.1288, -0.1043, 0.083)),
     # Each weapon of the game and its expansions, by defName, as its kind above holds it to start with.
     # Two-handed guns (rifle).
     # Core
@@ -521,25 +529,25 @@ AIMED = {
     'rifle': dict(fist=(0.2197, -0.4411, 0.5682), elbow=30.0, support=0.067, under=0.1137, wrap=74.3931, other_elbow=10.0, hips=-25.0, twist=-25.0, lean=12.0, sight=6.0, kick=0.04, rise=6.0, rock=4.0, body=dict(DROP=0.08, NARROW=0.15, STAGGER=0.22), other_turn=(38.2819, -52.8616, 56.0577)),
     # Both arms out in front at chest height, the left hand cupping the right, turned a little to the right (Weaver).
     'pistol': dict(fist=(-0.0069, -0.5687, 0.7017), elbow=15.0, support=-0.0124, under=0.2469, wrap=-60.0, other_elbow=10.0, hips=-10.0, twist=-5.0, lean=10.0, sight=4.0, kick=0.03, rise=12.0, rock=3.0, body=dict(DROP=0.07, NARROW=0.2, STAGGER=0.12), other_turn=(107.3974, 9.6516, 31.2259)),
+    # The launcher on the right shoulder, the head tipped over to the left out of its way, the left hand under its front.
+    'launcher': dict(fist=(-0.2518, -0.2091, 0.5769), elbow=30.0, support=0.3151, under=0.1426, wrap=74.3931, other_elbow=10.0, hips=-25.0, twist=-25.0, lean=12.0, sight=6.0, kick=0.04, rise=6.0, rock=4.0, body=dict(DROP=0.08, NARROW=0.15, STAGGER=0.22, HEAD_TILT=35.46), other_turn=(61.0379, -30.1183, 26.6709)),
+    # From the hip: the fist by the right hip, the left hand well up the barrel, leaning into it, turned well to the right.
+    'heavy': dict(fist=(-0.0521, -0.4513, 0.2714), elbow=0.0, support=0.2604, under=0.0494, wrap=-20.0, other_elbow=0.0, hips=-71.14, twist=-37.73, lean=10.0, sight=-4.0, kick=0.05, rise=3.0, rock=5.0, body=dict(DROP=0.07, NARROW=0.05, STAGGER=0.25), other_turn=(-30.4861, -3.7294, 232.7636)),
     # From the hip: the fist by the right hip, the left hand well up the barrel, leaning into it.
-    'heavy': dict(fist=(-0.22, -0.08, 0.32), elbow=0.0, support=0.05, under=0.04, wrap=-20.0, other_elbow=0.0,
-                  hips=-25.0, twist=-20.0, lean=10.0, sight=-4.0, kick=0.05, rise=3.0, rock=5.0,
-                  body=dict(DROP=0.1, NARROW=0.05, STAGGER=0.25)),
     # Side on to the target, the bow arm straight out, drawn to the right of the chin.
     'bow': dict(fist=(0.523, -0.5058, 0.7092), elbow=1.8, hips=-50.58, twist=0.0, lean=10.02, sight=4.0,
                 body=dict(DROP=0.03, NARROW=0.2, STAGGER=0.24),
                 draw=(0.2343, 0.6384, 0.0301), nock=(0.1864, 0.3616, -0.0142), loose=(0.3548, 0.7051, 0.0617), draw_pole=(-0.6, 1.0, 0.2),
                 other_turn=(-16.9019, -45.4158, 217.5032), other_elbow=90.0,
                 kick=0.0, rise=0.0, rock=0.0),
-    'Gun_Minigun': dict(kind='heavy', fist=(-0.0521, -0.4513, 0.2714), support=0.2604, under=0.0494, twist=-37.73, hips=-71.14, body=dict(DROP=0.07), other_turn=(-30.4861, -3.7294, 232.7636)),
-    'Gun_SmokeLauncher': dict(kind='rifle', fist=(-0.2476, -0.214, 0.6054), other_turn=(74.3174, -8.948, 5.5417), support=0.4692, under=0.0862, body=dict(HEAD_TILT=36.03)),
-    'Gun_EmpLauncher': dict(kind='rifle', fist=(-0.1606, -0.2899, 0.532), support=-0.0107, under=0.3159, other_turn=(40.5254, -57.9054, 62.1673), body=dict(HEAD_TILT=36.21)),
+    'Gun_SmokeLauncher': dict(fist=(-0.2476, -0.214, 0.6054), support=0.4692, under=0.0862, other_turn=(74.3174, -8.948, 5.5417), body=dict(HEAD_TILT=36.03)),
+    'Gun_EmpLauncher': dict(fist=(-0.1606, -0.2899, 0.532), support=-0.0107, under=0.3159, other_turn=(40.5254, -57.9054, 62.1673), body=dict(HEAD_TILT=36.21)),
     'Pila': None,
     'Weapon_GrenadeFrag': None,
     'Weapon_GrenadeMolotov': None,
     'Weapon_GrenadeEMP': None,
     'Weapon_GrenadeTox': None,
-    'Gun_DoomsdayRocket': dict(fist=(-0.3009, -0.2103, 0.5624), body=dict(HEAD_TILT=27.78), support=0.4074, under=0.1049, wrap=76.4235, other_turn=(76.2612, -72.3131, 7.1915)),
+    'Gun_DoomsdayRocket': dict(fist=(-0.3009, -0.2103, 0.5624), support=0.4074, under=0.1049, wrap=76.4235, other_turn=(76.2612, -72.3131, 7.1915), body=dict(HEAD_TILT=27.78)),
     # The slab rifle's fist; the left fist upright on the same line ahead under the tube, turned as the right one mirrored.
     'CE_DisposableRocketLauncher': dict(kind='rifle', fist=(-0.13, -0.3, 0.56), support=0.4489, under=0.1077, other_turn=(172.9176, -7.7506, 56.8578)),
     'Gun_BoltActionRifle': dict(fist=(0.0731, -0.3852, 0.5393), elbow=30.99, other_turn=(74.8761, -20.872, 26.6132), support=0.2851, under=0.0833),
@@ -548,8 +556,7 @@ AIMED = {
     'Gun_HeavySMG': dict(fist=(0.2083, -0.4312, 0.5098), support=0.1173, under=0.0203, other_turn=(53.6095, -31.9556, 43.8817)),
     'Gun_LMG': dict(fist=(0.1145, -0.3868, 0.5237), other_turn=(438.0952, -12.0064, 32.6493), support=0.1873, under=0.0198),
     'Gun_SniperRifle': dict(support=0.1555, under=0.0843, fist=(0.0387, -0.3685, 0.5399), other_turn=(66.2901, -21.236, 35.1411)),
-    'Gun_IncendiaryLauncher': dict(support=0.4633, under=0.1471, fist=(-0.2592, -0.2339, 0.526), other_turn=(90.4688, -5.9004, 24.3028), body=dict(HEAD_TILT=37.53)),
-    'Gun_TripleRocket': dict(fist=(-0.2518, -0.2091, 0.5769), other_turn=(61.0379, -30.1183, 26.6709), support=0.3151, under=0.1426, body=dict(HEAD_TILT=35.46)),
+    'Gun_IncendiaryLauncher': dict(fist=(-0.2592, -0.2339, 0.526), support=0.4633, under=0.1471, other_turn=(90.4688, -5.9004, 24.3028), body=dict(HEAD_TILT=37.53)),
     'Gun_ChargeLance': dict(other_turn=(62.5122, -25.6384, 40.0085), support=0.1847, under=0.0345, fist=(-0.0276, -0.3094, 0.5329)),
     'Gun_ToxbombLauncher': dict(fist=(0.0127, -0.3471, 0.4372), support=0.3687, under=0.3575, other_turn=(57.3644, -32.4987, 45.7054)),
     'Gun_BeamGraser': dict(other_turn=(56.6437, -36.5021, 52.9033), support=0.3988, under=0.3323, fist=(-0.1116, -0.3531, 0.5062)),
@@ -573,6 +580,8 @@ SLAB = '_slab'
 SLAB_DRAFTED = {
     'rifle': {'R': (-0.2657, -0.353, 0.496), 'R_turn': (101.0351, -158.5573, 8.8982), 'R_elbow': 21.0, 'L': (0.2114, -0.2725, 0.1015), 'L_turn': (142.1423, -22.6339, -66.2976)},     # on the handguard, low by the left hip (as far down as the arm reaches)
     'pistol': {'R': (-0.0077, -0.4058, 0.2864), 'R_turn': (-66.2829, -24.3397, 150.5612), 'R_elbow': 56.0, 'L': (0.1871, -0.3124, 0.1098), 'L_turn': (-117.9665, -16.0991, -103.3278)},
+    'launcher': {'R': (-0.2203, -0.4191, 0.1768), 'R_turn': (-77.3372, 19.63, -166.2455), 'L': (0.3069, -0.3513, 0.1836), 'L_turn': (-85.2311, -27.2537, -145.3639)},
+    'heavy': {'R': (-0.3418, -0.6318, 0.2111), 'R_turn': (96.7516, -144.2497, 27.3126), 'R_elbow': 30.0, 'L': (0.2056, -0.2903, 0.5535), 'L_turn': (-30.1936, 18.3994, -85.798), 'L_elbow': 12.0},
     'melee': {'R': (-0.2946, -0.329, 0.2319), 'R_turn': (-64.6928, 1.9417, 117.7251), 'L': (0.2748, -0.3776, 0.3486), 'L_turn': (-28.55, -33.9862, -117.3661), 'body': dict(DROP=0.07, NARROW=0.0, STAGGER=0.22, LEAN=4.0)},
     'unarmed': {'R': (-0.1667, -0.3951, 0.5415), 'R_turn': (-38.9931, 35.7118, 137.1571), 'L': (0.1937, -0.236, 0.4861), 'L_turn': (-36.5014, -37.3041, -128.3353), 'body': dict(DROP=0.07, NARROW=0.0, STAGGER=0.22, LEAN=4.0)},
     'Gun_BoltActionRifle': {'kind': 'rifle', 'R': (-0.2589, -0.3721, 0.482), 'R_turn': (98.039, -138.9431, 7.1849), 'R_elbow': 24.0, 'L': (0.1225, -0.2771, -0.044), 'L_turn': (161.4368, -15.3106, -76.1904)},
@@ -581,10 +590,8 @@ SLAB_DRAFTED = {
     'Gun_HeavySMG': {'kind': 'rifle', 'R': (-0.2832, -0.3641, 0.5318), 'R_elbow': 45.0, 'L': (0.2801, -0.3437, 0.0134), 'L_turn': (147.6814, -0.9852, -75.0837)},
     'Gun_LMG': {'kind': 'rifle', 'R_elbow': 31.0, 'L': (0.2308, -0.2842, 0.044), 'L_turn': (146.9871, -14.3005, -78.9835)},
     'Gun_SniperRifle': {'kind': 'rifle', 'R': (-0.2589, -0.3721, 0.482), 'R_turn': (98.039, -138.9431, 7.1849), 'R_elbow': 24.0, 'L': (0.1225, -0.2771, -0.044), 'L_turn': (161.4368, -15.3106, -76.1904)},
-    'Gun_Minigun': {'kind': 'rifle', 'R': (-0.3418, -0.6318, 0.2111), 'R_turn': (96.7516, -144.2497, 27.3126), 'R_elbow': 30.0, 'L': (0.2056, -0.2903, 0.5535), 'L_turn': (-30.1936, 18.3994, -85.798), 'L_elbow': 12.0},
-    'Gun_IncendiaryLauncher': {'kind': 'rifle', 'R': (-0.3763, -0.3591, 0.4524), 'R_turn': (109.5223, -179.9215, 8.0689), 'R_elbow': 1.0, 'L': (0.0676, -0.3755, 0.0119), 'L_turn': (177.4163, -5.9966, -81.8477), 'L_elbow': 14.0},
-    'Gun_TripleRocket': {'kind': 'rifle', 'R': (-0.2203, -0.4191, 0.1768), 'R_turn': (-77.3372, 19.63, -166.2455), 'R_elbow': None, 'L': (0.3069, -0.3513, 0.1836), 'L_turn': (-85.2311, -27.2537, -145.3639)},
-    'Gun_DoomsdayRocket': {'kind': 'rifle', 'R': (-0.2306, -0.5156, 0.0569), 'R_turn': (89.6756, -133.3236, 9.8356), 'R_elbow': 53.0, 'L': (0.1421, -0.5202, 0.1348), 'L_turn': (131.4303, 104.3359, 7.6692), 'L_elbow': 72.0},
+    'Gun_IncendiaryLauncher': {'kind': 'launcher', 'R': (-0.3763, -0.3591, 0.4524), 'R_turn': (109.5223, -179.9215, 8.0689), 'R_elbow': 1.0, 'L': (0.0676, -0.3755, 0.0119), 'L_turn': (177.4163, -5.9966, -81.8477), 'L_elbow': 14.0},
+    'Gun_DoomsdayRocket': {'kind': 'heavy', 'R': (-0.2306, -0.5156, 0.0569), 'R_turn': (89.6756, -133.3236, 9.8356), 'R_elbow': 53.0, 'L': (0.1421, -0.5202, 0.1348), 'L_turn': (131.4303, 104.3359, 7.6692), 'L_elbow': 72.0},
     'Gun_ChargeRifle': {'kind': 'rifle', 'R_elbow': 18.0, 'L': (0.2661, -0.3376, -0.0787), 'L_turn': (149.4947, -14.8703, -79.3754), 'L_elbow': 70.0},
     'Gun_ChargeLance': {'kind': 'rifle', 'R': (-0.2633, -0.356, 0.4941), 'R_turn': (81.6041, -158.3411, -6.6936), 'R_elbow': None, 'L': (0.1492, -0.3273, 0.0932), 'L_turn': (156.6231, -6.1531, -95.2736)},
     'Pila': {'kind': 'rifle', 'R': (-0.2946, -0.329, 0.2319), 'R_turn': (-64.6928, 1.9417, 117.7251), 'R_elbow': None, 'L': (0.2748, -0.3776, 0.3486), 'L_turn': (-28.55, -33.9862, -117.3661), 'body': dict(DROP=0.07, NARROW=0.0, STAGGER=0.22, LEAN=4.0)},
@@ -597,8 +604,8 @@ SLAB_DRAFTED = {
     'Gun_Revolver': {'kind': 'pistol', 'R': (-0.0336, -0.3976, 0.2817), 'R_turn': (97.5025, -143.9392, -19.2937), 'R_elbow': 68.0, 'L': (0.1336, -0.2724, 0.004), 'L_turn': (-141.324, -5.2586, -111.6846), 'L_elbow': 29.0},
     'Gun_Autopistol': {'kind': 'pistol', 'R_elbow': 47.0, 'L_elbow': 24.0},
     'Gun_MachinePistol': {'kind': 'pistol', 'R': (-0.1194, -0.3616, 0.3174), 'R_turn': (96.4541, -158.3603, -13.3963), 'R_elbow': 20.0, 'L': (0.1997, -0.2993, 0.1035), 'L_turn': (-118.3057, -10.2684, -104.928), 'L_elbow': 52.0},
-    'Gun_SmokeLauncher': {'kind': 'pistol', 'R': (-0.3757, -0.3636, 0.417), 'R_turn': (-77.4302, -2.4354, -170.2143), 'R_elbow': 24.0, 'L': (0.4244, -0.4327, -0.1228), 'L_turn': (164.5979, -10.2423, -69.8948)},
-    'Gun_EmpLauncher': {'kind': 'pistol', 'R': (-0.3482, -0.366, 0.4612), 'R_turn': (-78.2759, -10.4906, -169.9419), 'R_elbow': 30.0, 'L': (0.2476, -0.376, 0.0341), 'L_turn': (142.1423, -22.6339, -66.2976), 'L_elbow': 57.0},
+    'Gun_SmokeLauncher': {'kind': 'launcher', 'R': (-0.3757, -0.3636, 0.417), 'R_turn': (-77.4302, -2.4354, -170.2143), 'R_elbow': 24.0, 'L': (0.4244, -0.4327, -0.1228), 'L_turn': (164.5979, -10.2423, -69.8948)},
+    'Gun_EmpLauncher': {'kind': 'launcher', 'R': (-0.3482, -0.366, 0.4612), 'R_turn': (-78.2759, -10.4906, -169.9419), 'R_elbow': 30.0, 'L': (0.2476, -0.376, 0.0341), 'L_turn': (142.1423, -22.6339, -66.2976), 'L_elbow': 57.0},
     'Weapon_GrenadeFrag': {'kind': 'pistol', 'R': (-0.2925, -0.2025, 0.3498), 'R_turn': (-49.1687, -1.08, 115.3258), 'L': (0.1105, -0.4213, 0.3999), 'L_turn': (-56.7964, -35.2724, -136.4743), 'L_elbow': 24.0, 'body': dict(DROP=0.07, NARROW=0.0, STAGGER=0.22, LEAN=4.0)},
     'Weapon_GrenadeMolotov': {'kind': 'pistol', 'R': (-0.2925, -0.2025, 0.3498), 'R_turn': (-49.1687, -1.08, 115.3258), 'L': (0.1105, -0.4213, 0.3999), 'L_turn': (-56.7964, -35.2724, -136.4743), 'body': dict(DROP=0.07, NARROW=0.0, STAGGER=0.22, LEAN=4.0)},
     'Weapon_GrenadeEMP': {'kind': 'pistol', 'R': (-0.2925, -0.2025, 0.3498), 'R_turn': (-49.1687, -1.08, 115.3258), 'L': (0.1105, -0.4213, 0.3999), 'L_turn': (-56.7964, -35.2724, -136.4743), 'body': dict(DROP=0.07, NARROW=0.0, STAGGER=0.22, LEAN=4.0)},
@@ -616,6 +623,8 @@ SLAB_DRAFTED = {
     'MeleeWeapon_PsyfocusStaff': {'kind': 'melee', 'R': (0.006, -0.3521, 0.4422), 'R_turn': (-64.9897, 16.9754, 104.1523), 'R_elbow': 59.0, 'L': (0.1964, -0.4025, 0.5844), 'L_turn': (-86.2585, -34.3029, -105.3746), 'L_elbow': 5.0},
 }
 SLAB_WEAPONS = {
+    'launcher': dict(hand='R', line='hand', drop=0.0, behind=0.12, roll=76.7062, aim=(-0.8686, 0.4224, 0.2592), at=(-0.006, -0.1623, -0.0185)),
+    'heavy': dict(hand='R', line='hand', drop=0.0, behind=0.12, roll=97.184, aim=(-0.5375, -0.6822, 0.4957), at=(-0.1285, -0.1968, 0.0945)),
     'rifle': dict(hand='R', line='hand', drop=0.0, behind=0.12, roll=78.4268, aim=(-0.874, 0.4098, 0.2612), at=(-0.1049, -0.0506, -0.0)),
     'melee': dict(hand='R', line='hand', aim=(-0.9368, 0.0571, 0.3451), drop=0.0, behind=0.03, roll=79.3857, at=(-0.0539, -0.065, -0.007)),
     'Gun_BoltActionRifle': dict(hand='R', line='hand', drop=0.0, behind=0.12, roll=86.0675, aim=(-0.9688, -0.1471, 0.1994), at=(-0.1126, -0.0247, -0.0052)),
@@ -673,18 +682,18 @@ SLAB_AIMED = {
     'pistol': dict(fist=(-0.03, -0.46, 0.58), elbow=15.0, support=-0.01, under=0.05, wrap=-60.0, other_elbow=10.0,
                    hips=-10.0, twist=-5.0, lean=10.0, sight=4.0, kick=0.03, rise=12.0, rock=3.0,
                    body=dict(DROP=0.07, NARROW=0.2, STAGGER=0.12)),
-    'Gun_Minigun': dict(kind='heavy', fist=(-0.0563, -1.0546, -0.1945), support=0.2199, under=-0.4641, twist=-37.73, hips=-71.14, body=dict(DROP=0.07), other_turn=(-34.3886, -2.5511, 232.6626)),
-    'Gun_SmokeLauncher': dict(kind='rifle', fist=(0.1459, -0.3981, 0.4238), other_turn=(74.3174, -8.948, 5.5417), support=0.3376, under=0.3778),
-    'Gun_EmpLauncher': dict(kind='rifle', fist=(-0.2214, -0.2239, 0.3428), support=0.1169, under=0.1475, other_turn=(40.5254, -57.9054, 62.1673)),
-    'Gun_DoomsdayRocket': dict(fist=(-0.4591, -0.8682, -0.0631), body=dict(DROP=0.23), support=0.2127, under=-0.5905, twist=-31.31, wrap=76.4235, hips=-39.45, other_turn=(5.3866, -79.5673, 194.4816)),
+    'launcher': dict(fist=(-0.1169, -0.7002, 0.4107), elbow=3.03, support=-0.0583, under=0.1823, wrap=74.3931, other_elbow=10.0, hips=-10.99, twist=4.88, lean=12.0, sight=6.0, kick=0.04, rise=6.0, rock=4.0, body=dict(DROP=0.08, NARROW=0.15, STAGGER=0.22), other_turn=(61.0379, -30.1183, 26.6709)),
+    'heavy': dict(fist=(-0.0563, -1.0546, -0.1945), elbow=0.0, support=0.2199, under=-0.4641, wrap=-20.0, other_elbow=0.0, hips=-71.14, twist=-37.73, lean=10.0, sight=-4.0, kick=0.05, rise=3.0, rock=5.0, body=dict(DROP=0.07, NARROW=0.05, STAGGER=0.25), other_turn=(-34.3886, -2.5511, 232.6626)),
+    'Gun_SmokeLauncher': dict(fist=(0.1459, -0.3981, 0.4238), elbow=30.0, support=0.3376, under=0.3778, hips=-25.0, twist=-25.0, other_turn=(74.3174, -8.948, 5.5417)),
+    'Gun_EmpLauncher': dict(fist=(-0.2214, -0.2239, 0.3428), elbow=30.0, support=0.1169, under=0.1475, hips=-25.0, twist=-25.0, other_turn=(40.5254, -57.9054, 62.1673)),
+    'Gun_DoomsdayRocket': dict(fist=(-0.4591, -0.8682, -0.0631), elbow=30.0, support=0.2127, under=-0.5905, wrap=76.4235, other_elbow=10.0, hips=-39.45, twist=-31.31, lean=12.0, sight=6.0, kick=0.04, rise=6.0, rock=4.0, other_turn=(5.3866, -79.5673, 194.4816), body=dict(DROP=0.23, NARROW=0.15, STAGGER=0.22)),
     'Gun_BoltActionRifle': dict(fist=(0.0611, -0.3708, 0.7023), elbow=30.99, other_turn=(93.3404, -4.0956, 20.7516), support=0.2585, under=0.1202),
     'Gun_PumpShotgun': dict(support=0.5537, under=0.1482, other_turn=(80.9931, -10.3423, 36.0366), elbow=51.6, fist=(-0.1279, -0.2994, 0.4705)),
     'Gun_ChainShotgun': dict(fist=(-0.1212, -0.2402, 0.2899), other_turn=(98.998, -10.5561, 35.6602), support=0.5027, under=0.0658),
     'Gun_HeavySMG': dict(fist=(-0.1467, -0.2968, 0.255), support=0.4622, under=0.0312, other_turn=(74.9301, -20.1793, 30.1825)),
     'Gun_LMG': dict(fist=(0.1145, -0.3868, 0.5237), other_turn=(438.0952, -12.0064, 32.6493), support=0.406, under=0.1523),
     'Gun_SniperRifle': dict(support=0.2558, under=0.1384, fist=(0.0468, -0.3174, 0.7302), other_turn=(66.2901, -21.236, 35.1411)),
-    'Gun_IncendiaryLauncher': dict(support=0.1512, under=0.3908, fist=(0.0495, -0.4129, 0.5033), other_turn=(90.4688, -5.9004, 24.3028)),
-    'Gun_TripleRocket': dict(fist=(-0.1169, -0.7002, 0.4107), hips=-10.99, twist=4.88, elbow=3.03, other_elbow=10.0, other_turn=(61.0379, -30.1183, 26.6709), support=-0.0583, under=0.1823),
+    'Gun_IncendiaryLauncher': dict(fist=(0.0495, -0.4129, 0.5033), elbow=30.0, support=0.1512, under=0.3908, hips=-25.0, twist=-25.0, other_turn=(90.4688, -5.9004, 24.3028)),
     'Gun_ChargeLance': dict(other_turn=(62.5122, -25.6384, 40.0085), support=0.343, under=0.1795),
     'Gun_HellcatRifle': dict(fist=(0.0779, -0.3984, 0.524), support=0.3786, under=0.1012, other_turn=(80.4534, -20.9217, 27.95)),
     'Gun_Revolver': dict(fist=(-0.0412, -0.6323, 0.7083), support=-0.1218, under=0.2168, other_turn=(-243.7457, 19.6047, 32.2737)),
@@ -1819,7 +1828,30 @@ CARRY = {
     # eases it in over 'cuddle' while the pawn stands or sits still.
     'cuddle': {'L': (0.0994, -0.4228, 0.1993), 'L_turn': (-165.5394, -34.528, -155.3791), 'hands': 'LR', 'pet': True, 'body': dict(LEAN=-2.0, DROP=0.03, NARROW=0.45)},
     'cuddle_stroke': {'L': (0.1129, -0.4169, 0.2037), 'L_turn': (-166.366, -39.5846, -155.8013), 'L_elbow': 10.0, 'hands': 'LR', 'body': dict(LEAN=-2.0, DROP=0.03, NARROW=0.45), 'pet': True, 'stroke': True},
+    # Holding its own tail (a Maru bored or cold, TailHug.cs: the tail is swung up to the mouth by the game):
+    # the forearms crossed in front of the chest, close in, the right over the left and each hand on the other side,
+    # one above the other, the shoulders drawn up a little. 'self': no one carried
+    # (no carried_<kind>), both hands placed here.
+    # 'palms': each hand laid on the body by hand_on, not by its wrist: the palm's place (leg lengths, as the other
+    # places), the way it faces (into the body: toward its middle) and the way its fingers point (round the side and
+    # back), so the hands wrap round the chest rather than sticking out flat.
+    'tail': {'R': (0.13, -0.29, 0.53), 'L': (-0.13, -0.30, 0.43), 'hands': 'LR', 'self': True,
+             'palms': {'R': ((-0.42, 0.9, 0.0), (0.9, 0.42, -0.1)), 'L': ((0.42, 0.9, 0.0), (-0.9, 0.42, -0.1))},
+             'body': dict(LEAN=4.0, DROP=0.04, NARROW=0.5)},
+    # The same, trembling ('shiver', SHIVER_*): kept for later, the game doesn't play it (carry_tail_shiver).
+    'tail_shiver': {'R': (0.13, -0.29, 0.53), 'L': (-0.13, -0.30, 0.43), 'hands': 'LR', 'self': True, 'shiver': True,
+             'palms': {'R': ((-0.42, 0.9, 0.0), (0.9, 0.42, -0.1)), 'L': ((0.42, 0.9, 0.0), (-0.9, 0.42, -0.1))},
+             'body': dict(LEAN=4.0, DROP=0.04, NARROW=0.5)},
 }
+# Shivering (a CARRY entry with 'shiver'): the wrists shaken SHIVER_AMP (leg lengths) side to side and half that up and
+# down, the two against each other, SHIVER_CYCLES times a loop of CARRY_SECONDS, and the chest rocked SHIVER_CHEST degrees
+# with them; ELBOW poles for the crossed arms (the chest's frame: out to the side, back and down).
+# (The loop is baked at IDLE_FPS, 12 frames a second, which holds at most 6 shakes a second: 28 in 4 seconds, 7 a second,
+# plays as 5. For a faster or smoother shake, bake this clip with more frames.)
+SHIVER_AMP = 0.006
+SHIVER_CYCLES = 28
+SHIVER_CHEST = 0.8
+SELF_POLES = {'L': (0.9, 0.4, -0.5), 'R': (-0.9, 0.4, -0.5)}
 # The cuddled pet (a CARRY entry with 'pet'): its trunk's middle PET_ALONG of the way from the left elbow to the wrist and
 # PET_LIFT (leg lengths) over that line, the top of its back PET_BACK over that again (a cat's, at the standard size; the
 # game moves the right hand by how much higher or lower the animal it draws is, anim.txt's cuddle_pet line). The right
@@ -5046,6 +5078,25 @@ def carry_at(t, kind):
         clamp = arm_to('L', 1, chest @ (head[HIPS] + Vector(CARRY[kind]['L']) * LEG), X,
                        turn=CARRY[kind].get('L_turn'), lift=CARRY[kind].get('L_elbow'))
         return X, max(clamp, cuddle_hand(X, kind, t))
+    if CARRY[kind].get('self'):
+        # Both hands where the entry puts them, on the chest as it moves, trembling against each other if it shivers.
+        shake = math.sin(2 * math.pi * SHIVER_CYCLES * t) if CARRY[kind].get('shiver') else 0.0
+        if shake != 0.0:
+            chest_at = X[CHEST_BONE] @ head[CHEST_BONE]
+            turn_branch(X, CHEST_BONE, about(chest_at, (0, 1, 0), SHIVER_CHEST * shake))
+        chest = X[CHEST_BONE] @ carry_rock(kind, t)
+        for side, sign in (('L', 1), ('R', -1)):
+            at = head[HIPS] + (Vector(CARRY[kind][side]) + Vector((sign * SHIVER_AMP * shake, 0, 0.5 * SHIVER_AMP * shake))) * LEG
+            pole = Vector(SELF_POLES[side])
+            palms = CARRY[kind].get('palms')
+            if palms:
+                facing, fingers = palms[side]
+                turn = chest.to_3x3()
+                clamp = max(clamp, hand_on(side, sign, chest @ at, turn @ Vector(fingers), turn @ Vector(facing), X, pole=pole))
+            else:
+                clamp = max(clamp, arm_to(side, sign, chest @ at, X, pole=pole, turn=CARRY[kind].get(side + '_turn'),
+                                          lift=CARRY[kind].get(side + '_elbow')))
+        return X, clamp
     if kind == 'item':
         for side, sign in (('L', 1), ('R', -1)):
             clamp = max(clamp, arm_to(side, sign, chest @ (head[HIPS] + Vector(CARRY[kind][side]) * LEG), X,
@@ -5061,7 +5112,7 @@ def carry_at(t, kind):
 def carry_hands(kind):
     """Where a person carry's hands go when its CARRY entry doesn't place them: {side: (wrist in the carrier's rest
     space, elbow pole)}, put on the carried person (carried_at), so they meet it. None for a pet (IsoRim draws it)."""
-    if CARRY[kind].get('pet'):
+    if CARRY[kind].get('pet') or CARRY[kind].get('self'):
         return {}
     C = carried_at(kind, 0.0)
     under = Vector((0, 0, -CARRY_UNDER * LEG))
@@ -7687,18 +7738,27 @@ def melee_own():
             out.append(name)
     return out
 
+# Gun kinds with no blows of their own in MELEE_GUN, swung in another kind's: a launcher or heavy gun is clubbed as a
+# rifle is (each gets its own clip only if its hold points too far from the rifle's, as a weapon does; the game falls
+# back from melee_<blow>_<kind> to the rifle's).
+GUN_STRIKE_KIND = {'launcher': 'rifle', 'heavy': 'rifle'}
+
 def gun_own():
-    """The ranged weapons whose hold points too far from their kind's (MELEE_SAME) to swing in its clips, as melee_own: {name:
-    its kind}. Thrown ones are left out: they aren't swung (WalkFigures.StrikeOf)."""
+    """The ranged weapons (and GUN_STRIKE_KIND kinds) whose hold points too far from the kind they are swung as (MELEE_SAME)
+    to swing in its clips, as melee_own: {name: the MELEE_GUN kind}. One held just as its own kind, which has clips of its
+    own, takes the kind's. Thrown ones are left out: they aren't swung (WalkFigures.StrikeOf)."""
     out = {}
     for name, w in WEAPONS.items():
-        kind = DRAFTED.get(name, {}).get('kind')
-        if kind not in MELEE_GUN or aimed_entry(name) is None or w['line'] != 'hand' or w['hand'] != WEAPONS[kind]['hand']:
+        kind = DRAFTED.get(name, {}).get('kind') or (name if name in GUN_STRIKE_KIND else None)
+        swing = GUN_STRIKE_KIND.get(kind, kind)
+        if swing not in MELEE_GUN or aimed_entry(name) is None or w['line'] != 'hand' or w['hand'] != WEAPONS[swing]['hand']:
             continue
-        a0, t0 = hold_rest(WEAPONS[kind])
+        if kind != name and kind in out and w == WEAPONS[kind]:
+            continue
+        a0, t0 = hold_rest(WEAPONS[swing])
         a, t = hold_rest(w)
         if math.degrees(a.angle(a0)) > MELEE_SAME or math.degrees(t.angle(t0)) > MELEE_SAME:
-            out[name] = kind
+            out[name] = swing
     return out
 
 def strike_names():

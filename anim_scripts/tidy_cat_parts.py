@@ -12,8 +12,8 @@
 import sys
 import bpy
 
-EARS = (('Cat_Ears_Gene', 'Cat_Ears_Rig'), ('Pig_Ears_Gene', 'Pig_Ears_Rig'), ('Floppy_Ears_Gene', 'Floppy_Ears_Rig'))
-PARTS = EARS + (('Tail', 'Cat_Tail_Rig'),)
+EARS = (('Cat_Ears', 'Cat_Ears_Rig'), ('Pig_Ears', 'Pig_Ears_Rig'), ('Floppy_Ears', 'Floppy_Ears_Rig'))
+PARTS = EARS + (('Cat_Tail', 'Cat_Tail_Rig'),)
 KEEP_GROUPS = ('inner',)   # the ears' lining, which export_cat.py reads
 
 def ears_on_own_side(o):

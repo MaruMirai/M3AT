@@ -45,7 +45,7 @@ for s in 'LR':
 bpy.ops.object.mode_set(mode='OBJECT'); rig.data.use_mirror_x = mirror
 
 rig['push_gain'] = 1.0; rig['push_cap'] = float(f['cap'])
-for k, top in (('push_gain', 2.0), ('push_cap', 3.0)):
+for k, top in (('push_gain', 2.0), ('push_cap', 20.0)):
     rig.id_properties_ui(k).update(min=0.0, max=top)
 for s in 'LR':
     con = rig.pose.bones['elbow_half.' + s].constraints.new('COPY_ROTATION')

@@ -6,7 +6,7 @@ import sys, bpy
 from mathutils import Vector
 from mathutils.kdtree import KDTree
 FACING = float(next((a.split('=')[1] for a in sys.argv if a.startswith('facing=')), '0.25'))
-o = bpy.data.objects['Floppy_Ears_Gene']; me = o.data; mw = o.matrix_world
+o = bpy.data.objects['Floppy_Ears']; me = o.data; mw = o.matrix_world
 head = bpy.data.objects['Head']
 dg = bpy.context.evaluated_depsgraph_get()
 hp = [head.matrix_world @ v.co for v in head.evaluated_get(dg).to_mesh().vertices]

@@ -1,4 +1,4 @@
-# Weights the rig's floppy ears (Floppy_Ears_Gene) to the bones of Floppy_Ears_Rig as they stand, however many there are: the chain
+# Weights the rig's floppy ears (Floppy_Ears) to the bones of Floppy_Ears_Rig as they stand, however many there are: the chain
 # Ear.L, Ear.L.001, ... and the same for .R. Neither the bones nor the mesh's places change, and any old weights on Ear.* groups go.
 # Run it in the open session (the Text Editor's Run Script, then save yourself), or on a copy:
 #   blender -b <copy of the rig .blend> --python anim_scripts/weight_floppy_ears.py -- [--ears <mesh> --rig <armature>] <out.blend>
@@ -10,7 +10,7 @@ import sys
 
 import bpy
 
-EARS, EARS_RIG = 'Floppy_Ears_Gene', 'Floppy_Ears_Rig'   # or as --ears <mesh> --rig <armature> give them (a race's, import_race_parts.py)
+EARS, EARS_RIG = 'Floppy_Ears', 'Floppy_Ears_Rig'   # or as --ears <mesh> --rig <armature> give them (a race's, import_race_parts.py)
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 for flag in ('--ears', '--rig'):
     if flag in ARGS:
