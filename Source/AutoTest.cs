@@ -172,18 +172,54 @@ namespace M3AT
         }
 
         // A mod's message box at the start of a game (the Wolfein race's notice about its 1.7 update, shown in every new
-        // game, GrimWorld's), which forces the pause and is drawn over the pictures and the benchmark: noted and closed,
+        // game, GrimWorld's), or another window, which forces the pause and is drawn over the pictures and the benchmark: noted and closed,
         // before every scenario and wherever a scenario needs the game to run.
         private static void CloseMessageBoxes()
         {
+            // Again until none is left: closing one can open the next (VEF's asks about each new faction in turn).
+            for (int pass = 0; pass < 100 && CloseMessageBoxesOnce(); pass++)
+            {
+            }
+        }
+
+        private static bool CloseMessageBoxesOnce()
+        {
+            bool any = false;
             foreach (Window w in new List<Window>(Find.WindowStack.Windows))
             {
+                if (w.GetType().Name == "Dialog_NewFactionSpawning")
+                {
+                    // Vanilla Expanded Framework's question about a faction new to the loaded save: answered "Ignore" (only
+                    // closed, it asks again), which the test never saves.
+                    System.Reflection.MethodInfo ignore = HarmonyLib.AccessTools.Method(w.GetType(), "Ignore");
+                    Note("answered Ignore to VEF's new faction window");
+                    if (ignore != null)
+                    {
+                        ignore.Invoke(w, null);
+                    }
+                    else
+                    {
+                        w.Close(false);
+                    }
+                    any = true;
+                    continue;
+                }
                 if (w is Dialog_MessageBox box)
                 {
                     Note("closed a message box forcing the pause: " + (box.title ?? "") + " " + Clip(box.text.ToString().Replace("\n", " "), 300));
                     box.Close(false);
+                    any = true;
+                }
+                else if (w.forcePause && (w.GetType().Namespace ?? "") != "M3AT")
+                {
+                    // Any other window forcing the pause (the game's choice of what to do with factions new to a loaded
+                    // save held the perf runs of 2026-12-03 still); M3AT's own windows are kept.
+                    Note("closed a window forcing the pause: " + w.GetType().FullName);
+                    w.Close(false);
+                    any = true;
                 }
             }
+            return any;
         }
 
         private static IEnumerator Run()
@@ -338,7 +374,9 @@ namespace M3AT
             public int occlusion = -1;   // %: clothesOcclusion at that strength (0 off); -1 left as saved
             public List<float> frames = new List<float>();
             public double drawerMs;
-            public long draws;
+            public long draws, rigFar;
+            public double tallSum;
+            public long tallCount;
             public long faces, faceChanges, layers;
         }
 
@@ -445,6 +483,7 @@ namespace M3AT
                 yield break;
             }
             int seconds = IntArg("m3atPerfSeconds", 20), rounds = IntArg("m3atPerfRounds", 3);
+            CloseMessageBoxes();
             List<Pawn> colonists = new List<Pawn>(map.mapPawns.FreeColonistsSpawned);
             List<PerfCondition> conditions = PerfConditions();
             bool fewerWas = SettingsMod.Settings.fewerPoses;
@@ -510,6 +549,7 @@ namespace M3AT
             // Warmed up first in each: hair built, IsoRim's figure looks made.
             for (int c = 0; c < conditions.Count; c++)
             {
+                CloseMessageBoxes();
                 SetPerf(conditions[c], colonists, fewerWas);
                 yield return FollowFor(followed, c == 0 ? 15f : 5f, null);
             }
@@ -539,15 +579,27 @@ namespace M3AT
             {
                 foreach (PerfCondition c in conditions)
                 {
+                    CloseMessageBoxes();
                     SetPerf(c, colonists, fewerWas);
                     yield return FollowFor(followed, 3f, null);
                     WalkFigures.PerfTicks = 0;
                     WalkFigures.PerfDraws = 0;
+                    WalkFigures.PerfRigFar = 0;
+                    WalkFigures.PerfTallSum = 0;
+                    WalkFigures.PerfTallCount = 0;
                     long faces = FaceLayers.PerfFaces, changes = FaceLayers.PerfFaceChanges, layers = FaceLayers.PerfLayers;
                     int before = c.frames.Count;
                     yield return FollowFor(followed, seconds, c.frames);
+                    if (!perfPaused && Find.TickManager.Paused)
+                    {
+                        // Left paused (a window forcing it): its figures may have stood still, so this measure is no use.
+                        Note("perf: the game was paused at the end of measuring " + c.name + " (round " + (r + 1) + "); its figures may have stood still");
+                    }
                     c.drawerMs += WalkFigures.PerfTicks * 1000.0 / Stopwatch.Frequency;
                     c.draws += WalkFigures.PerfDraws;
+                    c.rigFar += WalkFigures.PerfRigFar;
+                    c.tallSum += WalkFigures.PerfTallSum;
+                    c.tallCount += WalkFigures.PerfTallCount;
                     c.faces += FaceLayers.PerfFaces - faces;
                     c.faceChanges += FaceLayers.PerfFaceChanges - changes;
                     c.layers += FaceLayers.PerfLayers - layers;
@@ -590,6 +642,18 @@ namespace M3AT
                     + " | " + (c.drawerMs / n).ToString("F2") + " | " + ((double)c.draws / n).ToString("F1") + " |");
             }
             report.AppendLine();
+            foreach (PerfCondition c in conditions)
+            {
+                if (c.tallCount > 0)
+                {
+                    report.AppendLine("- " + c.name + ": chibis on average " + ((float)(c.tallSum / c.tallCount)).ToStringPercent("0.0") + " of the screen's height tall");
+                }
+                if (c.rigFar > 0)
+                {
+                    // (the body's rig of helper bones, skipped for figures too small on screen: Settings.rigDetail)
+                    report.AppendLine("- " + c.name + ": the rig's helper bones skipped, too small on screen, in " + ((float)c.rigFar / Math.Max(1, c.draws)).ToStringPercent() + " of chibi draws");
+                }
+            }
             if (conditions.Count == 3 && conditions[1].mode == 1)
             {
                 float a = Mean(conditions[0].frames), b = Mean(conditions[1].frames), z = Mean(conditions[2].frames);
@@ -824,6 +888,10 @@ namespace M3AT
             switch (name)
             {
                 case "hitflash": return HitFlashTest();
+                case "burns": return BurnsTest();
+                case "woundsize": return WoundSizeTest();
+                case "woundsteps": return WoundStepsTest();
+                case "clothwounds": return ClothWoundsTest();
                 case "explode": return ExplodeTest();
                 case "lively": return LivelyTest(null);
                 case "lively_wave": return LivelyTest("wave");
@@ -852,6 +920,7 @@ namespace M3AT
                 case "visit": return VisitTest();
                 case "talk": return TalkTest();
                 case "talkvariants": return TalkVariantsTest();
+                case "clips": return ClipsTest();
                 case "chat": return ChatTest();
                 case "music": return MusicTest();
                 case "rolljoint": return RollJointTest();
@@ -859,11 +928,13 @@ namespace M3AT
                 case "handholster": return HandHolsterTest();
                 case "weaponpawnheight": return WeaponPawnHeightTest();
                 case "socialfight": return SocialFightTest();
+                case "meleetiming": return MeleeTimingTest();
                 case "dress": return DressTest();
                 case "shields": return ShieldTest();
                 case "helmetstow": return HelmetStowTest();
                 case "helmetback": return HelmetBackTest();
                 case "helmetpacks": return HelmetPacksTest();
+                case "packhats": return PackHatsTest();
                 case "cook": return CookTest();
                 case "teach": return TeachTest();
                 case "floordraw": return FloordrawTest();
@@ -885,6 +956,7 @@ namespace M3AT
                 case "gibbet": return GibbetTest();
                 case "tietree": return TieTreeTest();
                 case "skeletons": return SkeletonTest();
+                case "ghoul": return GhoulTest();
                 case "vat": return VatTest();
                 case "tend": return TendTest(null);
                 case "bows": return BowTest(null);
@@ -898,6 +970,7 @@ namespace M3AT
                 case "hats": return HatsTest();
                 case "hatshrink": return HatsShrunkTest();
                 case "keptheight": return KeptHeightTest();
+                case "childheads": return ChildHeadsTest();
                 case "garmenttex": return GarmentTexTest();
                 case "soles": return SolesTest();
                 case "outlines": return OutlinesTest();
@@ -908,11 +981,14 @@ namespace M3AT
                 case "furskin": return FurskinTest();
                 case "catears": return CatEarsTest("Ears_Cat");
                 case "modgenes": return ModGenesTest();
+                case "halos": return HalosTest();
                 case "facefur": return FaceFurTest();
                 case "fatseam": return FatSeamTest();
                 case "tuckunder": return TuckUnderTest();
                 case "cuffseam": return CuffSeamTest();
+                case "hempins": return HemPinsTest();
                 case "footwear": return FootwearTest();
+                case "wardrobe": return WardrobeTest();
                 case "openfront": return OpenFrontTest();
                 case "dmsvest": return DmsVestTest();
                 case "sleeve": return SleeveTest();
@@ -926,6 +1002,8 @@ namespace M3AT
                 case "contentui": return ContentUiTest();
                 case "contentnotice": return ContentNoticeTest();
                 case "racesui": return RacesUiTest();
+                case "itemsui": return ItemsUiTest();
+                case "partsoff": return PartsOffTest();
                 case "addoncost_moving": return AddOnCostTest(true);
                 case "plainclothes": return PlainClothesTest();
                 case "spriteclothes": return SpriteClothesTest();
@@ -942,6 +1020,8 @@ namespace M3AT
                 case "fringe": return FringeTest();
                 case "beardhair": return FringeTest("beardhair", new[] { "wolf2", "wolf", "loss2", "allback2", "allback3", "Smith" },
                     "Look: no beard, moustache or goatee on the face from the hair (wolf2, loss2, allback2, allback3, Smith draw one into the hair's sprites, HairBuilder.Beardless), the side locks ending in points; wolf, which has none, as before.");
+                case "flarehair": return FringeTest("flarehair", FlareStyles,
+                    "Look: tails and tufts past the head's sides (Ponytails, Pigtails, twinB, side_ponyA) as separate locks, not one slab across the back; no thin flat fins standing off the others (AFUf081's spike, AFUf009, Locks, AFUf023, twinC); long hair and buns as before (HairBuilder.Flared).", true);
                 case "facetune": return FaceTuneTest();
                 case "facepins": return FacePinsTest();
                 case "racefaces": return RaceFacesTest(FaceRaces, FacesPerRace, true);
@@ -1781,6 +1861,99 @@ namespace M3AT
             lookDistance = wasDistance;
             Note("Look at: each prisoner sat on the ground south of its oak, its back to the trunk, knees up, hands behind it, "
                 + "a rope round its chest and belly and the trunk; the anaesthetised one's head hung; no flat rope sprite.");
+        }
+
+        // Anomaly's living mutants (ghouls, with and without barbs and plating, and a shambler) beside a plain colonist, each
+        // checked drawn by the chibi (WalkFigures.DrawnAs), pictured from the front and close.
+        private static IEnumerator GhoulTest()
+        {
+            if (!ModsConfig.AnomalyActive)
+            {
+                Note("ghoul: Anomaly not active");
+                yield break;
+            }
+            string[] labels = { "plain", "ghoul", "ghoul_armoured", "shambler" };
+            List<Pawn> watched = new List<Pawn>();
+            for (int k = 0; k < labels.Length; k++)
+            {
+                Pawn pawn = PawnGenerator.GeneratePawn(new PawnGenerationRequest(PawnKindDefOf.Colonist, Faction.OfPlayer,
+                    fixedBiologicalAge: 30f, fixedChronologicalAge: 30f, developmentalStages: DevelopmentalStage.Adult));
+                pawn.equipment.DestroyAllEquipment();
+                if (k == 1 || k == 2)
+                {
+                    MutantUtility.SetPawnAsMutantInstantly(pawn, MutantDefOf.Ghoul);
+                }
+                else if (k == 3)
+                {
+                    MutantUtility.SetPawnAsMutantInstantly(pawn, MutantDefOf.Shambler);
+                }
+                if (k == 2)
+                {
+                    pawn.health.AddHediff(HediffDefOf.GhoulBarbs, pawn.health.hediffSet.GetNotMissingParts().FirstOrDefault(p => p.def == BodyPartDefOf.Torso));
+                    pawn.health.AddHediff(HediffDefOf.GhoulPlating, pawn.health.hediffSet.GetNotMissingParts().FirstOrDefault(p => p.def == BodyPartDefOf.Torso));
+                }
+                Spawn(pawn, middle + new IntVec3(2 * k - 3, 0, 0));
+                Note(labels[k] + ": mutant " + (pawn.IsMutant ? pawn.mutant.Def.defName : "none") + ", colonist " + pawn.IsColonist
+                    + ", faction " + pawn.Faction + ", head " + (pawn.story.headType != null ? pawn.story.headType.defName : "none")
+                    + ", figure mode " + Api.FigureModeOf(pawn));
+                watched.Add(pawn);
+            }
+            lookAt = middle.ToVector3Shifted();
+            lookYaw = 0f;
+            // A mod with its own figure drawer for people (ISORIM Imported Anomaly Models claims ghouls and shamblers):
+            // first with its Humanlikes part the pack's, where the mutants are its; then M3AT's (that mod's default),
+            // where every one is the chibi's; the choice put back after, and the default checked.
+            List<AddOns.AddOn> drawers = ContentSources.Packs().Where(a => a.parts.Contains(ContentPart.Humanlikes)).ToList();
+            Note("ghoul: mods with their own figure drawer for people: " + (drawers.Count > 0 ? string.Join(", ", drawers.Select(a => a.name + " (" + a.packageId + ")")) : "none"));
+            if (drawers.Count > 0)
+            {
+                foreach (AddOns.AddOn a in drawers)
+                {
+                    ContentSources.Set(a.packageId, ContentPart.Humanlikes, true);
+                }
+                yield return WaitReal(1f);
+                WalkFigures.DrawnAs.Clear();
+                yield return WaitReal(2f);
+                yield return Ticks(30, "ghoul_pack", null);
+                yield return Shot("ghoul_pack");
+                for (int k = 0; k < watched.Count; k++)
+                {
+                    string how;
+                    WalkFigures.DrawnAs.TryGetValue(watched[k].thingIDNumber, out how);
+                    Note(labels[k] + " with the pack's whole figures: drawn as " + (how ?? "nothing (not offered to the chibi)"));
+                }
+                foreach (AddOns.AddOn a in drawers)
+                {
+                    ContentSources.Set(a.packageId, ContentPart.Humanlikes, false);
+                }
+                yield return WaitReal(1f);
+                WalkFigures.DrawnAs.Clear();
+            }
+            yield return WaitReal(3f);
+            yield return Ticks(30, "ghoul", null);
+            yield return Shot("ghoul");
+            for (int k = 0; k < watched.Count; k++)
+            {
+                string how;
+                WalkFigures.DrawnAs.TryGetValue(watched[k].thingIDNumber, out how);
+                Check(labels[k] + ": drawn by the chibi", how == "chibi", "drawn as " + (how ?? "nothing (never offered to the chibi)"));
+            }
+            foreach (AddOns.AddOn a in drawers)
+            {
+                ContentSources.Set(a.packageId, ContentPart.Humanlikes, null);
+                if (string.Equals(a.packageId, "hsk.importedmodels.anomaly", StringComparison.OrdinalIgnoreCase))
+                {
+                    Check(a.name + ": Humanlikes M3AT's by default", !ContentSources.UsesPack(a.packageId, ContentPart.Humanlikes), "the pack's");
+                }
+            }
+            float wasDistance = lookDistance;
+            lookDistance = 2.5f;
+            for (int k = 0; k < watched.Count; k++)
+            {
+                lookAt = watched[k].DrawPos;
+                yield return Shot("close_" + labels[k]);
+            }
+            lookDistance = wasDistance;
         }
 
         private static bool TiedNow(Pawn pawn)
@@ -2709,6 +2882,73 @@ namespace M3AT
             Note("Look: stepped up to each instrument, the hands on the keys, the palms toward the harp's strings, beating the drum's head; seated on the chair, leant in.");
         }
 
+        // Chosen clips (M3AT_CLIPS, comma separated; by default ones whose arms roll a lot: work_pickaxe, work_axe, read,
+        // eat_sit, dress_coat, the strikes and throw) played on one pawn stood in one place under one close camera, one video
+        // each (clips_<clip>.mp4), to compare two model folders (M3AT_MODELS) run for run: each eased in, played through
+        // twice from its start, eased out, by the talk hook (TalkTestPawn/TalkTestClip). Laid on as talk is, from the
+        // waist up over the idle. A clip not on the clock (a strike, a draw) is played over M3AT_CLIP_SECONDS (1.5).
+        // M3AT_CLIP_YAW turns the camera round the pawn (degrees, default 35: its right side, a little in front).
+        private static IEnumerator ClipsTest()
+        {
+            ClearPatch();
+            Pawn pawn = NewPawn(middle, null);
+            Hold(pawn);
+            HoldOthersAway(pawn);
+            pawn.Rotation = Rot4.South;
+            float yaw;
+            if (!float.TryParse(LaunchEnv.Get("M3AT_CLIP_YAW") ?? "35", System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out yaw))
+            {
+                yaw = 35f;
+            }
+            float slow;
+            if (!float.TryParse(LaunchEnv.Get("M3AT_CLIP_SECONDS") ?? "1.5", System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out slow))
+            {
+                slow = 1.5f;
+            }
+            Look(pawn, yaw);
+            lookAt = pawn.DrawPos;
+            float pitchWas = lookPitch, distanceWas = lookDistance, heightWas = lookHeight;
+            lookPitch = 15f;
+            lookDistance = 2.6f;
+            lookHeight = 0.6f;
+            yield return WaitReal(3f);
+            string list = LaunchEnv.Get("M3AT_CLIPS") ?? "work_pickaxe,work_axe,read,eat_sit,dress_coat,melee_slash,melee_stab,throw_R,draw_hip_L_handgun";
+            int played = 0;
+            foreach (string raw in list.Split(','))
+            {
+                string clip = raw.Trim();
+                if (clip.Length == 0)
+                {
+                    continue;
+                }
+                if (!WalkFigures.AutoHas(clip))
+                {
+                    Note("no clip " + clip);
+                    continue;
+                }
+                float seconds = WalkFigures.AutoClipSeconds(clip);
+                float played_s = seconds > 0f ? seconds : slow;
+                StopRenderer();
+                StartRecording("clips_" + clip.Replace('~', '-'));
+                WalkFigures.TalkTestPawn = pawn.thingIDNumber;
+                WalkFigures.TalkTestClip = clip;
+                WalkFigures.TalkTestSeconds = seconds > 0f ? 0f : slow;
+                WalkFigures.AutoTalkAfresh(pawn);
+                yield return Ticks(Mathf.RoundToInt(played_s * 2f * 60f), "clip_" + clip, pawn);
+                WalkFigures.TalkTestClip = null;
+                WalkFigures.TalkTestSeconds = 0f;
+                yield return Ticks(45, "clip_" + clip + "_after", pawn);
+                Note("clips_" + clip.Replace('~', '-') + ".mp4: " + clip + ", " + played_s.ToString("F2") + " s a play, played twice" + (seconds > 0f ? "" : " (not on the clock)"));
+                played++;
+            }
+            WalkFigures.TalkTestPawn = -1;
+            lookPitch = pitchWas;
+            lookDistance = distanceWas;
+            lookHeight = heightWas;
+            Check("clips: played", played > 0, played + " clips");
+            Note("Look: the same pawn and camera for each clip; run once per M3AT_MODELS folder to compare.");
+        }
+
         // Drunk: a pawn given AlcoholHigh as hammered swaying standing, then weaving as it walks off (DrunkOf, Ease.drunk,
         // Ease.weave).
         // Each talk variant (talk, talk~2, ...) played on the same pawn stood in the same place under the same camera, one
@@ -2968,6 +3208,97 @@ namespace M3AT
             Note("Look: socialfight_blow_* fists up, no knife or rifle in the hands (each on its holster); _before and _after the same.");
         }
 
+        // Melee blows wound up ahead of the hit (WalkFigures.MeleeOf): a colonist with a longsword, then one bare-handed,
+        // ordered to hit a granite wall (it never falls, flees or hits back) for a while, stepped a tick at a time. On the
+        // tick each blow lands (its cool-down starts) the drawn blow should be at the hit (StrikeHit, 0.5), and the tick
+        // before nearly there; only the first of each run, with nothing to foresee it by, is caught up from the guard.
+        // Each blow's foreseen landing tick against the real one, and its clip, go in the report.
+        private static IEnumerator MeleeTimingTest()
+        {
+            ClearPatch();
+            // M3AT_MELEE_WEAPONS: the weapons swung, comma separated defNames ("fists" bare-handed), in place of the
+            // longsword and fists.
+            string[] weapons = (LaunchEnv.Get("M3AT_MELEE_WEAPONS") ?? "MeleeWeapon_LongSword,fists").Split(',');
+            for (int run = 0; run < weapons.Length; run++)
+            {
+                weapons[run] = weapons[run].Trim() == "fists" ? null : weapons[run].Trim();
+                string name = weapons[run] ?? "fists";
+                Pawn pawn = NewPawn(middle + new IntVec3(-1, 0, 0), weapons[run]);
+                pawn.skills.GetSkill(SkillDefOf.Melee).Level = 10;
+                Thing wall = ThingMaker.MakeThing(ThingDefOf.Wall, ThingDefOf.BlocksGranite);
+                wall.SetFaction(Faction.OfPlayer);
+                wall = Spawn(wall, middle + new IntVec3(0, 0, 0));
+                Hold(pawn);
+                // M3AT_MELEE_YAW turns the camera round the pawn (degrees, default 0: from the south, the pawn's right
+                // side); M3AT_MELEE_CLOSE=1 brings it in to the clips test's close view, to judge the swing itself.
+                float meleeYaw;
+                if (!float.TryParse(LaunchEnv.Get("M3AT_MELEE_YAW") ?? "0", System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out meleeYaw))
+                {
+                    meleeYaw = 0f;
+                }
+                Look(pawn, meleeYaw);
+                if (LaunchEnv.Get("M3AT_MELEE_CLOSE") == "1")
+                {
+                    lookPitch = 15f;
+                    lookDistance = 2.6f;
+                    lookHeight = 0.6f;
+                }
+                yield return Ticks(30, "meleetiming_" + name, pawn);
+                Job job = JobMaker.MakeJob(JobDefOf.AttackMelee, wall);
+                job.playerForced = true;
+                job.expiryInterval = 100000;
+                pawn.jobs.StartJob(job, JobCondition.InterruptForced);
+                int landed = 0, onTime = 0, foreseen = 0, pictures = 0;
+                int lastDealt = -1, windLand = -1;
+                float before = 0f;
+                StringBuilder seen = new StringBuilder();
+                for (int t = 0; t < 900 && landed < 8; t++)
+                {
+                    yield return Ticks(1, "meleetiming_" + name, pawn);
+                    if (wall.Destroyed)
+                    {
+                        break;
+                    }
+                    wall.HitPoints = wall.MaxHitPoints;
+                    int now = Find.TickManager.TicksGame;
+                    float phase;
+                    string clip = WalkFigures.AutoStrike(pawn, out phase);
+                    Stance_Cooldown cooldown = pawn.stances.curStance as Stance_Cooldown;
+                    if (cooldown != null && cooldown.verb != null && cooldown.verb.IsMeleeAttack && cooldown.startedTick != lastDealt)
+                    {
+                        lastDealt = cooldown.startedTick;
+                        landed++;
+                        bool hit = clip != null && Mathf.Abs(phase - 0.5f) < 0.03f;
+                        onTime += landed > 1 && hit ? 1 : 0;
+                        foreseen += landed > 1 && windLand == cooldown.startedTick ? 1 : 0;
+                        seen.Append(" #" + landed + " at " + cooldown.startedTick + " (foreseen " + windLand + ") " + (clip ?? "none")
+                            + " " + before.ToString("F2") + "->" + phase.ToString("F2") + " [" + cooldown.verb.maneuver?.defName + "];");
+                        if (pictures < 2 && landed > 1)
+                        {
+                            pictures++;
+                            yield return Shot("meleetiming_" + name + "_hit" + pictures);
+                        }
+                    }
+                    else if (clip != null && pictures < 2 && landed > 1 && Mathf.Abs(phase - 0.2f) < 0.03f)
+                    {
+                        yield return Shot("meleetiming_" + name + "_wound" + (pictures + 1));   // (wound up, a few ticks before the hit)
+                    }
+                    before = clip != null ? phase : 0f;
+                    windLand = WalkFigures.AutoWindLand(pawn);
+                }
+                Note("meleetiming (" + name + "):" + seen);
+                Check("meleetiming (" + name + "): blows landed", landed >= 4, landed + " blows");
+                Check("meleetiming (" + name + "): blows after the first drawn at the hit on the tick they land", landed > 1 && onTime >= (landed - 1) * 0.8f, onTime + " of " + (landed - 1));
+                Check("meleetiming (" + name + "): landing tick foreseen", landed > 1 && foreseen >= (landed - 1) * 0.8f, foreseen + " of " + (landed - 1));
+                pawn.Destroy();
+                wall.Destroy();
+            }
+            lookPitch = LookPitch;
+            lookDistance = LookDistance;
+            lookHeight = LookHeight;
+            Note("Look: meleetiming_*_wound* the weapon or fist drawn back, part way into the swing; _hit* the blade or fist at the wall, on the tick the game deals the blow.");
+        }
+
         // Combat Extended's shields (Shields.cs): each worn by a colonist with an autopistol, carried on the back undrafted,
         // then drafted, taken off the back into the guard by its shield_draw clip, and undrafted, put back. The clip runs on
         // frame time times the game's speed (StepShield), none while stepped paused, so it is played at normal speed and
@@ -3102,6 +3433,39 @@ namespace M3AT
             SettingsMod.Settings.helmetStow = was;
             Note("Look: each helmet clear of what is under it on the back (the rifle, the pack, the radio pack's antenna, the shield),"
                 + " lying on it rather than through it or floating far off.");
+        }
+
+        // Combat Extended's backpack under headwear, which goes with the head and so is left out of what pushes a pack off
+        // the back (SkinnedFigure.IsHeadwear): bare-headed, then the hood (its drape over the back of the neck pushed the
+        // pack ~0.06 off), the tribal headdress, the cowboy hat and the simple helmet, pictured from behind (_a) and the side (_b).
+        private static IEnumerator PackHatsTest()
+        {
+            ClearPatch();
+            if (DefDatabase<ThingDef>.GetNamedSilentFail("CE_Apparel_Backpack") == null)
+            {
+                Note("packhats: needs Combat Extended, left out");
+                yield break;
+            }
+            foreach (string hat in new[] { "none", "Apparel_HatHood", "Apparel_TribalHeaddress", "Apparel_CowboyHat", "Apparel_SimpleHelmet" })
+            {
+                Pawn pawn = NewPawn(middle, null);
+                pawn.apparel.DestroyAll();
+                foreach (string defName in new[] { "Apparel_Pants", "Apparel_BasicShirt", "CE_Apparel_Backpack", hat })
+                {
+                    ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(defName);
+                    if (def != null)
+                    {
+                        pawn.apparel.Wear((Apparel)ThingMaker.MakeThing(def, def.MadeFromStuff ? GenStuff.DefaultStuffFor(def) : null), false);
+                    }
+                }
+                Hold(pawn);
+                Look(pawn, 180f);
+                yield return Ticks(3, "packhats", pawn);
+                Note("packhats " + hat + ": worn " + string.Join(", ", pawn.apparel.WornApparel.ConvertAll(a => a.def.defName)));
+                yield return Shot("packhats_" + (hat == "none" ? "bare" : hat.Substring("Apparel_".Length)));
+                pawn.DeSpawn();
+            }
+            Note("Look: the backpack lies on the back at the same place under every hat as bare-headed, not standing off it.");
         }
 
         // Every armour helmet loaded (the ArmorHeadgear category) carried on the back by the helmetStow option at OnBack:
@@ -4694,6 +5058,99 @@ namespace M3AT
             }
         }
 
+        // Ascension or Fall's halos (Workshop 3730650298, wants M3AT_ADD_MODS="com.ascensionandfall.rimworld.mod"): its own
+        // render nodes (HaloCore, HaloOutline), glowing, on a human's head, drawn as glow cards (ForeignNode in
+        // AddonParts.cs). A pawn each: ascended with a circle and a crown, fallen with a spiral, unstable, and one with
+        // none, from four sides and close on the head.
+        private static IEnumerator HalosTest()
+        {
+            string[][] cases = { new[] { "AF_Ascension", "Circle" }, new[] { "AF_Ascension", "Crown" }, new[] { "AF_Fall", "Spiral" }, new[] { "AF_UnstableHalo", "" }, new[] { "", "" } };
+            if (DefDatabase<HediffDef>.GetNamedSilentFail("AF_Ascension") == null)
+            {
+                Check("halos", false, "Ascension or Fall isn't loaded");
+                yield break;
+            }
+            List<Pawn> pawns = new List<Pawn>();
+            Rand.PushState(20261202);
+            try
+            {
+                for (int i = 0; i < cases.Length; i++)
+                {
+                    pawns.Add(NewPawn(middle + new IntVec3(3 * i, 0, 0), null));
+                }
+            }
+            finally
+            {
+                Rand.PopState();
+            }
+            for (int i = 0; i < pawns.Count; i++)
+            {
+                Pawn pawn = pawns[i];
+                foreach (Apparel worn in pawn.apparel.WornApparel.ToList())
+                {
+                    if (worn.def.apparel.layers.Any(l => l == ApparelLayerDefOf.Overhead || l == ApparelLayerDefOf.EyeCover))
+                    {
+                        pawn.apparel.Remove(worn);
+                        worn.Destroy();
+                    }
+                }
+                if (cases[i][0].Length > 0)
+                {
+                    Hediff h = HediffMaker.MakeHediff(DefDatabase<HediffDef>.GetNamed(cases[i][0]), pawn);
+                    FieldInfo shape = h.GetType().GetField("shape");
+                    if (shape != null && cases[i][1].Length > 0)
+                    {
+                        shape.SetValue(h, Enum.Parse(shape.FieldType, cases[i][1]));
+                    }
+                    pawn.health.AddHediff(h);
+                    if (shape != null && cases[i][1].Length > 0)
+                    {
+                        shape.SetValue(h, Enum.Parse(shape.FieldType, cases[i][1]));   // (again, in case adding it picked one)
+                    }
+                }
+                pawn.Drawer.renderer.SetAllGraphicsDirty();
+                pawn.Rotation = Rot4.South;
+                Hold(pawn);
+            }
+            Look(pawns[0], 0f);
+            yield return Ticks(5, "halos", pawns[0]);
+            float[] yaws = { 0f, 35f, 90f, 180f };
+            string[] views = { "front", "three_quarter", "side", "back" };
+            for (int i = 0; i < pawns.Count; i++)
+            {
+                Pawn pawn = pawns[i];
+                List<string> nodes = new List<string>();
+                ModGeneNodes(pawn.Drawer.renderer.renderTree.rootNode, nodes);
+                Note("nodes " + i + " (" + string.Join(" ", cases[i]) + "): " + string.Join("; ", nodes));
+                lookDistance = 2.2f;
+                lookHeight = 0.8f;
+                lookPitch = 12f;
+                for (int k = 0; k < yaws.Length; k++)
+                {
+                    Look(pawn, yaws[k]);
+                    yield return Ticks(3, "halos", pawn);
+                    yield return Shot(i + "_" + views[k]);
+                }
+                lookDistance = 1.25f;
+                lookHeight = 1.3f;
+                lookPitch = 8f;
+                Look(pawn, 30f);
+                yield return Ticks(3, "halos", pawn);
+                yield return Shot(i + "_head");
+                // As the game is played: IsoRim's usual camera, high and pitched down.
+                lookDistance = 5f;
+                lookHeight = 0.8f;
+                lookPitch = 50f;
+                Look(pawn, 20f);
+                yield return Ticks(3, "halos", pawn);
+                yield return Shot(i + "_play");
+                string parts = WalkFigures.RacePartNames(pawn);
+                Note("pawn " + i + " parts: " + (parts.Length > 0 ? parts : "none"));
+                bool glows = parts.Contains("a glow card");
+                Check("halos_" + i, cases[i][0].Length > 0 ? glows : !glows, string.Join(" ", cases[i]) + ": " + (parts.Length > 0 ? parts : "nothing gathered"));
+            }
+        }
+
         private static IEnumerator ModGenesTest()
         {
             List<GeneDef[]> pairs = new List<GeneDef[]>();
@@ -4822,7 +5279,7 @@ namespace M3AT
                 Note("pawn " + i + " (" + label + ") mapped: " + mapped);
                 if (pairs[i].Any(WalkFigures.BuiltGene))
                 {
-                    Check("modgenes_built_" + i, parts.Contains("triangles"), label + ": " + (parts.Length > 0 ? parts : "nothing gathered"));
+                    Check("modgenes_built_" + i, parts.Contains("triangles") || parts.Contains("wing models"), label + ": " + (parts.Length > 0 ? parts : "nothing gathered"));
                 }
                 if (pairs[i].Any(d => !WalkFigures.BuiltGene(d) && d.modContentPack != null && !d.modContentPack.IsOfficialMod))
                 {
@@ -5724,6 +6181,114 @@ namespace M3AT
             Note("Look: no see-through line or step where the trousers' cuffs meet the shoes, in any body type.");
         }
 
+        // Pinned hems (PinnedHems.cs, found as the models load; wants UnderWhere): a woman in a tank top and panties held in a
+        // few clips' poses, each pictured with the game stopped, so the pose is the same: posed on the graphics card with the
+        // pins off, then on, and posed here with them on, then off. The two pinned pictures should be alike, as should the
+        // two unpinned, and a pinned and an unpinned one differ only round the hems. Then as Hulk and Fat (the edges taken
+        // from the body in that shape, and the garment's own keys, which could move a hem point off its edge), on the card
+        // off and on, and here on.
+        private static IEnumerator HemPinsTest()
+        {
+            string[] wear = { "UnderWhere_Panties", "UnderWhere_Tanktop" };
+            if (DefDatabase<ThingDef>.GetNamedSilentFail(wear[0]) == null)
+            {
+                Check("hempins: UnderWhere active", false, "add it with M3AT_ADD_MODS=malistaticy.underwhere");
+                yield break;
+            }
+            Rand.PushState(20261201);
+            Pawn pawn;
+            try
+            {
+                pawn = NewPawn(middle, null);
+            }
+            finally
+            {
+                Rand.PopState();
+            }
+            pawn.gender = Gender.Female;
+            pawn.story.bodyType = BodyTypeDefOf.Female;
+            pawn.apparel.DestroyAll();
+            foreach (string name in wear)
+            {
+                ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(name);
+                pawn.apparel.Wear((Apparel)ThingMaker.MakeThing(def, def.MadeFromStuff ? GenStuff.DefaultStuffFor(def) : null), false);
+            }
+            pawn.Drawer.renderer.SetAllGraphicsDirty();
+            Hold(pawn);
+            bool gpu = SettingsMod.Settings.gpuSkinning;
+            lookDistance = 2.2f;
+            Look(pawn, 20f);
+            yield return WaitReal(3f);
+            int garments = WalkFigures.AutoPins(true);
+            Check("hempins: garments with pins", garments >= 20, garments + " garments, " + SkinnedFigure.PinPoints + " points, found in "
+                + SkinnedFigure.PinSeconds.ToString("0.000") + " s as the models loaded");
+            foreach (string clip in new[] { null, "throw_R", "work_reach", "work_axe", "work_crouch", "work_meditate" })
+            {
+                if (clip != null && !WalkFigures.AutoHas(clip))
+                {
+                    Note("no clip " + clip);
+                    continue;
+                }
+                WalkFigures.TalkTestPawn = clip != null ? pawn.thingIDNumber : -1;
+                WalkFigures.TalkTestClip = clip;
+                WalkFigures.AutoTalkAfresh(pawn);
+                yield return Ticks(45, "hempins_" + (clip ?? "stand"), pawn);
+                foreach (string how in new[] { "gpu_off", "gpu_on", "cpu_on", "cpu_off" })
+                {
+                    // Posed there, then here, with the pins as they now are: leaving the card poses the meshes again
+                    // though the pose is the same, and going back to it sets their bones again.
+                    WalkFigures.AutoPins(how.EndsWith("_on"));
+                    SettingsMod.Settings.gpuSkinning = true;
+                    yield return null;
+                    yield return null;
+                    SettingsMod.Settings.gpuSkinning = false;
+                    yield return null;
+                    yield return null;
+                    SettingsMod.Settings.gpuSkinning = how.StartsWith("gpu");
+                    yield return null;
+                    yield return null;
+                    yield return Shot((clip ?? "stand") + "_" + how);
+                }
+            }
+            foreach (BodyTypeDef build in new[] { BodyTypeDefOf.Hulk, BodyTypeDefOf.Fat })
+            {
+                pawn.story.bodyType = build;
+                pawn.Drawer.renderer.SetAllGraphicsDirty();
+                foreach (string clip in new[] { null, "work_axe", "work_crouch" })
+                {
+                    if (clip != null && !WalkFigures.AutoHas(clip))
+                    {
+                        continue;
+                    }
+                    WalkFigures.TalkTestPawn = clip != null ? pawn.thingIDNumber : -1;
+                    WalkFigures.TalkTestClip = clip;
+                    WalkFigures.AutoTalkAfresh(pawn);
+                    string name = build.defName.ToLowerInvariant() + "_" + (clip ?? "stand");
+                    yield return Ticks(45, "hempins_" + name, pawn);
+                    foreach (string how in new[] { "gpu_off", "gpu_on", "cpu_on" })
+                    {
+                        WalkFigures.AutoPins(how.EndsWith("_on"));
+                        SettingsMod.Settings.gpuSkinning = true;
+                        yield return null;
+                        yield return null;
+                        SettingsMod.Settings.gpuSkinning = false;
+                        yield return null;
+                        yield return null;
+                        SettingsMod.Settings.gpuSkinning = how.StartsWith("gpu");
+                        yield return null;
+                        yield return null;
+                        yield return Shot(name + "_" + how);
+                    }
+                }
+            }
+            WalkFigures.TalkTestPawn = -1;
+            WalkFigures.TalkTestClip = null;
+            WalkFigures.AutoPins(true);
+            SettingsMod.Settings.gpuSkinning = gpu;
+            lookDistance = LookDistance;
+            Note("Look: hempins_*_gpu_on like _cpu_on, _gpu_off like _cpu_off, and on against off differing only at the hems; in Hulk and Fat too.");
+        }
+
         // Footwear and gloves (Boots and Stuff, Techmago.BootsnStuff): a pawn in a shirt and trousers with each of its shoes,
         // boots, sandals, socks, feet wraps and gloves in turn, close on the feet and hands from the front and the side, noting
         // what each is drawn as and checking the shoes, boots, sandals and socks each go to their own garment.
@@ -5783,6 +6348,108 @@ namespace M3AT
             lookHeight = LookHeight;
             lookPitch = LookPitch;
             Note("Look: the shoes in the apparel's colour, the boots up over the trousers' cuffs, the sandals' straps on bare feet, the gloves' cuff past the wrist, no skin poking through.");
+        }
+
+        // M3AT Wardrobe (marumirai.M3ATWardrobe, the "M3AT Wardrobe" folder, anim_scripts/wardrobe_mod.py): its apparel worn in
+        // outfits, checking every piece of each outfit stays on (the layers and body part groups let them be worn together)
+        // and each is drawn as its own garment, then every skirt and dress alone over tights; front and side pictures.
+        private static IEnumerator WardrobeTest()
+        {
+            Rand.PushState(20261205);
+            Pawn pawn;
+            try
+            {
+                pawn = NewPawn(middle, null);
+            }
+            finally
+            {
+                Rand.PopState();
+            }
+            pawn.gender = Gender.Female;
+            pawn.story.bodyType = BodyTypeDefOf.Female;
+            if (DefDatabase<ThingDef>.GetNamedSilentFail("Apparel_SkirtMini") == null)
+            {
+                Check("wardrobe loaded", false, "no Apparel_SkirtMini: run with M3AT_ADD_MODS=\"marumirai.M3ATWardrobe=<folder>\"");
+                yield break;
+            }
+            List<string[]> outfits = new List<string[]>
+            {
+                new[] { "CropTop", "SkirtMini", "Stockings", "Shoes", "Hairband" },
+                new[] { "Dress", "Tights", "Boots", "Scarf", "Glasses" },
+                new[] { "SleevelessDressLong", "Sandals", "Ribbon", "Sunglasses" },
+                new[] { "Leotard", "Tights", "Socks", "MaidHeaddress", "Gloves" },
+                new[] { "BasicShirt", "ShortShorts", "Socks", "Shoes", "Goggles" },
+                new[] { "BasicShirt", "Pants", "Leotard", "Tights", "Boots" },
+                new[] { "BasicShirt", "Pants", "Gorget", "Boots" },
+            };
+            // With Combat Extended: a dress under its tactical vest and backpack (its Webbing and Backpack layers), and the
+            // CE patch's armour (M3AT Wardrobe's CE folder) checked on a few items.
+            bool ce = ModsConfig.IsActive("CETeam.CombatExtended");
+            if (ce)
+            {
+                outfits.Add(new[] { "DressMidi", "Tights", "Boots", "Scarf", "CE:CE_Apparel_TacVest", "CE:CE_Apparel_Backpack" });
+                foreach (KeyValuePair<string, float> want in new Dictionary<string, float> { { "Apparel_Dress", 1f }, { "Apparel_Tights", 0.5f }, { "Apparel_Boots", 3f } })
+                {
+                    ThingDef d = DefDatabase<ThingDef>.GetNamedSilentFail(want.Key);
+                    float got = d == null ? -1f : d.GetStatValueAbstract(StatDefOf.StuffEffectMultiplierArmor);
+                    Check("wardrobe_ce_" + want.Key, Mathf.Approximately(got, want.Value), "armour multiplier " + got + ", want " + want.Value);
+                }
+                ThingDef gorget = DefDatabase<ThingDef>.GetNamedSilentFail("Apparel_Gorget");
+                float sharp = gorget == null ? -1f : gorget.GetStatValueAbstract(StatDefOf.ArmorRating_Sharp);
+                Check("wardrobe_ce_gorget", Mathf.Approximately(sharp, 4f), "sharp " + sharp);
+            }
+            Note("Combat Extended " + (ce ? "active" : "not active"));
+            foreach (string length in new[] { "SkirtMini", "Skirt", "SkirtMedium", "SkirtMidi", "SkirtLong", "DressMini", "DressShort",
+                "Dress", "DressMidi", "DressLong", "SleevelessDressMini", "SleevelessDressShort", "SleevelessDress",
+                "SleevelessDressMidi", "SleevelessDressLong" })
+            {
+                outfits.Add(length.StartsWith("Skirt") ? new[] { "BasicShirt", length, "Tights" } : new[] { length, "Tights" });
+            }
+            string[] vanilla = { "BasicShirt", "Pants" };
+            lookPitch = 10f;
+            foreach (string[] outfit in outfits)
+            {
+                pawn.apparel.DestroyAll();
+                List<ThingDef> defs = new List<ThingDef>();
+                foreach (string name in outfit)
+                {
+                    string defName = name.StartsWith("CE:") ? name.Substring(3) : "Apparel_" + name;
+                    ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(defName);
+                    if (def == null)
+                    {
+                        Check("wardrobe_" + name + "_loaded", false, "no " + defName);
+                        continue;
+                    }
+                    defs.Add(def);
+                    pawn.apparel.Wear((Apparel)ThingMaker.MakeThing(def, GenStuff.DefaultStuffFor(def)), false);
+                }
+                string tag = string.Join("_", outfit).Replace("CE:CE_Apparel_", "");
+                List<string> off = defs.FindAll(d => !pawn.apparel.WornApparel.Any(a => a.def == d)).ConvertAll(d => d.defName);
+                Check("wardrobe_worn_" + tag, off.Count == 0, off.Count == 0 ? "all worn" : "taken off: " + string.Join(", ", off));
+                List<string> drawnAs = new List<string>();
+                foreach (ThingDef def in defs)
+                {
+                    string drawn = WalkFigures.AutoStandIns(def);
+                    bool ours = def.defName.StartsWith("Apparel_");
+                    string name = ours ? def.defName.Substring("Apparel_".Length) : def.defName;
+                    drawnAs.Add(name + " as " + drawn);
+                    if (ours && System.Array.IndexOf(vanilla, name) < 0)
+                    {
+                        Check("wardrobe_own_" + name, drawn == "own " + name, drawn);
+                    }
+                }
+                Hold(pawn);
+                yield return Ticks(5, "wardrobe", pawn);
+                Note(tag + ": " + string.Join("; ", drawnAs) + "; drawn: " + WalkFigures.AutoHidingReport(pawn));
+                foreach (float yaw in new[] { 0f, 60f })
+                {
+                    Look(pawn, yaw);
+                    yield return Ticks(5, "wardrobe", pawn);
+                    yield return Shot(tag + "_" + Mathf.RoundToInt(yaw));
+                }
+            }
+            lookPitch = LookPitch;
+            Note("Look: each skirt and dress at its own length over the tights, the stockings and tights under the skirts and trousers, the leotard under the shirt, the hair pieces over the hair, the gorget over the shirt; with CE, the vest and backpack over the dress.");
         }
 
         // Combat Extended's tactical vest (Webbing, let out over what is under it, LetOut.cs) over The Dead Man's Switch's
@@ -6533,6 +7200,264 @@ namespace M3AT
             Find.MainTabsRoot.EscapeCurrentTab(false);
         }
 
+        // itemsui: the items window (ItemsWindow.cs) over the bottom-bar switcher, for a content pack's
+        // clothing and gene parts and the Other mods table's rows (the first race and mod rows with gene parts, the first
+        // with clothing), each pictured from the game window (SnapWindow, taken by autotest.sh, so the interface shows; the
+        // game must be on screen). Checks each row's Items counts match what the window lists. Changes no choice.
+        private static IEnumerator ItemsUiTest()
+        {
+            Check("figure loads", WalkFigures.AutoReady(), "");
+            MainButtonDef button = DefDatabase<MainButtonDef>.AllDefs.FirstOrDefault(d => d.tabWindowClass == typeof(ContentTabWindow));
+            if (button != null)
+            {
+                Find.MainTabsRoot.SetCurrentTab(button, false);
+            }
+            yield return WaitReal(3f);
+            yield return SnapWindow("itemsui_switcher");
+            SkinnedFigure figure = WalkFigures.SkinForAddOns;
+            List<KeyValuePair<string, ItemsScope>> scopes = new List<KeyValuePair<string, ItemsScope>>();
+            foreach (AddOns.AddOn a in ContentSources.Packs().Take(2))
+            {
+                scopes.Add(new KeyValuePair<string, ItemsScope>("pack_" + a.packageId + "_clothes", new ItemsScope { pack = a, clothing = true }));
+                if (ItemsWindow.PartsIn(new ItemsScope { pack = a }).Count > 0)
+                {
+                    scopes.Add(new KeyValuePair<string, ItemsScope>("pack_" + a.packageId + "_parts", new ItemsScope { pack = a }));
+                }
+            }
+            List<RaceSupport.Row> rows = RaceSupport.Rows();
+            foreach (RaceSupport.Row r in rows)
+            {
+                List<WalkFigures.BuiltPart> parts = ItemsWindow.PartsIn(r.Scope(false, null));
+                List<ThingDef> clothes = ItemsWindow.ClothesIn(figure, r.Scope(true, null));
+                Note("row " + r.label + ": " + r.partItems + " parts, " + r.clothItems + " clothes");
+                Check("itemsui_counts_" + r.label, parts.Count == r.partItems && clothes.Count == r.clothItems,
+                    "row says " + r.partItems + "/" + r.clothItems + ", window lists " + parts.Count + "/" + clothes.Count);
+                // The Gene parts cell's lines, a status each with how many (RaceSupport.PartLines): they add up to the
+                // window's list, and a race's own models.
+                List<RaceSupport.Note> lines = r.parts.lines ?? new List<RaceSupport.Note> { r.parts };
+                int counted = lines.Sum(l => CountIn(l.text));
+                int own = r.race != null ? WalkFigures.OwnRaceModelParts(r.race) : 0;
+                Note("row " + r.label + " cells: parts " + string.Join(" / ", lines.Select(l => l.text)) + "; clothes "
+                    + string.Join(" / ", (r.clothes.lines ?? new List<RaceSupport.Note> { r.clothes }).Select(l => l.text)));
+                if (lines.Any(l => CountIn(l.text) > 0))
+                {
+                    Check("itemsui_lines_" + r.label, counted == parts.Count + own, "lines count " + counted + ", the window " + parts.Count + " and own models " + own);
+                }
+            }
+            RaceSupport.Row raceParts = rows.FirstOrDefault(r => r.race != null && r.partItems > 0);
+            RaceSupport.Row modParts = rows.FirstOrDefault(r => r.race == null && r.partItems > 0);
+            RaceSupport.Row modClothes = rows.FirstOrDefault(r => r.race == null && r.clothItems > 0) ?? rows.FirstOrDefault(r => r.clothItems > 0);
+            foreach (RaceSupport.Row r in new[] { raceParts, modParts })
+            {
+                if (r != null)
+                {
+                    scopes.Add(new KeyValuePair<string, ItemsScope>("row_" + r.label + "_parts", r.Scope(false, null)));
+                }
+            }
+            if (modClothes != null)
+            {
+                scopes.Add(new KeyValuePair<string, ItemsScope>("row_" + modClothes.label + "_clothes", modClothes.Scope(true, null)));
+            }
+            foreach (KeyValuePair<string, ItemsScope> kv in scopes)
+            {
+                string name = new string(kv.Key.Select(c => char.IsLetterOrDigit(c) || c == '_' ? c : '-').ToArray());
+                ItemsWindow.Open(kv.Value);
+                yield return WaitReal(2f);
+                yield return SnapWindow("itemsui_" + name);
+                Find.WindowStack.TryRemove(typeof(ItemsWindow), false);
+            }
+            Find.MainTabsRoot.EscapeCurrentTab(false);
+        }
+
+        // The count in a note's "Label (n)", 0 for none.
+        private static int CountIn(string text)
+        {
+            int open = text.LastIndexOf('('), close = text.LastIndexOf(')');
+            return open >= 0 && close > open && int.TryParse(text.Substring(open + 1, close - open - 1), out int n) ? n : 0;
+        }
+
+        // A picture of the game window as it is on screen, interface and all, into the run's folder. ffmpeg can't run inside
+        // Steam's container, so the game leaves a request (<config>/M3AT/snap/<name>.req naming the picture's path) and
+        // autotest.sh, polling each second outside it, takes it (ffmpeg x11grab of the window) and deletes the request.
+        // Waits for that, up to 10 s.
+        private static IEnumerator SnapWindow(string name)
+        {
+            string file = Path.Combine(outDir, name + ".png");
+            string dir = Path.Combine(GenFilePaths.ConfigFolderPath, "M3AT", "snap");
+            string req = Path.Combine(dir, name + ".req");
+            try
+            {
+                Directory.CreateDirectory(dir);
+                File.WriteAllText(req, file);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                Log.Warning(Tag + "could not ask for a picture: " + e.Message);
+                yield break;
+            }
+            for (int wait = 0; wait < 40 && File.Exists(req); wait++)
+            {
+                yield return WaitReal(0.25f);
+            }
+            Note("picture " + name + (File.Exists(file) ? "" : " (not taken: is autotest.sh running it?)"));
+        }
+
+        // partsoff: parts built from pictures turned off one by one (BuiltPartsOff.cs). A human with a mod's built gene (AFU
+        // Cosmetic Gene Expanded's that M3AT has no model for) and a pawn of each other humanlike race whose add-ons are
+        // built; every part listed for M3AT look, each pawn pictured with its parts on, then off (checking none is gathered),
+        // then on again. Then M3AT look on the first pawn and the bottom-bar window with the section open, for a --screen
+        // recording. Leaves the player's list as it was.
+        private static IEnumerator PartsOffTest()
+        {
+            List<string> offWas = SettingsMod.Settings.builtPartsOff.ToList();
+            foreach (WalkFigures.BuiltPart part in WalkFigures.AllBuiltParts())
+            {
+                Note("listed: " + part.mod + " | " + part.label + " | " + part.key);
+            }
+            List<Pawn> pawns = new List<Pawn>();
+            GeneDef gene = DefDatabase<GeneDef>.AllDefsListForReading.FirstOrDefault(WalkFigures.BuiltGene);
+            if (gene != null)
+            {
+                Pawn human = NewPawn(middle, null);
+                human.genes.AddGene(gene, true);
+                pawns.Add(human);
+                Note("gene " + gene.defName);
+            }
+            // A human with mod genes drawn as M3AT's models (AFU's rabbit ears and tail, spiked horns).
+            List<GeneDef> mappedGenes = new[] { "AFU_HA_LongHairRabbitEar", "AFU_BA_RabbitTail", "AFU_HA_SpikedHorn" }
+                .Select(n => DefDatabase<GeneDef>.GetNamedSilentFail(n)).Where(d => d != null).ToList();
+            if (mappedGenes.Count > 0)
+            {
+                Pawn mappedPawn = NewPawn(middle + new IntVec3(3 * pawns.Count, 0, 0), null);
+                foreach (GeneDef d in mappedGenes)
+                {
+                    mappedPawn.genes.AddGene(d, true);
+                }
+                pawns.Add(mappedPawn);
+                Note("mapped genes " + string.Join(", ", mappedGenes.Select(d => d.defName)));
+            }
+            foreach (ThingDef race in DefDatabase<ThingDef>.AllDefsListForReading.Where(d => d.race != null && d.race.Humanlike && d.defName != "Human"
+                && d.defName != "CreepJoiner" && WalkFigures.AllBuiltParts().Any(b => b.key.StartsWith(d.defName + "/", StringComparison.Ordinal))).Take(3))
+            {
+                PawnKindDef kind = RaceKindOf(race);
+                if (kind != null)
+                {
+                    Pawn p = PawnGenerator.GeneratePawn(new PawnGenerationRequest(kind, Faction.OfPlayer, forceGenerateNewPawn: true));
+                    GenSpawn.Spawn(p, middle + new IntVec3(3 * pawns.Count, 0, 0), Find.CurrentMap);
+                    pawns.Add(p);
+                    Note("race " + race.defName + ", kind " + kind.defName);
+                }
+            }
+            if (pawns.Count == 0)
+            {
+                Check("partsoff", false, "no built gene or race add-on loaded");
+                yield break;
+            }
+            foreach (Pawn p in pawns)
+            {
+                foreach (Apparel worn in p.apparel.WornApparel.ToList())
+                {
+                    if (worn.def.apparel.layers.Any(l => l == ApparelLayerDefOf.Overhead || l == ApparelLayerDefOf.EyeCover))
+                    {
+                        p.apparel.Remove(worn);
+                        worn.Destroy();
+                    }
+                }
+                p.Drawer.renderer.SetAllGraphicsDirty();
+                p.Rotation = Rot4.South;
+                Hold(p);
+            }
+            lookDistance = 2.2f;
+            lookHeight = 0.8f;
+            lookPitch = 12f;
+            Look(pawns[0], 30f);
+            yield return Ticks(5, "partsoff", pawns[0]);
+            for (int wait = 0; wait < 60 && WalkFigures.HairBuilding > 0; wait++)
+            {
+                yield return WaitReal(1f);
+            }
+            for (int i = 0; i < pawns.Count; i++)
+            {
+                Pawn pawn = pawns[i];
+                Look(pawn, 30f);
+                yield return Ticks(3, "partsoff", pawn);
+                List<WalkFigures.BuiltPart> parts = WalkFigures.BuiltPartsOf(pawn);
+                string before = WalkFigures.RacePartNames(pawn);
+                Note(pawn.def.defName + " parts for M3AT look: " + string.Join(", ", parts.Select(b => b.label + " (" + b.key + ")")));
+                Note(pawn.def.defName + " gathered on: " + (before.Length > 0 ? before : "none") + "; mapped: " + WalkFigures.MappedPartsNote(pawn));
+                bool mappedOn = WalkFigures.MappedPartsNote(pawn) != "none";
+                yield return Shot(i + "_on");
+                if (parts.Count == 0)
+                {
+                    Check("partsoff_listed_" + i, false, pawn.def.defName + ": nothing built to list");
+                    continue;
+                }
+                Check("partsoff_listed_" + i, true, pawn.def.defName + ": " + parts.Count);
+                foreach (WalkFigures.BuiltPart b in parts)
+                {
+                    WalkFigures.SetBuiltPartOff(b.key, true);
+                }
+                yield return Ticks(3, "partsoff", pawn);
+                string off = WalkFigures.RacePartNames(pawn);
+                int stillThere = off.Length == 0 ? 0 : off.Split(new[] { ", " }, StringSplitOptions.None).Count(n => !n.Contains("a glow card"));
+                string mappedOff = WalkFigures.MappedPartsNote(pawn);
+                Check("partsoff_off_" + i, stillThere == 0 && WalkFigures.BuiltPartsOf(pawn).Count == parts.Count && (!mappedOn || !parts.Any(b => b.model) || mappedOff == "none"),
+                    pawn.def.defName + " gathered off: " + (off.Length > 0 ? off : "none") + "; mapped: " + mappedOff);
+                yield return Shot(i + "_off");
+                foreach (WalkFigures.BuiltPart b in parts)
+                {
+                    WalkFigures.SetBuiltPartOff(b.key, false);
+                }
+                yield return Ticks(3, "partsoff", pawn);
+                string again = WalkFigures.RacePartNames(pawn);
+                Check("partsoff_on_" + i, again.Length > 0 || (mappedOn && WalkFigures.MappedPartsNote(pawn) != "none"),
+                    pawn.def.defName + " gathered on again: " + (again.Length > 0 ? again : "none") + "; mapped: " + WalkFigures.MappedPartsNote(pawn));
+            }
+            // The two menus, for a --screen recording: M3AT look with the first part off, then the bottom-bar window.
+            List<WalkFigures.BuiltPart> first = WalkFigures.BuiltPartsOf(pawns[0]);
+            if (first.Count > 0)
+            {
+                WalkFigures.SetBuiltPartOff(first[0].key, true);
+            }
+            Find.WindowStack.Add(new ClothingToolWindow { pawn = pawns[0] });
+            yield return WaitReal(4f);
+            Find.WindowStack.TryRemove(typeof(ClothingToolWindow), false);
+            MainButtonDef button = DefDatabase<MainButtonDef>.AllDefs.FirstOrDefault(d => d.tabWindowClass == typeof(ContentTabWindow));
+            if (button != null)
+            {
+                Find.MainTabsRoot.SetCurrentTab(button, false);
+                yield return WaitReal(4f);
+                Find.MainTabsRoot.EscapeCurrentTab(false);
+            }
+            // The items window (ItemsWindow.cs) for the first pawn's race, as the Other mods table's Gene parts button opens
+            // it, checking it lists the part turned off.
+            ItemsScope scope = new ItemsScope { race = pawns[0].def };
+            List<WalkFigures.BuiltPart> listed = ItemsWindow.PartsIn(scope);
+            Check("partsoff_window", first.Count == 0 || listed.Any(p => p.key == first[0].key) || first[0].race == null,
+                pawns[0].def.defName + " lists " + listed.Count + " parts: " + string.Join(", ", listed.Select(p => p.key)));
+            ItemsWindow.Open(scope);
+            yield return WaitReal(3f);
+            Find.WindowStack.TryRemove(typeof(ItemsWindow), false);
+            // AFU's genes have models made for them, so every one of its parts M3AT draws as a model is listed as Custom
+            // models, not Mapped (WalkFigures.HasCustomModels), in M3AT look's list and the mod's own.
+            foreach (Pawn p in pawns)
+            {
+                List<WalkFigures.BuiltPart> afu = WalkFigures.BuiltPartsOf(p).Where(b => b.model && b.key.StartsWith("gene:AFU_", StringComparison.Ordinal)).ToList();
+                if (afu.Count > 0)
+                {
+                    List<WalkFigures.BuiltPart> inMod = afu[0].modPack != null ? ItemsWindow.PartsIn(new ItemsScope { mod = afu[0].modPack }) : new List<WalkFigures.BuiltPart>();
+                    Check("partsoff_custom", afu.All(b => b.custom) && inMod.Where(b => b.model).All(b => b.custom),
+                        string.Join(", ", afu.Select(b => b.key + (b.custom ? " custom" : " mapped"))) + "; the mod's list: "
+                        + string.Join(", ", inMod.Select(b => b.key + (b.custom ? " custom" : b.model ? " mapped" : " built"))));
+                    ItemsWindow.Open(new ItemsScope { mod = afu[0].modPack, pawn = p });
+                    yield return WaitReal(3f);
+                    Find.WindowStack.TryRemove(typeof(ItemsWindow), false);
+                }
+            }
+            SettingsMod.Settings.builtPartsOff.Clear();
+            SettingsMod.Settings.builtPartsOff.AddRange(offWas);
+        }
+
         // contentnotice: the content manager's notice (ContentSources.QueueNotice), for a --screen recording, as the videos
         // are IsoRim photos without the interface: the shown flag cleared and the notice queued again, checking the box
         // comes up after the delay, and that its button opens the content manager. Left marked shown.
@@ -6653,7 +7578,7 @@ namespace M3AT
                 yield return Ticks(5, "contentui", shown[0]);
                 yield return WaitReal(2f);
             }
-            // The pack's clothing list (PackClothesWindow): one item a custom pick, then every item M3AT's and the pack's
+            // The pack's clothing list (ItemsWindow): one item a custom pick, then every item M3AT's and the pack's
             // by the heads (ClothingToolWindow.SetAllItems), checking the pick is a custom one and goes with the heads.
             Dictionary<string, string> clothesWas = new Dictionary<string, string>(settings.clothingChoices);
             SkinnedFigure figure = WalkFigures.SkinForAddOns;
@@ -6664,7 +7589,7 @@ namespace M3AT
                 {
                     continue;
                 }
-                PackClothesWindow.Open(a);
+                ItemsWindow.OpenPackClothes(a);
                 int other = figure.ChoosableGarments().FirstOrDefault(g => g != figure.PackGarmentOf(defs[0]));
                 ClothingToolWindow.Set(defs[0], figure.PieceName(other));
                 Check(a.name + ": a custom pick drawn", figure.GarmentOf(defs[0]) != figure.PackGarmentOf(defs[0]), defs[0].defName + " as " + figure.PieceName(other));
@@ -6678,7 +7603,7 @@ namespace M3AT
                 Check(a.name + ": all the pack's by the head", defs.All(d => figure.GarmentOf(d) == figure.PackGarmentOf(d)), "");
                 yield return Ticks(5, "contentui", shown[0]);
                 yield return WaitReal(2f);
-                Find.WindowStack.TryRemove(typeof(PackClothesWindow), false);
+                Find.WindowStack.TryRemove(typeof(ItemsWindow), false);
             }
             settings.clothingChoices.Clear();
             foreach (KeyValuePair<string, string> c in clothesWas)
@@ -8355,6 +9280,392 @@ namespace M3AT
             lookHeight = LookHeight;
         }
 
+        // Burns drawn on the skin (Wounds.cs, the sheet's burn row): a bare colonist burnt on the face, neck, chest, an
+        // arm, a hand and a leg, fresh, then tended (clean bandages), then scarred (the scar filter); then fresh again in
+        // a shirt and trousers (burns are marked onClothes, so laid on the cloth that follows the skin too), then with a flak
+        // vest over them (the middle layer carries them too), in tribalwear (its loose skirt stays clean) and in a parka (the
+        // shell carries none).
+        private static IEnumerator BurnsTest()
+        {
+            Rand.PushState(20261204);
+            Pawn pawn;
+            try
+            {
+                pawn = NewPawn(middle, null);
+            }
+            finally
+            {
+                Rand.PopState();
+            }
+            pawn.apparel.DestroyAll();
+            pawn.health.RemoveAllHediffs();
+            HoldOthersAway(pawn);
+            Hold(pawn);
+            HediffDef burn = DefDatabase<HediffDef>.GetNamed("Burn");
+            // Part, side ("" for either), severity.
+            (string part, string side, float severity)[] burns =
+            {
+                ("Head", "", 3f), ("Neck", "", 2.5f), ("Torso", "", 5f), ("Shoulder", "L", 3.5f), ("Arm", "R", 3f),
+                ("Hand", "L", 2f), ("Leg", "R", 4.5f), ("Leg", "L", 2.5f),   // (twice these put it in pain shock, lying down)
+            };
+            List<Hediff_Injury> added = new List<Hediff_Injury>();
+            foreach (var b in burns)
+            {
+                BodyPartRecord part = pawn.RaceProps.body.AllParts.FirstOrDefault(p => p.def.defName == b.part && (b.side == "" || WalkFigures.SideOf(p) == b.side));
+                if (part == null)
+                {
+                    Note("no " + b.side + " " + b.part);
+                    continue;
+                }
+                Hediff_Injury injury = (Hediff_Injury)HediffMaker.MakeHediff(burn, pawn, part);
+                injury.Severity = b.severity;
+                pawn.health.AddHediff(injury);
+                added.Add(injury);
+            }
+            Check("burns: all added", added.Count == burns.Length && pawn.health.hediffSet.hediffs.Count(h => h.def == burn) == burns.Length,
+                pawn.health.hediffSet.hediffs.Count(h => h.def == burn) + " of " + burns.Length + " on the pawn");
+            Check("burns: wounds shown", WalkFigures.VisibleWounds, "visibleWounds off in the settings");
+            Look(pawn, 0f);
+            lookDistance = 2.2f;
+            lookHeight = 0.7f;
+            Dictionary<string, string[]> outfits = new Dictionary<string, string[]>
+            {
+                { "dressed", new[] { "Apparel_Pants", "Apparel_BasicShirt" } },
+                { "vest", new[] { "Apparel_Pants", "Apparel_BasicShirt", "Apparel_FlakVest" } },
+                { "tribal", new[] { "Apparel_TribalA" } },
+                { "parka", new[] { "Apparel_Pants", "Apparel_BasicShirt", "Apparel_Parka" } },
+            };
+            foreach (string stage in new[] { "fresh", "tended", "scarred", "dressed", "vest", "tribal", "parka" })
+            {
+                if (stage == "tended")
+                {
+                    foreach (Hediff_Injury injury in added)
+                    {
+                        injury.Tended(0.6f, 0.6f);
+                    }
+                }
+                else if (stage == "scarred")
+                {
+                    foreach (Hediff_Injury injury in added)
+                    {
+                        HediffComp_GetsPermanent permanent = injury.TryGetComp<HediffComp_GetsPermanent>();
+                        if (permanent != null)
+                        {
+                            permanent.IsPermanent = true;
+                        }
+                    }
+                    Check("burns: can scar", added.All(i => i.IsPermanent()), added.Count(i => i.IsPermanent()) + " of " + added.Count + " permanent");
+                }
+                else if (stage == "dressed")
+                {
+                    pawn.health.RemoveAllHediffs();
+                    added.Clear();
+                    foreach (var b in burns)
+                    {
+                        BodyPartRecord part = pawn.RaceProps.body.AllParts.FirstOrDefault(p => p.def.defName == b.part && (b.side == "" || WalkFigures.SideOf(p) == b.side));
+                        if (part != null)
+                        {
+                            Hediff_Injury injury = (Hediff_Injury)HediffMaker.MakeHediff(burn, pawn, part);
+                            injury.Severity = b.severity;
+                            pawn.health.AddHediff(injury);
+                        }
+                    }
+                }
+                if (outfits.ContainsKey(stage))
+                {
+                    pawn.apparel.DestroyAll();
+                    foreach (string worn in outfits[stage])
+                    {
+                        ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(worn);
+                        if (def != null)
+                        {
+                            pawn.apparel.Wear((Apparel)ThingMaker.MakeThing(def, GenStuff.DefaultStuffFor(def)));
+                        }
+                    }
+                }
+                pawn.Drawer.renderer.SetAllGraphicsDirty();
+                yield return Ticks(3, "burns", pawn);
+                Check("burns: standing " + stage, !pawn.Downed, "downed: " + pawn.health.hediffSet.PainTotal.ToString("F2") + " pain");
+                lookDistance = 2.2f;
+                lookHeight = 0.7f;
+                lookPitch = LookPitch;
+                foreach (float yaw in new[] { 0f, 90f, 180f, 270f })
+                {
+                    lookYaw = yaw;
+                    yield return Shot("burns_" + stage + "_" + (int)yaw);
+                }
+                lookYaw = 0f;
+                lookDistance = 1.2f;
+                lookHeight = 1.0f;
+                lookPitch = 20f;
+                yield return Shot("burns_" + stage + "_face");
+            }
+            // One at a time, bigger (one alone is no pain shock), bald so a burn on the head isn't under the hair: which part
+            // each mark above is, and whether any is lost.
+            pawn.apparel.DestroyAll();
+            HairDef hair = pawn.story.hairDef;
+            pawn.story.hairDef = DefDatabase<HairDef>.GetNamedSilentFail("Bald") ?? hair;
+            foreach (var b in burns)
+            {
+                pawn.health.RemoveAllHediffs();
+                BodyPartRecord part = pawn.RaceProps.body.AllParts.FirstOrDefault(p => p.def.defName == b.part && (b.side == "" || WalkFigures.SideOf(p) == b.side));
+                if (part == null)
+                {
+                    continue;
+                }
+                Hediff_Injury injury = (Hediff_Injury)HediffMaker.MakeHediff(burn, pawn, part);
+                injury.Severity = b.severity * 2.5f;
+                pawn.health.AddHediff(injury);
+                pawn.Drawer.renderer.SetAllGraphicsDirty();
+                yield return Ticks(3, "burns", pawn);
+                lookDistance = 1.8f;
+                lookHeight = 0.75f;
+                lookPitch = 15f;
+                foreach (float yaw in new[] { 0f, 180f })
+                {
+                    lookYaw = yaw;
+                    yield return Shot("burns_only_" + b.part + b.side + "_" + (int)yaw);
+                }
+            }
+            lookYaw = 0f;
+            pawn.story.hairDef = hair;
+            lookDistance = LookDistance;
+            lookHeight = LookHeight;
+            lookPitch = LookPitch;
+            Note("Look: burns_only_<part>_* one burn each, on that part, bald; burns_fresh_* dark scorched patches on the face, neck, chest, left shoulder, right arm, left hand and both legs, none floating or cut off; "
+                + "burns_tended_* clean white bandages over each; burns_scarred_* pale scar marks in the skin's colour; burns_dressed_* the burns on the shirt and trousers where they cover them, the face and hand bare; "
+                + "burns_vest_* the chest burn on the flak vest; burns_tribal_* burns on the tribalwear's body, its skirt clean; burns_parka_* none on the parka.");
+        }
+
+        // Wound sizes (Wounds.TestScale): a colonist with a fight's usual spread of injuries (a gunshot, a cut, a stab, a
+        // scratch, a bruise and a burn, at the damage each usually does), bare and then in a shirt and trousers, each at
+        // three sizes, from close and from two play-like distances.
+        // Wounds and blood on the clothes (SkinnedWounds.cs, SkinOf and LooseSkinOf): bleeding gunshots on the chest and
+        // left thigh, a cut on the right thigh and a stab on the left arm, bare, then in a shirt and trousers, with a jacket,
+        // a duster (its open skirt over the trousers: blood on both where each lies over the spot), power armour (the
+        // wounds stay off it, the blood goes on) and a parka (built too far off the body for wounds; blood only).
+        private static IEnumerator ClothWoundsTest()
+        {
+            Rand.PushState(20261204);
+            Pawn pawn;
+            try
+            {
+                pawn = NewPawn(middle, null);
+            }
+            finally
+            {
+                Rand.PopState();
+            }
+            pawn.apparel.DestroyAll();
+            pawn.health.RemoveAllHediffs();
+            HoldOthersAway(pawn);
+            Hold(pawn);
+            (string hurt, string part, string side, float severity)[] injuries =
+            {
+                ("Gunshot", "Torso", "", 8f), ("Gunshot", "Leg", "L", 6f), ("Cut", "Leg", "R", 6f), ("Stab", "Arm", "L", 5f),
+            };
+            foreach (var w in injuries)
+            {
+                BodyPartRecord part = pawn.RaceProps.body.AllParts.FirstOrDefault(p => p.def.defName == w.part && (w.side == "" || WalkFigures.SideOf(p) == w.side));
+                HediffDef def = DefDatabase<HediffDef>.GetNamedSilentFail(w.hurt);
+                if (part == null || def == null)
+                {
+                    Note("no " + w.hurt + " or " + w.side + " " + w.part);
+                    continue;
+                }
+                Hediff_Injury injury = (Hediff_Injury)HediffMaker.MakeHediff(def, pawn, part);
+                injury.Severity = w.severity;
+                pawn.health.AddHediff(injury);
+            }
+            Check("clothwounds: bleeding", pawn.health.hediffSet.hediffs.Count(h => h is Hediff_Injury i && i.Bleeding) == injuries.Length,
+                pawn.health.hediffSet.hediffs.Count(h => h is Hediff_Injury i && i.Bleeding) + " of " + injuries.Length + " bleeding");
+            (string name, string[] worn)[] outfits =
+            {
+                ("bare", new string[0]),
+                ("shirt", new[] { "Apparel_Pants", "Apparel_BasicShirt" }),
+                ("jacket", new[] { "Apparel_Pants", "Apparel_BasicShirt", "Apparel_Jacket" }),
+                ("duster", new[] { "Apparel_Pants", "Apparel_BasicShirt", "Apparel_Duster" }),
+                ("powerarmor", new[] { "Apparel_PowerArmor" }),
+                ("parka", new[] { "Apparel_Pants", "Apparel_BasicShirt", "Apparel_Parka" }),
+            };
+            Look(pawn, 0f);
+            foreach (var outfit in outfits)
+            {
+                pawn.apparel.DestroyAll();
+                foreach (string worn in outfit.worn)
+                {
+                    ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(worn);
+                    if (def != null)
+                    {
+                        pawn.apparel.Wear((Apparel)ThingMaker.MakeThing(def, GenStuff.DefaultStuffFor(def)));
+                    }
+                }
+                pawn.Drawer.renderer.SetAllGraphicsDirty();
+                yield return Ticks(3, "clothwounds", pawn);
+                Check("clothwounds: standing " + outfit.name, !pawn.Downed, "downed: " + pawn.health.hediffSet.PainTotal.ToString("F2") + " pain");
+                lookDistance = 2.2f;
+                lookHeight = 0.7f;
+                lookPitch = LookPitch;
+                foreach (float yaw in new[] { 0f, 45f, 180f })
+                {
+                    lookYaw = yaw;
+                    yield return Shot("clothwounds_" + outfit.name + "_" + (int)yaw);
+                }
+            }
+            lookYaw = 0f;
+            lookDistance = LookDistance;
+            lookHeight = LookHeight;
+            lookPitch = LookPitch;
+            Note("Look: clothwounds_<outfit>_*: wounds with blood under them on the chest, both thighs and the left arm; on the shirt, trousers, jacket and the duster's top; "
+                + "blood alone (no wound) on the duster's skirt where it hangs over a thigh and on the power armour and parka; nothing floating off the cloth.");
+        }
+
+        private static IEnumerator WoundSizeTest()
+        {
+            Rand.PushState(20261204);
+            Pawn pawn;
+            try
+            {
+                pawn = NewPawn(middle, null);
+            }
+            finally
+            {
+                Rand.PopState();
+            }
+            pawn.apparel.DestroyAll();
+            pawn.health.RemoveAllHediffs();
+            HoldOthersAway(pawn);
+            Hold(pawn);
+            (string hurt, string part, string side, float severity)[] injuries =
+            {
+                ("Gunshot", "Torso", "", 10f), ("Cut", "Arm", "L", 6f), ("Stab", "Leg", "R", 8f), ("Scratch", "Leg", "L", 4f),
+                ("Bruise", "Head", "", 5f), ("Burn", "Shoulder", "R", 4f), ("Burn", "Torso", "", 3f),
+            };
+            foreach (var w in injuries)
+            {
+                BodyPartRecord part = pawn.RaceProps.body.AllParts.FirstOrDefault(p => p.def.defName == w.part && (w.side == "" || WalkFigures.SideOf(p) == w.side));
+                HediffDef def = DefDatabase<HediffDef>.GetNamedSilentFail(w.hurt);
+                if (part == null || def == null)
+                {
+                    Note("no " + w.hurt + " or " + w.side + " " + w.part);
+                    continue;
+                }
+                Hediff_Injury injury = (Hediff_Injury)HediffMaker.MakeHediff(def, pawn, part);
+                injury.Severity = w.severity;
+                pawn.health.AddHediff(injury);
+            }
+            foreach (bool dressed in new[] { false, true })
+            {
+                if (dressed)
+                {
+                    foreach (string worn in new[] { "Apparel_Pants", "Apparel_BasicShirt" })
+                    {
+                        ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(worn);
+                        if (def != null)
+                        {
+                            pawn.apparel.Wear((Apparel)ThingMaker.MakeThing(def, GenStuff.DefaultStuffFor(def)));
+                        }
+                    }
+                    pawn.Drawer.renderer.SetAllGraphicsDirty();
+                }
+                foreach (float scale in new[] { 1f, 1.4f, 1.8f })
+                {
+                    Wounds.TestScale = scale;
+                    yield return Ticks(3, "woundsize", pawn);
+                    Check("woundsize: standing", !pawn.Downed, pawn.health.hediffSet.PainTotal.ToString("F2") + " pain");
+                    string name = (dressed ? "dressed" : "bare") + "_x" + Mathf.RoundToInt(scale * 10);
+                    Look(pawn, 0f);
+                    foreach (var (tag, distance, pitch, height) in new[] { ("close", 2.2f, 15f, 0.7f), ("play6", 6f, 45f, 0.5f), ("play12", 12f, 50f, 0.5f) })
+                    {
+                        lookDistance = distance;
+                        lookPitch = pitch;
+                        lookHeight = height;
+                        yield return Shot("woundsize_" + name + "_" + tag);
+                    }
+                }
+            }
+            Wounds.TestScale = 1f;
+            lookDistance = LookDistance;
+            lookHeight = LookHeight;
+            lookPitch = LookPitch;
+            Note("Look: at which size (x10, x14, x18) the wounds read at play6 and play12 without swamping the figure at close.");
+        }
+
+        // The same wounds at rising severities, to judge how their size grows with damage (Wounds' Span, clamped to
+        // LeastSize and MostSize: under about 3.6 damage all are the least, past 22.5 all the most). A painstopper keeps
+        // the pawn standing however bad they are; each severity is kept under its part's health so none is destroyed.
+        private static IEnumerator WoundStepsTest()
+        {
+            Rand.PushState(20261204);
+            Pawn pawn;
+            try
+            {
+                pawn = NewPawn(middle, null);
+            }
+            finally
+            {
+                Rand.PopState();
+            }
+            pawn.apparel.DestroyAll();
+            HoldOthersAway(pawn);
+            Hold(pawn);
+            (string hurt, string part, string side)[] injuries =
+            {
+                ("Gunshot", "Torso", ""), ("Cut", "Arm", "L"), ("Stab", "Leg", "R"), ("Scratch", "Leg", "L"),
+                ("Bruise", "Head", ""), ("Burn", "Shoulder", "R"),
+            };
+            // Made once and only their severity changed after, so each keeps its spot (seeded by its load ID) at every step.
+            pawn.health.RemoveAllHediffs();
+            HediffDef stopper = DefDatabase<HediffDef>.GetNamedSilentFail("Painstopper");
+            BodyPartRecord brain = pawn.RaceProps.body.AllParts.FirstOrDefault(p => p.def.defName == "Brain");
+            if (stopper != null && brain != null)
+            {
+                pawn.health.AddHediff(stopper, brain);
+            }
+            List<Hediff_Injury> made = new List<Hediff_Injury>();
+            foreach (var w in injuries)
+            {
+                BodyPartRecord part = pawn.RaceProps.body.AllParts.FirstOrDefault(p => p.def.defName == w.part && (w.side == "" || WalkFigures.SideOf(p) == w.side));
+                HediffDef def = DefDatabase<HediffDef>.GetNamedSilentFail(w.hurt);
+                if (part == null || def == null)
+                {
+                    Note("no " + w.hurt + " or " + w.side + " " + w.part);
+                    continue;
+                }
+                Hediff_Injury injury = (Hediff_Injury)HediffMaker.MakeHediff(def, pawn, part);
+                injury.Severity = 2f;
+                pawn.health.AddHediff(injury);
+                made.Add(injury);
+            }
+            foreach (float severity in new[] { 2f, 4f, 7f, 10f, 15f, 24f })
+            {
+                foreach (Hediff_Injury injury in made)
+                {
+                    injury.Severity = Mathf.Min(severity, injury.Part.def.GetMaxHealth(pawn) - 1f);
+                }
+                pawn.health.hediffSet.DirtyCache();
+                pawn.Drawer.renderer.SetAllGraphicsDirty();
+                yield return Ticks(3, "woundsteps", pawn);
+                string name = "s" + Mathf.RoundToInt(severity).ToString("00");
+                Check("woundsteps: standing at " + name, !pawn.Downed && !pawn.Dead, pawn.health.hediffSet.PainTotal.ToString("F2") + " pain");
+                Look(pawn, 0f);
+                foreach (var (tag, distance, pitch, height, yaw) in new[] { ("close", 2.2f, 15f, 0.7f, 0f), ("close_back", 2.2f, 15f, 0.7f, 180f), ("play6", 6f, 45f, 0.5f, 0f), ("play12", 12f, 50f, 0.5f, 0f) })
+                {
+                    lookDistance = distance;
+                    lookPitch = pitch;
+                    lookHeight = height;
+                    lookYaw = yaw;
+                    yield return Shot("woundsteps_" + name + "_" + tag);
+                }
+            }
+            lookYaw = 0f;
+            lookDistance = LookDistance;
+            lookHeight = LookHeight;
+            lookPitch = LookPitch;
+            Note("Look: woundsteps_s<damage>_*: a gunshot (chest), cut (left arm), stab (right leg), scratch (left leg), bruise (head) and burn (right shoulder) "
+                + "at 2, 4, 7, 10, 15 and 24 damage (head capped at 24); sizes run from the least (0.6 of Span, to about 3.6) to the most (1.5, from 22.5).");
+        }
+
         private static IEnumerator ProstheticsTest()
         {
             Rand.PushState(20261112);
@@ -8932,6 +10243,113 @@ namespace M3AT
             }
         }
 
+        // Pawns of 1, 3, 4, 5, 6, 8, 10, 13 and 25 in a row, bare, from the front, at head shrink 1 and 0.5, each with the
+        // old ease of the shrink by the limbs alone and the old straight-line limbs and baby fat, and the new ones by age
+        // (ChildHeads.cs, BabyLimbsByAge, BabyFatByAge), as a player found children at a high shrink looked like grown
+        // pawns made smaller. The baby (lying down) also from close above at shrink 1.
+        private static IEnumerator ChildHeadsTest()
+        {
+            float was = SettingsMod.Settings.headShrink;
+            float[] ages = { 1f, 3f, 4f, 5f, 6f, 8f, 10f, 13f, 25f };
+            Pawn[] pawns = new Pawn[ages.Length];
+            Rand.PushState(20261203);
+            try
+            {
+                for (int k = 0; k < ages.Length; k++)
+                {
+                    DevelopmentalStage stage = ages[k] < 3f ? DevelopmentalStage.Baby : ages[k] < 13f ? DevelopmentalStage.Child : DevelopmentalStage.Adult;
+                    PawnGenerationRequest request = new PawnGenerationRequest(PawnKindDefOf.Colonist, Faction.OfPlayer,
+                        fixedBiologicalAge: ages[k], fixedChronologicalAge: ages[k], developmentalStages: stage, fixedGender: Gender.Female);
+                    Pawn pawn = PawnGenerator.GeneratePawn(request);
+                    pawn.equipment.DestroyAllEquipment();
+                    pawn.apparel.DestroyAll();
+                    pawn.health.RemoveAllHediffs();
+                    pawn.story.hairDef = DefDatabase<HairDef>.GetNamedSilentFail("Bob") ?? pawn.story.hairDef;
+                    if (stage == DevelopmentalStage.Adult)
+                    {
+                        pawn.story.bodyType = BodyTypeDefOf.Female;
+                    }
+                    Spawn(pawn, middle + new IntVec3(k - ages.Length / 2, 0, 0));
+                    pawn.Rotation = Rot4.South;
+                    pawn.Drawer.renderer.SetAllGraphicsDirty();
+                    Hold(pawn);
+                    pawns[k] = pawn;
+                }
+            }
+            finally
+            {
+                Rand.PopState();
+            }
+            // Nothing standing between the camera and the row (the patch is kept clear only so far round its middle).
+            foreach (IntVec3 cell in CellRect.CenteredOn(middle + new IntVec3(0, 0, -4), 7, 5))
+            {
+                if (!cell.InBounds(map))
+                {
+                    continue;
+                }
+                List<Thing> things = cell.GetThingList(map);
+                for (int i = things.Count - 1; i >= 0; i--)
+                {
+                    if (things[i] is Plant || things[i].def.category == ThingCategory.Building && !(things[i] is Pawn))
+                    {
+                        things[i].Destroy();
+                    }
+                }
+            }
+            lookAt = middle.ToVector3Shifted();
+            lookYaw = 0f;
+            lookDistance = 6.5f;
+            lookHeight = 0.7f;
+            lookPitch = 0f;
+            oneView = true;
+            try
+            {
+                foreach (float shrink in new[] { 1f, 0.5f })
+                {
+                    foreach (bool legacy in new[] { true, false })
+                    {
+                        SettingsMod.Settings.headShrink = shrink;
+                        WalkFigures.LegacyYoungHeads = legacy;
+                        yield return WaitReal(3f);   // the hair built (and rebuilt for each shape)
+                        yield return Ticks(5, "childheads", pawns[ages.Length / 2]);
+                        string name = "shrink_" + shrink.ToString("0.0") + (legacy ? "_old" : "_new");
+                        for (int k = 0; k < ages.Length; k++)
+                        {
+                            pawns[k].Position = middle + new IntVec3(k - ages.Length / 2, 0, 0);   // (back in the row, should one have wandered)
+                            pawns[k].Notify_Teleported();
+                            Hold(pawns[k]);
+                            pawns[k].Rotation = Rot4.South;
+                            Note(name + " age " + ages[k] + ": " + WalkFigures.YoungHeadsForTest(pawns[k]));
+                        }
+                        yield return Ticks(2, "childheads", pawns[ages.Length / 2]);
+                        lookYaw = 0f;
+                        yield return Shot(name + "_front");
+                        if (shrink == 1f)
+                        {
+                            // The baby lies on the ground: from close above, to see its limbs and fat.
+                            Vector3 rowAt = lookAt;
+                            float wasPitch = lookPitch, wasDistance = lookDistance;
+                            lookAt = pawns[0].DrawPos;
+                            lookPitch = 70f;
+                            lookDistance = 2f;
+                            lookHeight = 0.1f;
+                            yield return Shot(name + "_baby");
+                            lookAt = rowAt;
+                            lookPitch = wasPitch;
+                            lookDistance = wasDistance;
+                            lookHeight = 0.7f;
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                SettingsMod.Settings.headShrink = was;
+                WalkFigures.LegacyYoungHeads = false;
+                oneView = false;
+            }
+        }
+
         private static IEnumerator HatsShrunkTest()
         {
             float was = SettingsMod.Settings.headShrink;
@@ -9179,7 +10597,10 @@ namespace M3AT
         // The hair cache keeps what was built, so compare runs across a HairBuilder.Version change. beardhair: the same
         // pictures of styles that draw a beard into the hair's own sprites, which the builder clears (Beardless).
         private static readonly string[] FringeStyles = { "Bob", "Mop", "Pigtails", "Curly", "Burgundy", "Wavy", "FancyBun", "Princess", "Mary", "Lisa", "LongE", "AFUf040", "AFUf017", "AFUf011" };
-        private static IEnumerator FringeTest(string tag = "fringe", string[] styles = null, string look = null)
+        // flarehair: the styles HairBuilder.Flared changes most, and some it should leave alone, also from the side and the
+        // back three quarters (around).
+        private static readonly string[] FlareStyles = { "Ponytails", "Pigtails", "twinB", "side_ponyA", "twinC", "twinD", "AFUf081", "AFUf009", "AFUf023", "Locks", "LongA", "FancyBun", "Afro" };
+        private static IEnumerator FringeTest(string tag = "fringe", string[] styles = null, string look = null, bool around = false)
         {
             Rand.PushState(20261120);
             Pawn pawn;
@@ -9194,7 +10615,13 @@ namespace M3AT
             pawn.apparel.DestroyAll();
             Hold(pawn);
             pawn.style.beardDef = BeardDefOf.NoBeard;
-            Note("Pawn: " + pawn.gender + ", head " + pawn.story.headType?.defName + ", body " + pawn.story.bodyType?.defName + "; HairBuilder version " + HairBuilder.Version + ", eye match " + HairBuilder.EyeMatch);
+            string colour = LaunchEnv.Get("M3AT_HAIR_COLOUR");   // r,g,b in 0..1: a lighter colour shows the hair's shape (devlog pictures)
+            if (!string.IsNullOrEmpty(colour))
+            {
+                string[] c = colour.Split(',');
+                pawn.story.HairColor = new Color(float.Parse(c[0], System.Globalization.CultureInfo.InvariantCulture), float.Parse(c[1], System.Globalization.CultureInfo.InvariantCulture), float.Parse(c[2], System.Globalization.CultureInfo.InvariantCulture));
+            }
+            Note("Pawn: " + pawn.gender + ", head " + pawn.story.headType?.defName + ", body " + pawn.story.bodyType?.defName + "; HairBuilder version " + HairBuilder.Version + ", eye match " + HairBuilder.EyeMatch + ", flare " + HairBuilder.FlareMode + " (lock " + HairBuilder.FlareMinLock + ")");
             float distance = lookDistance, pitch = lookPitch, height = lookHeight;
             bool views = oneView;
             oneView = true;
@@ -9220,6 +10647,15 @@ namespace M3AT
                 yield return Shot(name + "_front");
                 lookYaw = 35f;
                 yield return Shot(name + "_three_quarter");
+                if (around)
+                {
+                    lookYaw = 90f;
+                    yield return Shot(name + "_side");
+                    lookYaw = 145f;
+                    yield return Shot(name + "_back_three_quarter");
+                    lookYaw = 180f;
+                    yield return Shot(name + "_back");
+                }
                 lookDistance = 2.2f;
                 lookHeight = 0.8f;
                 lookPitch = 55f;
@@ -14101,10 +15537,31 @@ namespace M3AT
             return skin != null ? skin.FarHides(def, reach) : null;
         }
 
+        // The blow StrikeOf draws for the pawn now and how far through (meleetiming).
+        internal static string AutoStrike(Pawn pawn, out float phase)
+        {
+            phase = 0f;
+            float? face;
+            return skin != null ? StrikeOf(pawn, out phase, out face) : null;
+        }
+
+        // The tick the pawn's wound-up blow is foreseen to land on, -1 none (meleetiming).
+        internal static int AutoWindLand(Pawn pawn)
+        {
+            MeleeBlow b;
+            return meleeBlows.TryGetValue(pawn.thingIDNumber, out b) && b.windClip != null ? b.windLand : -1;
+        }
+
         // One Ease field by name, null when the pawn hasn't been drawn.
         internal static bool AutoWeaponShows(Pawn pawn)
         {
             return WeaponShows(pawn);
+        }
+
+        // The autotest's pinned hems (hempins): on or off; how many garments have them.
+        internal static int AutoPins(bool on)
+        {
+            return skin != null ? skin.AutoPins(on) : 0;
         }
 
         // The autotest's talk variants: the pawn's talk started afresh, with the variant now set (TalkTestClip).

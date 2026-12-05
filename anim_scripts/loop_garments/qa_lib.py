@@ -83,6 +83,11 @@ class Body:
 
 KEEP_WEIGHTS = {'Duster', 'TribalA', 'Parka', 'Cape', 'Robe', 'RobeRoyal', 'Burka', 'LabCoat'}   # export_frames.py's, and...
 KEEP_PREFIX = ('Skirt', 'Dress', 'SleevelessDress')                                                # ...its SKIRTS and DRESSES
+# export_frames.py's part_weights garments among the body-faced ones: the vertices with weights of their own keep them,
+# the rest take the body's; and those that set parts_hide False, whose own-weighted parts (the loincloth's flaps, hung
+# clear of the thighs) hide no skin.
+PART_WEIGHTS = {'Loincloth'}
+PARTS_HIDE_NOT = {'Loincloth'}
 ALWAYS_FITTED = {'thin', 'fat', 'hulk'}
 HANG_BONES, HANG_NOT = ('thigh', 'shin', 'foot', 'toe'), ('shoulder', 'upper_arm', 'forearm', 'hand')
 HANG_FROM, HANG_FULL, HANG_PASSES, HANG_KEEP = 0.02, 0.05, 30, 0.03   # cells
@@ -99,11 +104,17 @@ def game_fit(g, body):
     (followed, smoothed where it hangs clear over the legs, pushed out of the reshaped skin, its dents filled) unless it
     has its own of one not in ALWAYS_FITTED. g.own_W and g.own_keys keep what the file had."""
     g.own_W, g.own_keys = g.W, g.keys
-    keeps = g.name in KEEP_WEIGHTS or g.name.startswith(KEEP_PREFIX)
+    keeps = (g.name in KEEP_WEIGHTS or g.name.startswith(KEEP_PREFIX)
+             or bool(getattr(g, 'extras', {}).get('own_weights')))   # (as export_frames.py reads the property too)
     k, gap, s = nearest(g.V, body.V, body.T)
     tri = body.T[k]
     under = np.einsum('vc,vcb->vb', s, body.W[tri])
-    if not (keeps and g.skinned):
+    if g.name in PART_WEIGHTS and g.skinned:
+        own = g.W.sum(1) > 0
+        g.W = np.where(own[:, None], g.W / np.maximum(g.W.sum(1, keepdims=True), 1e-9), under)
+        if g.name in PARTS_HIDE_NOT:
+            g.hide_T = g.T[~own[g.T].all(1)]
+    elif not (keeps and g.skinned):
         g.W = under
     else:   # body_cut_weights: what lies on the skin takes the body's, the rest (the skirt) keeps its own
         steps = np.bincount((gap / body.cell / 0.0005).astype(int))
@@ -160,6 +171,7 @@ class Garment:
         self.name = name or os.path.splitext(os.path.basename(path))[0]
         j, b = read_glb(path)
         mi = next(nd['mesh'] for nd in j['nodes'] if 'mesh' in nd)
+        self.extras = next((nd.get('extras', {}) for nd in j['nodes'] if nd.get('mesh') == mi), {})
         M = world_matrix(j, mi)
         place, T, UV, W, keys, norm = [], [], [], [], {}, []
         self.images, self.influences = len(j.get('images', [])), 0
@@ -260,16 +272,17 @@ def covered(P, N, V, T, cell, inside=HIDE_REACH, look=HIDE_LOOK, near=True):
 def hidden(mesh, over, cell, body=False):
     """The mesh's triangles the game leaves out under the garment over, at rest in the base shape."""
     N = vertex_normals(mesh.V, mesh.T)
-    cv = covered(mesh.V, N, over.V, over.T, cell) if body else \
-        covered(mesh.V, N, over.V, over.T, cell, GARMENT_INSIDE, GARMENT_LOOK, False)
+    OT = getattr(over, 'hide_T', over.T)   # (export_frames.py's parts_hide)
+    cv = covered(mesh.V, N, over.V, OT, cell) if body else \
+        covered(mesh.V, N, over.V, OT, cell, GARMENT_INSIDE, GARMENT_LOOK, False)
     if not body:   # OnVertex
         d = np.linalg.norm(mesh.V[:, None] - over.V[None], axis=2).min(1)
         cv |= d < 1e-4 * cell
     all3 = cv[mesh.T].all(1)
     mid, nm = mesh.V[mesh.T].mean(1), N[mesh.T].sum(1)
     nm /= np.linalg.norm(nm, axis=1)[:, None] + 1e-12
-    m = covered(mid, nm, over.V, over.T, cell) if body else \
-        covered(mid, nm, over.V, over.T, cell, GARMENT_INSIDE, GARMENT_LOOK, False)
+    m = covered(mid, nm, over.V, OT, cell) if body else \
+        covered(mid, nm, over.V, OT, cell, GARMENT_INSIDE, GARMENT_LOOK, False)
     return all3 & m
 
 
@@ -423,3 +436,50 @@ def grid(rows, gap=4):
             x += i.width + gap
         y += max(i.height for i in r) + gap
     return out
+
+
+# ------------------------------------------------------------------------------------------------------- pinned hems
+PINS = os.environ.get('QA_PINS', '1') != '0'   # QA_PINS=0: hems posed by their blended weights, as before pinning
+
+
+def pin(g, body):
+    """Pins g's hem points to the body edges they lie on, as the game does (Source/PinnedHems.cs; find_pins.py's rule,
+    run on the garment as game_fit leaves it): each such point is then posed as the place between its edge's two posed
+    ends, not by their weights blended, so a hem cut across a long triangle no longer sinks into a bent joint. Sets
+    g.pins (found) and g.posed(K, key, amount), which qa.py and qa_poses.py use. Returns g."""
+    import find_pins
+    g.pins = []
+    if not PINS:
+        return g
+    c = body.cell
+    if not hasattr(body, '_pin_data'):
+        BN = find_pins.normals(body.V / c, body.T)
+        E = np.array(sorted({(min(t[a], t[b]), max(t[a], t[b])) for t in body.T.tolist()
+                             for a, b in ((0, 1), (1, 2), (2, 0))}))
+        bw = [{int(b): float(x) for b, x in zip(np.nonzero(r)[0], r[np.nonzero(r)[0]])} for r in body.W]
+        body._pin_data = (BN, E, bw)
+    BN, E, bw = body._pin_data
+    Wn = g.W / np.maximum(g.W.sum(1, keepdims=True), 1e-12)
+    w = [{int(b): float(x) for b, x in zip(np.nonzero(r)[0], r[np.nonzero(r)[0]])} for r in Wn]
+    found, _ = find_pins.pins_of(g.V / c, w, g.T, body.V / c, bw, BN, E)
+    g.pins = [(i, a, b, t, gap * c) for i, a, b, t, gap, _slip, _place in found]
+    if not g.pins:
+        return g
+    idx = np.array([p[0] for p in g.pins])
+    A = np.array([p[1] for p in g.pins])
+    B = np.array([p[2] for p in g.pins])
+    t = np.array([p[3] for p in g.pins])[:, None]
+    gap = np.array([p[4] for p in g.pins])[:, None]
+
+    def posed(K, key=None, amount=1.0):
+        P = shaped(g, key, amount)
+        out = skin(P, g.W, K)
+        BV = body.V + amount * body.keys[key] if key and key in body.keys else body.V
+        N = vertex_normals(BV, body.T)
+        XA, XB = BV[A] + N[A] * gap, BV[B] + N[B] * gap     # the edge's ends, pushed out by the hem's gap
+        ends = (1 - t) * skin(XA, body.W[A], K) + t * skin(XB, body.W[B], K)
+        # The point's own skinning of the same place taken off, so what the garment adds (a lift) rides on top.
+        out[idx] += ends - skin((1 - t) * XA + t * XB, g.W[idx], K)
+        return out
+    g.posed = posed
+    return g

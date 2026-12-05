@@ -42,7 +42,7 @@ PLACES = os.environ.get('LOOP_PLACES', '0') != '0'   # also write <garment>.plac
 USE_PATH = os.environ.get('LOOP_PATH', '1') != '0'   # choose_path (off: plain snapping, Methods 3 and 4)
 
 MAIN = __name__ == '__main__'   # imported (make_duster.py --loops), it only cuts: cut_polygons()
-blend, trim, out, only = None, False, None, set()
+blend, trim, out, only, tops = None, False, None, set(), False
 if MAIN:
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     if '--blend' in argv:
@@ -50,13 +50,17 @@ if MAIN:
         blend = argv[k + 1]
         del argv[k:k + 2]
     trim = '--trim' in argv   # off by default: it eats narrow straps and opens gaps where two garments share a loop
+    # --tops: only the named garments' tops (a garment with a "skirt" and loops: its loops' cut, before a skirt or a
+    # skirt master is joined on), each as <out>/<name>.top.glb, for build.py.
+    tops = '--tops' in argv
     argv = [a for a in argv if not a.startswith('--')]
     out = os.path.abspath(argv[0])
     only = set(argv[1:])
     os.makedirs(out, exist_ok=True)
 
-LOOPS = json.load(open(os.path.join(HERE, 'loops.json')))
-GARMENTS = json.load(open(os.path.join(HERE, 'garments.json')))
+LOOPS = json.load(open(common.LOOPS_JSON))
+GARMENTS_FILE = json.load(open(common.GARMENTS_JSON))
+GARMENTS = {n: common.resolved(GARMENTS_FILE, n) for n in GARMENTS_FILE}   # "like" filled in
 
 body = common.Body()
 SNAP = SNAP_CELLS * body.cell
@@ -162,7 +166,7 @@ PATH_OFF = float(os.environ.get('LOOP_OFF', 8.0))     # per unit of hem, times i
 PATH_TURN = float(os.environ.get('LOOP_TURN', 16.0))   # per unit of hem, times the squared sine of its angle to the curve
 PATH_CUT = float(os.environ.get('LOOP_CUT', 1.0))     # cost of a step across a triangle (it adds about one and a half triangles)
 PATH_SLIVER = 0.12   # rig units: a crossing this near an edge's end is charged as a sliver...
-PATH_SLIP = float(os.environ.get('LOOP_SLIP', 20.0))   # times a crossing's slip (below) squared
+PATH_SLIP = float(os.environ.get('LOOP_SLIP', 0.0))   # times a crossing's slip (below) squared: 0 since hems are pinned in the game (2026-12-02); LOOP_SLIP=20 moves hems onto rings as before pinning
 MIRROR_GAP = 0.1     # rig units: how near the middle plane a mirrored loop's hem may come
 MIDDLE = 1e-3        # rig units: a point this near x = 0 is on the middle plane
 PATH_SLIVER_COST = 2.0   # ...this much more
@@ -198,6 +202,82 @@ def tris_of_edge():
 TRIS_OF_EDGE = None
 
 
+def set_costs(L, entry):
+    """L's hem costs from its loops.json entry, per curve sample (choose_path reads L.c_off[j] and the rest at the curve
+    sample j nearest each step): the loop's "path" snap and its points' own snaps blended along the curve
+    (common.snap_costs), or the cutter's defaults where none is given; a raw "off", "cut", "turn" or "reach" in the
+    path overrides that cost along the whole loop. On the loop, not the garment, so garments cut on one loop (trousers
+    and shoes at the ankle) get the same hem."""
+    path = entry.get('path', {})
+    n = len(L.S)
+    snaps = common.loop_snaps(entry)
+    if snaps is not None and len(snaps) != n:
+        snaps = None   # (never: lay_loop samples SAMPLES_PER_SPAN a point)
+    if snaps is None:
+        base = {'off': PATH_OFF, 'cut': PATH_CUT, 'turn': PATH_TURN, 'reach': PATH_REACH}
+        costs = {k: [v] * n for k, v in base.items()}
+    else:
+        if L.name.endswith('.R'):
+            snaps = list(reversed(snaps))   # lay_loop reverses the mirrored side's samples
+        per = [common.snap_costs(x) for x in snaps]
+        costs = {k: [c[k] for c in per] for k in ('off', 'cut', 'turn', 'reach')}
+    for k in ('off', 'cut', 'turn', 'reach'):
+        if k in path:
+            costs[k] = [path[k]] * n
+    L.snaps = snaps
+    L.c_off, L.c_cut, L.c_turn, L.c_reach = costs['off'], costs['cut'], costs['turn'], costs['reach']
+    L.cost_slip = path.get('slip', PATH_SLIP)
+
+
+def up_of(L):
+    """The way a loop's "up" is, for saying where its hem landed: world up round the trunk; along a limb, from its
+    main bone's tail to its head (toward the body: up a leg, in along an arm)."""
+    entry = LOOPS.get(L.name.rsplit('.', 1)[0] if L.name.endswith(('.L', '.R')) else L.name)
+    if entry is None or not entry.get('mirror'):
+        return Vector((0, 0, 1)), 'up'
+    count = defaultdict(int)
+    for cp in entry['points']:
+        count[cp['bone']] += 1
+    bone = max(count, key=count.get)
+    if L.name.endswith('.R'):
+        bone = bone.replace('.L', '.R')
+    if bone not in body.rig.data.bones or bone.split('.')[0] not in common.LIMBS:
+        return Vector((0, 0, 1)), 'up'
+    h, t = body.bone_line(bone)
+    return (h - t).normalized(), 'toward the ' + ('body' if bone.startswith(('upper_arm', 'forearm', 'hand')) else 'hip')
+
+
+def landed(L, P):
+    """Where the chosen hem runs against the drawn curve, along the loop's up (up_of), rig units: its mean, its least
+    and most, and the mean on each side (front, back, the figure's left and right, over and under), where it has points.
+    Positive is up (or toward the body along a limb)."""
+    up, word = up_of(L)
+    centre = sum(L.S, Vector()) / len(L.S)
+    by = defaultdict(list)
+    alls = []
+    for p in P:
+        _, j = L.dist(p)
+        h = (p - L.S[j]).dot(up)
+        alls.append(h)
+        r = p - centre
+        r = r - up * r.dot(up)
+        lr = ('outer', 'inner') if L.name.endswith(('.L', '.R')) else ('left', 'right')   # a mirrored loop: away from the middle, toward it
+        axes = ((lr[0], r.x), (lr[1], -r.x), ('back', r.y), ('front', -r.y), ('over', r.z), ('under', -r.z))
+        by[max(axes, key=lambda a: a[1])[0]].append(h)
+    if not alls:
+        return None
+    return {'word': word, 'mean': sum(alls) / len(alls), 'least': min(alls), 'most': max(alls),
+            'sides': {k: sum(v) / len(v) for k, v in by.items()}}
+
+
+def landed_text(x):
+    if not x:
+        return ''
+    sides = ', '.join('%s %+.2f' % (k, x['sides'][k]) for k in ('front', 'back', 'left', 'right', 'outer', 'inner', 'over', 'under')
+                      if k in x['sides'])
+    return 'hem vs drawn line %+.2f (%+.2f to %+.2f; %s), + is %s' % (x['mean'], x['least'], x['most'], sides, x['word'])
+
+
 def choose_path(L):
     """The cheapest closed hem round L's curve on the body's own edges and crossings (both kinds of point Methods
     allows): steps along a body edge between two vertices near the curve cost only their straying; a step across a
@@ -219,7 +299,7 @@ def choose_path(L):
     nodes = {}   # key: ('v', i) or ('e', i, j) -> (place, u along the curve)
     for i in range(NV):
         d, j = L.dist(V[i])
-        if d < L.reach:
+        if d < L.c_reach[j]:
             nodes[('v', i)] = (V[i], j / n)
     for (i, j), t in L.crossed.items():
         p = V[i].lerp(V[j], t)
@@ -238,13 +318,12 @@ def choose_path(L):
         if length < 1e-9:
             return 0.0
         way = way / length
-        off = turn = 0.0
+        cost = 0.0
         for s in (0.0, 0.25, 0.5, 0.75, 1.0):
             d, j = L.dist(P.lerp(Q, s))
-            off += d * d / 5
             c = way.dot(L.T[j])
-            turn += (1.0 - c * c) / 5
-        return length * (off * L.cost_off + turn * L.cost_turn)
+            cost += (d * d * L.c_off[j] + (1.0 - c * c) * L.c_turn[j]) / 5
+        return length * cost
 
     def sliver(key):
         if key[0] != 'e':
@@ -277,7 +356,8 @@ def choose_path(L):
                     continue   # on one edge
                 if ka[0] == 'v' and kb[0] == 'v':
                     continue   # that's the edge between them
-                cost = stray(nodes[ka][0], nodes[kb][0]) + L.cost_cut + 0.5 * (sliver(ka) + sliver(kb))
+                cost = (stray(nodes[ka][0], nodes[kb][0]) + L.c_cut[L.dist((nodes[ka][0] + nodes[kb][0]) * 0.5)[1]]
+                        + 0.5 * (sliver(ka) + sliver(kb)))
                 steps[ka].append((kb, cost))
                 steps[kb].append((ka, cost))
 
@@ -347,6 +427,7 @@ def choose_path(L):
     # How good the hem is: how far off the curve it runs, and its zigzag (the mean squared sine of its angle to the
     # curve, 0 for a hem that runs its way throughout; 0.1 is about 18 degrees off it all round).
     P = [nodes[k][0] for k in path]
+    L.hem_points = P   # the hem in order (loop_editor.py draws it; a middle loop's left half only, from plane to plane)
     length = sum((b - a).length for a, b in zip(P, P[1:])) or 1.0
     off, zig, far = 0.0, 0.0, 0.0
     for a, b in zip(P, P[1:]):
@@ -359,10 +440,62 @@ def choose_path(L):
             off += d * w / 5
             zig += (1.0 - ((b - a) / w).dot(L.T[j]) ** 2) * w / 5
     L.hem = (off / length, far, zig / length, max([slip(i, j, t) for (i, j), t in L.crossed.items()] or [0.0]))
+    L.landed = landed(L, P + ([Vector((-p.x, p.y, p.z)) for p in P] if half else []))
     if os.environ.get('LOOP_DEBUG') and L.name.startswith(os.environ['LOOP_DEBUG']):
         for k in path:
             print('   node %-18s at (%.2f, %.2f, %.2f), %.2f off the curve' % ((k,) + tuple(nodes[k][0]) + (L.dist(nodes[k][0])[0],)))
     return True
+
+
+def laid_one(name, entry):
+    """One loop laid as build() lays it, for tools: its left side if mirrored (named name.L), evened if round the
+    middle; costs set, crossings and parts found, the hem not yet chosen."""
+    mirrored = bool(entry.get('mirror'))
+    S_, N_ = common.lay_loop(body, entry)
+    if symmetric and not mirrored and not entry.get('asymmetric'):
+        S_, N_ = evened(S_)
+    L = Laid(name + ('.L' if mirrored else ''), S_, N_)
+    L.middle = symmetric and not mirrored and not entry.get('asymmetric')
+    L.mirror_of = None
+    set_costs(L, entry)
+    L.cross()
+    L.flood()
+    return L
+
+
+def rings_near(name, entry=None, reach=0.3, step=0.025):
+    """The body's own rings near a loop: hems running wholly on body edges (no triangle cut), found by sliding the
+    loop along its bones (path "slide", a share of each point's bone length) from -reach to +reach and asking
+    choose_path for a hem on edges only. Each ring once, with the slide nearest 0 that finds it: [(slide, landed (as
+    landed(), against the loop where it is now), vertex count, its body vertices (on the left limb, for a mirrored loop))], nearest first. A slide is what "path": {"slide": ..}
+    takes, added to the loop's own; positive moves toward the bones' tails (down a limb, up the spine)."""
+    entry = entry or LOOPS[name]
+    here = laid_one(name, entry)
+    base = entry.get('path', {}).get('slide', 0.0)
+    found = {}
+    k = int(round(reach / step))
+    for d in sorted(range(-k, k + 1), key=abs):
+        e = json.loads(json.dumps(entry))
+        e.setdefault('path', {})
+        # snap 1's own costs, so "path slide=<it> snap=1" gives exactly this hem; only those cutting no triangle kept.
+        e['path'] = {'slide': base + d * step, 'snap': 1.0, 'slip': 0.0}
+        e['points'] = [{k: v for k, v in cp.items() if k != 'snap'} for cp in e['points']]
+        L = laid_one(name, e)
+        if not quiet_path(L) or L.crossed:
+            continue
+        key = frozenset(L.on)
+        if any(len(key & k) >= 0.7 * min(len(key), len(k)) for k in found):
+            continue   # (much the same ring, found again at another slide)
+        P = L.hem_points + ([Vector((-p.x, p.y, p.z)) for p in L.hem_points] if L.middle else [])
+        found[key] = (base + d * step, landed(here, P), len(L.on), sorted(L.on))
+    return sorted(found.values(), key=lambda r: abs(r[1]['mean']))
+
+
+def quiet_path(L):
+    """choose_path without its printing."""
+    import io, contextlib
+    with contextlib.redirect_stdout(io.StringIO()):
+        return choose_path(L)
 
 
 def sides(laid, seeds):
@@ -428,7 +561,26 @@ def flood_all(laid, seeds):
     return inside
 
 
+SIDES = {'front': (0, -1, 0), 'back': (0, 1, 0), 'left': (1, 0, 0), 'right': (-1, 0, 0), 'up': (0, 0, 1),
+         'down': (0, 0, -1)}
+
+
 def seed_vertex(bone):
+    """A seed: a bone's name (below), or "bone:share[:side]": the body vertex nearest where a line from that share along
+    the bone, out to that side (front, back, left, right, up, down; front if not given), meets the skin, for a garment
+    with no bone's middle inside it (a band between two loops round the hips: "spine:0.75:left")."""
+    if ':' in bone:
+        parts = bone.split(':')
+        h, t = body.bone_line(parts[0])
+        p = h.lerp(t, float(parts[1]))
+        way = Vector(SIDES[parts[2] if len(parts) > 2 else 'front'])
+        hit = body.bvh.ray_cast(p, way, 100.0)[0]
+        q = hit if hit is not None else body.nearest(p)[0]
+        return min(range(NV), key=lambda i: (V[i] - q).length)
+    return seed_middle(bone)
+
+
+def seed_middle(bone):
     """The vertex nearest the middle of bone among those it leads the weights of (nearest of all, the narrow neck lay
     nearer spine.003's line than the chest does, and a dress top seeded there kept only its neck)."""
     head, tail = body.bone_line(bone)
@@ -459,26 +611,24 @@ def build(gname, spec):
     for ln in spec['loops']:
         loop = LOOPS[ln]
         S, N = common.lay_loop(body, loop)
-        if symmetric and not loop.get('mirror'):
+        # "asymmetric": a loop round the trunk that isn't the same both sides (a sash over one shoulder): neither
+        # evened nor solved on one half and mirrored.
+        if symmetric and not loop.get('mirror') and not loop.get('asymmetric'):
             S, N = evened(S)
         laid.append(Laid(ln + ('.L' if loop.get('mirror') else ''), S, N))
+        laid[-1].asymmetric = bool(loop.get('asymmetric'))
         if loop.get('mirror'):
             S, N = common.lay_loop(body, loop, mirror=True)
             laid.append(Laid(ln + '.R', S, N, mirror_of=len(laid) - 1))
             laid[-2].mirror_of = len(laid) - 1
     for L in laid:
-        if L.mirror_of is None and symmetric:
+        if L.mirror_of is None and symmetric and not getattr(L, 'asymmetric', False):
             L.mirror_of = laid.index(L)   # a middle loop is its own mirror
             L.middle = True
         # The loop's own "path": {"off": .., "turn": .., "cut": ..} in loops.json: its hem's costs (choose_path). On the
         # loop, not the garment, so garments cut on one loop (trousers and shoes at the ankle) get the same hem. A small
         # "cut" keeps the hem on the drawn curve; a small "off" lets it move onto a ring of the body's nearby.
-        costs = LOOPS[L.name.rsplit('.', 1)[0] if L.name.endswith(('.L', '.R')) else L.name].get('path', {})
-        L.cost_off = costs.get('off', PATH_OFF)
-        L.cost_turn = costs.get('turn', PATH_TURN)
-        L.cost_cut = costs.get('cut', PATH_CUT)
-        L.cost_slip = costs.get('slip', PATH_SLIP)
-        L.reach = costs.get('reach', PATH_REACH)
+        set_costs(L, LOOPS[L.name.rsplit('.', 1)[0] if L.name.endswith(('.L', '.R')) else L.name])
         L.cross()
         L.flood()
         if len(set(L.part)) < 2:
@@ -510,22 +660,27 @@ def build(gname, spec):
                     mi, mj = mirror[i], mirror[j]
                     L.crossed[(min(mi, mj), max(mi, mj))] = t if mi < mj else 1 - t
                 L.path_cost = src.path_cost
+        for L in laid:
+            if not hasattr(L, 'on'):
+                # No hem path was found (choose_path printed it), for this loop or the left side it mirrors: the plain
+                # cut's snapping instead, so the garment is still made with this hem on the drawn curve. Without it,
+                # sides() stopped on the missing hem and took every garment of the run down with it.
+                snap_plain(L)
         sides(laid, seeds)
         return cut_and_make(gname, spec, laid, set(seeds))
     for L in laid:
-        # Snapping (Methods 3 and 4).
-        L.on = {i for i in range(NV) if abs(L.f[i]) < SNAP}
-        for (i, j), t in L.crossed.items():
-            length = (V[j] - V[i]).length
-            if t * length < SNAP:
-                L.on.add(i)
-            elif (1 - t) * length < SNAP:
-                L.on.add(j)
+        snap_plain(L)
     if symmetric:   # Methods 7: even out the sides
         for L in laid:
+            if L.mirror_of is None:   # (an asymmetric loop: its own hem)
+                L.on_sym = L.on
+                continue
             M_ = laid[L.mirror_of]
             L.on_sym = L.on | {mirror[i] for i in M_.on}
         for L in laid:
+            if L.mirror_of is None:
+                L.crossed_sym = L.crossed
+                continue
             M_ = laid[L.mirror_of]
             new = {}
             for (i, j), t in L.crossed.items():
@@ -543,6 +698,18 @@ def build(gname, spec):
         for i in L.on:
             L.f[i] = 0.0
     return cut_and_make(gname, spec, laid, set(seeds))
+
+
+def snap_plain(L):
+    """The plain cut's hem (Methods 3 and 4): body vertices within SNAP of the drawn curve, and the ends of crossed
+    edges it passes within SNAP of, are on it."""
+    L.on = {i for i in range(NV) if abs(L.f[i]) < SNAP}
+    for (i, j), t in L.crossed.items():
+        length = (V[j] - V[i]).length
+        if t * length < SNAP:
+            L.on.add(i)
+        elif (1 - t) * length < SNAP:
+            L.on.add(j)
 
 
 def cut_and_make(gname, spec, laid, seeds):
@@ -887,6 +1054,18 @@ def cut_and_make(gname, spec, laid, seeds):
     if rings != len(laid):
         print('  RINGS %s: %d hem rings for %d loops: two hems meet, a piece is missing, or a seed is on the wrong side '
               'of a loop' % (gname, rings, len(laid)))
+    thin = []   # where the thin triangles are, and the loops whose cut made them
+    for (k, ps, _w), P in zip(faces, tri_pos):
+        least = 180.0
+        for A, B_, C in ((P[0], P[1], P[2]), (P[1], P[2], P[0]), (P[2], P[0], P[1])):
+            u, v = B_ - A, C - A
+            if u.length > 1e-9 and v.length > 1e-9:
+                least = min(least, math.degrees(u.angle(v)))
+        if least < 10:
+            c = (P[0] + P[1] + P[2]) / 3
+            thin.append((least, c, ','.join(cut_by.get(k, [])) or 'the body\'s own triangle'))
+    for least, c, by in sorted(thin, key=lambda x: x[0])[:6]:
+        print('  thin triangle %.1f deg at (%.2f, %.2f, %.2f), cut by %s' % (least, c.x, c.y, c.z, by))
     made = defaultdict(int)
     for k, ps, ws in faces:
         made[k] += 1
@@ -898,15 +1077,17 @@ def cut_and_make(gname, spec, laid, seeds):
         hem = getattr(L, 'hem', None)
         print(' %3d crossings, %3d vertices on it%s, %d parts%s' % (
             len(L.crossed), len(L.on), '' if hem is None else ', off %.2f (most %.2f), zigzag %.3f, slip %.2f' % hem, len(set(L.part)), '' if not L.leaks else ', %d grazed edges (crossed twice)' % len(L.leaks)))
+        if getattr(L, 'landed', None):
+            print('    %s' % landed_text(L.landed))
     return g
 
 
-def export(g):
+def export(g, path=None):
     bpy.ops.object.select_all(action='DESELECT')
     g.select_set(True)
     body.rig.select_set(True)
     bpy.context.view_layer.objects.active = g
-    path = os.path.join(out, g.name + '.glb')
+    path = path or os.path.join(out, g.name + '.glb')
     bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_format='GLB', export_extras=True,
                               export_skins=True, export_all_influences=True,   # (up to 7 bones a body vertex: 4 is the default)
                               export_morph=True, export_morph_normal=False,
@@ -922,11 +1103,24 @@ def cut_polygons(gname):
 
 
 if MAIN:
+    unknown = sorted(only - set(GARMENTS))
+    if unknown:
+        print('UNKNOWN %s: not in %s' % (', '.join(unknown), common.GARMENTS_JSON))
     for gname, spec in GARMENTS.items():
         if only and gname not in only:
             continue
-        if spec.get('top_only'):
-            continue   # a top for make_duster.py --loops, not a garment of its own
+        if tops:
+            if spec.get('loops'):
+                export(build(gname, spec), os.path.join(out, gname + '.top.glb'))
+            continue
+        if not spec.get('loops'):
+            continue   # a skirt made from a master alone (build.py)
+        if spec.get('top_only') and not only:
+            continue   # a top for make_duster.py --loops, not a garment of its own (cut only when named: LoinclothBriefs)
+        if spec.get('skirt'):
+            if only:
+                print('SKIPPED %s: it has a skirt; build.sh (or make_duster.py --spec, reweight_skirt.py) makes it' % gname)
+            continue
         export(build(gname, spec))
     if blend:
         bpy.ops.wm.save_as_mainfile(filepath=blend, copy=True)

@@ -1,6 +1,6 @@
 """Rebuild one side of the body as the mirror of the other, wherever the two differ.
 
-    blender -b Models/pawnHumanRig.blend --python anim_scripts/mirror_side.py -- -x|+x <out.blend> [mesh] [--check]
+    blender -b Models/v2body.blend --python anim_scripts/mirror_side.py -- -x|+x <out.blend> [mesh] [--check]
 
 (or the Text Editor's Run Script, which copies -x onto +x in the open session, unsaved). `-x` copies the -x side (the
 figure's right, .R) onto +x. Unlike mirror_cut.py, which only copies cuts through existing edges, this takes any

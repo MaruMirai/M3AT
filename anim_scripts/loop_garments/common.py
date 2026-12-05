@@ -11,11 +11,17 @@ flipping the laid curve's x (the body is exactly mirror symmetric).
 
 Units: the rig's (the figure is about 21.9 tall; one map cell is about 17.5 of them, CELL below).
 """
-import bpy, math, re
+import bpy, math, os, re
 from collections import defaultdict
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
+
+# Where the library is: loops.json and garments.json in this folder, or in the folder LOOP_LIB names (a copy to try
+# changes in, or one an agent works on, without touching the real one). Every tool reads them from here.
+LIB = os.path.abspath(os.environ.get('LOOP_LIB') or os.path.dirname(os.path.abspath(__file__)))
+LOOPS_JSON = os.path.join(LIB, 'loops.json')
+GARMENTS_JSON = os.path.join(LIB, 'garments.json')
 
 HELPER_BONES = ('elbow_crease', 'elbow_half')   # the V2 body's driven helper bones: never a loop's bone
 SAMPLES_PER_SPAN = 24   # curve samples between two control points
@@ -116,10 +122,35 @@ def bary(p, abc):
     return (1.0 - v - w, v, w)
 
 
-def main_bone(name):
-    """Finger and thumb bones fold into their hand (rigs differ in them: the V2 rig has no thumb bones)."""
+def main_bone(name, rig=None):
+    """Finger and thumb bones fold into their hand (rigs differ in them: the V2 rig has no thumb bones). Given the rig,
+    a helper bone folds into the limb bone it hangs from: the V2 body's arm_mid, arm_roll, elbow_half and fore_roll
+    lead most of the arm's vertices and knee_half the knee's, and counted as no limb, a sleeve's points there were hung
+    on the spine (2026-12-03, the loop editor). Helpers hanging from the shoulder or the spine (the arm ring's, blade,
+    hip_half) stay what they are: the trunk's."""
     m = re.match(r'(thumb|hand)\.([LR])', name)
-    return 'hand.' + m.group(2) if m else name
+    if m:
+        return 'hand.' + m.group(2)
+    if rig is not None and name.split('.')[0] not in LIMBS:
+        b = rig.data.bones.get(name)
+        up = b.parent if b is not None else None
+        while up is not None and up.name not in SPINE and not up.name.startswith('shoulder'):
+            if up.name.split('.')[0] in LIMBS:
+                # Hung from a limb: the limb bone of its side passing nearest its middle (fore_roll hangs from the
+                # upper arm's hinge but lies along the forearm).
+                mid = (b.head_local + b.tail_local) * 0.5
+                side = name[name.rfind('.'):] if name.endswith(('.L', '.R')) else ''
+                best, bd = up.name, None
+                for c in rig.data.bones:
+                    if c.name.split('.')[0] in LIMBS and c.name.endswith(side) and c.name.count('.') == 1:
+                        ax = c.tail_local - c.head_local
+                        t = max(0.0, min(1.0, (mid - c.head_local).dot(ax) / max(ax.length_squared, 1e-12)))
+                        d = (c.head_local + ax * t - mid).length
+                        if bd is None or d < bd:
+                            best, bd = c.name, d
+                return main_bone(best)
+            up = up.parent
+    return name
 
 
 # Bones a loop may hang on. Learnt the hard way (2026-11-30): the V2 rig turned pelvis.L right round (its tail from
@@ -146,7 +177,7 @@ def anchor_bone(body, tri, b, p, trunk):
         return nearest_spine(body, p)
     ws = defaultdict(float)
     for k, v in body.weights_at(tri, b).items():
-        k = main_bone(k)
+        k = main_bone(k, body.rig)
         if k.split('.')[0] in LIMBS:
             ws[k] += v
     # Only where a limb leads the weights: an armhole's points over the chest and back belong to the trunk (cast from
@@ -233,3 +264,71 @@ def lay_loop(body, loop, mirror=False):
         samples = [Vector((-p.x, p.y, p.z)) for p in reversed(samples)]
         normals = [Vector((-n.x, n.y, n.z)) for n in reversed(normals)]
     return samples, normals
+
+
+# ------------------------------------------------------------------------------------------------------------- snapping
+# How hard a hem is drawn onto one of the body's own rings of edges, as one number from 0 to 1 (loops.json: a loop's
+# "path": {"snap": s}, or a control point's own "snap", blended along the curve to the next point's). Each stop is
+# choose_path's costs (loop_cut.py): off, the cost of running off the drawn curve; cut, of crossing a triangle; turn, of
+# zigzagging; reach, how far off the curve (rig units) a body vertex may carry the hem. Between stops the costs are
+# blended in log (reach plainly). The stops are settings that were in use: 0.3 is the cutter's defaults (a loop with no
+# snap anywhere gets exactly those), 0.7 the T-shirt sleeve's old ring setting and 1 the shorts' leg's.
+SNAP_STOPS = (
+    (0.0, dict(off=200.0, cut=0.05, turn=16.0, reach=1.0)),   # on the drawn line: cut triangles rather than stray off it
+    # (at off 20 and cut 0.3, an agent found a ring 0.13 off the line still taken: 2026-12-03)
+    (0.3, dict(off=8.0, cut=1.0, turn=16.0, reach=1.0)),    # the default: near the line, onto edges it runs beside
+    (0.7, dict(off=1.0, cut=1.0, turn=2.0, reach=2.0)),     # onto a ring up to about 2 units off
+    (1.0, dict(off=0.3, cut=1.0, turn=2.0, reach=2.6)),     # onto the nearest ring, up to about 2.6 units off
+)
+SNAP_DEFAULT = 0.3
+
+
+def snap_costs(s):
+    """choose_path's costs for snap s (0 to 1)."""
+    s = max(0.0, min(1.0, s))
+    for (a, A), (b, B) in zip(SNAP_STOPS, SNAP_STOPS[1:]):
+        if s <= b:
+            t = (s - a) / (b - a)
+            out = {k: math.exp(math.log(A[k]) * (1 - t) + math.log(B[k]) * t) for k in ('off', 'cut', 'turn')}
+            out['reach'] = A['reach'] * (1 - t) + B['reach'] * t
+            return out
+    return dict(SNAP_STOPS[-1][1])
+
+
+def along_curve(values, per=SAMPLES_PER_SPAN):
+    """Per-point values as per-sample ones on the closed curve lay_loop samples (per samples a span, each span from a
+    point to the next), blended in a straight line between points."""
+    n = len(values)
+    out = []
+    for i in range(n):
+        a, b = values[i], values[(i + 1) % n]
+        for k in range(per):
+            s = k / per
+            out.append(a * (1 - s) + b * s)
+    return out
+
+
+def loop_snaps(loop):
+    """The loop's snap at each curve sample (lay_loop's order, the left side for a mirrored loop), or None where neither
+    the loop nor any of its points gives one (then the cutter's own defaults apply, as before snap existed)."""
+    whole = loop.get('path', {}).get('snap')
+    own = [cp.get('snap') for cp in loop['points']]
+    if whole is None and all(s is None for s in own):
+        return None
+    base = SNAP_DEFAULT if whole is None else whole
+    return along_curve([base if s is None else s for s in own])
+
+
+def resolved(garments, name, _seen=()):
+    """garments.json's entry for name with its "like" filled in: an entry {"like": "Jacket", ...} takes the named
+    garment's entry (itself resolved) and changes only what it gives, so a garment cut on another's loops (a dress on
+    the dress top's) needn't repeat them. "for" (a note) and "like" aren't inherited."""
+    spec = garments[name]
+    base = spec.get('like')
+    if not base:
+        return dict(spec)
+    if base in _seen or base not in garments:
+        raise KeyError('%s: "like" names %s, %s' % (name, base, 'a loop of likes' if base in _seen else 'no garment'))
+    out = {k: v for k, v in resolved(garments, base, _seen + (name,)).items() if k not in ('for', 'top_only')}
+    out.update({k: v for k, v in spec.items() if k != 'like'})
+    return out

@@ -1,6 +1,6 @@
 """Splits the body's quads into triangles along the diagonal the export already uses, so the split is visible and fixed.
 
-    blender -b Models/pawnHumanRig.blend --python anim_scripts/split_quads.py -- [--from N] [--all] [--check]
+    blender -b Models/v2body.blend --python anim_scripts/split_quads.py -- [--from N] [--all] [--check]
 
 The export (export_frames.posed_triangles) and the garment scripts (make_from_groups, recut_garments) split a quad by
 Blender's own triangulation (loop_triangles) of the rest shape, and the garments hold those triangles. Ctrl+T's default

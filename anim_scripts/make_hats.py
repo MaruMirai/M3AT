@@ -1,6 +1,6 @@
 """Makes hats for the chibi from the shape of its own head, one .glb each.
 
-    blender -b Models/pawnHumanRig.blend --python anim_scripts/make_hats.py -- <out folder> [hat ...] [--blend out.blend]
+    blender -b Models/v2body.blend --python anim_scripts/make_hats.py -- <out folder> [hat ...] [--blend out.blend]
 
 Each hat is built round the head's middle (the middle of the Head part at rest, in its base shape): a snug part (a
 helmet's shell, a tuque) is laid over the skin by casting a line out from the middle in every direction and standing

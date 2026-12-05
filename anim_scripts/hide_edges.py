@@ -63,12 +63,27 @@ def read_piece(path):
 
 
 def read_anim(folder, step):
-    """The rest heads and every step-th frame of every clip (anim.txt's k lines)."""
-    rest, frames, rows, cur = [], [], [], None
+    """The rest heads and every step-th frame of every clip (anim.txt's k lines). With a keyed line (a rig with helper
+    bones, export_rig.py), the bones past the keyed ones ride their parents, as the game poses them before its rig."""
+    rest, parents, frames, rows, cur = [], [], [], [], None
+    keyed = [None]
     def flush():
         if cur is not None and rows:
-            a = np.array(rows).reshape(-1, len(rest), 7)
-            frames.extend(a[::step])
+            k = keyed[0] or len(rest)
+            a = np.array(rows).reshape(-1, k, 7)[::step]
+            if k < len(rest):
+                full = np.zeros((len(a), len(rest), 7))
+                full[:, :k] = a
+                for b in range(k, len(rest)):
+                    p = parents[b]
+                    full[:, b, :4] = full[:, p, :4]
+                    w, x, y, z = (full[:, p, i] for i in range(4))
+                    d = np.array(rest[b]) - np.array(rest[p])
+                    # the parent's turn applied to the rest offset (q d q*)
+                    t = 2 * np.cross(np.stack([x, y, z], 1), d)
+                    full[:, b, 4:7] = full[:, p, 4:7] + d + w[:, None] * t + np.cross(np.stack([x, y, z], 1), t)
+                a = full
+            frames.extend(a)
     with open(os.path.join(folder, 'anim.txt')) as f:
         for line in f:
             if line.startswith('k '):
@@ -77,7 +92,11 @@ def read_anim(folder, step):
                 flush()
                 rows, cur = [], line.split()[1]
             elif line.startswith('bone '):
-                rest.append([float(x) for x in line.split()[2:5]])
+                w = line.split()
+                rest.append([float(x) for x in w[2:5]])
+                parents.append(int(w[5]) if len(w) > 5 else -1)
+            elif line.startswith('keyed '):
+                keyed[0] = int(line.split()[1])
     flush()
     return np.array(rest), np.array(frames)
 

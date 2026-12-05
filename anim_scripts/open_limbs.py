@@ -15,8 +15,8 @@ what really joins there is cut (at rest the inner thighs reach the middle, and B
 kept half is brought to rest, and mirrored with its weights, joined only along that cut. Written as a .glb at rest, skinned to the rig, as import_garments takes it; --blend also saves the
 .blend with it on the rig (never over the .blend it opened).
 
-blender -b Models/pawnHumanRig.blend --python anim_scripts/open_limbs.py -- pose <garment> <out.glb> [angle [arm angle]]
-blender -b Models/pawnHumanRig.blend --python anim_scripts/open_limbs.py -- unpose <garment> <out.pose.json> <wrap.obj> <out.glb> [--name Name] [--blend out.blend] [--keep +x|-x]
+blender -b Models/v2body.blend --python anim_scripts/open_limbs.py -- pose <garment> <out.glb> [angle [arm angle]]
+blender -b Models/v2body.blend --python anim_scripts/open_limbs.py -- unpose <garment> <out.pose.json> <wrap.obj> <out.glb> [--name Name] [--blend out.blend] [--keep +x|-x]
 """
 import bmesh, bpy, json, math, os, re, sys
 from mathutils import Matrix, Vector

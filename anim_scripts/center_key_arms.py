@@ -20,7 +20,7 @@ Slices that cut the trunk too (near the shoulder) are not used: the arm before
 the first good slice takes that slice's correction.
 
 Run it with the Text Editor's Run Script in the open session, or
-    blender -b Models/pawnHumanRig.blend --python anim_scripts/center_key_arms.py -- <out.blend> [key ...]
+    blender -b Models/v2body.blend --python anim_scripts/center_key_arms.py -- <out.blend> [key ...]
 (Hulk by default), which never saves over the .blend it opened.
 """
 import sys

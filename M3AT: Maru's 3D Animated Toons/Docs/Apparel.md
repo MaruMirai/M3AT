@@ -214,6 +214,8 @@ A garment made from the body's faces (Approach 2), or cut down from one of M3AT'
 
 Why it matters: the garment's triangles then match the skin's, and those of every other garment made from the same faces (trousers, long johns, jackets). They bend together and never cross each other in a pose, and M3AT can hide what's under them cleanly. A cut that ignores the body's edges leaves new corners at random spots, with slivers wherever the line passes near a corner: on M3AT's shirt, 290 triangles against 258 for the same hem cut along the body's edges.
 
+**Hem points on a body edge are pinned for you.** A point part way along a long body edge, posed as other vertices are (its weights blended), would drift off that edge as the joint bends, and the hem would sink into the skin or stand off it. When M3AT loads, it finds every such point on any garment cut from the body's faces, yours included, and keeps it on its edge in every pose and body shape. You don't need to do or ship anything. It leaves a point alone if it isn't on a body edge, stands much further off the skin than the rest of the garment, or has weights of its own (**Own weights**). Pulling a hem's bottom row out by the 0.002 cells suggested below is still fine.
+
 **By hand in Blender:**
 
 1. Decide the line first: a smooth curve round the body. A shirt hem reads best nearly level, a little higher at the front than the back, and a little higher again at the sides.
@@ -315,7 +317,7 @@ The kit's panel writes these as lines in the garment's file. You can also write 
 | (the material) | `visor k ...` | Its triangles numbered k are glass (a material named `Visor` in the kit). |
 | (gene parts) | `genes ...`, `colour_from ...` | See [GeneParts.md](GeneParts.md). |
 
-The body's bones, from the hips up: `spine` (hips), `spine.001`, `spine.002`, `spine.003` (chest), `spine.004` (neck), `spine.005`, `spine.006` (head). For each side (`.L` is the figure's left): `shoulder`, `upper_arm`, `forearm`, `hand`, `hand.L.001`, `hand.L.002` (fingers), `thumb`, `thumb.L.001`, `pelvis`, `thigh`, `shin`, `foot`, `toe`.
+The body's bones, from the hips up: `spine` (hips), `spine.001`, `spine.002`, `spine.003` (chest), `spine.004` (neck), `spine.005`, `spine.006` (head). For each side (`.L` is the figure's left): `shoulder`, `upper_arm`, `forearm`, `hand`, `hand.L.001`, `hand.L.002` (fingers), `thumb`, `pelvis`, `thigh`, `shin`, `foot`, `toe`. These are the bones the animations pose. Since body generation 2 (the new body of December 2026) the thumb has one bone (`thumb.L.001` is gone), and the rig adds helper bones of its own (elbow and knee creases, the shoulder's lift and blade, the arm's roll), which M3AT moves from the bones above: weight to the posed bones and leave the helpers to the body's weights, which M3AT fits your garment to anyway.
 
 ## The file format
 

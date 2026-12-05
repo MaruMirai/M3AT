@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using IsoRim;
 using RimWorld;
 using UnityEngine;
@@ -38,9 +39,9 @@ namespace M3AT
             {
                 return h;
             }
-            // "<name>#<key>": the file's shape key applied in full (a gene's horn shapes, make_gene_parts.py).
+            // "<file>#<key>": the file's shape key applied in full (a gene's horn shapes, make_gene_parts.py).
             int hash = name.IndexOf('#');
-            string path = Path.Combine(folder, "horns_" + (hash >= 0 ? name.Substring(0, hash) : name) + ".txt");
+            string path = AnimalParts.PathOf(folder, hash >= 0 ? name.Substring(0, hash) : name);
             if (File.Exists(path))
             {
                 try
@@ -209,34 +210,30 @@ namespace M3AT
 
     public static partial class WalkFigures
     {
-        private static GeneDef miniHornsGene, centerHornGene;
-        private static bool hornGenesLooked;
+        private static GeneDef[] hornGenes;   // HornGenes' defs, null for one not loaded
 
-        // The horns the pawn's genes give it, by horns_<name>.txt's name; null none. Vanilla's, else a mod's gene's
+        // The horns the pawn's genes give it, by their file; null none. Vanilla's, else a mod's gene's
         // (TunedGenes.cs), with their colour (null for vanilla's).
-        internal static readonly string[] HornGenes = { "Headbone_MiniHorns", "Headbone_CenterHorn" };
-        internal static readonly string[] EarGenes = { "Ears_Cat", "Ears_Pig", "Ears_Floppy" };
+        internal static readonly string[] HornGenes = PartUsers.VanillaWith(AnimalParts.IsHorns);
+        internal static readonly string[] EarGenes = PartUsers.VanillaWith(AnimalParts.IsEars);
 
         private static string HornsOf(Pawn pawn, out Color? colour)
         {
             colour = null;
-            if (!hornGenesLooked)
+            if (hornGenes == null)
             {
-                hornGenesLooked = true;
-                miniHornsGene = DefDatabase<GeneDef>.GetNamedSilentFail("Headbone_MiniHorns");
-                centerHornGene = DefDatabase<GeneDef>.GetNamedSilentFail("Headbone_CenterHorn");
+                hornGenes = HornGenes.Select(g => DefDatabase<GeneDef>.GetNamedSilentFail(g)).ToArray();
             }
             if (pawn.genes == null || ContentSources.PackOwnsGeneParts(pawn))
             {
                 return null;   // none, or the pack's race: only the pack's horns
             }
-            if (miniHornsGene != null && pawn.genes.HasActiveGene(miniHornsGene))
+            for (int i = 0; i < hornGenes.Length; i++)
             {
-                return "mini";
-            }
-            if (centerHornGene != null && pawn.genes.HasActiveGene(centerHornGene))
-            {
-                return "center";
+                if (hornGenes[i] != null && pawn.genes.HasActiveGene(hornGenes[i]))
+                {
+                    return PartUsers.VanillaGenes[HornGenes[i]];
+                }
             }
             string horns = TunedHornsOf(pawn, out Color own);
             if (horns != null)

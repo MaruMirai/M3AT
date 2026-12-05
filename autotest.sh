@@ -120,8 +120,21 @@ gamepid() {
     head -12 "$log" | grep -aq -- "-m3atTest=" || return 1
     head -12 "$log" | sed -n 's/^Process: *pid \([0-9]*\).*/\1/p'
 }
+# Pictures of the game window the game asks for (AutoTest.SnapWindow: <config>/M3AT/snap/<name>.req holding the picture's
+# path), taken here as ffmpeg can't run inside Steam's container.
+snap_dir="$HOME/.config/unity3d/Ludeon Studios/RimWorld by Ludeon Studios/Config/M3AT/snap"
+rm -f "$snap_dir"/*.req 2>/dev/null
+snaps() {
+    for req in "$snap_dir"/*.req; do
+        [ -e "$req" ] || continue
+        id=$(xdotool search --name '^RimWorld by Ludeon Studios$' | head -1)
+        [ -n "$id" ] && ffmpeg -loglevel error -y -f x11grab -window_id "$id" -i :0 -frames:v 1 "$(cat "$req")" </dev/null
+        rm -f "$req"
+    done
+}
 gone=0
 for _ in $(seq 1 1800); do
+    snaps
     pid=$(gamepid || true)
     if [ -n "$pid" ]; then
         # (Over only once the pid the log names has stayed gone a while: a process can write it and hand on to another,

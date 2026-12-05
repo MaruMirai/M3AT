@@ -1,7 +1,7 @@
 """Puts the weights back on Combat Extended's exoframe (make_exoframe.py's CE_ExoFrame) after the .glb has been edited
 and saved without its rig, keeping the edits.
 
-    blender -b Models/pawnHumanRig.blend --python anim_scripts/reweight_exoframe.py -- <source.glb> <edited.glb> <out.glb>
+    blender -b Models/v2body.blend --python anim_scripts/reweight_exoframe.py -- <source.glb> <edited.glb> <out.glb>
 
 source.glb is make_exoframe.py's output with its weights: Models/unused/CE_ExoFrame_low_source.glb (its --low output,
 made from the rig of 2026-11-27 before the script was archived in archive/garment_scripts/). The edited mesh is split into pieces joined by

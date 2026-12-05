@@ -19,6 +19,9 @@ namespace M3AT
         internal static HashSet<int> PerfAllowed;   // the pawns drawn as the chibi while PerfMode is 0 (by id), null for all
         internal static long PerfTicks;             // Stopwatch ticks spent in DrawFigure drawing chibis, summed until taken
         internal static int PerfDraws;              // chibis drawn, the same way
+        internal static double PerfTallSum;         // and the sum of their heights on screen (share of its height), with PerfTallCount
+        internal static int PerfTallCount;
+        internal static int PerfRigFar;             // of those, how many skipped the rig's helper bones, too small on screen (RigFarOf)
         internal static int PerfAsked;              // person figures IsoRim asked the drawer for, whoever then drew them
 
         // Started at all (IsoRim found and new enough); whether the chibi loads is only known at the first draw.

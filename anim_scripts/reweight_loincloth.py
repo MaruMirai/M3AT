@@ -3,10 +3,10 @@ edit: the briefs are left unweighted, so the exporter gives them the body's (GAR
 is weighted as make_underwear.py's add_flaps weights it, the hips at its top going over to the thighs further down
 (FLAP_THIGHS of the way at its hem), each thigh by how far across the flap it is (the figure's left, +x, thigh.L's).
 
-    blender -b Models/pawnHumanRig.blend --python anim_scripts/reweight_loincloth.py -- <edited.glb> <out.glb>
+    blender -b Models/v2body.blend --python anim_scripts/reweight_loincloth.py -- <edited.glb> <out.glb> [<briefs.glb>]
 
 The flaps are told from the briefs by place: a vertex on the surface of Models/garments/Underwear.glb (within ON_BRIEFS),
-which the loincloth's briefs are, is the briefs'; any other is a flap's, front or back by its side of the body, as an
+(or <briefs.glb>: the loop-cut briefs it was made from), which the loincloth's briefs are, is the briefs'; any other is a flap's, front or back by its side of the body, as an
 edit (Symmetrize) may join the flaps to the briefs. The .glb is written skinned to the rig, its image as it was."""
 import bpy, bmesh, sys, os
 from mathutils import Vector
@@ -19,7 +19,10 @@ ON_BRIEFS = 0.0008
 # The briefs the loincloth was made from.
 BRIEFS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'Models', 'garments', 'Underwear.glb')
 
-src, out = sys.argv[sys.argv.index('--') + 1:][:2]
+args = sys.argv[sys.argv.index('--') + 1:]
+src, out = args[:2]
+if len(args) > 2:
+    BRIEFS = os.path.abspath(args[2])
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import walk
 

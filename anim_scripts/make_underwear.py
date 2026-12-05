@@ -1,6 +1,6 @@
 """Makes underwear for the chibi from its own body, for UnderWhere (Malistaticy.UnderWhere) and mods like it.
 
-    blender -b Models/pawnHumanRig.blend --python anim_scripts/make_underwear.py -- <out folder> [garment ...] [--blend out.blend] [--plain]
+    blender -b Models/v2body.blend --python anim_scripts/make_underwear.py -- <out folder> [garment ...] [--blend out.blend] [--plain]
 
 As make_pants.py makes the trousers: the body (walk.BODY_PARTS, joined) is copied in its rest pose and base shape, cut
 by planes, and pushed OFFSET out along the skin's smooth normals, one surface. Every plane is bisected through the mesh
@@ -83,8 +83,10 @@ CHESTWRAP = {'bottom': 0.27, 'top': 0.38, 'slant': 0.4}
 # Loincloth: its brief (as PANTIES, lower and cut less high); each flap's half width at the top and the bottom, its hem
 # over the thigh's head (below: negative), how far it hangs clear of the skin, the ragged hem's teeth and their depth.
 LOIN_BRIEF = {'waist': -0.01, 'rise_back': 0.02, 'gusset': 0.035, 'side': -0.08, 'back_slope': 0.5, 'exact': True}
-FLAP = {'top_half': 0.085, 'hem_half': 0.10, 'hem': -0.42, 'gap': 0.012, 'teeth': 4, 'tooth': 0.05, 'columns': 8,
-        'rows': 5, 'flare': 0.02}
+# (2026-12-05, for the v2 loincloth on loop-cut briefs: as long and wide as Maru's hand-shortened flaps on the old body,
+# with fewer triangles; they were hem -0.42, 8 columns and 5 rows, which hung to the knee.)
+FLAP = {'top_half': 0.08, 'hem_half': 0.095, 'hem': -0.2, 'gap': 0.012, 'teeth': 3, 'tooth': 0.04, 'columns': 6,
+        'rows': 3, 'flare': 0.015}
 # How far down the flap (0 at the waistband, 1 at the hem) it is the thighs' rather than the hips', at most.
 FLAP_THIGHS = 0.85
 # The garments the tank top and the loincloth are cut from (Models/garments/<name>.glb), and the flaps' place on the
@@ -102,6 +104,12 @@ out_blend = None
 if '--blend' in argv:
     i = argv.index('--blend')
     out_blend = argv[i + 1]
+    argv = argv[:i] + argv[i + 2:]
+# --from <folder>: the garments named in SOURCES are read from that folder instead of Models/garments (the loincloth's
+# briefs cut by the loop cutter, anim_scripts/loop_garments: lg.sh build <folder> Loincloth).
+if '--from' in argv:
+    i = argv.index('--from')
+    GARMENT_DIR = os.path.abspath(argv[i + 1])
     argv = argv[:i] + argv[i + 2:]
 plain = '--plain' in argv
 over = '--over' in argv

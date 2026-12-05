@@ -1,5 +1,5 @@
 # A live preview of every clip walk.py makes, for tuning its numbers without baking or starting the game.
-#   blender Models/pawnHumanRig.blend --python anim_scripts/preview.py      (or ./preview_model.sh)
+#   blender Models/v2body.blend --python anim_scripts/preview.py      (or ./preview_model.sh)
 # Adds a "Pose" tab to the 3D view's sidebar (N). Pick a clip (the walk and run, the idle, each drafted stance, each
 # carry, the carried person, each hurt place, sitting, lying, crawling, kneeling at work, limping, hopping, wading, swimming, treading water) and the rig is posed straight from walk.py as the sliders change,
 # so what you see is what export_frames.py would bake. Every number at the top of walk.py gets a slider (walk and run
@@ -33,6 +33,8 @@
 # EXPANSION_API below) are listed under a category of their own, posed by that module, with whoever it poses with them
 # (a pair's partner) drawn where the game puts them and the numbers of its NUMBERS_FILE as sliders, which Write puts
 # back into that file and Reload reads again with the expansion's code.
+# Holsters, worn gear and the helmet on the back start hidden (their eye toggles in the panel bring them back), unless
+# Blender is started with --gear after its own arguments: ./preview_model.sh --gear, or blender ... --python preview.py -- --gear
 # Nothing is keyed, and the settings are not saved in the .blend.
 import ast, bpy, contextlib, copy, glob, importlib, math, os, re, sys
 import xml.etree.ElementTree as ET
@@ -48,6 +50,9 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import walk
 import holster_push
+
+# Holsters, worn gear and the helmet on the back are shown at the start only when asked for (see the top).
+SHOW_GEAR = '--gear' in (sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else ())
 
 # Expansions (see the top): each module found is loaded as preview_expansion_<its folder>. EXPANSION_API, what one has:
 #   NAME            its title: the Category menu's entry for its clips
@@ -102,7 +107,7 @@ AIM_SWEEP_SECONDS = 2.0   # an aim clip played from the lowest aim to the highes
 FLINCH_SECONDS = 0.4   # how long Play takes over a flinch (WalkFigures' FlinchTicks)
 STRIKE_SECONDS = 0.8   # how long Play takes over a blow or a throw (the game's melee blow: WalkFigures' WindTicks + RecoverTicks)
 # walk.py's paragraphs, by the first name in each, and the clips each one shapes.
-SECTIONS = [('FRAMES', 'Walk and run'), ('IDLE_SECONDS', 'Idle'), ('DRAFT_SECONDS', 'Drafted'), ('SIT_SECONDS', 'Sitting'),
+SECTIONS = [('FRAMES', 'Walk and run'), ('MALE_ARM_DOWN', 'Men'), ('IDLE_SECONDS', 'Idle'), ('DRAFT_SECONDS', 'Drafted'), ('SIT_SECONDS', 'Sitting'),
             ('LIE_SECONDS', 'Lying'), ('RAGDOLL_CURL', 'Ragdoll'), ('CRAWL_FRAMES', 'Crawling'), ('PLUCK_LEAN', 'Kneeling at work'), ('SLEEP_CLIP', 'Lying'), ('LIMP_GOOD', 'Limping'), ('HOP_GROUND', 'Hopping'), ('WADE_STRIDE', 'Wading'),
             ('SWIM_FRAMES', 'Swimming'), ('TREAD_SECONDS', 'Treading water'), ('CARRY_SECONDS', 'Carrying'),
             ('HURT_SECONDS', 'Hurt'), ('CRY_SECONDS', 'Cowering'), ('COVER_SECONDS', 'Taking cover'), ('LEAD_SECONDS', 'Leading'), ('WAVE_SECONDS', 'Waving'), ('SAD_SECONDS', 'Sad'), ('DRUNK_SECONDS', 'Drunk'), ('STIR_SECONDS', 'Stirring'), ('FIRE_LEAN', 'Roasting'), ('BURN_SECONDS', 'On fire'), ('REACH_SECONDS', 'Reaching'), ('RUB_UPPER', 'Rubbing the hands'), ('TALK_UPPER', 'Talking'), ('RELOAD_UPPER', 'Reloading'), ('EAT_UPPER', 'Eating'), ('READ_SECONDS', 'Reading'), ('RESEARCH_CLIP', 'Researching'), ('CROUCH_CLIP', 'Working by place'),
@@ -125,6 +130,7 @@ STANCES = ('DRAFTED', 'CARRY')
 OVERS = ('drafted', 'carry', 'hurt', 'cower', 'lead', 'wave', 'sad', 'burning', 'shield', 'rub', 'talk', 'teach', 'kiss', 'wed', 'snowball', 'reload', 'cast', 'gear', 'flinch', 'reel', 'toss', 'daze', 'aim', 'strike', 'draw', 'holster')   # the clips the game lays over the gait
 BODY_KEYS = ('DROP', 'NARROW', 'STAGGER', 'LEAN', 'HEAD_TILT')   # offered for every entry, with any other key an entry already has
 ANGLE_KEYS = {'HEAD_TILT'}   # body numbers in degrees either way from 0, which soft_range would give 0 .. 1
+MALE_CLIPS = ('gait', 'still', 'idle')   # the clips with a man's version (walk.MALE_*), posed so with Male ticked
 ANGLE_RANGE = (-45.0, 45.0)
 SIDES = (('R', 'Right hand'), ('L', 'Left hand'))
 FIGURE_HEIGHT = 1.25   # export_frames.py's: the still pose's height in model units, which sets the model's scale
@@ -3015,7 +3021,7 @@ def pet_moved(p, loc, q, shifted, turned):
 
 def game_clip(what, kind):
     """The game's name for the clip shown (walk.VARIANTS is keyed by it), or None for one without variants."""
-    if what in ('bend', 'land', 'jump', 'getup', 'eat_sit', 'talk', 'sleep', 'reel'):
+    if what in ('bend', 'land', 'jump', 'getup', 'eat_sit', 'talk', 'sleep', 'reel', 'sit'):
         return what
     if what == 'flinch':
         return 'flinch_' + kind
@@ -3044,6 +3050,25 @@ def variant_numbers(p, what, kind):
 def varied(numbers):
     return walk.varied(numbers) if hasattr(walk, 'varied') else contextlib.nullcontext()
 
+def as_male(p, on=True):
+    """walk.as_male while Male is ticked (and on), as the game poses a man's walk, run and idle; else nothing (nor on an
+    older walk.py without it)."""
+    return walk.as_male() if on and p.male and hasattr(walk, 'as_male') else contextlib.nullcontext()
+
+def male_changed(self, context):
+    """Male ticked: the body's Male key on and Female off, as the game shapes a man (and the other way round), then the
+    men's arms posed. Opens the Men paragraph of numbers."""
+    for part in walk.body_parts():
+        keys = part.data.shape_keys
+        if keys and 'Male' in keys.key_blocks and 'Female' in keys.key_blocks:
+            keys.key_blocks['Male'].value = 1.0 if self.male else 0.0
+            keys.key_blocks['Female'].value = 0.0 if self.male else 1.0
+    if self.male:
+        for i, (title, _) in enumerate(tuned()[2]):
+            if title == 'Men':
+                setattr(self, 'show_%d' % i, True)
+    repose()
+
 def repose(_self=None, _context=None):
     """Copies the sliders into walk and poses the rig with the picked clip at the chosen gait, phase and time."""
     p = props()
@@ -3060,11 +3085,13 @@ def repose(_self=None, _context=None):
             if walk.arm.animation_data:
                 walk.arm.animation_data.action = None   # a baked action would put its own pose back
             if what == 'gait':
-                walk.set_gait(p.gait)
-                X, clamp = walk.pose_at(p.phase % 1.0)
+                with as_male(p):
+                    walk.set_gait(p.gait)
+                    X, clamp = walk.pose_at(p.phase % 1.0)
             elif what == 'still':
-                walk.set_gait(0.0)
-                X, clamp = walk.stand_pose(), 0.0
+                with as_male(p):
+                    walk.set_gait(0.0)
+                    X, clamp = walk.stand_pose(), 0.0
             elif what in CYCLES:
                 walk.set_gait(0.0)
                 X, clamp = CYCLES[what](p.phase % 1.0, kind)
@@ -3080,8 +3107,9 @@ def repose(_self=None, _context=None):
                     X, clamp = None, max(clamp, cover_clamp)
             elif what in OVERS and p.over:
                 Xs, clamp = loop_pose(what, kind, p.time % 1.0)
-                walk.set_gait(p.gait)
-                Xg, gait_clamp = walk.pose_at(p.phase % 1.0)
+                with as_male(p):   # the gait under the stance is a man's (the stance is everyone's)
+                    walk.set_gait(p.gait)
+                    Xg, gait_clamp = walk.pose_at(p.phase % 1.0)
                 if what == 'hurt':
                     apply_over(Xg, Xs, walk.hurt_hands(kind), walk.HURT_UPPER)
                 elif what == 'cower':
@@ -3137,7 +3165,8 @@ def repose(_self=None, _context=None):
                     apply_over(Xg, Xs, entry.get('hands', entry))
                 X, clamp = None, max(clamp, gait_clamp)
             else:
-                X, clamp = loop_pose(what, kind, p.time % 1.0)
+                with as_male(p, what == 'idle'):
+                    X, clamp = loop_pose(what, kind, p.time % 1.0)
             if X is not None:
                 walk.apply_pose(X)
             state['clamp'], state['error'] = clamp, ''
@@ -3469,11 +3498,11 @@ def clip_items():
         items.append(('pill', 'Taking drugs: a pill', 'A pill or a powder: pinched from the left palm up to the mouth and '
                       'swallowed with the head tipped back, once through over the chew (walk.pill_at, PILL_KEYS)'))
     if hasattr(walk, 'read_at'):
-        items.append(('read', 'Reading', 'The open book on the left palm, the right hand on its page turning one now and then '
+        items.append(('read', 'Reading', 'The open book on the left palm, the right hand holding its page\'s edge and turning one now and then '
                       '(walk.read_at), laid over the sit or the idle from the waist up; IsoRim\'s open book drawn on the hand'))
         if hasattr(walk, 'READ_SHOW_OUT'):
             items.append(('read:L', 'Reading: showing the book left', "Romance on the Rim's shared reading: the book held out to "
-                          'someone sat on the left (read_show_L, walk.read_at with show, READ_SHOW_ numbers)'))
+                          'someone sat on the left, the trunk twisted that way (read_show_L, walk.read_at with show, READ_SHOW_ numbers)'))
             items.append(('read:R', 'Reading: showing the book right', 'The same to the right (read_show_R)'))
     if getattr(walk, 'SLEEP_CLIP', None) is not None:
         items.append(('sleep', 'Asleep', 'Asleep on the back, upright: the game lays it down (walk.sleep_at, sleep_clip.json)'))
@@ -3570,6 +3599,9 @@ def build_props():
         'over': bpy.props.BoolProperty(name='Over the gait', update=repose,
                                        description='Lay the stance over the walk or run, as the game does when the pawn moves'),
         'playing': bpy.props.BoolProperty(name='Play', update=toggle_play),
+        'male': bpy.props.BoolProperty(name='Male', update=male_changed,
+                                       description="A man's walk, run and idle (the Men numbers added: walk_m, run1_m .., "
+                                                   "idle_m), on the Male body key; off, the shared ones on the Female key"),
         'speed': bpy.props.FloatProperty(name='Cycles/s', default=1.0, min=0.05, soft_max=3.0,
                                          description='Cycle playback speed (the bake is 24 frames a cycle); loops timed '
                                                      'by the clock play at one game second a second'),
@@ -3605,7 +3637,7 @@ def build_props():
                                                           "(walk.shielded_entry), worked out from the kind's stance shown"),
         'copy_from': bpy.props.EnumProperty(name='Copy from', items=[(k, k, 'Copy from drafted_%s' % k) for k in walk.DRAFTED],
                                             description='The drafted stance to copy onto the one shown'),
-        'holsters': bpy.props.BoolProperty(name='Show holsters', default=True, update=repose,
+        'holsters': bpy.props.BoolProperty(name='Show holsters', default=SHOW_GEAR, update=repose,
                                            description='Draw a weapon in each holster slot (walk.HOLSTERS) on whatever clip is shown'),
         'holster_slot': bpy.props.EnumProperty(name='Slot', items=holster_slot_items, update=slot_picked,
                                                description='The slot whose numbers are shown and which the handle is on'),
@@ -3624,13 +3656,13 @@ def build_props():
                                                              "the MaruToolFist handle (G: where the handle runs through the fist, "
                                                              "R: its slant) or the TOOL_FIST sliders; untick to pose the hands "
                                                              "round it again. Write saves the numbers"),
-        'gear_show': bpy.props.BoolProperty(name='Show worn gear', default=True, update=repose,
+        'gear_show': bpy.props.BoolProperty(name='Show worn gear', default=SHOW_GEAR, update=repose,
                                             description="Draw IsoRim's pack, belt and hip tool models on the body (walk.GEAR) on whatever clip is shown"),
         'gear_mount': bpy.props.EnumProperty(name='Mount', items=gear_mount_items, update=repose,
                                              description='The mount whose numbers are shown and which the handle is on'),
     })
     if getattr(walk, 'HELMET_BACK', None):
-        ann['hb_show'] = bpy.props.BoolProperty(name='Show helmet on the back', default=True, update=repose,
+        ann['hb_show'] = bpy.props.BoolProperty(name='Show helmet on the back', default=SHOW_GEAR, update=repose,
                                                 description='Draw a helmet carried on the back while undrafted (walk.HELMET_BACK, the helmetStow option)')
         ann['hb_pick'] = bpy.props.EnumProperty(name='Pick', items=helmet_garment_items, update=helmet_picked,
                                                 description="Show one of the export's helmet garments for this kind")
@@ -3769,7 +3801,7 @@ def build_props():
             continue
         w = walk.WALK.get(name, getattr(walk, name))
         r = walk.RUN.get(name, w)
-        lo, hi = ANGLE_RANGE if name in ANGLE_KEYS else soft_range(w, r, signed='less than 0' in comment)
+        lo, hi = ANGLE_RANGE if name in ANGLE_KEYS or name.startswith('MALE_') else soft_range(w, r, signed='less than 0' in comment)
         ann['walk_' + name] = bpy.props.FloatProperty(name=name, description=comment, default=w, soft_min=lo, soft_max=hi,
                                                       step=10 if hi > 1 else 1, precision=3, update=repose)
         if name in run:
@@ -4388,6 +4420,8 @@ class MARU_PT_gait(bpy.types.Panel):
             col.prop(p, 'over')
         if clip_variants(what, kind):
             col.prop(p, 'variant', text='Variant (of %d)' % (len(clip_variants(what, kind)) + 1))
+        if what in MALE_CLIPS or over:
+            col.prop(p, 'male', toggle=True)
         if what == 'gait' or over:
             col.prop(p, 'gait', slider=True)
         row = col.row(align=True)

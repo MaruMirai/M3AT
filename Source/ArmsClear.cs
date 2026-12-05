@@ -356,6 +356,9 @@ namespace M3AT
 #if AUTOTEST
         internal static bool ArmsClearOn = !System.IO.File.Exists(System.IO.Path.Combine(GenFilePaths.ConfigFolderPath, "M3AT", "no_armsclear"));
         internal static bool ArmsOutOn = true;   // SkinnedFigure.ArmsOut, which the armourgrip scenario turns off to compare
+        // <config>/M3AT/sit_variant (holding a clip name, sit~2): every sit played as that one, to compare bodies.
+        internal static readonly string SitForced = System.IO.File.Exists(System.IO.Path.Combine(GenFilePaths.ConfigFolderPath, "M3AT", "sit_variant"))
+            ? System.IO.File.ReadAllText(System.IO.Path.Combine(GenFilePaths.ConfigFolderPath, "M3AT", "sit_variant")).Trim() : null;
         internal static bool WristsByUpperArm;   // the old rule, the wrists moved for the upper arm too, to compare
         internal static bool WristsForwardOnly = true;   // the wrists moved only forward along the chest (the old rule: out from its line)
 #else

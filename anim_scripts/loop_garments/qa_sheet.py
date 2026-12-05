@@ -9,10 +9,14 @@ from qa_lib import *
 SKIN, HEAD, CLOTH = (225, 190, 165), (205, 170, 148), (120, 160, 212)
 
 
+ROOM = float(os.environ.get('QA_ROOM', 0.8))   # rig units round the garment (try.py --room)
+
+
 def crop(g, V):
-    """The box round the garment as seen (with some room), never thinner than 5 units."""
+    """The box round the garment as seen (with ROOM round it), never thinner than 5 units; None for the whole figure
+    (QA_ROOM=whole)."""
     Q = g @ look_along(V).T
-    lo, hi = Q.min(0) - 0.8, Q.max(0) + 0.8
+    lo, hi = Q.min(0) - ROOM, Q.max(0) + ROOM
     for a in (0, 1):
         short = 5 - (hi[a] - lo[a])
         if short > 0:

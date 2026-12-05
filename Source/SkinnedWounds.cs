@@ -10,17 +10,25 @@ namespace M3AT
     // places projected from straight out over the spot at rest, lifted WoundLift off the skin and moved with it every
     // frame, so the wound bends as the skin under it does. All of a pawn's wounds are one mesh, made again only when they
     // or the clothes over them change. The triangles under the worn garments (HideUnder's) are left out, so on the body a
-    // wound shows on bare skin only. One marked onClothes also goes on the skin-layer garments worn, on those of their
-    // triangles that follow the skin (SkinOf), as they carry it as the skin under them would; a loose part, such as a
-    // tribal skirt, stays clean, with the wound hidden on the skin under it.
+    // wound shows on bare skin only. One marked onClothes also goes on the body-layer garments worn (CarriesWounds), on
+    // those of their triangles that follow the skin (SkinOf), as they carry it as the skin under them would; a loose
+    // part, such as a dress's skirt, or hard armour stays clean, with the wound hidden on the skin under it. Blood
+    // (anyCloth) goes on every body-layer garment's triangles over the spot, however far off the body (LooseSkinOf):
+    // where two layers show, as an open duster's flap over the trousers, each carries it where it lies over the spot.
     public sealed partial class SkinnedFigure
     {
         private const float WoundLift = 0.004f;   // model units the wounds stand off the skin
         private const float WoundFacing = 0.3f;   // how far a triangle must face the spot's way to carry its wound (cosine)
-        // How near the body a garment's triangle must lie at rest to count as following the skin, cells. A garment cut from
-        // the body's own faces stands 0.0042 off it (make_from_groups.py's LAYER_OFFSET for OnSkin); the tribal skirt
-        // leaves the body at 0.009.
-        private const float ClothOnSkin = 0.006f;
+        // How near the body a garment's triangle must lie at rest to count as following the skin, cells: within ClothSlack
+        // of how far the garment stands off the body where it is closest (ClothLift, its vertices' ClothLiftShare
+        // quantile, at most ClothLiftMost). A garment cut from the body's own faces stands 0.0042 off it on the skin layer
+        // 0.0084 on the middle layer and 0.0126 on the shell (LAYER_OFFSET, 0.1, 0.2 and 0.3 in Blender); the tribal skirt
+        // leaves the body at 0.009, so the skin layer keeps its old bound of 0.006. The quantile is low so a dress's long
+        // skirt, most of its vertices, doesn't set it; the most lets a jacket, duster or robe in and keeps hard armour
+        // (power, plate, recon armour: all past it) and a puffy parka clean. Past 0.016 masks and goggles began to pass.
+        private const float ClothSlack = 0.0018f;
+        private const float ClothLiftShare = 0.2f;
+        private const float ClothLiftMost = 0.0135f;
         private const float ClothFacing = 0.5f;   // and how far it must face the way of the skin under it (cosine)
         private const int SpotTries = 16;   // picks of a spot within a Decal's scatter before the last is pulled in to it
 
@@ -36,7 +44,8 @@ namespace M3AT
             public Rect cell;        // its square on the sheet, texture places
             public float span;       // its square's side on the body, model units
             public bool down;        // its top kept up the body as it stands at rest (blood running down); else turned at random
-            public bool onClothes;   // also laid on the skin-layer garments worn, where they follow the skin
+            public bool onClothes;   // also laid on the body-layer garments worn, where they follow the skin
+            public bool anyCloth;    // with onClothes: on any body-layer garment over the spot, near the body or not (blood)
             public Color32 colour;  // times the sheet; alpha under 255 makes it a scar, this the skin colour (MarusFace.frag.glsl)
         }
 
@@ -62,6 +71,7 @@ namespace M3AT
         private Vector3[] restNormal;   // each body vertex's, at rest, base shape
         private readonly Dictionary<GarmentMask, bool[]> hiddenBy = new Dictionary<GarmentMask, bool[]>();   // by mask (HiddenBy)
         private readonly Dictionary<int, int[]> skinOf = new Dictionary<int, int[]>();   // by garment (SkinOf)
+        private readonly Dictionary<int, int[]> looseSkinOf = new Dictionary<int, int[]>();   // by garment (LooseSkinOf)
 
         // A bone's number, or -1 if the export has none of that name.
         public int BoneNamed(string name)
@@ -78,7 +88,7 @@ namespace M3AT
         }
 
         // Lays these wounds on the pawn's body in place of the ones it had, the first under the rest, and any marked
-        // onClothes on the skin-layer garments in mask (worn[g]: the apparel garment g is worn as) too.
+        // onClothes on the body-layer garments in mask (worn[g]: the apparel garment g is worn as) too.
         public void SetWounds(Posed p, List<Decal> decals, int sign, GarmentMask mask, Apparel[] worn)
         {
             WoundMeshes w = p.wounds;
@@ -94,11 +104,11 @@ namespace M3AT
             w.tucked = p.tucked;
             w.posedAt = -1;
             FindTriangles();
-            // What each piece may carry: the body's triangles not under a garment, and each skin-layer garment's that follow
-            // the skin and aren't under a garment on an outer layer, with the skin under them.
+            // What each piece may carry: the body's triangles not under a garment, and each body-layer garment's that follow
+            // the skin and aren't under a garment on an outer layer, with the skin under them (loose: any not under one).
             List<int> carriers = new List<int> { 0 };
             bool[][] hidden = new bool[pieces.Length][];
-            int[][] under = new int[pieces.Length][];
+            int[][] under = new int[pieces.Length][], loose = new int[pieces.Length][];
             hidden[0] = Hidden(mask);
             if (p.tucked)
             {
@@ -112,11 +122,12 @@ namespace M3AT
             }
             for (int g = 1; anyOnClothes && g < pieces.Length && g <= MaxHiding; g++)
             {
-                if ((mask & (GarmentBit(g))) != 0 && worn[g] != null && OnTheSkin(worn[g].def.apparel))
+                if ((mask & (GarmentBit(g))) != 0 && worn[g] != null && CarriesWounds(worn[g].def.apparel))
                 {
                     carriers.Add(g);
                     hidden[g] = GarmentHidden(g, OverOf(g, mask, worn));
                     under[g] = SkinOf(g);
+                    loose[g] = LooseSkinOf(g);
                 }
             }
             List<int> from = new List<int>(), fromPiece = new List<int>();
@@ -169,13 +180,21 @@ namespace M3AT
                     for (int k = 0; k < off.Length; k++)
                     {
                         // A garment's triangle goes by the skin under it, so it carries what that skin would.
-                        int skin = g == 0 ? k : under[g][k];
+                        bool far = g != 0 && d.anyCloth;
+                        int skin = g == 0 ? k : far ? loose[g][k] : under[g][k];
                         if (off[k] || skin < 0 || !near[triBone[skin]] || Vector3.Dot(triNormal[skin], n) < WoundFacing)
                         {
                             continue;
                         }
                         int a = piece.tris[3 * k], b = piece.tris[3 * k + 1], c = piece.tris[3 * k + 2];
-                        if ((ClosestOn(at, piece.rest[a], piece.rest[b], piece.rest[c]) - at).sqrMagnitude > reach * reach)
+                        Vector3 to = ClosestOn(at, piece.rest[a], piece.rest[b], piece.rest[c]) - at;
+                        if (far)
+                        {
+                            // Off the body, by how far across the spot's way it lies, not out along it: a flap hanging
+                            // over the spot takes the stain where it hangs.
+                            to = Vector3.ProjectOnPlane(to, n);
+                        }
+                        if (to.sqrMagnitude > reach * reach)
                         {
                             continue;
                         }
@@ -459,7 +478,8 @@ namespace M3AT
         }
 
         // The body triangle under each of garment g's triangles, -1 where it doesn't follow the skin: its corners and middle
-        // all within ClothOnSkin of the body at rest and it facing the way of the body there. Made once per garment.
+        // all within the garment's bound (ClothSlack) of the body at rest and it facing the way of the body there. Made
+        // once per garment.
         private int[] SkinOf(int g)
         {
             int[] found;
@@ -470,10 +490,19 @@ namespace M3AT
             FindTriangles();
             Piece cloth = pieces[g], body = pieces[0];
             bool[] onSkin = new bool[cloth.rest.Length];
-            for (int i = 0; i < onSkin.Length; i++)
+            float[] off = new float[cloth.rest.Length];
+            for (int i = 0; i < off.Length; i++)
             {
                 int ignored;
-                onSkin[i] = NearestSkin(cloth.rest[i], out ignored) <= ClothOnSkin * ClothOnSkin;
+                off[i] = Mathf.Sqrt(NearestSkin(cloth.rest[i], out ignored));
+            }
+            float[] sorted = (float[])off.Clone();
+            System.Array.Sort(sorted);
+            float lift = sorted.Length == 0 ? 0f : Mathf.Min(sorted[(int)((sorted.Length - 1) * ClothLiftShare)], ClothLiftMost);
+            float bound = lift + ClothSlack;
+            for (int i = 0; i < onSkin.Length; i++)
+            {
+                onSkin[i] = off[i] <= bound;
             }
             found = new int[cloth.tris.Length / 3];
             for (int k = 0; k < found.Length; k++)
@@ -487,12 +516,37 @@ namespace M3AT
                 int skin;
                 Vector3 middle = (cloth.rest[a] + cloth.rest[b] + cloth.rest[c]) / 3f;
                 Vector3 facing = Vector3.Cross(cloth.rest[b] - cloth.rest[a], cloth.rest[c] - cloth.rest[a]).normalized;
-                if (NearestSkin(middle, out skin) <= ClothOnSkin * ClothOnSkin && Vector3.Dot(facing, triNormal[skin]) >= ClothFacing)
+                if (NearestSkin(middle, out skin) <= bound * bound && Vector3.Dot(facing, triNormal[skin]) >= ClothFacing)
                 {
                     found[k] = skin;
                 }
             }
             skinOf[g] = found;
+            return found;
+        }
+
+        // The body triangle under each of garment g's triangles however far off the body it lies (for blood, anyCloth): the
+        // nearest to its middle, -1 where it doesn't face that skin's way (ClothFacing; a flap's inside, a skirt turned
+        // under). Made once per garment.
+        private int[] LooseSkinOf(int g)
+        {
+            int[] found;
+            if (looseSkinOf.TryGetValue(g, out found))
+            {
+                return found;
+            }
+            FindTriangles();
+            Piece cloth = pieces[g];
+            found = new int[cloth.tris.Length / 3];
+            for (int k = 0; k < found.Length; k++)
+            {
+                int a = cloth.tris[3 * k], b = cloth.tris[3 * k + 1], c = cloth.tris[3 * k + 2];
+                int skin;
+                NearestSkin((cloth.rest[a] + cloth.rest[b] + cloth.rest[c]) / 3f, out skin);
+                Vector3 facing = Vector3.Cross(cloth.rest[b] - cloth.rest[a], cloth.rest[c] - cloth.rest[a]).normalized;
+                found[k] = skin >= 0 && Vector3.Dot(facing, triNormal[skin]) >= ClothFacing ? skin : -1;
+            }
+            looseSkinOf[g] = found;
             return found;
         }
 

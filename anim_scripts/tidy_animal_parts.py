@@ -2,8 +2,10 @@
 # their look (Cat_Ears_Gene -> Cat_Ears, Ratkin_Ears_Race -> Rat_Ears, Gene_Rabbit_Ears_Race -> Rabbit_Ears, Gene_Horns_Demon
 # -> Demon_Horns, each rig <mesh>_Rig), moved into AnimalParts > Ears / Tails / Wings / Horns, each with m3at_file (in place
 # of m3at_race_file, m3at_horns_file or nothing) and m3at_used_by. Only names, collections and properties change: no
-# vertex, bone or weight moves, so a full export writes the same files. Safe to run again.
-#   blender -b Models/pawnHumanRig.blend --python anim_scripts/tidy_animal_parts.py -- [--over | out.blend]
+# vertex, bone or weight moves, so a full export writes the same files. Safe to run again. --hide also hides every part
+# and its rig (each one's eye in the Outliner), so the figure is clear to work on: click a part's eye
+# to see it. The export shows them to itself while it reads them (export_cat.py's write).
+#   blender -b Models/v2body.blend --python anim_scripts/tidy_animal_parts.py -- [--hide] [--over | out.blend]
 # or the Text Editor's Run Script in an open session (then save it yourself).
 import os
 import sys
@@ -46,12 +48,25 @@ def rename(o, name):
         o.data.name = name
 
 
+def hide_parts():
+    n = 0
+    for c in bpy.data.collections[ap.COLLECTION].children_recursive:
+        for o in c.objects:
+            o.select_set(False)
+            o.hide_set(True)
+            n += 1
+    active = bpy.context.view_layer.objects.active
+    if active is None or active.hide_get():
+        bpy.context.view_layer.objects.active = bpy.data.objects.get('metarig')
+    print('ANIMAL hid %d objects' % n)
+
+
 def main():
     top = collection(ap.COLLECTION, bpy.context.scene.collection)
     kinds = {k: collection(n, top) for k, n in ap.KIND_COLLECTIONS.items()}
     done, missing = [], []
     for name, kind, file, old, old_rig, used in ap.PARTS:
-        o = bpy.data.objects.get(name) or bpy.data.objects.get(old)
+        o = ap.find(bpy.data.objects, name)
         if o is None:
             missing.append(name)
             continue
@@ -66,6 +81,8 @@ def main():
             if prop in o:
                 del o[prop]
         o['m3at_file'] = file
+        if 'm3at_texture' in o:
+            o['m3at_texture'] = ap.current_file(o['m3at_texture'])
         o['m3at_used_by'] = used
         done.append(name)
     for n in OLD_COLLECTIONS:
@@ -80,7 +97,10 @@ def main():
 if __name__ == '__main__':
     main()
     args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv and bpy.app.background else []
+    if '--hide' in args:
+        hide_parts()
+    out = next((a for a in args if a.endswith('.blend')), None)
     if '--over' in args:
         bpy.ops.wm.save_mainfile()
-    elif args and args[0].endswith('.blend'):
-        bpy.ops.wm.save_as_mainfile(filepath=args[0], copy=True)
+    elif out:
+        bpy.ops.wm.save_as_mainfile(filepath=out, copy=True)

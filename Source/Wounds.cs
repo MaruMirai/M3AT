@@ -45,11 +45,12 @@ namespace M3AT
         private const float DecalSpan = 0.13f;   // a decal's side, model units, on the upper arm or thigh; less further down
         private const float LegDecalScale = 1.3f;
         private const float ThighDecalsBelow = 0.35f;   // a bionic thigh's decals' middles at least this share down it (LimbDecals)   // a bionic leg's decals against an arm's (LimbDecals)
-        private const float Span = 0.12f;   // model units: a cell's side on the trunk for a wound of SpanDamage
+        private const float Span = 0.18f;   // model units: a cell's side on the trunk for a wound of SpanDamage (0.12 until 2026-12-04: too small to see at play zoom, woundsize autotest)
         private const float SpanDamage = 10f;   // damage (the injury's severity) drawn at Span; a bullet does about this
-        private const float LeastSize = 0.45f, MostSize = 1.8f;   // shares of that, for the slightest and the worst wounds
+        private const float LeastSize = 0.6f, MostSize = 1.5f;   // shares of that, for the slightest and the worst wounds (a worst one of 0.27 cells, about the trunk's width)
         private const float BloodSize = 1.3f;   // blood under a bleeding wound, as a share of the wound's size
         private const float BandageSize = 1f;   // a bandage over a tended wound, as a share of the wound's size
+        internal static float TestScale = 1f;   // every wound's size times this (the woundsize autotest compares sizes with it)
         private const byte ScarAlpha = 217;   // how strongly a scar shows, of 255; under 255 is also what tells the shader it is one
         private const int ScarifiedStep = 8;   // a scarification's size, in Step's eighths: the game gives it no damage to size it by
         private const int Queue = 2999;   // after the face layers (2950 on), before IsoRim's light pass (3099)
@@ -61,7 +62,7 @@ namespace M3AT
         private static readonly int[][] Cells =
         {
             new[] { 0, 0, 1, 0, 2, 0 },                    // stab
-            new[] { 0, 1, 1, 1 },                          // burn
+            new[] { 0, 1, 1, 1, 2, 1 },                    // burn (anim_scripts/make_burns.py)
             new[] { 0, 2, 1, 2 },                          // bruise
             new[] { 0, 3, 1, 3, 2, 3 },                    // cut
             new[] { 0, 4, 1, 4, 2, 4 },                    // scratch
@@ -156,7 +157,7 @@ namespace M3AT
         // Looked at every frame; the wounds are laid on again only when it changes.
         private static int SignOf(Pawn pawn, Color skinColour)
         {
-            int sign = 17;
+            int sign = 17 * 31 + Mathf.RoundToInt(TestScale * 100f);
             List<Hediff> hediffs = pawn.health.hediffSet.hediffs;
             if (Rows > SheetRows)
             {
@@ -232,7 +233,7 @@ namespace M3AT
                         continue;
                     }
                     uint hash = (uint)injury.loadID * 2654435761u;   // spread, so neighbouring IDs pick unlike cells
-                    float span = Span * place.room * StepOf(injury) / 8f;
+                    float span = Span * TestScale * place.room * StepOf(injury) / 8f;
                     if (pass == 1)
                     {
                         kind = (hash >> 20) % 3 == 0 ? Smear : Drip;
@@ -263,6 +264,7 @@ namespace M3AT
                         down = kind == Drip,
                         // A scar or bruise is in the skin, not on what covers it, and a bandage is under the clothes.
                         onClothes = !scar && injury.def != HediffDefOf.Scarification && kind != Bruise && kind != Bloodied && kind != Clean,
+                        anyCloth = pass == 1,   // blood soaks or runs onto whatever is worn over it, armour too
                         colour = colour,
                     });
                 }

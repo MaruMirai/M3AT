@@ -3,7 +3,7 @@ head: freehand, by a height at each angle round the head, rather than the edge o
 low-poly head puts high and which is drawn small to leave room for the scalp colour's fade.
 
     the Text Editor's Run Script in the open session (adds or replaces `Hairline`, unsaved), or
-    blender -b Models/pawnHumanRig.blend --python anim_scripts/make_hairline.py -- <out.blend>
+    blender -b Models/v2body.blend --python anim_scripts/make_hairline.py -- <out.blend>
 
 LINE gives the hairline's height (a share of the head's height from the chin to the top) at angles round the head
 (degrees, 0 the front, 90 the figure's left side, 180 the back), for the left side; the right is its mirror. They are

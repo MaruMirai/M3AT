@@ -1,7 +1,7 @@
 """Paints the long johns (make_underwear.py's LongJohns) a texture of their own, so they read as one knitted union suit
 rather than the collared shirt and trousers whose body faces they are cut from.
 
-    blender -b Models/pawnHumanRig.blend --python anim_scripts/paint_long_johns.py -- <in.glb> <out.glb> [image.png]
+    blender -b Models/v2body.blend --python anim_scripts/paint_long_johns.py -- <in.glb> <out.glb> [image.png]
 
 in.glb is make_underwear.py's LongJohns (untextured, on the body's own UV atlas). Every texel is drawn by its rest place
 on the garment (found through the triangle it lies in on the atlas), as paint_backpack.py does: a fine knit rib running

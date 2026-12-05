@@ -1,6 +1,6 @@
 """Copy cuts made on one side of the body across to the other, so the mesh stays mirror-symmetric.
 
-    blender -b Models/pawnHumanRig.blend --python anim_scripts/mirror_cut.py -- <out.blend> [mesh]
+    blender -b Models/v2body.blend --python anim_scripts/mirror_cut.py -- <out.blend> [mesh]
 
 (or the Text Editor's Run Script in the open session, on the `Body`, unsaved). <out.blend> may be the .blend it
 opened. The mesh (`Body` by default) must be exactly symmetric in x but for the new vertices, each of which lies on an

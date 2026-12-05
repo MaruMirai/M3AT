@@ -7,25 +7,23 @@
 # metarig, and is skinned to that armature by vertex groups named for its bones. Only those groups are read (any other is
 # left behind). The game moves the bones itself, so the clips never see them; the file says where each joint sits at rest.
 #
-# ears.txt, ears_pig.txt, ears_floppy.txt (the game's model space, riding the head bone as hair does):
+# ears_cat.txt, ears_pig.txt, ears_floppy.txt (the game's model space, riding the head bone as hair does):
 #   v x y z, f a b c       a vertex and a triangle, as the garments have them
 #   ear s b x y z          side s (L, R): joint b's rest place (the root of each bone from Ear.s down, then the tip)
 #   ew i s b w ...         vertex i's weights on those joints
 #   inner i ...            the lining's vertices, if the mesh has a vertex group named `inner`
 #   key name, d i x y z    a shape key of the mesh and each vertex's move by it: on the cat ears a race's variant of them
-#                          ("ears.txt#<name>", anim_scripts/ear_variant_keys.py), drawn with the key in full
-# tail.txt (riding the hips):
+#                          ("ears_cat.txt#<name>", anim_scripts/ear_variant_keys.py), drawn with the key in full
+# tail_cat.txt (riding the hips):
 #   v, f                   as above
 #   tail b x y z           joint b's rest place, from the root down; the last is the tip
 #   tw i b w ...           vertex i's weights on the bones (b the joint it turns about)
-# tail_furry.txt:          as tail.txt, the same tail made shorter and tufted (fur_tail.py), for the Tail_Furry gene; left alone
-#                          when anim_scripts/make_fluffy_tail.py made it (from Wolfein's tail, the one shipped since Nov 2026)
-# race_*.txt:              the races' own ears (as the ears) and tails and wings (as the tail, with an inner group the tip and
-#                          bone, mirror and plain lines), from the meshes import_race_parts.py put in (m3at_race_file); other
-#                          mods' genes' ears and tails (gene_*.txt) the same way, with their shape keys and a tail's texture
-#                          places (t lines, m3at_texture)
-# horns_<name>.txt:        other mods' genes' horns (m3at_horns_file), in make_horns.py's form, with their shape keys
-# Both are untextured: the game colours them with the pawn's hair.
+# every other ears_*, tail_* and wing_* the same way (a wing as a tail on another bone), with shape keys, and on a tail an
+#                          inner group (its tip), bone, mirror and plain lines, and an image's places (texture, t lines:
+#                          m3at_texture)
+# horns_*:                 make_horns.py's form (v, f, horn, root), with shape keys
+# A rig without Furry_Tail and no tail_furry.txt gets one made from the cat tail (fur_tail.py).
+# All but those with an image of their own are untextured: the game colours them.
 import math
 import os
 import sys
@@ -206,7 +204,7 @@ def write_tail(path, scale, mesh=TAIL, rig_name=TAIL_RIG):
         if o.get('m3at_plain', False):
             f.write('plain\n')
         if o.get('m3at_texture') and o.data.uv_layers:
-            f.write('texture %s\n' % o['m3at_texture'])   # an image of its own (the snake's scales), by these places
+            f.write('texture %s\n' % animal_parts.current_file(o['m3at_texture']))   # an image of its own (the snake's scales), by these places
         mesh_lines(o, scale, f)
         if o.get('m3at_texture') and o.data.uv_layers:
             uv, at = o.data.uv_layers.active, {}
@@ -230,7 +228,7 @@ def file_of(o):
         return None
     file = o.get('m3at_file') or o.get('m3at_race_file') or o.get('m3at_horns_file')
     if file:
-        return file
+        return animal_parts.current_file(file)   # (an old name would bring the old file back)
     p = next((p for p in animal_parts.PARTS if o.name in (p[0], p[3])), None)
     return p[2] if p else None
 
@@ -314,27 +312,33 @@ def write_horns(out, scale):
 
 
 def write(out, scale=None):
-    """Writes the ears' files and tail.txt into out, with the rig at rest meanwhile (the .blend is never saved by a batch run)."""
+    """Writes the ears' files and tail_cat.txt into out, with the rig at rest meanwhile (the .blend is never saved by a batch run)."""
     if scale is None:
         scale = figure_scale()
     rigs = [o for o in bpy.data.objects if o.type == 'ARMATURE']
     was = {o: o.data.pose_position for o in rigs}
     for o in rigs:
         o.data.pose_position = 'REST'
+    # Parts are kept hidden in the rig, and Blender may leave a hidden object's place out of date: shown meanwhile.
+    hidden = [o for o in bpy.context.view_layer.objects if o.hide_get()]
+    parts = {o for o, _ in animal_meshes()}
+    hidden = [o for o in hidden if o in parts or any(m.parent == o for m in parts)]
+    for o in hidden:
+        o.hide_set(False)
     bpy.context.view_layer.update()
     try:
-        # The furry tail is made from Wolfein's since Nov 2026 (make_fluffy_tail.py, after this export writes
-        # race_wolfein_tail.txt): one made so is left alone, as fur_tail.py's from the cat tail would replace it.
+        # A rig without Furry_Tail (one not yet tidied, the v2 body's): make_fluffy_tail.py's file is left alone, and
+        # without that either the furry tail is made from the cat tail (fur_tail.py).
         fluffy = os.path.join(out, 'tail_furry.txt')
-        if os.path.exists(fluffy) and 'make_fluffy_tail.py' in open(fluffy).readline():
-            print('tail_furry.txt is make_fluffy_tail.py\'s: left alone (run it again if Wolfein\'s tail changed)')
-        else:
+        if bpy.data.objects.get('Furry_Tail') is None and not os.path.exists(fluffy):
             write_fur_tail(fluffy, scale)
         write_animal_parts(out, scale)
         write_horns(out, scale)
     finally:
         for o, p in was.items():
             o.data.pose_position = p
+        for o in hidden:
+            o.hide_set(True)
         bpy.context.view_layer.update()
 
 

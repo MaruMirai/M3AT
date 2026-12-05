@@ -37,6 +37,20 @@ OUTFITS = [['Pants', 'BasicShirt'], ['Pants', 'BasicShirt', 'Jacket'], ['Pants',
            ['Skirt', 'BasicShirt']]
 
 
+def hung_skirts():
+    import json
+    g = json.load(open(os.path.join(os.environ.get('LOOP_LIB', os.path.dirname(os.path.abspath(__file__))), 'garments.json')))
+    return {n for n, e in g.items() if 'skirt' in e or 'skirt' in g.get(e.get('like', ''), {})}
+
+
+def leg_share(body):
+    """Each body vertex's share of its weights on a leg (hip_half counts half)."""
+    w = body.W / np.maximum(body.W.sum(1, keepdims=True), 1e-9)
+    legs = [i for i, n in enumerate(body.deform) if n.startswith(HANG_BONES + ('knee_',))]
+    half = [i for i, n in enumerate(body.deform) if n.startswith('hip_half')]
+    return w[:, legs].sum(1) + 0.5 * w[:, half].sum(1)
+
+
 def drawn_parts(body, layers):
     """Each layer's triangles the game draws (the body first), and the covered maps: [(mesh, kept, covered, grid)]."""
     meshes = [body] + layers
@@ -45,7 +59,12 @@ def drawn_parts(body, layers):
         keep = np.ones(len(m.T), bool)
         cov, g = None, None
         for o in meshes[i + 1:]:
-            keep &= ~hidden(m, o, body.cell, i == 0)
+            h = hidden(m, o, body.cell, i == 0)
+            if i == 0 and os.environ.get('QA_SKIRT_LEGS') and o.name in hung_skirts():
+                lo, hi = (float(x) for x in os.environ['QA_SKIRT_LEGS'].split(','))
+                ls = leg_share(body)[body.T]
+                h &= ~((ls >= lo) & (ls <= hi)).any(1)
+            keep &= ~h
             c, g = covered_map(m, o, body.cell, MARGIN, i == 0)
             cov = c if cov is None else cov | c
         out.append((m, keep, cov, g))
@@ -57,7 +76,8 @@ def measure(body, parts, pose, key=None, amount=1.0):
     K = body.K[pose]
     V, T, owner, tri, n0 = [], [], [], [], 0
     for k, (m, keep, _, _) in enumerate(parts):
-        P = skin(shaped(m, key, amount), m.W, K)
+        # (a garment that poses itself: hem_weights.Hem, pinned)
+        P = m.posed(K, key, amount) if hasattr(m, 'posed') else skin(shaped(m, key, amount), m.W, K)
         V.append(P)
         T.append(m.T[keep] + n0)
         owner.append(np.full(keep.sum(), k))
@@ -207,6 +227,7 @@ def job(a):
     if poses_too:
         for g in layers:   # (any weights and keys the file has or hasn't: as the exporter would write it)
             game_fit(g, body)
+            pin(g, body)
         if not outfit:   # the gap to the skin in each key, as fitted
             g = layers[0]
             for key in KEYS:
@@ -256,5 +277,8 @@ if __name__ == '__main__':
             for layer in sorted({l for t in r['through'].values() for l in t}):
                 worst = sorted(((t[layer][0], p, t[layer][1], t[layer][2]) for p, t in r['through'].items() if layer in t), reverse=True)[:3]
                 print('    %s through: %s' % (layer, '; '.join('%.3f %s (%s, tri %d)' % (s, p, v, k) for s, p, v, k in worst)))
+            n_ = len(r['through'])
+            print('    over all %d poses: body through %.2f, holes %.2f (sums: one number to compare tries by)' % (
+                n_, sum(t.get('body', [0])[0] for t in r['through'].values()), sum(s for s, _ in r['holes'].values())))
             worst = sorted(((s, p, v) for p, (s, v) in r['holes'].items()), reverse=True)[:3]
             print('    holes: ' + '; '.join('%.3f %s (%s)' % (s, p, v) for s, p, v in worst))

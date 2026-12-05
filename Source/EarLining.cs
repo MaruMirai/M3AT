@@ -20,7 +20,7 @@ namespace M3AT
     // ears keep their pink lining as vertex colour (the inner colour), with no alpha in their texture.
     public sealed partial class SkinnedFigure
     {
-        private const string FluffyEars = "ear_fluffy.png", MouseEars = "ear_mouse.png";
+        private const string FluffyEars = AnimalParts.FluffyLining;
         private const float LiningHalf = 0.23f;   // of the texture's width, half an ear's width in its half (0.25 is the whole half)
         // A triangle facing forward past this is the inside. Lower than Kiiro's LiningFacing (0.45), which left the cat ear's
         // head-side flap (folded forward, about 0.2 to 0.45) outside, and above 0 a strip along its crease (0.01 to 0.08)
@@ -33,14 +33,10 @@ namespace M3AT
 
         // The lining texture an ear file takes, null for none (the pig's are bare skin). The floppy ears' inside faces the head,
         // not the front, so it is the rig's `inner` group (anim_scripts/mark_floppy_inner.py), not the forward-facing guess.
-        private static string LiningTextureOf(string file, bool race)
+        // race: with a shape key applied in full, which is always of furred ears.
+        private string LiningTextureOf(string path, bool race)
         {
-            if (race || file == CatEarFile || file == FloppyEarFile || file == "race_wolfein_ears.txt" || file == "race_miho_ears.txt"
-                || file.StartsWith("gene_", StringComparison.Ordinal))
-            {
-                return FluffyEars;   // the gene's cat ears, Kiiro's (made from them), the Wolfein's and Miho's (from Wolfein's), other genes' furred ones
-            }
-            return file == "race_ratkin_ears.txt" ? MouseEars : null;
+            return race ? FluffyEars : AnimalParts.LiningOf(folder, path);
         }
 
         private Texture2D EarTexture(string name)

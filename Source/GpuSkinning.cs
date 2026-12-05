@@ -79,6 +79,21 @@ namespace M3AT
             List<KeyValuePair<int, float>> bones = new List<KeyValuePair<int, float>>();
             for (int i = 0; i < n; i++)
             {
+                int pin = piece.pins != null && !PinsOff ? piece.pins.of[i] : -1;
+                if (pin >= 0)
+                {
+                    // A pinned hem point's: its edge's two ends' bones kept apart, b's marked (at most MostBones, AddEnd).
+                    Array.Clear(slots, 0, slots.Length);
+                    for (int k = piece.pins.first[pin], slot = 0; k < piece.pins.first[pin + 1]; k++, slot++)
+                    {
+                        slots[slot] = piece.pins.bone[k] + (piece.pins.second[k] ? PinMark : 0f) + Mathf.Min(piece.pins.weight[k], 1f) * 0.5f;
+                    }
+                    for (int c = 0; c < 3; c++)
+                    {
+                        packed[c][i] = new Vector4(slots[4 * c], slots[4 * c + 1], slots[4 * c + 2], slots[4 * c + 3]);
+                    }
+                    continue;
+                }
                 bones.Clear();
                 float whole = 0f;
                 for (int k = piece.firstWeight[i]; k < piece.firstWeight[i + 1]; k++)
@@ -124,7 +139,8 @@ namespace M3AT
 
         // Puts the piece's rest pose in this shape and its bones into its meshes, the first time and when the shape changes:
         // the graphics card poses them from the pawn's bones at each draw (BlockOf), so a new pose sets nothing.
-        private static void GpuPose(Piece piece, PieceShape shape, PieceMeshes m)
+        // figure: the whole figure's shape, for a pinned hem's edges (PinnedHems.cs).
+        private static void GpuPose(Piece piece, PieceShape shape, PieceMeshes m, Shape figure)
         {
             if (m.gpuShape == shape)
             {
@@ -149,6 +165,12 @@ namespace M3AT
                 m.hulled[i] = rest[i] + hull[i];
             }
             m.outline.vertices = m.hulled;
+            Vector3[] edges = PinEdges(piece, figure);
+            if (edges != null)
+            {
+                SetPinEdges(m.solid, piece, edges);
+                SetPinEdges(m.outline, piece, edges);
+            }
             m.solid.bounds = GpuBounds;
             m.outline.bounds = GpuBounds;
         }

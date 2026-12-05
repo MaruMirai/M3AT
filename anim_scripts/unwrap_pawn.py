@@ -1,6 +1,6 @@
 """Unwraps the pawn's body and head onto one new atlas, as the rig's own UV maps had been left folded and stacked left on right.
 
-    blender -b Models/pawnHumanRig.blend --python anim_scripts/unwrap_pawn.py -- <report folder> [--save]
+    blender -b Models/v2body.blend --python anim_scripts/unwrap_pawn.py -- <report folder> [--save]
 
 The seams are found from the bones, so running it again after a remesh cuts the same way: the trunk and the head into a front
 and a back (each ear whole on the front, the cut round the back of its foot), each arm and leg a tube cut along its hidden side, each hand a back and a palm, each foot a top and a sole. Only the
@@ -41,11 +41,11 @@ def region_of(group):
     if group.startswith('-') or group in ('Bone', 'bodyselectnohands'):
         return None
     side = '.L' if '.L' in group else '.R' if '.R' in group else ''
-    if group.startswith(('upper_arm', 'forearm')):
+    if group.startswith(('upper_arm', 'forearm', 'arm_mid', 'arm_roll', 'fore_roll', 'elbow_', 'arm_ring', 'wrist_half')):
         return 'arm' + side
     if group.startswith(('hand', 'thumb')):
         return 'hand' + side
-    if group.startswith(('thigh', 'shin')):
+    if group.startswith(('thigh', 'shin', 'knee_')):
         return 'leg' + side
     if group.startswith(('foot', 'toe', 'heel')):
         return 'foot' + side
@@ -75,13 +75,17 @@ class Part:
         self.mirror_face = self.find_mirror_faces()
 
     def find_mirror(self):
-        found = {tuple(np.round(p, 4)): i for i, p in enumerate(self.places)}
+        from mathutils.kdtree import KDTree
+        kd = KDTree(len(self.places))
+        for i, p in enumerate(self.places):
+            kd.insert(p, i)
+        kd.balance()
         out = []
         for p in self.places:
-            key = tuple(np.round((-p[0], p[1], p[2]), 4))
-            if key not in found:
+            _, j, d = kd.find((-p[0], p[1], p[2]))
+            if d > 1e-3:
                 raise RuntimeError(self.obj.name + ': not mirror symmetric at ' + str(p))
-            out.append(found[key])
+            out.append(j)
         return np.array(out)
 
     def find_mirror_faces(self):

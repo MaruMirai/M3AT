@@ -1,8 +1,8 @@
-"""Miho's fox ears and tail (the Miho race, Alien_Miho) made from Wolfein's (race_wolfein_ears.txt, race_wolfein_tail.txt).
+"""Miho's fox ears and tail (the Miho race, Alien_Miho) made from Wolfein's (ears_wolf.txt, tail_wolf.txt).
 
     python3 anim_scripts/make_miho_parts.py "<mod>/Models/chibi" [ears|tail ...] [--out <folder>]
 
-Writes race_miho_ears.txt and race_miho_tail.txt in that folder (or --out), in the form of export_cat.py's ears and tail.
+Writes ears_fox.txt and tail_fox.txt in that folder (or --out), in the form of export_cat.py's ears and tail.
 
 Miho's art (the race mod's Miho/Addon/EarLeft, EarRight and Tail pictures) has broad triangular fox ears, widest at the
 base and shorter than Wolfein's tall narrow ones, standing nearly upright; and a big bushy tail, wider than the hips from
@@ -31,6 +31,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import animal_parts   # noqa: E402
 import make_fluffy_tail   # noqa: E402  (its reader, its along(), its tufts)
 
 EAR_BASE = 0.24         # cells: the ear's width at its root (Wolfein's is 0.06 at the root, 0.125 at most, a third up)
@@ -222,7 +223,8 @@ def write_tail(path, v, f, joints, tw, inner):
 
 
 def main():
-    args = sys.argv[1:]
+    force = '--force' in sys.argv
+    args = [a for a in sys.argv[1:] if a != '--force']
     out = None
     if '--out' in args:
         k = args.index('--out')
@@ -232,19 +234,23 @@ def main():
         raise SystemExit(__doc__)
     folder, parts = args[0], set(args[1:]) or {'ears', 'tail'}
     out = out or folder
+    for part in sorted(parts & {'ears', 'tail'}):
+        if not force and animal_parts.made_in_blend(os.path.join(out, '%s_fox.txt' % part)):
+            print('KEPT %s_fox.txt: written from the .blend (edit it there, or --force)' % part)
+            parts = parts - {part}
     if 'ears' in parts:
-        v, f, joints, ew = read_ears(os.path.join(folder, 'race_wolfein_ears.txt'))
+        v, f, joints, ew = read_ears(os.path.join(folder, 'ears_wolf.txt'))
         v, joints = build_ears(v, joints, ew)
-        write_ears(os.path.join(out, 'race_miho_ears.txt'), v, f, joints, ew)
-        print('wrote race_miho_ears.txt: %d vertices, %d triangles' % (len(v), len(f)))
+        write_ears(os.path.join(out, 'ears_fox.txt'), v, f, joints, ew)
+        print('wrote ears_fox.txt: %d vertices, %d triangles' % (len(v), len(f)))
     if 'tail' in parts:
-        src = os.path.join(folder, 'race_wolfein_tail.txt')
+        src = os.path.join(folder, 'tail_wolf.txt')
         v, f, joints, tw = make_fluffy_tail.read(src)
         inner = read_inner(src)
         v, joints = build_tail(v, joints)
         verts, tris, weights, tufts = tufted(v, f, joints, tw)
-        write_tail(os.path.join(out, 'race_miho_tail.txt'), verts, tris, joints, weights, inner)
-        print('wrote race_miho_tail.txt: %d vertices, %d triangles (%d tufts)' % (len(verts), len(tris), tufts))
+        write_tail(os.path.join(out, 'tail_fox.txt'), verts, tris, joints, weights, inner)
+        print('wrote tail_fox.txt: %d vertices, %d triangles (%d tufts)' % (len(verts), len(tris), tufts))
 
 
 if __name__ == '__main__':

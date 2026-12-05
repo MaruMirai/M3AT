@@ -1,5 +1,5 @@
 # Exports the walk cycle as one posed OBJ per frame (plus a standing pose) for the game.
-#   blender -b Models/pawnHumanRig.blend --python anim_scripts/export_frames.py -- "M3AT: Maru's 3D Animated Toons/Models/chibi" [garment .glb files or folders] [--fit]
+#   blender -b Models/v2body.blend --python anim_scripts/export_frames.py -- "M3AT: Maru's 3D Animated Toons/Models/chibi" [garment .glb files or folders] [--fit]
 # Garments in Models/garments/*.glb are always brought in (import_garments), as well as any named.
 # Writes walk_00.obj .. walk_23.obj, run1_00.obj .. run6_23.obj (walk.RUN blended in by sixths: run6 is the full run),
 # idle.obj, <folder>.mtl and clip.txt into that folder, and for each of them a face_*.obj (face_idle.obj, face_walk_00.obj,
@@ -32,6 +32,15 @@ FACE_SPAN = 3.0         # the face texture's width and height, in head heights (
 FACE_EYES = 0.31         # the eye line's height above the chin, in head heights
 EYE_V = 1 - 70.6 / 128   # where the eyes are in Facial Animation's textures (pixel row 70.6 of 128), v from the bottom
 FACE_LIFT = 0.002        # cells the face stands off the head, along the normals
+# The face frame pinned: the Head object's custom properties "face_chin" and "face_top" (the rig's units, in the head
+# bone's frame, standing pose: what find_face would measure as the lowest and highest head vertex) are used in place of
+# the measured ones, so a new head mesh keeps Facial Animation's layers, the flat beards and the face's middle where they
+# were (the noneck head of 2026-12-05 carries the old head's). skin.txt's faceframe line gives the game the pinned less
+# the measured, in cells, for the flat beards (HairBuilder.FlatFace measures the chin and top itself).
+FACE_CHIN_PROP, FACE_TOP_PROP = 'face_chin', 'face_top'
+# Likewise "figure_top" (the rig's units, standing pose): the figure's top that FIGURE_HEIGHT scales to, so a new head with
+# its crown a little higher or lower doesn't resize the whole figure (and every garment, clip and hair with it).
+FIGURE_TOP_PROP = 'figure_top'
 
 # Body types and garments. The body is walk.BODY_PARTS, joined into one mesh if it is split into parts. Its shape keys
 # (Male, Female, Thin, Fat, Hulk: the game's body type names; Shrinkhead, a smaller head) are written as moves of the vertices they change, and the skeleton is moved with them: each joint is
@@ -324,6 +333,9 @@ for _under, _def, _layers, _groups, _like in (('Underwear', 'UnderWhere_Panties'
         GARMENT_PROPS[_under]['defs'] = _def
     GARMENTS[_under] = (_layers, _groups)
 GARMENT_PROPS['Loincloth']['part_weights'] = True
+# Its flaps hang clear of the thighs, which swing out from under them: skin hidden under a flap would show as a hole, so
+# only the briefs hide the body (parts_hide: triangles wholly of vertices keeping their own weights hide nothing).
+GARMENT_PROPS['Loincloth']['parts_hide'] = False
 # Hosiery and a leotard (make_underwear.py, from the body), for other mods' stockings, tights and pantyhose, leotards,
 # swimsuits and bodysuits: on the underwear layer, so under everything, and as outer clothes too.
 for _under, _layers, _groups, _like in (('Stockings', 'Underwear OnSkin', 'Legs', 'Apparel_Pants'),
@@ -708,6 +720,10 @@ MTL = os.path.basename(out) + '.mtl'
 # changing a garment or the body.
 CHECK_FITS = '--fit' in sys.argv[sys.argv.index('--') + 2:]
 rig = walk.arm
+# The bones the clips pose (walk.py's): every other deforming bone is a helper of the rig's own (Models/v2body.blend's
+# crease, lift, roll and push bones), worked out in the game from rig.txt (export_rig.py), so anim.txt has no turns for it.
+import export_rig
+CLIP_BONES = set(walk.stand_pose()) | set(walk.FINGERS)
 
 def import_garments(paths):
     """Brings in garments kept as their own .glb files: each mesh in them is put on the rig as one drawn in the .blend
@@ -740,6 +756,9 @@ def import_garments(paths):
 
 # The garment .glb files: those in GARMENT_FOLDER, and any named (or any folder of them) after the output folder.
 GARMENT_FOLDER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'Models', 'garments')
+# M3AT_GARMENTS: another folder in its place, for a body the installed garments weren't made on (the v2 body's
+# loop-cut set, export_v2.sh).
+GARMENT_FOLDER = os.environ.get('M3AT_GARMENTS') or GARMENT_FOLDER
 glbs = []
 for a in [GARMENT_FOLDER] + sys.argv[sys.argv.index('--') + 2:]:
     if os.path.isdir(a):
@@ -747,6 +766,10 @@ for a in [GARMENT_FOLDER] + sys.argv[sys.argv.index('--') + 2:]:
     elif a.lower().endswith('.glb'):
         glbs.append(os.path.abspath(a))
 # The body is picked before the garments come in, as an imported garment can have more vertices than the body.
+# The pinned face frame, read before the join takes the Head away.
+_head_part = bpy.data.objects.get(HIDE_HEAD)
+FACE_PIN = (_head_part.get(FACE_CHIN_PROP), _head_part.get(FACE_TOP_PROP)) if _head_part is not None else (None, None)
+FIGURE_TOP_PIN = _head_part.get(FIGURE_TOP_PROP) if _head_part is not None else None
 body = walk.join_body()
 import_garments(glbs)
 
@@ -810,6 +833,12 @@ def find_face(verts, tris):
     local = [in_head(v, frame) for v in verts]
     head = [local[i] for i in range(len(verts)) if on_head(i)]
     chin, top = min(p.y for p in head), max(p.y for p in head)
+    global face_shift
+    face_shift = (0.0, 0.0)
+    if FACE_PIN[0] is not None and FACE_PIN[1] is not None:
+        face_shift = (FACE_PIN[0] - chin, FACE_PIN[1] - top)
+        print('SKIN face frame pinned: chin %.4f top %.4f (the head measures %.4f, %.4f)' % (FACE_PIN[0], FACE_PIN[1], chin, top))
+        chin, top = FACE_PIN
     height = top - chin
     face = []
     for t in tris:
@@ -867,7 +896,16 @@ def write_frame(name, scale, files=True):
 # flipped, and the triangles in the same order as the OBJ files.
 GAME = Matrix(((-1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1)))
 deform = [b.name for b in rig.data.bones if b.use_deform]
+# The clip bones first, so anim.txt's frames need lines for those alone (its keyed line); the helpers after.
+deform = [n for n in deform if n in CLIP_BONES] + [n for n in deform if n not in CLIP_BONES]
+KEYED = sum(1 for n in deform if n in CLIP_BONES)
 bone_index = {n: i for i, n in enumerate(deform)}
+RIG_HELPERS = export_rig.has_helpers(rig, deform, CLIP_BONES)
+if RIG_HELPERS:
+    # Baked with the helpers muted and at rest: the game puts their work back on whatever pose it ends up with.
+    export_rig.neutral(rig, CLIP_BONES)
+    print('EXPORT rig with helpers: %d clip bones, %d helper bones deforming (%s)'
+          % (KEYED, len(deform) - KEYED, ', '.join(n for n in deform[KEYED:])))
 skin_worst = 0.0
 clip_frames = []
 
@@ -923,8 +961,9 @@ def hairline_points():
 # that a garment made on the last one could clip or float (a reshape, a cut that moves skin outward; not a re-weighting,
 # new edges or vertices moved along the skin): other mods' garments carry the generation they were made on (the
 # kit's body line), and M3AT notes in the log any made on an older one. skin.txt's hash changes with every export, so it
-# can't say this. dev_notes/garment_scripts.md, Docs/Apparel.md.
-BODY_GENERATION = 1
+# can't say this. dev_notes/garment_scripts.md, Docs/Apparel.md. 1: the body until 2026-12-04; 2: the v2 body
+# (Models/v2body.blend: new mesh, joint rings and helper bones), the main one since 2026-12-04.
+BODY_GENERATION = 2
 
 def write_skin(path):
     lift = FACE_LIFT / scale
@@ -957,6 +996,9 @@ def write_skin(path):
         for a, b, c in face_tris:
             f.write('ff %d %d %d\n' % (a, c, b))
         f.write('centre %.5f %.5f %.5f\n' % tuple(to_game(centre)))
+        if face_shift != (0.0, 0.0):
+            f.write('# faceframe dchin dtop: the face frame\'s chin and top (the face patch\'s texture places) less the head\'s lowest and highest points, cells.\n')
+            f.write('faceframe %.5f %.5f\n' % (face_shift[0] * scale, face_shift[1] * scale))
         f.write('head %d\n' % head)
         scalp_group = body.vertex_groups.get(SCALP_GROUP)
         if scalp_group is not None:
@@ -1469,13 +1511,16 @@ def write_garment(g, path):
     # each vertex, so the garment bends exactly as the skin under it does and can't sink into it at a bent knee or elbow.
     # A garment with the custom property "bone" (a hat on the head bone) rides that bone whole instead: the skin under
     # a helmet's back edge is partly the neck's, which would bend it.
-    own_weights = g.name in KEEP_WEIGHTS
+    # (Or a garment saying so itself, the custom properties "own_weights" and "body_cut": make_duster.py --spec writes
+    # them, so a coat or skirt made from loop_garments/garments.json needs no entry in these lists.)
+    own_weights = g.name in KEEP_WEIGHTS or bool(props.get('own_weights', False))
     if own_weights and not any(g.vertex_groups[x.group].name in bone_index for v in g.data.vertices for x in v.groups if x.weight > 0):
         # A .glb written with no skin has lost them. Left on the hips, the whole garment would stand still as the figure moves.
         print('WARNING: %s is in KEEP_WEIGHTS but has no weights on it, so it takes the body\'s' % g.name)
         own_weights = False
     g_weights = []
     pieces = {}   # part_weights: the vertices that kept their own weights, by those weights (each one a solid piece)
+    own_parts = set()   # part_weights: the vertices that kept their own weights (for parts_hide)
     if props.get('bone'):
         g_weights = [[(bone_index[props['bone']], 1.0)] for _ in g_rest]
     elif own_weights:
@@ -1484,7 +1529,7 @@ def write_garment(g, path):
                   if x.weight > 0 and g.vertex_groups[x.group].name in bone_index]
             total = sum(w for _, w in ws)
             g_weights.append([(b, w / total) for b, w in ws] if total > 0 else [(bone_index[walk.HIPS], 1.0)])
-        if g.name in BODY_CUT:
+        if g.name in BODY_CUT or props.get('body_cut', False):
             g_weights = body_cut_weights(g.name, g_weights, over, cut_gap, neighbours)
     else:
         # A garment with the custom property "part_weights" keeps the weights on the vertices that have any (the
@@ -1498,6 +1543,7 @@ def write_garment(g, path):
                 total = sum(w for _, w in ws)
                 if total > 0:
                     g_weights.append([(b, w / total) for b, w in ws])
+                    own_parts.add(vi)
                     pieces.setdefault(tuple(sorted((b, round(w / total, 4)) for b, w in ws)), []).append(vi)
                     continue
             ws = {}
@@ -1510,7 +1556,7 @@ def write_garment(g, path):
     for part in [x.strip() for x in props.get('solid_parts', '').split(',') if x.strip()]:
         solid_weights(g.name, part, g_rest, g_weights)
     garment_fits.append({'name': g.name, 'rest': g_rest, 'weights': g_weights, 'over': over, 'gap': gap, 'sink': 0.0})
-    hide = [] if props.get('fur', False) or props.get('held', False) or not props.get('hides', True) else hidden_under(g_rest, [t for k, t in enumerate(tris) if k not in glass_tris], props.get('bone'), props.get('hide_reach', HIDE_REACH))
+    hide = [] if props.get('fur', False) or props.get('held', False) or not props.get('hides', True) else hidden_under(g_rest, [t for k, t in enumerate(tris) if k not in glass_tris and (props.get('parts_hide', True) or not all(i in own_parts for i in t))], props.get('bone'), props.get('hide_reach', HIDE_REACH))
     hide_groups = [x.strip() for x in props.get('hide_groups', '').split(',') if x.strip()]
     hide_parts = [x for flag, x in (('hide_body', HIDE_BODY), ('hide_head', HIDE_HEAD)) if props.get(flag, False)]
     hide_groups += [walk.PART_GROUP % x for x in hide_parts if walk.PART_GROUP % x not in hide_groups]
@@ -1779,6 +1825,7 @@ def write_anim(path, clips):
         f.write('# (bone lines end with the parent bone\'s number, -1 for none)\n')
         f.write('# A clip line ends with its length in game seconds when it is timed by the clock (0: by the ground covered).\n')
         f.write('# over name w ...: how much of each bone the clip takes when laid over another (the drafted arms over the walk).\n')
+        f.write('# keyed n: each frame has k lines for the first n bones only; the rest (the rig\'s helpers, rig.txt) keep their rest.\n')
         for n in deform:
             b = rig.data.bones[n]
             parent = b.parent
@@ -1786,10 +1833,12 @@ def write_anim(path, clips):
                 parent = parent.parent
             f.write('bone %s %.5f %.5f %.5f %d\n' % ((n,) + tuple(to_game(rig.matrix_world @ b.head_local))
                                                      + (bone_index[parent.name] if parent is not None else -1,)))
+        if KEYED < len(deform):
+            f.write('keyed %d\n' % KEYED)
         for name, frames, seconds in clips:
             f.write('clip %s %d %.3f\n' % (name, len(frames), seconds))
             for ks in frames:
-                for n, k in zip(deform, ks):
+                for n, k in zip(deform[:KEYED], ks):
                     g = GAME @ k @ flip
                     q = g.to_quaternion()
                     h = to_game(k @ (rig.matrix_world @ rig.data.bones[n].head_local))
@@ -1962,6 +2011,9 @@ rig.animation_data.action = None
 walk.apply_pose(walk.stand_pose())
 verts, normals, tris = posed_triangles()
 top = max(v.z for v in verts)
+if FIGURE_TOP_PIN is not None:
+    print('SKIN figure height pinned: top %.5f (the figure measures %.5f)' % (FIGURE_TOP_PIN, top))
+    top = FIGURE_TOP_PIN
 scale = FIGURE_HEIGHT / top
 face_tris, face_uvs, face_middle = find_face(verts, tris)
 
@@ -1990,6 +2042,12 @@ for i, p in enumerate(rest):
 rest_tree.balance()
 body_tree = BVHTree.FromPolygons(rest, rest_tris)
 write_skin(os.path.join(out, 'skin.txt'))
+rig_file = os.path.join(out, 'rig.txt')
+if RIG_HELPERS:
+    export_rig.write(rig_file, rig, deform, CLIP_BONES, scale, list(body_keys),
+                     lambda key, p: moved(anchor(rig.matrix_world @ p), body_keys[key]))
+elif os.path.exists(rig_file):
+    os.remove(rig_file)   # an older export's, from a rig that had helpers
 # (a SEAMS garment moved to just after its source, the rest in their order, as which garment is written first names an
 # image shared by several)
 write_order = [g for g in garments if g.name not in SEAMS]
@@ -2018,14 +2076,14 @@ clips = []
 masks = {}
 write_frame('idle', scale)   # the still pose: idle.obj for the baked figure; the skinned one takes the loop below
 
-def export_cycle(prefix, gait):
+def export_cycle(prefix, gait, files=True):
     global clip_frames
     walk.set_gait(gait)
     act, worst = walk.bake(prefix)
     clip_frames = []
     for f in range(walk.FRAMES):
         sc.frame_set(f + 1)
-        tris = write_frame('%s_%02d' % (prefix, f), scale)
+        tris = write_frame('%s_%02d' % (prefix, f) if files else prefix, scale, files=files)
     clips.append((prefix, clip_frames, 0.0))
     # cells an adult covers in one cycle (two steps): armature units -> world -> cells
     return walk.ground_per_cycle() * rig.matrix_world.to_scale().y * scale, worst, len(tris)
@@ -2036,6 +2094,14 @@ for level in range(1, RUN_LEVELS + 1):
     g, w, _ = export_cycle('run%d' % level, level / RUN_LEVELS)
     grounds.append(g)
     worst = max(worst, w)
+# The men's walk and run levels (walk.MALE_*: the arms splayed less), for the skinned figure only. The arms don't change
+# the ground covered, so they share the walk's and run's ground_per_cycle.
+MALE = hasattr(walk, 'as_male')
+if MALE:
+    with walk.as_male():
+        export_cycle('walk_m', 0.0, files=False)
+        for level in range(1, RUN_LEVELS + 1):
+            worst = max(worst, export_cycle('run%d_m' % level, level / RUN_LEVELS, files=False)[1])
 
 
 def export_loop(name, at, n, seconds):
@@ -2063,6 +2129,9 @@ def export_loop(name, at, n, seconds):
 # Standing: the idle, and one drafted loop per weapon kind, each with the bones it takes when laid over a gait. A weapon
 # posed just as its kind is gets none (the game falls back to the kind's clip).
 pose_worst = export_loop('idle', walk.stand_at, walk.loop_frames(walk.IDLE_SECONDS), walk.IDLE_SECONDS)
+if MALE:
+    with walk.as_male():   # the men's idle (above)
+        pose_worst = max(pose_worst, export_loop('idle_m', walk.stand_at, walk.loop_frames(walk.IDLE_SECONDS), walk.IDLE_SECONDS))
 drafted_clips = [k for k in walk.DRAFTED
                  if 'kind' not in walk.DRAFTED[k] or walk.drafted_entry(k) != walk.drafted_entry(walk.DRAFTED[k]['kind'])]
 # With a shield up: each one-handed weapon held otherwise than its kind gets its kind's shield stance with its own grip
@@ -2562,6 +2631,9 @@ with open(os.path.join(out, 'clip.txt'), 'w') as f:
     f.write('hop_ground_per_cycle %.4f\n' % hop_ground)   # hop_L and hop_R
     f.write('wade_ground_per_cycle %.4f\n' % wade_ground)
     f.write('swim_ground_per_cycle %.4f\n' % swim_ground)
+# Passes over whole clips (the forearm's roll set to half the hand's, kept continuous; a check for jumps): clip_pass.py.
+import clip_pass
+clip_pass.run(clips, deform, KEYED, {n: rig.matrix_world @ rig.data.bones[n].head_local for n in deform})
 write_anim(os.path.join(out, 'anim.txt'), clips)
 # The body under a garment's edges that a pose brings out from under it, kept drawn (hide_edges.py: rewrites the
 # garments' hide lines and adds opens lines, from the clips just written).

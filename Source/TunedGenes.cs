@@ -8,115 +8,48 @@ namespace M3AT
     // Other mods' ear and tail genes drawn as one of M3AT's own gene parts, picked by hand from their pictures: each is
     // taken as the vanilla gene whose part it is drawn as (EarFileOf, HasCatTail, the furry tail), so it moves, hides and
     // colours as that one does, or drawn as one of M3AT's model files outright (a value with ".txt" in it: a race's ears
-    // or tail in Models/chibi, the cat ears' variants "ears.txt#<key>" among them), moved as the gene's ears and tail
+    // or tail in Models/chibi, the cat ears' variants "ears_cat.txt#<key>" among them), moved as the gene's ears and tail
     // are (EarFileOf, packTail in DrawCatTail) and coloured as the gene's own picture is (its colorType: the skin's or
-    // the hair's, PartColourOf; or its own, GenePartColour), or one of its horns ("horns_<name>.txt", Horns.cs). The
-    // picture a pawn got can pick another model, lean its ears, or add horns or tails (GenePictures.cs). Shown in the content switcher as "Mapped" (RaceSupport.cs). A gene not here and not
+    // the hair's, PartColourOf; or its own, GenePartColour), or one of its horns (Horns.cs). The table is PartUsers.ModGenes, the files AnimalParts. The
+    // picture a pawn got can pick another model, lean its ears, or add horns or tails (GenePictures.cs). Shown in the content views as "Custom models" where M3AT has models made for the mod's genes, else "Automatched (tuned)" (BuiltPart.Status, HasCustomModels, RaceSupport.cs, ItemsWindow.cs). A gene not here and not
     // vanilla with parts of its own is built from its pictures, as a race's add-ons are (AddonParts.cs, BuiltGene).
     public static partial class WalkFigures
     {
-        private static readonly Dictionary<string, string> TunedGeneParts = new Dictionary<string, string>
-        {
-            // Cane Aternitigno (War Dogs, Resurrectionem.CaneBellum): its short, long and curly (Maltese) dog ears all hang
-            // at the sides of the head as the floppy ears do (the short ones shorter and closer, the Maltese fluffier); its
-            // dog tail is long with a fur fringe, as the furry tail is.
-            { "CGEars_FloppyShort", "Ears_Floppy" },
-            { "CGEars_FloppyLong", "Ears_Floppy" },
-            { "CGEars_MalteseEars", "Ears_Floppy" },
-            { "CGTail_Dog", "Tail_Furry" },
-            // AFU Cosmetic Gene Expanded (JintuziLamian.Gene.XenoCosmetic): its elf ears are small skin-coloured points
-            // that, built from their pictures, were lost inside the chibi's hair; the pointed ears key (a gene key,
-            // GeneKeysOf) is the chibi's own ear drawn out to a point. Its small gnome and half demon ears too.
-            { "AFU_HA_ElfEar", "Ears_Pointed" },
-            { "AFU_HA_GnomeEar", "Ears_Pointed" },
-            { "AFU_HA_HalfDemonEar", "Ears_Pointed" },
-            // Its cat ears as the cat ears; its lovely cat ears (small and rounded) as Kiiro's; its leopard cat ears (small,
-            // blunt and round) as Maru's, a snow leopard's; its cat tails (on 1.5 and later only the lovely one) as the cat
-            // tail. Its fox ears and tails (short-haired and fluffy too) as Miho's, the fox race's; its rat ears and tail
-            // as Ratkin's (the tail in the skin's colour, as its picture is). Its nine-tailed fox has one to nine of Miho's
-            // tails, by age (GenePictures.cs).
-            { "AFU_HA_CatEar", "Ears_Cat" },
-            { "AFU_HA_LoverlyCatEar", SkinnedFigure.RaceEarFile },
-            { "AFU_HA_LeopardCatEar", SkinnedFigure.MaruEarFile },
-            { "AFU_BA_CatTail", "Tail_Smooth" },
-            { "AFU_BA_LovelyCatTail", "Tail_Smooth" },
-            { "AFU_HA_FoxEar", "race_miho_ears.txt" },
-            { "AFU_HA_ShortHairFoxEar", "race_miho_ears.txt" },
-            { "AFU_BA_FoxTail", "race_miho_tail.txt" },
-            { "AFU_BA_FluffyFoxTail", "race_miho_tail.txt" },
-            { "AFU_HA_RatEar", "race_ratkin_ears.txt" },
-            { "AFU_BA_RatTail", "race_ratkin_tail.txt" },
-            { "AFU_BA_NineTailedFox", "race_miho_tail.txt" },
-            // The rest as models made after their pictures (anim_scripts/make_gene_parts.py); "#<key>" one of a file's shape keys.
-            { "AFU_HA_LongHairRabbitEar", "gene_rabbit_ears.txt#shaggy" },
-            { "AFU_HA_ShortHairRabbitEar", "gene_rabbit_ears.txt" },
-            { "AFU_HA_LoverlyRabbitEar", "gene_rabbit_ears.txt#lean" },
-            { "AFU_HA_DwarfRabbitEar", "gene_rabbit_ears.txt#dwarf" },
-            { "AFU_HA_DeerEar", "gene_deer_ears.txt" },
-            { "AFU_HA_LovelyDeerEar", "gene_deer_ears.txt#small" },
-            { "AFU_HA_GoblinEar", "gene_goblin_ears.txt" },
-            { "AFU_HA_MerfolkEar", "gene_merfolk_ears.txt" },
-            { "AFU_BA_RabbitTail", "gene_rabbit_tail.txt" },
-            { "AFU_BA_LovelyRabbitTail", "gene_rabbit_small_tail.txt" },
-            { "AFU_BA_DeerTail", "gene_deer_tail.txt" },
-            { "AFU_BA_LionTail", "gene_lion_tail.txt" },
-            { "AFU_BA_LovelyDevilTail", "gene_devil_tail.txt" },
-            { "AFU_BA_PigTail", "gene_pig_tail.txt" },
-            { "AFU_BA_SmoothLizardTail", "gene_lizard_tail.txt" },
-            { "AFU_BA_SpikedLizardTail", "gene_lizard_spiked_tail.txt" },
-            { "AFU_BA_SnakeTail", "gene_snake_tail.txt" },
-            { "AFU_HA_SpikedHorn", "horns_spiked.txt" },
-            { "AFU_HA_DemonHorn", "horns_demon.txt" },
-        };
-
         // For the autotest (M3AT_NO_GENE_MODELS=1): the parts as they were before make_gene_parts.py's models, for
         // before and after pictures. Those genes are built from their pictures again, and no picture picks a model.
         internal static void DropGeneModels()
         {
-            foreach (string gene in TunedGeneParts.Where(kv => kv.Value.StartsWith("gene_") || kv.Value.StartsWith(HornPrefix)
+            foreach (string gene in PartUsers.ModGenes.Where(kv => (IsModelFile(kv.Value) && !AnimalParts.BeforeGeneModels(kv.Value))
                 || kv.Key == "AFU_BA_NineTailedFox" || kv.Key == "AFU_HA_GnomeEar" || kv.Key == "AFU_HA_HalfDemonEar").Select(kv => kv.Key).ToList())
             {
-                TunedGeneParts.Remove(gene);
+                PartUsers.ModGenes.Remove(gene);
             }
             genePicturesFailed = true;
             modelGenes = null;
+            customModelMods = null;
             tunedBy = null;
             earGenesTuned = tailGenesTuned = hornGenesTuned = null;
             builtGenes.Clear();
             anyBuiltGenes = -1;
         }
 
-        // The content switcher's name for a model file a gene is drawn as (M3AT_Part*), by the file.
-        private static readonly Dictionary<string, string> ModelFileLabels = new Dictionary<string, string>
-        {
-            { SkinnedFigure.RaceEarFile, "M3AT_PartKiiroEars" },
-            { SkinnedFigure.MaruEarFile, "M3AT_PartMaruEars" },
-            { "race_miho_ears.txt", "M3AT_PartMihoEars" },
-            { "race_miho_tail.txt", "M3AT_PartMihoTail" },
-            { "race_ratkin_ears.txt", "M3AT_PartRatkinEars" },
-            { "race_ratkin_tail.txt", "M3AT_PartRatkinTail" },
-            { "gene_rabbit_ears.txt#shaggy", "M3AT_PartRabbitEarsShaggy" },
-            { "gene_rabbit_ears.txt", "M3AT_PartRabbitEars" },
-            { "gene_rabbit_ears.txt#lean", "M3AT_PartRabbitEarsLean" },
-            { "gene_rabbit_ears.txt#dwarf", "M3AT_PartRabbitEarsDwarf" },
-            { "gene_deer_ears.txt", "M3AT_PartDeerEars" },
-            { "gene_deer_ears.txt#small", "M3AT_PartDeerEarsSmall" },
-            { "gene_goblin_ears.txt", "M3AT_PartGoblinEars" },
-            { "gene_merfolk_ears.txt", "M3AT_PartFinEars" },
-            { "gene_rabbit_tail.txt", "M3AT_PartRabbitTail" },
-            { "gene_rabbit_small_tail.txt", "M3AT_PartRabbitTailSmall" },
-            { "gene_deer_tail.txt", "M3AT_PartDeerTail" },
-            { "gene_lion_tail.txt", "M3AT_PartLionTail" },
-            { "gene_devil_tail.txt", "M3AT_PartDevilTail" },
-            { "gene_pig_tail.txt", "M3AT_PartPigTail" },
-            { "gene_lizard_tail.txt", "M3AT_PartLizardTail" },
-            { "gene_lizard_spiked_tail.txt", "M3AT_PartLizardTailSpiked" },
-            { "gene_snake_tail.txt", "M3AT_PartSnakeTail" },
-            { "horns_spiked.txt", "M3AT_PartSpikedHorns" },
-            { "horns_demon.txt", "M3AT_PartDemonHorns" },
-        };
+        // PartUsers.ModGenes changed (GeneMatcher.Apply): what was worked out from it is worked out again.
+        internal static int GeneTablesVersion;   // raised at each change, for what lists the genes (RaceSupport.Rows)
 
-        // Whether a TunedGeneParts value is a model file (else a vanilla gene's defName), and if so whether ears.
+        internal static void GeneTablesChanged()
+        {
+            GeneTablesVersion++;
+            modelGenes = null;
+            customModelMods = null;
+            tunedBy = null;
+            earGenesTuned = tailGenesTuned = hornGenesTuned = null;
+            builtGenes.Clear();
+            anyBuiltGenes = -1;
+            raceParts.Clear();
+            ForgetBuiltParts();
+        }
+
+        // Whether a PartUsers.ModGenes value is a model file (else a vanilla gene's defName), and if so whether ears.
         private static bool IsModelFile(string part)
         {
             return part.IndexOf(".txt", System.StringComparison.Ordinal) >= 0;
@@ -124,21 +57,30 @@ namespace M3AT
 
         internal enum GenePartKind { Ears, Tail, Horns }
 
-        private const string HornPrefix = "horns_";
-
         private static GenePartKind KindOfModel(string file)
         {
-            return file.StartsWith(HornPrefix, System.StringComparison.Ordinal) ? GenePartKind.Horns
-                : file.IndexOf("ears", System.StringComparison.OrdinalIgnoreCase) >= 0 ? GenePartKind.Ears : GenePartKind.Tail;
+            return AnimalParts.IsHorns(file) ? GenePartKind.Horns : AnimalParts.IsEars(file) ? GenePartKind.Ears : GenePartKind.Tail;
         }
 
         // What a tuned gene is drawn as, for the content switcher: the vanilla gene's label or the model's name.
         internal static string TunedPartLabel(string part)
         {
             string key;
-            if (ModelFileLabels.TryGetValue(part, out key))
+            if (AnimalParts.Labels.TryGetValue(part, out key))
             {
                 return key.Translate();
+            }
+            if (IsModelFile(part))
+            {
+                // A model with no name of its own: its file's name without the variant or ".txt" ("tail_wolf.txt#long"
+                // as "tail wolf"), by the whole file's name where that has one.
+                int hash = part.IndexOf('#');
+                string file = hash >= 0 ? part.Substring(0, hash) : part;
+                if (AnimalParts.Labels.TryGetValue(file, out key))
+                {
+                    return key.Translate();
+                }
+                return System.IO.Path.GetFileNameWithoutExtension(file).Replace('_', ' ');
             }
             GeneDef d = DefDatabase<GeneDef>.GetNamedSilentFail(part);
             return d != null ? d.label : part;
@@ -151,7 +93,7 @@ namespace M3AT
             if (modelGenes == null)
             {
                 modelGenes = new Dictionary<GeneDef, string>();
-                foreach (KeyValuePair<string, string> kv in TunedGeneParts)
+                foreach (KeyValuePair<string, string> kv in PartUsers.ModGenes)
                 {
                     GeneDef d = IsModelFile(kv.Value) ? DefDatabase<GeneDef>.GetNamedSilentFail(kv.Key) : null;
                     if (d != null)
@@ -177,7 +119,7 @@ namespace M3AT
             for (int i = 0; i < genes.Count; i++)
             {
                 string file;
-                if (all.TryGetValue(genes[i].def, out file) && KindOfModel(file) == kind && genes[i].Active)
+                if (all.TryGetValue(genes[i].def, out file) && KindOfModel(file) == kind && genes[i].Active && !GenePartOff(genes[i].def))
                 {
                     gene = genes[i].def;
                     GenePick pick = GenePickOf(pawn, gene);
@@ -253,7 +195,7 @@ namespace M3AT
             if (tunedBy == null)
             {
                 tunedBy = new Dictionary<string, List<GeneDef>>();
-                foreach (KeyValuePair<string, string> kv in TunedGeneParts)
+                foreach (KeyValuePair<string, string> kv in PartUsers.ModGenes)
                 {
                     GeneDef d = IsModelFile(kv.Value) ? null : DefDatabase<GeneDef>.GetNamedSilentFail(kv.Key);
                     if (d == null)
@@ -287,7 +229,7 @@ namespace M3AT
             List<GeneDef> tuned = TunedAs(vanillaName);
             for (int i = 0; i < tuned.Count; i++)
             {
-                if (pawn.genes.HasActiveGene(tuned[i]))
+                if (pawn.genes.HasActiveGene(tuned[i]) && !GenePartOff(tuned[i]))
                 {
                     return true;
                 }
@@ -300,7 +242,7 @@ namespace M3AT
         // for the vanilla gene.
         internal static string[] WithTuned(string[] vanilla, GenePartKind kind)
         {
-            return vanilla.Concat(TunedGeneParts.Where(kv => vanilla.Contains(kv.Value) || (IsModelFile(kv.Value) && KindOfModel(kv.Value) == kind))
+            return vanilla.Concat(PartUsers.ModGenes.Where(kv => vanilla.Contains(kv.Value) || (IsModelFile(kv.Value) && KindOfModel(kv.Value) == kind))
                 .Select(kv => kv.Key)).ToArray();
         }
 
@@ -309,7 +251,7 @@ namespace M3AT
         internal static List<KeyValuePair<GeneDef, string>> TunedGenesOf(ModContentPack mod)
         {
             List<KeyValuePair<GeneDef, string>> found = new List<KeyValuePair<GeneDef, string>>();
-            foreach (KeyValuePair<string, string> kv in TunedGeneParts)
+            foreach (KeyValuePair<string, string> kv in PartUsers.ModGenes)
             {
                 GeneDef d = DefDatabase<GeneDef>.GetNamedSilentFail(kv.Key);
                 if (d != null && d.modContentPack == mod)
@@ -320,10 +262,34 @@ namespace M3AT
             return found;
         }
 
+        private static Dictionary<ModContentPack, bool> customModelMods;
+
+        // Whether M3AT has models made for a mod's genes (any of them drawn as one of its model files, as AFU's rabbit and
+        // deer ears are, or the cat ears' Kiiro key), so the content views call all its genes Custom models, as they do
+        // Kiiro's and Maru's parts. A mod whose genes only take a vanilla gene's part (War Dogs' dog ears as the floppy
+        // ears) stays Mapped.
+        internal static bool HasCustomModels(ModContentPack mod)
+        {
+            if (mod == null)
+            {
+                return false;
+            }
+            if (customModelMods == null)
+            {
+                customModelMods = new Dictionary<ModContentPack, bool>();
+            }
+            if (!customModelMods.TryGetValue(mod, out bool has))
+            {
+                has = TunedGenesOf(mod).Any(kv => IsModelFile(kv.Value) && !GeneMatcher.Matched(kv.Key.defName));   // not those matched by name
+                customModelMods[mod] = has;
+            }
+            return has;
+        }
+
         // Every loaded mod with a gene M3AT draws as its own part.
         internal static IEnumerable<ModContentPack> ModsWithTunedGenes()
         {
-            return TunedGeneParts.Keys.Select(k => DefDatabase<GeneDef>.GetNamedSilentFail(k)).Where(d => d != null && d.modContentPack != null)
+            return PartUsers.ModGenes.Keys.Select(k => DefDatabase<GeneDef>.GetNamedSilentFail(k)).Where(d => d != null && d.modContentPack != null)
                 .Select(d => d.modContentPack).Distinct();
         }
     }

@@ -7,7 +7,7 @@ recon armour: Models/garments/ArmorRecon.glb as it is, its texture too, with the
   - a round core on the belly, a light dome in a dark ring (CORE), and a flatter disc in the middle of the back
     (BACK_DISC).
 
-    blender -b Models/pawnHumanRig.blend --python anim_scripts/make_mechlord.py -- <out.glb> [out.blend]
+    blender -b Models/v2body.blend --python anim_scripts/make_mechlord.py -- <out.glb> [out.blend]
 
 Written to Models/garments/MechlordSuit.glb it is the garment MechlordSuit, drawn for Apparel_MechlordSuit
 (export_frames.py's default_defs; the marine armour no longer stands in for it). Re-run it after the recon armour

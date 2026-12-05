@@ -172,6 +172,13 @@ namespace M3AT
             }
             return ready && ContentSources.Packs().Any(a => pawn.def != null && a.races.Contains(pawn.def.defName));
         }
+
+        // Whether M3AT look opens on this person: any humanlike, so the race, gene parts and packs can be seen for anyone,
+        // not only those wearing other mods' clothes (2026-12-03, Maru's ask).
+        internal static bool HasLook(Pawn pawn)
+        {
+            return skin != null && pawn != null && pawn.RaceProps != null && pawn.RaceProps.Humanlike;
+        }
     }
 
     // The window: each piece of apparel the selected pawn wears drawn by stand-ins, what it is drawn as, and buttons to pick
@@ -219,7 +226,7 @@ namespace M3AT
         public override void DoWindowContents(Rect inRect)
         {
             Pawn selected = Find.Selector.SingleSelectedThing as Pawn;
-            if (selected != null && selected != pawn && WalkFigures.HasStandInApparel(selected))
+            if (selected != null && selected != pawn && WalkFigures.HasLook(selected))
             {
                 pawn = selected;
             }
@@ -230,7 +237,7 @@ namespace M3AT
             Text.Font = GameFont.Small;
             List<Apparel> apparel = WalkFigures.StandInApparel(pawn);
             float y = title.yMax + 4f;
-            if (figure == null || pawn == null || !WalkFigures.HasStandInApparel(pawn))
+            if (figure == null || pawn == null || !WalkFigures.HasLook(pawn))
             {
                 Widgets.Label(new Rect(inRect.x, y, inRect.width, 60f), "M3AT_ClothesNoPawn".Translate());
                 return;
@@ -252,6 +259,16 @@ namespace M3AT
                 right = figure.PackGarmentOf(apparel[i].def) > 0
                     ? PackItemRow(figure, apparel[i].def, apparel[i], pawn, view.width - left - gap, right)
                     : Row(figure, apparel[i], view.width - left - gap, right);
+            }
+            if (apparel.Count == 0)
+            {
+                // Nothing worn needs a choice: everything on this person is M3AT's own garments.
+                Text.Font = GameFont.Tiny;
+                GUI.color = Color.gray;
+                Widgets.Label(new Rect(0f, 0f, view.width - left - gap, 40f), "M3AT_ClothesAllOwn".Translate());
+                GUI.color = Color.white;
+                Text.Font = GameFont.Small;
+                right = 40f;
             }
             GUI.EndGroup();
             at = Mathf.Max(at, right);
@@ -404,6 +421,8 @@ namespace M3AT
         // A row for apparel a content pack has a garment for: drawn as the pack's garment or M3AT's (its own garment, or
         // stand-ins), the pack's painted with the apparel's art if ticked, and a menu to choose. apparel and pawn may be
         // null (the pack's clothing list, worn by no one).
+        internal const float PackRowHeight = 124f;   // 114 until 2026-12-03, its cells pressed against the lines over them
+
         internal static float PackItemRow(SkinnedFigure figure, ThingDef def, Apparel apparel, Pawn pawn, float width, float y)
         {
             int packG = figure.PackGarmentOf(def);
@@ -420,7 +439,7 @@ namespace M3AT
             bool paintable = packDrawn && WalkFigures.SpriteClothes && figure.PaintsArt(packG, def);
             // The paint tick sits in the box's top right corner, beside the name, so showing or hiding it leaves the row's
             // height alone.
-            Rect box = new Rect(0f, y, width, 114f);
+            Rect box = new Rect(0f, y, width, PackRowHeight);
             Widgets.DrawBoxSolidWithOutline(box, new Color(0.13f, 0.13f, 0.13f), new Color(0.3f, 0.3f, 0.3f));
             Rect inner = box.ContractedBy(6f);
             string paintLabel = "M3AT_PackPaint".Translate();
@@ -467,7 +486,7 @@ namespace M3AT
             string choice;
             s.clothingChoices.TryGetValue(def.defName, out choice);
             bool custom = own && choice != packName && choice != WalkFigures.M3atAutomatic;
-            Rect cells = new Rect(inner.x, inner.yMax - 28f, inner.width, 28f);
+            Rect cells = new Rect(inner.x, inner.yMax - 30f, inner.width, 28f);
             float third = cells.width / 3f;
             if (ContentView.RadioCell(new Rect(cells.x, cells.y, third - 2f, 28f), packDrawn && !custom, "M3AT_SourcePack".Translate(), packByDefault,
                 "M3AT_ItemCellPackTip".Translate()) && !(packDrawn && !custom))

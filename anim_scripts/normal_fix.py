@@ -1,6 +1,6 @@
 """Works out and stores each vertex's normal fix: what the game's normals at rest lack of the shading before a cut.
 
-    blender -b Models/pawnHumanRig.blend --python anim_scripts/normal_fix.py -- <before.blend> <before garments folder> [garment ...] [--check]
+    blender -b Models/v2body.blend --python anim_scripts/normal_fix.py -- <before.blend> <before garments folder> [garment ...] [--check]
 
 The game makes a vertex's normal the area-weighted mean of the faces round it (SkinnedFigure.Normals). A cut that puts
 new vertices on an old surface (the chest cut of 2026-11-25, recut_garments.py) keeps the shape, but the old surface was

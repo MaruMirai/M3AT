@@ -102,8 +102,8 @@ namespace M3AT
         private static readonly string[] NoClearanceDefs = { "Apparel_Bandolier", "CE_Apparel_TacVest", "Apparel_Scarf",
             "Apparel_Gorget" };
 
-        // The worn-garment bits of the garments in no clearance: packs (placed by it), shields (they go with the hand) and
-        // the NoClearanceDefs webbing.
+        // The worn-garment bits of the garments in no clearance: packs (placed by it), shields (they go with the hand), the
+        // NoClearanceDefs webbing and headwear (IsHeadwear).
         private GarmentMask unclearMask = -1;
         private GarmentMask UnclearMask
         {
@@ -114,7 +114,7 @@ namespace M3AT
                     unclearMask = PackMask | HeldMask;
                     for (int g = 1; g < pieces.Length && g <= MaxHiding; g++)
                     {
-                        if (System.Array.Exists(pieces[g].defs, d => System.Array.IndexOf(NoClearanceDefs, d) >= 0))
+                        if (System.Array.Exists(pieces[g].defs, d => System.Array.IndexOf(NoClearanceDefs, d) >= 0) || IsHeadwear(pieces[g]))
                         {
                             unclearMask |= GarmentBit(g);
                         }
@@ -122,6 +122,29 @@ namespace M3AT
                 }
                 return unclearMask;
             }
+        }
+
+        // Whether a garment is headwear: every apparel it is drawn for that the game has is worn only on head layers (a
+        // garment naming none, by its layer line). It goes with the head, which turns and nods over the back, so where it
+        // is at rest says nothing about what lies under a pack or a back weapon: the hood's drape comes down over the back
+        // of the neck at rest, ~0.06 model units off it, and pushed the backpack off the back by that.
+        private static bool IsHeadwear(Piece piece)
+        {
+            bool any = false;
+            for (int i = 0; piece.defs != null && i < piece.defs.Length; i++)
+            {
+                ThingDef d = DefDatabase<ThingDef>.GetNamedSilentFail(piece.defs[i]);
+                if (d == null || d.apparel == null)
+                {
+                    continue;
+                }
+                if (d.apparel.layers.NullOrEmpty() || !d.apparel.layers.TrueForAll(l => System.Array.IndexOf(HeadLayers, l.defName) >= 0))
+                {
+                    return false;
+                }
+                any = true;
+            }
+            return any || System.Array.IndexOf(HeadLayers, piece.layer) >= 0;
         }
 
         // Whether this apparel is drawn as a pack.

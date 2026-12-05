@@ -2,8 +2,8 @@
 takes a share of its roll, and its corners are pushed along the bend, the inner side (the crease) and the outer apart.
 Four bones a side carry the push (front, back, top, under, each at that side of the arm); a ring corner blends the two
 nearest by its place round the arm. One push per bone: along the bend, by the bone's own place along it.
-neck: the least width of slices turned to the plane halfway between the shoulder and the arm, from 0.3 to 1.0 out, over
-the same at rest times 1 (a full-width mitre is more than 1), so a neck between the rings shows.  python hold2.py"""
+neck (the area of slices halfway between the shoulder and the arm) is no use: it is taken from the slice's hull, which
+fills a notch in, so the notched second ring scored well. Judge necks from the renders.  python hold2.py"""
 from hold import *
 from hold_try import variants, D1, put
 import sheet as SH, sys
@@ -24,7 +24,7 @@ def design(L, t0=.3, t1=.5, A0=40, A1=100, roll=.3, inn=.8, outr=.2, gin=1.0, go
     def mk(h):
         t = t0 + (t1 - t0) * ramp(h.ang, A0, A1); q = h.swing(t, roll); k = 1 / np.maximum(np.cos(np.radians(h.ang * (1 - t))), .05) - 1
         # the bend's direction carried into the ring's own frame (its swing share turns arm and side together; its roll is taken off)
-        I = np.array([1., 0, 0, 0]); sd = np.einsum('pji,pj->pi', qmat(slerp(I, h.tw, roll)), h.side)
+        a = np.radians(h.rolled(roll)) / 2; sd = np.einsum('pji,pj->pi', qmat(np.concatenate([np.cos(a)[:, None], np.sin(a)[:, None] * arm], 1)), h.side)
         for n, o in enumerate(at):
             s = sd @ o; kk = np.where(s > 0, np.minimum(k * gin, inn), np.minimum(k * gout, outr)); h.add('r%d' % n, q, push=sd * (s * kk)[:, None])
     return V, T, W, ex, r, mk

@@ -6,12 +6,12 @@
 # writes them from there after. A file written from the .blend (its first line names export_cat.py) is left alone here
 # unless --force is given, so this never throws hand edits away.
 # Each is shaped after the race's own sprites and placed from the chibi's head in skin.txt and the cat tail's root in
-# tail.txt, so run it again after the body changes. Written:
-#   race_ratkin_ears.txt   Ratkin (NewRatkinPlus): big round mouse ears, cupped forward, pink lining (inner)
-#   race_ratkin_tail.txt   a long, thin, bare tail, hanging back and down and curling up off the ground
-#   race_wolfein_ears.txt  Wolfein: tall pointed wolf ears, cupped, a pale fluffy lining with a ragged edge
-#   race_wolfein_tail.txt  a big bushy tail, narrow at the root, swelling and curving out, a pale tip (inner)
-#   race_milira_wing_L.txt, race_milira_wing_R.txt   Milira: feathered wings folded on the back, riding the chest (bone line)
+# tail_cat.txt, so run it again after the body changes. Written:
+#   ears_rat.txt   Ratkin (NewRatkinPlus): big round mouse ears, cupped forward, pink lining (inner)
+#   tail_rat.txt   a long, thin, bare tail, hanging back and down and curling up off the ground
+#   ears_wolf.txt  Wolfein: tall pointed wolf ears, cupped, a pale fluffy lining with a ragged edge
+#   tail_wolf.txt  a big bushy tail, narrow at the root, swelling and curving out, a pale tip (inner)
+#   wing_feather_L.txt, wing_feather_R.txt   Milira: feathered wings folded on the back, riding the chest (bone line)
 # Lengths are cells (the game's model space: x the figure's right, y up, z forward). Untextured: the game colours them
 # with the race's add-on colour and the hair's strand grain, the lining (inner) in its own colour.
 import math
@@ -400,7 +400,7 @@ def main():
     args = [a for a in args if a != '--force']
     folder, wanted = args[0], set(args[1:])
     head, centre = read_skin(os.path.join(folder, 'skin.txt'))
-    root = tail_root(os.path.join(folder, 'tail.txt'))
+    root = tail_root(os.path.join(folder, 'tail_cat.txt'))
 
     def from_blend(file):
         path = os.path.join(folder, file)
@@ -413,29 +413,29 @@ def main():
             return True
         return False
 
-    files = {'race_ratkin_ears': ['race_ratkin_ears.txt'], 'race_wolfein_ears': ['race_wolfein_ears.txt'],
-             'race_ratkin_tail': ['race_ratkin_tail.txt'], 'race_wolfein_tail': ['race_wolfein_tail.txt'],
-             'race_milira_wings': ['race_milira_wing_L.txt', 'race_milira_wing_R.txt']}
+    files = {'ears_rat': ['ears_rat.txt'], 'ears_wolf': ['ears_wolf.txt'],
+             'tail_rat': ['tail_rat.txt'], 'tail_wolf': ['tail_wolf.txt'],
+             'wings_feather': ['wing_feather_L.txt', 'wing_feather_R.txt']}
 
     def want(name):
         return (not wanted or name in wanted) and not any(from_blend(f) for f in files[name])
 
-    if want('race_ratkin_ears'):
+    if want('ears_rat'):
         s = dict(RATKIN_EAR, tall=2 * RATKIN_EAR['radius'])
-        write_ears(os.path.join(folder, 'race_ratkin_ears.txt'), "Ratkin's ears", s,
+        write_ears(os.path.join(folder, 'ears_rat.txt'), "Ratkin's ears", s,
                    lambda v: RATKIN_EAR['radius'] * RATKIN_EAR['squash'] * math.sqrt(max(0.0, 1 - (2 * v - 1) ** 2)), head, centre)
-    if want('race_wolfein_ears'):
+    if want('ears_wolf'):
         teeth = WOLF_EAR['ragged']
         s = dict(WOLF_EAR, edge=lambda v, u: 1 - teeth * (0.5 + 0.5 * math.sin(v * 31.0)))
-        write_ears(os.path.join(folder, 'race_wolfein_ears.txt'), "Wolfein's ears", s,
+        write_ears(os.path.join(folder, 'ears_wolf.txt'), "Wolfein's ears", s,
                    lambda v: WOLF_EAR['base'] * (1 - v) ** 0.85 * (1 + 0.25 * math.sin(math.pi * v)), head, centre)
-    if want('race_ratkin_tail'):
-        write_tail(os.path.join(folder, 'race_ratkin_tail.txt'), "Ratkin's tail", RATKIN_TAIL, root)
-    if want('race_wolfein_tail'):
-        write_tail(os.path.join(folder, 'race_wolfein_tail.txt'), "Wolfein's tail", WOLF_TAIL, root)
-    if want('race_milira_wings'):
-        write_wing(os.path.join(folder, 'race_milira_wing_L.txt'), "Milira's left wing", MILIRA_WING, -1)
-        write_wing(os.path.join(folder, 'race_milira_wing_R.txt'), "Milira's right wing", MILIRA_WING, 1)
+    if want('tail_rat'):
+        write_tail(os.path.join(folder, 'tail_rat.txt'), "Ratkin's tail", RATKIN_TAIL, root)
+    if want('tail_wolf'):
+        write_tail(os.path.join(folder, 'tail_wolf.txt'), "Wolfein's tail", WOLF_TAIL, root)
+    if want('wings_feather'):
+        write_wing(os.path.join(folder, 'wing_feather_L.txt'), "Milira's left wing", MILIRA_WING, -1)
+        write_wing(os.path.join(folder, 'wing_feather_R.txt'), "Milira's right wing", MILIRA_WING, 1)
 
 
 if __name__ == '__main__':

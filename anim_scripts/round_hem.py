@@ -1,7 +1,7 @@
 """Gives a garment cut from the body's faces a round bottom hem in place of the shirt's notched one.
 
-    blender -b Models/pawnHumanRig.blend --python anim_scripts/round_hem.py -- <out folder> <garment ...> [--from folder] [--check] [--lift L] [--plane]
-    blender -b Models/pawnHumanRig.blend --python anim_scripts/round_hem.py -- --learn <object in the rig>
+    blender -b Models/v2body.blend --python anim_scripts/round_hem.py -- <out folder> <garment ...> [--from folder] [--check] [--lift L] [--plane]
+    blender -b Models/v2body.blend --python anim_scripts/round_hem.py -- --learn <object in the rig>
 
 The shirts' bottom hem (the -BasicShirt group's edge, carried into the collared shirt, ruffled shirt, tank top, jacket
 and flak jacket) runs low at the front and back with an upward notch at each front side and back side, where the

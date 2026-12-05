@@ -3,7 +3,7 @@ wrap, the burka) UVs of their own and a grey fabric texture, as they had none: d
 read as plastic, and with no texture places of their own the game can't lay another mod's art on them either
 (Source/SpriteClothes.cs projects an apparel's own sprites into these UVs and multiplies this texture's detail back in).
 
-    blender -b Models/pawnHumanRig.blend --python anim_scripts/paint_cloth.py -- <garment.glb> [...] [--size 512]
+    blender -b Models/v2body.blend --python anim_scripts/paint_cloth.py -- <garment.glb> [...] [--size 512]
         [--keep folder] [--preview folder] [--kind kind]
 
 Each .glb is rewritten in place (a copy first into --keep, Models/unused/ by default, as <name>_beforePaint.glb, unless

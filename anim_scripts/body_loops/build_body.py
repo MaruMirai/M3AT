@@ -1,7 +1,7 @@
 """Blender: puts the generated body into a copy of the rig file as `Body`, with the current Body's bone weights, shape
 keys and other vertex groups carried over by surface interpolation. The old body is kept as `Body_old` and a quad copy
 of the new one as `Body_quads` (neither has an Armature modifier, so the exporter never sees them).
-  blender -b Models/pawnHumanRig.blend --python build_body.py -- newbody.json out.blend"""
+  blender -b Models/unused/pawnHumanRig_v1_body_2026-12-04.blend --python build_body.py -- newbody.json out.blend"""
 import bpy, bmesh, json, sys
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree

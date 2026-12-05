@@ -8,7 +8,7 @@
 # from the T-shirt's group along the ring.
 # A new length is a skirt in Models/bases/skirts/ and a line below (and its names in export_frames.py's SKIRTS and
 # DRESSES).
-# For another body, all optional: RIG (the .blend, default Models/pawnHumanRig.blend), OUT (the folder written, default
+# For another body, all optional: RIG (the .blend, default Models/v2body.blend), OUT (the folder written, default
 # Models/garments), DRESS_TOP and SLEEVELESS_TOP (the tops, default Maru's in Models/bases/skirts/), LOOPS (the reference
 # skirt's top cut by loops: make_duster.py --loops <top>). The loop-cut V2 set (anim_scripts/loop_garments):
 #   RIG=Models/v2body.blend OUT=<folder> DRESS_TOP=<folder>/DressTopV.glb SLEEVELESS_TOP=<folder>/DressTopSleeveless.glb \
@@ -16,7 +16,7 @@
 set -e
 cd "$(dirname "$0")"
 BLENDER=/home/t/Programs/blender-5.2.3-linux-x64/blender
-RIG=${RIG:-Models/pawnHumanRig.blend}
+RIG=${RIG:-Models/v2body.blend}
 OUT=${OUT:-Models/garments}
 DRESS_TOP=${DRESS_TOP:-Models/bases/skirts/dresstop.glb}
 SLEEVELESS_TOP=${SLEEVELESS_TOP:-Models/bases/skirts/dresstop_sleeveless.glb}

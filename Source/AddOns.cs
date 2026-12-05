@@ -128,6 +128,11 @@ namespace M3AT
                     a.parts.Add(ContentPart.Poses);
                 }
             }
+            // A figure drawer of its own for people (FigureDrawerOrder): the Humanlikes part.
+            foreach (ModContentPack mod in FigureDrawerOrder.Mods())
+            {
+                of(mod).parts.Add(ContentPart.Humanlikes);
+            }
             foreach (string id in ExpansionApi.PackIds)
             {
                 ModContentPack mod = ModById(id);
@@ -219,6 +224,7 @@ namespace M3AT
                 TakePatches(want);
             }
             Version++;
+            FigureDrawerOrder.Apply();   // other mods' figure drawers for people before or after ours, by the same choices
             WalkFigures.AddOnsChanged();
         }
 
@@ -366,7 +372,7 @@ namespace M3AT
             return found;
         }
 
-        private static bool Own(ModContentPack mod)
+        internal static bool Own(ModContentPack mod)
         {
             return mod.PackageId != null && mod.PackageId.StartsWith("marumirai.m3at", StringComparison.OrdinalIgnoreCase)
                 || mod.PackageId == "brrainz.harmony";

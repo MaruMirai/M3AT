@@ -60,7 +60,7 @@ The build writes `M3AT: Maru's 3D Animated Toons/1.7/Assemblies/M3AT.dll`. The p
 The animation is authored in Blender on a Rigify metarig, partly procedural and partly mocap, and exported with:
 
 ```
-blender -b Models/pawnHumanRig.blend --python anim_scripts/export_frames.py -- "M3AT: Maru's 3D Animated Toons/Models/chibi"
+./export_model.sh   # blender -b Models/v2body.blend --python anim_scripts/export_frames.py -- "M3AT: Maru's 3D Animated Toons/Models/chibi"
 ```
 
 [CLAUDE.md](CLAUDE.md) is the full (long) reference for the pipeline, the conventions shared by the exporter and the C#, and how each feature works in the game.

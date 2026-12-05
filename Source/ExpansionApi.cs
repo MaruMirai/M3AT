@@ -96,15 +96,15 @@ namespace M3AT
         {
             try
             {
-                string problem;
-                int added = skin.AddClips(path, out problem);
+                string problem, note;
+                int added = skin.AddClips(path, out problem, out note);
                 if (added < 0)
                 {
                     Log.Warning(WalkFigures.Tag + "clips not read from " + path + ": " + problem + ".");
                 }
                 else
                 {
-                    Log.Message(WalkFigures.Tag + added + " clips read from " + path + ".");
+                    Log.Message(WalkFigures.Tag + added + " clips read from " + path + (note != null ? ", " + note : "") + ".");
                 }
             }
             catch (Exception e)

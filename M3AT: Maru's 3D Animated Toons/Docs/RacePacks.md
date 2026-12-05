@@ -58,7 +58,7 @@ public static class MyPackForM3AT
 }
 ```
 
-- **Files** are in M3AT's own forms: `ears.txt` and `tail.txt` as in M3AT's `Models/chibi`, and garments as in [Apparel.md](Apparel.md). A path may be absolute.
+- **Files** are in M3AT's own forms: ears as `ears_cat.txt` and tails as `tail_cat.txt` in M3AT's `Models/chibi` (until December 2026 `ears.txt` and `tail.txt`; a pack that names M3AT's own files by their old names still works), and garments as in [Apparel.md](Apparel.md). A path may be absolute.
 - **Ears and tail** are chosen per pawn, so a race with ear variants can return a different file for each pawn. Return null for none.
 - **Garment images:** give a second folder to `Garments` if your images are made at load, for example from another mod's art kept in the save data folder.
 - **The face drawer** gets the place, yaw and size M3AT would draw its face patch at, and how far the mouth is open (0 to 1). Return true if you drew it, or false to have M3AT draw its own.

@@ -1,6 +1,6 @@
 """Weights a hand-made skirt and, with --dress, makes the dress of the same length from it.
 
-    blender -b Models/pawnHumanRig.blend --python anim_scripts/reweight_skirt.py -- <skirt.glb> <out.glb>
+    blender -b Models/v2body.blend --python anim_scripts/reweight_skirt.py -- <skirt.glb> <out.glb>
         [--name Name] [--dress <dress out.glb> --dress-name Name [--dress-top <top.glb>]] [--reference <reference.glb>]
         [--loops <top>] (the reference made with make_duster.py --loops <top>)
 
@@ -47,6 +47,7 @@ dress_out = option('--dress')
 dress_name = option('--dress-name', 'Dress')
 dress_top = option('--dress-top')   # a dress top made by hand (extract_dress_top.py), welded on in place of the one cut here
 reference_path = option('--reference')
+DEFS = option('--defs')   # the apparel defs the garment is drawn for (a "defs" custom property), if given
 loops_top = option('--loops')   # the reference skirt's top cut by these loops (make_duster.py --loops) in place of -BasicShirt
 if len(argv) < 2:
     sys.exit('reweight_skirt.py: give <skirt.glb> <out.glb>')
@@ -173,6 +174,9 @@ def write(obj, weights, path, name):
     obj.modifiers.clear()
     obj.modifiers.new('Armature', 'ARMATURE').object = rig
     obj['own_weights'] = True
+    obj['body_cut'] = True   # (export_frames.py has these two by name too, for the garments made before they were written)
+    if DEFS:
+        obj['defs'] = DEFS
     rig.hide_set(False)
     rig.hide_viewport = False
     rig.hide_select = False

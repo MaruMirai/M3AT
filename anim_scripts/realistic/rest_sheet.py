@@ -2,7 +2,7 @@
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'articulation'))
 from sheet import *
-D = os.path.join(ROOT, 'Models/unused/realistic_6heads_data')
+D = os.path.join(ROOT, 'Models/unused', os.environ.get('REALISTIC_DATA', 'realistic_6heads_data'))
 b = Body(os.path.join(D, 'base.npz')); hd = np.load(os.path.join(D, 'head.npz')); r = np.load(os.path.join(D, 'realistic.npz'))
 T = np.concatenate([b.T, hd['T'] + len(b.V)])
 A = np.concatenate([b.V, hd['V']]); R = np.concatenate([r['P'], r['HV']])

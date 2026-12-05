@@ -25,7 +25,7 @@ Written to <out.glb> as export_frames.py's import_garments takes it (Models/garm
 Apparel_Parka; the game's AdultOf gives Apparel_KidParka the same): the mesh at rest with its keys, its weights and
 own_weights. out.blend also saves the .blend with it on the rig; it never saves over the .blend it opened.
 
-blender -b Models/pawnHumanRig.blend --python anim_scripts/make_parka.py -- <out.glb> [out.blend]
+blender -b Models/v2body.blend --python anim_scripts/make_parka.py -- <out.glb> [out.blend]
 """
 import bpy, math, os, sys
 from mathutils import Vector
@@ -154,7 +154,7 @@ limb = {v.index for v in me.vertices if strongest_bone(v.index).startswith(LIMB_
 core = [v.index for v in me.vertices if v.index not in limb]
 
 # The collar stands on the group's edge round the neck.
-group = body.vertex_groups[NECK_GROUP].index
+group = next(g.index for g in body.vertex_groups if g.name.startswith(NECK_GROUP))   # v2 names it '-CollarShirt -Jacket -FlakJacket'
 inside = {v.index for v in me.vertices if any(g.group == group and g.weight > 0 for g in v.groups)}
 counts = {}
 for p in me.polygons:

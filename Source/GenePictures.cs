@@ -10,14 +10,14 @@ namespace M3AT
     // the game picks one for each pawn (AFU's ears folded or upright, one ear out to the side, a claw on one side only),
     // and Better Gene Graphics Framework picks others by age (antlers and grown horns, one to nine tails). Going by the
     // picture's file name keeps each pawn's own look, and follows the mod's ages with no ages here. A picture not listed is
-    // its gene's plain part in TunedGeneParts. The models are anim_scripts/make_gene_parts.py's.
+    // its gene's plain part in PartUsers.ModGenes. The models are anim_scripts/make_gene_parts.py's.
     public static partial class WalkFigures
     {
         private sealed class GenePick
         {
             public string file;      // the model in place of the gene's, null for that
             public float leanL, leanR;   // degrees each ear rests leaned out, past its model's own lean
-            public string horns;     // horns as well, by horns_<name>.txt's name (a deer's antlers)
+            public string horns;     // horns as well, by their file (a deer's antlers)
             public int tails = 1;    // how many of its tail, fanned out (FanTail)
         }
 
@@ -31,25 +31,25 @@ namespace M3AT
             { "FoxEarF", new GenePick { leanL = 48f, leanR = 48f } },
             { "DwarfRabbitEarB", new GenePick { leanR = 35f } },
             { "DwarfRabbitEarC", new GenePick { leanL = 35f } },
-            { "LovelyRabbitEarA", new GenePick { file = "gene_rabbit_ears.txt#fold" } },
-            { "LovelyRabbitEarC", new GenePick { file = "gene_rabbit_ears.txt#fold_right" } },
-            { "LovelyRabbitEarD", new GenePick { file = "gene_rabbit_ears.txt#fold_left" } },
+            { "LovelyRabbitEarA", new GenePick { file = AnimalParts.RabbitEars + "#fold" } },
+            { "LovelyRabbitEarC", new GenePick { file = AnimalParts.RabbitEars + "#fold_right" } },
+            { "LovelyRabbitEarD", new GenePick { file = AnimalParts.RabbitEars + "#fold_left" } },
             { "GoblinEarB", new GenePick { leanL = 12f, leanR = 12f } },
             { "GoblinEarC", new GenePick { leanL = 16f, leanR = 16f } },
             { "GoblinEarD", new GenePick { leanL = 38f, leanR = 38f } },
-            { "DeerEarAdultA", new GenePick { horns = "antlers" } },
-            { "LovelyDeerEarAdultA", new GenePick { horns = "antlers_small" } },
-            { "SpikedHornA", new GenePick { file = "horns_spiked_right.txt" } },
-            { "DemonHornChildA", new GenePick { file = "horns_demon.txt#young" } },
-            { "DemonHornChildB", new GenePick { file = "horns_demon.txt#young" } },
-            { "DemonHornChildC", new GenePick { file = "horns_demon.txt#young" } },
-            { "DemonHornA", new GenePick { file = "horns_demon.txt#back" } },
-            { "DemonHornB", new GenePick { file = "horns_demon.txt#back" } },
-            { "DemonHornC", new GenePick { file = "horns_demon.txt#back" } },
-            { "DemonHornG", new GenePick { file = "horns_demon.txt#ram" } },
-            { "DemonHornH", new GenePick { file = "horns_demon.txt#ram" } },
-            { "DemonHornM", new GenePick { file = "horns_demon.txt#ram" } },
-            { "DemonHornK", new GenePick { file = "horns_demon.txt#sickle" } },
+            { "DeerEarAdultA", new GenePick { horns = AnimalParts.Antlers } },
+            { "LovelyDeerEarAdultA", new GenePick { horns = AnimalParts.AntlersSmall } },
+            { "SpikedHornA", new GenePick { file = AnimalParts.SpikedRightHorns } },
+            { "DemonHornChildA", new GenePick { file = AnimalParts.DemonHorns + "#young" } },
+            { "DemonHornChildB", new GenePick { file = AnimalParts.DemonHorns + "#young" } },
+            { "DemonHornChildC", new GenePick { file = AnimalParts.DemonHorns + "#young" } },
+            { "DemonHornA", new GenePick { file = AnimalParts.DemonHorns + "#back" } },
+            { "DemonHornB", new GenePick { file = AnimalParts.DemonHorns + "#back" } },
+            { "DemonHornC", new GenePick { file = AnimalParts.DemonHorns + "#back" } },
+            { "DemonHornG", new GenePick { file = AnimalParts.DemonHorns + "#ram" } },
+            { "DemonHornH", new GenePick { file = AnimalParts.DemonHorns + "#ram" } },
+            { "DemonHornM", new GenePick { file = AnimalParts.DemonHorns + "#ram" } },
+            { "DemonHornK", new GenePick { file = AnimalParts.DemonHorns + "#sickle" } },
             { "NineTailedFoxThreeA", new GenePick { tails = 3 } },
             { "NineTailedFoxFiveA", new GenePick { tails = 5 } },
             { "NineTailedFoxSevenA", new GenePick { tails = 7 } },
@@ -184,28 +184,14 @@ namespace M3AT
             { "AFU_BA_LovelyDevilTail", 0.27f },
         };
 
-        // A model tail's tip (its inner vertices: the lion's tuft, the lizard's spikes), as a share of the tail's colour.
-        private static readonly Dictionary<string, float> TailTipShade = new Dictionary<string, float>
-        {
-            { "gene_lion_tail.txt", 0.34f },
-            { "gene_lizard_spiked_tail.txt", 0.42f },
-        };
-
         private const float AntlerShade = 0.78f;   // antlers, of the gene's colour, so they stand out from the hair and ears
 
         private static Color? TailTipOf(string file, Color tint)
         {
-            float shade;
-            if (file == null || !TailTipShade.TryGetValue(file, out shade))
-            {
-                return null;
-            }
-            Color tip = tint * shade;
-            tip.a = tint.a;
-            return tip;
+            return AnimalParts.TipOf(file, tint, tint);
         }
 
-        // The horns a tuned gene gives the pawn (horns_<name>.txt's name) and their colour; null for none.
+        // The horns a tuned gene gives the pawn (their file) and their colour; null for none.
         private static string TunedHornsOf(Pawn pawn, out Color colour)
         {
             colour = Color.white;
@@ -213,7 +199,7 @@ namespace M3AT
             if (file != null)
             {
                 colour = GenePartColour(pawn, gene);
-                return file.Substring(HornPrefix.Length).Replace(".txt", "");   // ("horns_demon.txt#ram": "demon#ram")
+                return file;
             }
             // Horns that come with a gene's ears (a deer's antlers).
             if (ModelPartOf(pawn, GenePartKind.Ears, out gene) != null)

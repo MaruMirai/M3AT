@@ -275,15 +275,10 @@ namespace M3AT
 
         private static readonly Dictionary<string, bool> raceHasAddon = new Dictionary<string, bool>();
 
-        // The races whose ears and tail have been looked at and are cat-like enough to be drawn as the chibi's cat ears
-        // and tail. Any race with an ear or tail add-on would get them otherwise, which for rabbit or fox ears or a lizard's
-        // tail would look like poor support rather than a stand-in, so a race not here keeps neither until it is checked.
-        private static readonly HashSet<string> CatLikeRaces = new HashSet<string> { "Kiiro_Race", "Maru" };
-
-        // True if the race is one of CatLikeRaces and has an add-on with this word ("ear", "tail"): RaceHasAddon.
+        // True if the race is one of PartUsers.CatLikeRaces and has an add-on with this word ("ear", "tail"): RaceHasAddon.
         internal static bool CatLikeAddon(ThingDef race, string word)
         {
-            return race != null && CatLikeRaces.Contains(race.defName) && RaceHasAddon(race, word);
+            return race != null && PartUsers.CatLikeRaces.ContainsKey(race.defName) && RaceHasAddon(race, word);
         }
 
         // True if the race has a Humanoid Alien Races add-on with this word (lower case) in its file name, split at
@@ -331,6 +326,68 @@ namespace M3AT
                 Log.Message(Tag + race.defName + " has a Humanoid Alien Races " + word + " add-on; the chibi gives it its own " + word + (word == "ear" ? "s" : "") + ".");
             }
             return has;
+        }
+
+        // For BuiltPartsOff.cs: a HAR add-on's own path as its race defines it (not the graphic's, which has the variant
+        // and body type in it), or null.
+        internal static string AddonPathOf(object addon)
+        {
+            if (addon == null || addonFailed || !HarReady())
+            {
+                return null;
+            }
+            try
+            {
+                return addonPathField.GetValue(addon) as string;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        private static readonly string[] PartWords = { "ear", "tail", "tailbit", "horn", "wing", "fin", "feather", "antenna", "antler" };
+
+        // For BuiltPartsOff.cs: the file names of the race's own add-ons that are built as parts from their pictures: an
+        // ear, tail, horn, wing or the like by its words, not a hair or head add-on. (Which of them a pawn really gets, and
+        // whether one is a marking left out, is only seen on a pawn: the M3AT look view lists those.)
+        internal static List<string> PartAddonFiles(ThingDef race)
+        {
+            List<string> files = new List<string>();
+            if (addonFailed || race == null || !HarReady())
+            {
+                return files;
+            }
+            try
+            {
+                object settings = alienRaceField.DeclaringType.IsInstanceOfType(race) ? alienRaceField.GetValue(race) : null;
+                object general = settings != null ? generalSettingsField.GetValue(settings) : null;
+                object generator = general != null ? partGeneratorField.GetValue(general) : null;
+                IEnumerable own = generator != null ? bodyAddonsField.GetValue(generator) as IEnumerable : null;
+                if (own == null)
+                {
+                    return files;
+                }
+                foreach (object a in own)
+                {
+                    string path = addonPathField.GetValue(a) as string;
+                    if (path == null || IsHairAddon(a) || IsHeadAddon(a))
+                    {
+                        continue;
+                    }
+                    string file = System.IO.Path.GetFileName(path);
+                    List<string> words = WordsOf(file);
+                    if (words.Exists(w => Array.IndexOf(PartWords, w) >= 0 || Array.IndexOf(PartWords, w.TrimEnd('s')) >= 0) && !files.Contains(file))
+                    {
+                        files.Add(file);
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                Log.Warning(Tag + "couldn't read Humanoid Alien Races' add-ons of " + race.defName + ": " + e.Message);
+            }
+            return files;
         }
 
         private static List<string> WordsOf(string name)

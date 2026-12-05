@@ -16,7 +16,7 @@ namespace M3AT
     //   pack.RaceEars("My_Race", pawn => "/abs/path/ears.txt").RaceTail("My_Race", pawn => "/abs/path/tail.txt")
     //       .Garments("/abs/path/M3ATgarments", "/abs/path/textures").Face("My_Race", MyFaceDrawer);
     //
-    // Files are in M3AT's own forms (ears.txt, tail.txt, garment_*.txt: Docs/Apparel.md, Docs/GeneParts.md); a path may be
+    // Files are in M3AT's own forms (ears_cat.txt, tail_cat.txt, garment_*.txt: Docs/Apparel.md, Docs/GeneParts.md); a path may be
     // absolute or relative to M3AT's Models/chibi. Register from a [StaticConstructorOnStartup] class: garments must be
     // known before the chibi loads (the first figure drawn).
     public static partial class ExpansionApi
@@ -40,14 +40,14 @@ namespace M3AT
                 packageId = id;
             }
 
-            // The ears this race's pawns have (an ears.txt), by pawn (a race with ear variants); null: none from the pack.
+            // The ears this race's pawns have (in ears_cat.txt's form), by pawn (a race with ear variants); null: none from the pack.
             public ContentPack RaceEars(string race, Func<Pawn, string> earFile)
             {
                 ears[race] = earFile;
                 return this;
             }
 
-            // The tail this race's pawns have (a tail.txt), moved on M3AT's tail springs; null: none from the pack.
+            // The tail this race's pawns have (in tail_cat.txt's form), moved on M3AT's tail springs; null: none from the pack.
             public ContentPack RaceTail(string race, Func<Pawn, string> tailFile)
             {
                 tails[race] = tailFile;

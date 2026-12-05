@@ -1,6 +1,6 @@
 # Turns a tracker take (record.py's CSV) into <name>_clip.json beside walk.py, which walk.mocap_at plays as it plays the
 # clips import_pluck.py takes out of glTFs.
-#   blender -b Models/pawnHumanRig.blend --python anim_scripts/mocap/import_take.py -- <take.csv> [from to] [--as name]
+#   blender -b Models/v2body.blend --python anim_scripts/mocap/import_take.py -- <take.csv> [from to] [--as name]
 #       [--once] [--loop shortest longest] [--fps n] [--wrist share] [--tool [--calibrate from to] [--hands right left]
 #       [--swap]] [--out file.json]
 # from .. to (seconds into the take) is the stretch taken; without them, from just after the rest pose to where the stop
@@ -423,6 +423,8 @@ def chibi(i):
             continue    # the limbs, below
         elif b.parent is not None and b.parent.name in X:
             put(b, X[b.parent.name].to_3x3().normalized() @ SR[b.parent.name].inverted() @ SR[n])
+        elif b.parent is not None:
+            continue    # under a limb (the v2 rig's helper bones on the arm): the rig works those out itself
         else:
             put(b, SR[n])
     for side in 'LR':

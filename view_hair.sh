@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Opens a copy of Models/pawnHumanRig.blend with the pose preview (anim_scripts/preview.py) and hairstyles put on its
+# Opens a copy of Models/v2body.blend with the pose preview (anim_scripts/preview.py) and hairstyles put on its
 # head (anim_scripts/view_hair.py), to look at them posed by any clip. The copy is thrown away.
 #
 # A style named is built from its sprites now, outside the game, by the mod's own HairBuilder.cs
@@ -69,5 +69,5 @@ if [[ ${#files[@]} -eq 0 ]]; then
     exit 1
 fi
 
-cp Models/pawnHumanRig.blend "$copy/view_hair.blend"
+cp Models/v2body.blend "$copy/view_hair.blend"
 "$BLENDER" "$copy/view_hair.blend" --python anim_scripts/preview.py --python anim_scripts/view_hair.py -- "${files[@]}"

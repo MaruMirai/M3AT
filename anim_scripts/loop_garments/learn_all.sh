@@ -7,7 +7,7 @@ G=Models/unused/bellycut_body/garments
 L=anim_scripts/loop_garments/loops.json
 learn() { "$B" -b "$R" --python anim_scripts/loop_garments/learn_loops.py -- "$L" "$@" 2>&1 | grep -E "^LOOP|^  as|Error|Traceback"; }
 learn "$G/BasicShirt.glb" neck_crew=top hem_level=bottom sleeve_short=side
-learn "$G/Jacket.glb" neck_jacket=top sleeve_long=side
+learn "$G/Jacket.glb" sleeve_long=side   # its neck_jacket was dropped 2026-12-03: the coats use neck_collar
 learn "$G/Pants.glb" trouser_waist=top ankle=side
 learn "$G/Tanktop.glb" tank_neck=top tank_armhole=side
 learn "$G/CropTop.glb" crop_neck=top crop_hem=bottom crop_armhole=side

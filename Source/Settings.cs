@@ -61,6 +61,7 @@ namespace M3AT
         public const float DefaultShrink = 0f;   // the head shrink the options start at: the full chibi head
         public const float DefaultHeightSpread = 0.02f, DefaultBodySpread = 0.3f;   // the variety sliders' defaults
         public const float DefaultHairDetail = 0.3f;
+        public const float DefaultRigDetail = 0.08f;
         public const float DefaultGazeStrength = 1f;   // how far the eyes look about, of Facial Animation's own   // the share of its triangles a hairstyle keeps
         // Cells: the screen-space outline's widths, the pawn's about as wide as the shell outline's (SkinnedFigure.OutlineWidth),
         // a held weapon's half that, as a full line round a thin barrel read as heavy.
@@ -95,6 +96,10 @@ namespace M3AT
         public bool mouthSizeFit = true;   // races' mouths sized to a human's and very wide mouth shapes narrowed (FaceRestyle.cs, FaceLayers.MouthSizeFit)
         public int garmentDetail = 1;   // Auto Optimization: 0 High, 1 Default, 2 None (kept as made, to the ceiling), 3 Low (GarmentBudget.cs; read as the chibi loads)
         public bool raceParts = true;   // a race's ears, tails, horns and wings built in 3D from their sprites on the chibi (AddonParts.cs)
+        public bool geneMatching = true;   // other mods' gene ears, tails, horns and feathered wings drawn as M3AT's models, matched by name (GeneMatcher.cs)
+        // Parts built from their pictures the player turned off one by one, by key (BuiltPartsOff.cs): "gene:<defName>" or
+        // "<race defName>/<add-on file>". An option: Restore all defaults clears it.
+        public List<string> builtPartsOff = new List<string>();
         public bool otherRaces = true;   // humanlike races with no IsoRim alien pack drawn as chibis rather than flat cards (OtherRaces.cs)
         public bool variedBodies = true;    // each pawn's build spread about its body type's by the Thin, Fat and Hulk keys (WalkFigures.VariedBuild)
         public float bodySpread = DefaultBodySpread;   // and the standard deviation of that spread, in key amounts
@@ -187,6 +192,7 @@ namespace M3AT
         public bool clothesOcclusion = true;     // IsoRim's ambient occlusion and screen-space shadows on clothes and hair too, never the skin (SkinnedFigure.ClothesOcclusion)
         public float clothesOcclusionStrength = DefaultClothesOcclusionStrength;   // with it on, the share of that darkening they keep, 0.1 to 1 (SkinnedFigure.ClothesOcclusionStrength)
         public const float DefaultClothesOcclusionStrength = 0.4f;
+        public float rigDetail = DefaultRigDetail;   // a figure shorter on screen than this share of its height skips the rig's helper bones (RigProgram.cs); 0 never skips
         public bool fewerPoses = false;   // with many pawns on screen, each one's limbs move every second or third frame (SkinnedFigure.FewerPoses)
         public bool gpuSkinning = true;   // pawns' bodies, clothes and hair posed by the graphics card (SkinnedFigure.GpuSkinning); off: on the CPU
         public float hairDetail = DefaultHairDetail;   // the share of its triangles each built hairstyle and its shell keep as they are read (SettingsMod.HairDetail)
@@ -259,6 +265,7 @@ namespace M3AT
             Scribe_Values.Look(ref greyingHair, "greyingHair", true);
             Scribe_Values.Look(ref otherRaces, "otherRaces", true);
             Scribe_Values.Look(ref raceParts, "raceParts", true);
+            Scribe_Values.Look(ref geneMatching, "geneMatching", true);
             Scribe_Values.Look(ref garmentDetail, "garmentDetail", 1);
             bool oldFullDetail = false;   // (before garmentDetail: a checkbox, kept as made)
             Scribe_Values.Look(ref oldFullDetail, "fullDetailGarments", false);
@@ -360,6 +367,7 @@ namespace M3AT
             Scribe_Values.Look(ref clothesOcclusion, "clothesOcclusion", true);
             Scribe_Values.Look(ref clothesOcclusionStrength, "clothesOcclusionStrength", DefaultClothesOcclusionStrength);
             Scribe_Values.Look(ref fewerPoses, "fewerPoses", false);
+            Scribe_Values.Look(ref rigDetail, "rigDetail", DefaultRigDetail);
             // Saved under a new key since the option moved to Advanced, so anyone who had turned it off has it back on once.
             Scribe_Values.Look(ref gpuSkinning, "gpuSkinningOn", true);
             Scribe_Values.Look(ref firstPersonEye, "firstPersonEye", true);
@@ -434,6 +442,11 @@ namespace M3AT
             if (plainClothes == null)
             {
                 plainClothes = new List<string>();
+            }
+            Scribe_Collections.Look(ref builtPartsOff, "builtPartsOff", LookMode.Value);
+            if (builtPartsOff == null)
+            {
+                builtPartsOff = new List<string>();
             }
             Scribe_Collections.Look(ref paintedPackClothes, "paintedPackClothes", LookMode.Value);
             if (paintedPackClothes == null)
@@ -517,8 +530,22 @@ namespace M3AT
             return (1f - headSize) / (1f - ShrunkSize);
         }
 
+        private static SettingsMod instance;
+
+        // Opens M3AT's options on their Options tab (the content manager over the map has a button for it).
+        internal static void OpenOptions()
+        {
+            if (instance == null)
+            {
+                return;
+            }
+            tab = 0;
+            Find.WindowStack.Add(new RimWorld.Dialog_ModSettings(instance));
+        }
+
         public SettingsMod(ModContentPack content) : base(content)
         {
+            instance = this;
             LoadTrail.Start(new HarmonyLib.Harmony("MaruMirai.M3AT.trail"));   // first, so the whole load is in it
             Settings = GetSettings<Settings>();
             HairDetail = Settings.hairDetail;
@@ -1118,6 +1145,13 @@ namespace M3AT
                 "M3AT_FewerPosesTip".Translate());
             Settings.hairDetail = Mathf.Round(Slider(list, "M3AT_HairDetail".Translate(), Settings.hairDetail.ToStringPercent(), Settings.hairDetail, HairDetailLeast, 1f,
                 "M3AT_HairDetailTip".Translate(Settings.DefaultHairDetail.ToStringPercent())) / HairDetailStep) * HairDetailStep;
+            // Only for a body with a rig of helper bones (the v2 body, rig.txt): the installed one has none, so nothing to set.
+            if (WalkFigures.SkinForAddOns != null && WalkFigures.SkinForAddOns.rig != null)
+            {
+                Settings.rigDetail = Mathf.Round(Slider(list, "M3AT_RigDetail".Translate(),
+                    Settings.rigDetail <= 0f ? "M3AT_RigDetailAlways".Translate().ToString() : Settings.rigDetail.ToStringPercent(),
+                    Settings.rigDetail, 0f, 0.3f, "M3AT_RigDetailTip".Translate(Settings.DefaultRigDetail.ToStringPercent())) / 0.01f) * 0.01f;
+            }
         }
 
         // A report for the Workshop's bug thread (BugReport.cs), and every option back to its default.
@@ -1202,6 +1236,13 @@ namespace M3AT
                 "M3AT_OtherRacesTip".Translate());
             list.CheckboxLabeled("M3AT_RaceParts".Translate(), ref Settings.raceParts,
                 "M3AT_RacePartsTip".Translate());
+            bool matching = Settings.geneMatching;
+            list.CheckboxLabeled("M3AT_GeneMatching".Translate(), ref Settings.geneMatching,
+                "M3AT_GeneMatchingTip".Translate());
+            if (matching != Settings.geneMatching)
+            {
+                GeneMatcher.Apply();
+            }
             GarmentDetailOption(list);
             // Shown only where they would do something: the drawn scale with a mod's body armour that has one loaded, the
             // Space Marines with GrimWorld 40,000 loaded (WalkFigures.ScaledArmourLoaded, GrimWorldLoaded).

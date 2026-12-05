@@ -1,6 +1,6 @@
 """Makes Combat Extended's radio pack (CE_RadioPack) from the backpack garment as it is, after the radio pack's sprite.
 
-    blender -b Models/pawnHumanRig.blend --python anim_scripts/make_radio_pack.py -- <out.glb> [backpack.glb] [out.blend]
+    blender -b Models/v2body.blend --python anim_scripts/make_radio_pack.py -- <out.glb> [backpack.glb] [out.blend]
 
 The backpack (Models/garments/CE_Backpack.glb unless another is given) is read as it is, welded, and its image dropped.
 To it are added: two dark compression bands round the bag (BANDS), a radio set on its outer face with two knobs on top

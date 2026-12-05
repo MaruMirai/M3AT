@@ -1,7 +1,7 @@
 """Makes the chibi's skeleton, drawn in place of the body for a person gone to bones: a dessicated corpse, and Anomaly's
 shamblers raised from one (the game draws both with its RotDrawMode.Dessicated, its bones and Skull head).
 
-    blender -b Models/pawnHumanRig.blend --python anim_scripts/make_skeleton.py -- <out.glb> [out.blend] [--preview out.png] [--jaw]
+    blender -b Models/v2body.blend --python anim_scripts/make_skeleton.py -- <out.glb> [out.blend] [--preview out.png] [--jaw]
 
 Written to Models/garments/Skeleton.glb it is the garment Skeleton (export_frames.py's GARMENT_PROPS: drawn for the def
 M3AT_Skeleton, which no apparel is, so it is never worn or a stand-in; SkinnedFigure.SkeletonPiece finds it by it).

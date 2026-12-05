@@ -2,7 +2,7 @@
 shoulder) from the marine armour: Models/garments/powerArmor.glb as it is, its texture too, with a launcher tube standing
 up on the left shoulder, as the game's sprite has it (the right shoulder is the hip gear's, walk.GEAR).
 
-    blender -b Models/pawnHumanRig.blend --python anim_scripts/make_grenadier.py -- <out.glb> [out.blend] [--phoenix]
+    blender -b Models/v2body.blend --python anim_scripts/make_grenadier.py -- <out.glb> [out.blend] [--phoenix]
 
 Written to Models/garments/ArmorMarineGrenadier.glb it is the garment ArmorMarineGrenadier, drawn for
 Apparel_ArmorMarineGrenadier (export_frames.py's default_defs). Re-run it after the marine armour changes.

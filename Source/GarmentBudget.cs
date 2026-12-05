@@ -75,7 +75,8 @@ namespace M3AT
             LoadSeconds.TryGetValue("", out own);
             Log.Message(Tag + "the chibi loaded in " + LoadTotal.ToString("0.0") + " s: its own body and garments " + own.ToString("0.0") + " s"
                 + (parts.Count > 0 ? "; other mods' garments: " + string.Join(", ", parts) : "") + (CutSeconds > 0.05 ? "; optimizing " + CutSeconds.ToString("0.0") + " s of that" : "")
-                + (FitsMade + FitsCached > 0 ? "; fitting " + FitSeconds.ToString("0.0") + " s for " + FitsMade + " (" + FitsCached + " kept from before)" : "") + ".");
+                + (FitsMade + FitsCached > 0 ? "; fitting " + FitSeconds.ToString("0.0") + " s for " + FitsMade + " (" + FitsCached + " kept from before)" : "")
+                + "; pinning hems " + PinSeconds.ToString("0.00") + " s for " + PinPoints + " points on " + PinGarments + " garments.");
         }
 
         // The garments cut down this session, as "name (mod): from -> to triangles", for the log and the bug report.

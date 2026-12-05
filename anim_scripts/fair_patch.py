@@ -1,7 +1,7 @@
 """Fairs a cut patch of the body: each of its vertices moved along the surface's normal, in every key, so the patch's
 curvature runs evenly (no creases where the old flat faces met), the old vertices round it held.
 
-    blender -b Models/pawnHumanRig.blend --python anim_scripts/fair_patch.py -- <before.blend> [--mu 0.003] [--check]
+    blender -b Models/v2body.blend --python anim_scripts/fair_patch.py -- <before.blend> [--mu 0.003] [--check]
 
 The vertices moved are the cut's (those of the body not in <before.blend> within MATCH, less any on the underbust row
 UNDERBUST, which the belly cut made and garments hem at) and the old vertices wholly inside the cut (each of whose

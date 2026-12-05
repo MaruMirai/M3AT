@@ -2,7 +2,7 @@
 across the chest to the right hip and round the back, a row of rounds in its loops down the front, and a pouch where it
 meets the hip.
 
-    blender -b Models/pawnHumanRig.blend --python anim_scripts/make_bandolier.py -- <out.glb> [out.blend] [--bag]
+    blender -b Models/v2body.blend --python anim_scripts/make_bandolier.py -- <out.glb> [out.blend] [--bag]
 
 With --bag it makes the ShoulderBag instead (BAG's numbers, for other mods' messenger bags and satchels): the same strap,
 narrower, with no rounds, and an upright bag with a flap hung from it at the right hip in place of the pouch.

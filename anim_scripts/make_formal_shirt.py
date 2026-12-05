@@ -1,7 +1,7 @@
 """Makes the formal shirt (Royalty's Apparel_ShirtRuffle) from the collared shirt: Models/garments/CollarShirt.glb as it
 is, its texture too, with a jabot of frills cascading down the front from under the collar and a frill out of each cuff.
 
-    blender -b Models/pawnHumanRig.blend --python anim_scripts/make_formal_shirt.py -- <out.glb> [out.blend]
+    blender -b Models/v2body.blend --python anim_scripts/make_formal_shirt.py -- <out.glb> [out.blend]
 
 Written to Models/garments/ShirtRuffle.glb it is the garment ShirtRuffle, drawn for Apparel_ShirtRuffle (export_frames.py's
 default_defs). Re-run it after the collared shirt changes (a new make_from_groups.py or place_textured.py run).
@@ -29,7 +29,13 @@ out_glb = os.path.abspath(argv[0])
 out_blend = os.path.abspath(argv[1]) if len(argv) > 1 else None
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SOURCE = os.path.join(ROOT, 'Models', 'garments', 'CollarShirt.glb')
+# FORMAL_SHIRT_SOURCE=<.glb>: another collared shirt, such as the V2 body's loop-cut one (run on Models/v2body.blend);
+# then the sizes below are scaled to that body (its Body's height against the installed rig's) and the jabot's top
+# found from the shirt's own collar V, as TOP's 19.55 is the installed rig's place.
+SOURCE = os.environ.get('FORMAL_SHIRT_SOURCE') or os.path.join(ROOT, 'Models', 'garments', 'CollarShirt.glb')
+OTHER_BODY = bool(os.environ.get('FORMAL_SHIRT_SOURCE'))
+INSTALLED_HEIGHT = 21.99  # the installed rig's Body (the head left out) to its top, in its units
+UNDER_V = 0.13            # the jabot's top under the collar's V (19.68 - 19.55 on the installed rig)
 NAME = 'ShirtRuffle'
 
 # The jabot, in world space at rest (x to the figure's left, y back, z up; the front is -y).
@@ -45,7 +51,7 @@ FLARE = 0.4            # its bottom further off
 FOLDS = 3              # folds across its bottom
 FOLD = 0.2             # their depth
 SCALLOP = 0.08         # the bottom edge drawn up between the folds
-ROWS, COLS = 3, 4 * FOLDS + 1
+ROWS, COLS = 2, 2 * FOLDS + 1   # one column on each fold's crest and one between (Maru, 2026-12-03: lower poly)
 
 # The cuffs' frills, about the forearm's line (forearm.<side> to hand.<side> at rest).
 BACK = 0.12            # how far up inside the sleeve each starts
@@ -54,8 +60,8 @@ INSET = 0.94           # its start's distance from the forearm's line, a share o
 CUFF_FLARE = 0.35      # its edge further out from the line
 CUFF_FOLDS = 7
 CUFF_FOLD = 0.1
-SAMPLES = 28           # points round
-CUFF_ROWS = 3
+SAMPLES = 2 * CUFF_FOLDS   # points round: one on each fold's crest and one between (was 28)
+CUFF_ROWS = 2          # its start and its edge (was 3)
 
 PATCH = 24             # pixels: the square of the image the frills take their colour from
 
@@ -135,6 +141,14 @@ body = bpy.data.objects['Body']
 rig = body.find_armature()
 mw = shirt.matrix_world.copy()
 
+if OTHER_BODY:
+    # Every size in units scaled to this body.
+    top_z = max((body.matrix_world @ v.co).z for v in body.data.vertices)
+    SIZE = top_z / INSTALLED_HEIGHT
+    for _n in ('STEP', 'LENGTH_JABOT', 'TOP_HALF', 'BOTTOM_HALF', 'LIFT', 'FLARE', 'FOLD', 'SCALLOP', 'BACK', 'LENGTH',
+               'CUFF_FLARE', 'CUFF_FOLD', 'UNDER_V'):
+        globals()[_n] *= SIZE
+
 # The shirt welded, in world space: its surface to lay the jabot on, and its openings.
 welded = bmesh.new()
 welded.from_mesh(shirt.data)
@@ -142,6 +156,12 @@ welded.transform(mw)
 bmesh.ops.remove_doubles(welded, verts=welded.verts, dist=1e-4)
 tree = BVHTree.FromBMesh(welded)
 loops = ring_loops(welded)
+if OTHER_BODY:
+    # The collar's V: the lowest point of the neck opening (the highest opening) near the front middle.
+    neck = max(loops, key=lambda vs: sum(v.z for v in vs) / len(vs))
+    front = sorted(neck, key=lambda v: v.y)[:max(3, len(neck) // 4)]
+    TOP = min(v.z for v in front if abs(v.x) < 1.5 * SIZE) - UNDER_V
+    print('make_formal_shirt.py: body %.3f times the installed rig; collar V at %.2f, jabot from %.2f' % (SIZE, TOP + UNDER_V, TOP))
 
 img = None
 for m in shirt.data.materials:

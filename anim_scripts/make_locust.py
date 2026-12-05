@@ -2,7 +2,7 @@
 Models/garments/ArmorRecon.glb as it is, its texture too, with a rocket booster on the outside of each boot, as the back
 is wanted for packs, holstered weapons and worn gear.
 
-    blender -b Models/pawnHumanRig.blend --python anim_scripts/make_locust.py -- <out.glb> [out.blend]
+    blender -b Models/v2body.blend --python anim_scripts/make_locust.py -- <out.glb> [out.blend]
 
 Written to Models/garments/ArmorLocust.glb it is the garment ArmorLocust, drawn for Apparel_ArmorLocust (export_frames.py's
 default_defs). Re-run it after the recon armour changes.

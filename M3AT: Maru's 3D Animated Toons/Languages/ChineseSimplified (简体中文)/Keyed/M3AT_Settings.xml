@@ -41,6 +41,8 @@
   <M3AT_OtherRaces>其他种族显示为3D小人（早期）</M3AT_OtherRaces>
   <M3AT_OtherRacesTip>模组种族（鼠族、米莉拉等）的小人会显示为带动画的3D小人，而不是平面图片，除非已有IsoRim扩展包为该种族提供3D外观。它们会使用该种族的肤色、头发、服装和面部；开启下方选项时还会有耳朵、尾巴等部件。IsoRim的"保持纸片"列表仍可让任意种族保持平面。</M3AT_OtherRacesTip>
   <M3AT_RaceParts>根据图片生成种族部件</M3AT_RaceParts>
+  <M3AT_GeneMatching>按名称将基因部件匹配到模型</M3AT_GeneMatching>
+  <M3AT_GeneMatchingTip>其他模组基因的耳朵、尾巴、角和羽翼，若名称表明是哪种动物（狐耳、壁虎尾、公羊角、天使翅膀），会以 M3AT 自己的3D模型绘制。没有合适模型的部件仍根据其图片生成。关闭此项则全部根据图片生成。</M3AT_GeneMatchingTip>
   <M3AT_RacePartsTip>模组种族的耳朵、尾巴、角、翅膀等会根据该种族自己的图片生成3D形状，让种族在3D小人上保持其外观。它们只是粗略的替代：现实中很薄的部件可能会显得较厚。</M3AT_RacePartsTip>
   <M3AT_RaceMouthInk>更清晰的嘴巴</M3AT_RaceMouthInk>
   <M3AT_RaceMouthInkTip>柔和的手绘嘴巴（Facial Animation - Experimentals 自带的以及模组种族的）会重新绘制为深色轮廓，去掉浅色光晕和嘴唇阴影，使其在较大的3D脸上更清楚。已经是硬线条的面部（如 Facial Animation - Retexture）保留其线条。</M3AT_RaceMouthInkTip>
@@ -166,6 +168,9 @@
   <M3AT_OutlineDetailFaster>更快</M3AT_OutlineDetailFaster>
   <M3AT_FewerPoses>小人多时减少更新</M3AT_FewerPoses>
   <M3AT_FewerPosesTip>画面中小人很多时降低其动画更新频率，产生类似定格动画的效果。可将 M3AT 的性能开销降低约 6–9%。关闭：小人正常播放动画。（默认）</M3AT_FewerPosesTip>
+  <M3AT_RigDetail>按屏幕大小显示肘部与肩部细节</M3AT_RigDetail>
+  <M3AT_RigDetailAlways>始终</M3AT_RigDetailAlways>
+  <M3AT_RigDetailTip>在屏幕上小于此高度比例的小人将跳过身体的辅助骨骼（肘部和膝部的褶皱、抬起的肩膀、转动的前臂），每个小人每帧约节省 0.045 毫秒；远处时看不出差别。0：始终计算。仅适用于带有这些骨骼的身体。（默认 {0}）</M3AT_RigDetailTip>
   <M3AT_BenchmarkButton>测试 M3AT 的性能影响</M3AT_BenchmarkButton>
   <M3AT_BenchmarkTip>在你正在查看的地图上，分别测量使用 M3AT 小人和使用 IsoRim 自带小人（即不装本模组时）时游戏的运行速度。不会改动你的游戏存档。</M3AT_BenchmarkTip>
   <M3AT_BenchmarkNeedsGame>要测量帧率，请先载入游戏并打开 IsoRim 的 3D 视图。</M3AT_BenchmarkNeedsGame>
@@ -284,7 +289,8 @@
   <M3AT_ClothesAdjust>M3AT 外观</M3AT_ClothesAdjust>
   <M3AT_ClothesAdjustDesc>M3AT 如何绘制此人：其种族或服装对应的内容包，以及来自其他模组的每件服装（显示为最接近的 M3AT 模型或内容包的模型）。可为任意一件选择其他模型或不绘制。该选择对所有穿着这件服装的人、所有存档都有效。</M3AT_ClothesAdjustDesc>
   <M3AT_ClothesWindowTitle>服装外观</M3AT_ClothesWindowTitle>
-  <M3AT_ClothesNoPawn>请选择一名穿着其他模组服装的小人。</M3AT_ClothesNoPawn>
+  <M3AT_ClothesNoPawn>请选择一名小人。</M3AT_ClothesNoPawn>
+  <M3AT_ClothesAllOwn>此人穿着的所有服装都使用 M3AT 自带的模型绘制，无需为其服装做选择。</M3AT_ClothesAllOwn>
   <M3AT_ClothesAuto>显示为：{0}</M3AT_ClothesAuto>
   <M3AT_ClothesAutoNone>不显示：没有足够接近的服装</M3AT_ClothesAutoNone>
   <M3AT_ClothesChosen>你的选择：{0}</M3AT_ClothesChosen>
@@ -397,6 +403,8 @@
   <M3AT_PolyAboutTip>这里显示的面数为什么重要，以及多少算轻、多少算重。</M3AT_PolyAboutTip>
   <M3AT_PolyAboutTitle>关于多边形面数</M3AT_PolyAboutTitle>
   <M3AT_PolyAboutText>面数更高的模型会给 M3AT 的动画系统带来很大的性能负担，而画面几乎没有提升。\n\n&lt;b&gt;M3AT 自带模型的面数，供参考&lt;/b&gt;\n  小人身体：{0} 个面\n  衬衫：{1}\n  风衣：{2}\n  动力装甲：{3}\n  猫耳（一对）：{4}{5}\n\nM3AT 会自动把过高的面数降到更合理的水平（可在“自动优化”中设置），但从一开始就做好优化的内容，性能和画面都是最好的。\n\n正在为 M3AT 制作内容？M3AT 附带的服装指南（在模组的 Docs 文件夹中）可以帮助你或 AI 以最佳方式完成。</M3AT_PolyAboutText>
+  <M3AT_OpenOptions>M3AT 选项</M3AT_OpenOptions>
+  <M3AT_OpenOptionsTip>打开 M3AT 的模组选项。</M3AT_OpenOptionsTip>
   <M3AT_PolyAboutGuides>打开指南文件夹</M3AT_PolyAboutGuides>
   <M3AT_PolyAboutBodyChanged>当前使用的身体已被 {0} 修改：{1} 个面。</M3AT_PolyAboutBodyChanged>
   <M3AT_BodyCopy>M3AT 正从 {0} 自带的 M3AT 副本运行，因此绘制的身体和服装来自该模组，可能与 M3AT 原版不同。</M3AT_BodyCopy>
@@ -439,6 +447,8 @@
   <M3AT_PartTip_GeneParts>种族的耳朵和尾巴，以及为基因绘制的部件（耳朵、尾巴、角、鳞片等）。M3AT 自己的：有专门模型的用模型（少数热门种族、猫耳、尾巴和角），其余根据种族图片生成替代品。内容包的：内容包的种族只绘制内容包的；其他小人由内容包的基因部件取代 M3AT 的。</M3AT_PartTip_GeneParts>
   <M3AT_PartTip_Poses>内容包添加的姿势和动画。</M3AT_PartTip_Poses>
   <M3AT_PartTip_Other>内容包对 M3AT 绘制方式的其他更改。</M3AT_PartTip_Other>
+  <M3AT_Part_Humanlikes>类人</M3AT_Part_Humanlikes>
+  <M3AT_PartTip_Humanlikes>此模组会以自己的方式完整绘制某些人物，取代 M3AT 的模型（例如把食尸鬼和蹒跚怪绘制为 IsoRim 的人物并加上它自己的部件）。内容包的：由它绘制它认领的人物。M3AT 的：M3AT 绘制所有它能绘制的人物，此模组只绘制 M3AT 留给 IsoRim 的那些。</M3AT_PartTip_Humanlikes>
   <M3AT_HintNoFace>Facial Animation 没有此种族的脸，因此将不绘制脸。请下载适用于此种族的 Facial Animation 脸部包（例如从 Steam 创意工坊）来为其添加脸。</M3AT_HintNoFace>
   <M3AT_HintBuiltEars>M3AT 根据种族图片生成。仍是早期原型：比 M3AT 其他自动生成的部分粗糙。</M3AT_HintBuiltEars>
   <M3AT_HintArmour>M3AT 自己的护甲和头盔。最初几个内容包的头盔会遮住脸。</M3AT_HintArmour>
@@ -548,6 +558,35 @@
   <M3AT_ContentLoadCached>已适配，{0} 件服装来自之前</M3AT_ContentLoadCached>
   <M3AT_Part_Armour>护甲和头盔</M3AT_Part_Armour>
   <M3AT_PartTip_Armour>内容包为护甲和头盔提供的模型（名称含护甲或头盔，或属于游戏的护甲类别）。单独成行，因为 M3AT 的护甲和头盔比最初几个内容包的效果更好（它们的头盔会遮住脸）。仍可在“服装”一行的列表中逐件选择。</M3AT_PartTip_Armour>
+  <M3AT_ItemsTitleParts>{0}：基因部件</M3AT_ItemsTitleParts>
+  <M3AT_ItemsIntroPackClothes>此内容包的服装，逐件列出：每件当前的绘制方式。点击服装可更换：内容包自带的、M3AT的自动匹配，或M3AT的任意服装。右侧的勾选框会用物品自身的贴图上色。</M3AT_ItemsIntroPackClothes>
+  <M3AT_ItemsIntroModClothes>此模组的服装，逐件列出：M3AT当前如何绘制每一件（自动匹配：最接近的M3AT服装，并用物品的贴图上色）。点击服装可另选M3AT的服装。右侧的勾选框会用物品自身的贴图上色。</M3AT_ItemsIntroModClothes>
+  <M3AT_ItemMenuPack>内容包的服装：{0}</M3AT_ItemMenuPack>
+  <M3AT_ItemMenuAuto>M3AT的自动匹配：{0}</M3AT_ItemMenuAuto>
+  <M3AT_ItemButtonTip>点击选择此物品的绘制方式。</M3AT_ItemButtonTip>
+  <M3AT_ItemsColItem>物品</M3AT_ItemsColItem>
+  <M3AT_ItemsColDrawnAs>绘制为</M3AT_ItemsColDrawnAs>
+  <M3AT_ItemsColGarment>M3AT服装（点击更换）</M3AT_ItemsColGarment>
+  <M3AT_ItemsColPaint>上色</M3AT_ItemsColPaint>
+  <M3AT_ItemsColPart>部件</M3AT_ItemsColPart>
+  <M3AT_ItemsColModel>M3AT模型</M3AT_ItemsColModel>
+  <M3AT_ItemsColModModel>模组 · M3AT模型</M3AT_ItemsColModModel>
+  <M3AT_ItemsNone>这里没有可选项。</M3AT_ItemsNone>
+  <M3AT_ItemsAllAuto>全部自动</M3AT_ItemsAllAuto>
+  <M3AT_ItemsAllAutoTip>下方每件物品都使用M3AT的自动匹配（包括自定义选择）。</M3AT_ItemsAllAutoTip>
+  <M3AT_ItemsEveryDrawn>全部绘制</M3AT_ItemsEveryDrawn>
+  <M3AT_ItemKindPack>内容包服装</M3AT_ItemKindPack>
+  <M3AT_ItemKindPick>你的选择</M3AT_ItemKindPick>
+  <M3AT_ItemPolys>{0}个多边形（M3AT的服装）</M3AT_ItemPolys>
+  <M3AT_RaceItemsPartsTip>{0}的耳朵、尾巴、角、翅膀等部件，逐个列出：可关闭任意一个。</M3AT_RaceItemsPartsTip>
+  <M3AT_RaceItemsClothesTip>{0}的服装，逐件列出：M3AT如何绘制每一件，以及你的选择。</M3AT_RaceItemsClothesTip>
+  <M3AT_BuiltPartsIntro>其他模组的基因和种族带来的耳朵、尾巴、角、翅膀等部件，M3AT的绘制方式（与服装用词相同）：定制模型（M3AT为该模组专门制作或挑选的模型）、自动匹配（已调整）（人工挑选的M3AT模型）、自动匹配（按部件名称匹配的M3AT模型），或根据模组的图片自动生成。关闭任意部件，所有拥有它的角色都不再绘制它。</M3AT_BuiltPartsIntro>
+  <M3AT_BuiltPartsOptionOff>M3AT的“根据图片生成种族部件”选项已关闭，因此自动生成的部件都不会显示。重新开启后，此处的勾选才会生效。</M3AT_BuiltPartsOptionOff>
+  <M3AT_BuiltPartTip>{0}\n来自{1}。{2}\n取消勾选后，所有拥有它的角色都不再显示它。\n\n（{3}）</M3AT_BuiltPartTip>
+  <M3AT_BuiltPartModelTip>M3AT用自己的模型绘制它，匹配为人工挑选。</M3AT_BuiltPartModelTip>
+  <M3AT_BuiltPartCustomTip>M3AT用自己的模型绘制它，这些模型是为该模组的图片专门制作或挑选的。</M3AT_BuiltPartCustomTip>
+  <M3AT_BuiltPartBuiltTip>M3AT根据模组的图片把它生成为3D部件（早期原型）。</M3AT_BuiltPartBuiltTip>
+  <M3AT_BuiltPartsNotLoaded>已关闭，当前未加载</M3AT_BuiltPartsNotLoaded>
   <M3AT_RacesTitle>其他模组</M3AT_RacesTitle>
   <M3AT_RaceColRace>种族或模组</M3AT_RaceColRace>
   <M3AT_RaceColDrawn>显示</M3AT_RaceColDrawn>
@@ -573,18 +612,21 @@
   <M3AT_RaceOff>关闭</M3AT_RaceOff>
   <M3AT_RacePartsOffTip>M3AT 的“根据图片生成种族部件”选项已关闭，因此不绘制种族的耳朵、尾巴等。</M3AT_RacePartsOffTip>
   <M3AT_RaceClothesNoneTip>该种族模组没有添加服装。</M3AT_RaceClothesNoneTip>
-  <M3AT_RaceClothesOwnTip>M3AT 为该模组全部 {0} 件服装都有专属服装模型。</M3AT_RaceClothesOwnTip>
+  <M3AT_RaceClothesOwnTip>该模组 {1} 件服装中有 {0} 件有 M3AT 专属服装模型。</M3AT_RaceClothesOwnTip>
   <M3AT_RaceClothesMatchedTip>该模组 {1} 件服装中有 {0} 件没有 M3AT 专属服装：每件以最接近的 M3AT 服装绘制，并使用其贴图。</M3AT_RaceClothesMatchedTip>
   <M3AT_RaceUntested>未测试</M3AT_RaceUntested>
   <M3AT_RaceUntestedTip>不在 M3AT 的兼容性列表中：它获得 M3AT 对任意种族的通用支持，可能显示异常。</M3AT_RaceUntestedTip>
-  <M3AT_NoteTunedParts>对应</M3AT_NoteTunedParts>
-  <M3AT_HintTunedParts>以 M3AT 自己的部件绘制，按其图片手动匹配，因此会像 M3AT 的基因耳朵和尾巴一样活动：\n{0}</M3AT_HintTunedParts>
-  <M3AT_PartKiiroEars>Kiiro 的耳朵（小而尖的猫耳）</M3AT_PartKiiroEars>
-  <M3AT_PartMaruEars>Maru 的耳朵（小而圆的猫耳）</M3AT_PartMaruEars>
-  <M3AT_PartMihoEars>Miho 的狐耳</M3AT_PartMihoEars>
-  <M3AT_PartMihoTail>Miho 的狐尾</M3AT_PartMihoTail>
-  <M3AT_PartRatkinEars>Ratkin 的耳朵</M3AT_PartRatkinEars>
-  <M3AT_PartRatkinTail>Ratkin 的尾巴</M3AT_PartRatkinTail>
+  <M3AT_NoteMatchedParts>自动匹配</M3AT_NoteMatchedParts>
+  <M3AT_BuiltPartNamedTip>M3AT用自己的模型绘制它，按部件名称匹配（“按名称将基因部件匹配到模型”选项）。</M3AT_BuiltPartNamedTip>
+  <M3AT_PartFeatherWings>羽翼</M3AT_PartFeatherWings>
+  <M3AT_PartMembraneWings>膜翼</M3AT_PartMembraneWings>
+  <M3AT_NoteTunedParts>自动匹配（已调整）</M3AT_NoteTunedParts>
+  <M3AT_PartCatEarsPointed>M3AT 的小而尖的猫耳</M3AT_PartCatEarsPointed>
+  <M3AT_PartCatEarsRounded>M3AT 的小而圆的猫耳</M3AT_PartCatEarsRounded>
+  <M3AT_PartFoxEars>M3AT 的狐耳</M3AT_PartFoxEars>
+  <M3AT_PartFoxTail>M3AT 的蓬松狐尾</M3AT_PartFoxTail>
+  <M3AT_PartRatEars>M3AT 的圆鼠耳</M3AT_PartRatEars>
+  <M3AT_PartRatTail>M3AT 的鼠尾</M3AT_PartRatTail>
   <M3AT_PartRabbitEarsShaggy>M3AT 的长毛兔耳</M3AT_PartRabbitEarsShaggy>
   <M3AT_PartRabbitEars>M3AT 的长兔耳</M3AT_PartRabbitEars>
   <M3AT_PartRabbitEarsLean>M3AT 的细长兔耳（按图片折下或竖起）</M3AT_PartRabbitEarsLean>
@@ -604,16 +646,16 @@
   <M3AT_PartSnakeTail>M3AT 的蛇尾</M3AT_PartSnakeTail>
   <M3AT_PartSpikedHorns>M3AT 的尖刺角（按图片单侧或双侧）</M3AT_PartSpikedHorns>
   <M3AT_PartDemonHorns>M3AT 的恶魔角（形状随图片）</M3AT_PartDemonHorns>
-  <M3AT_HintBuiltGenes>M3AT 根据这些基因的图片生成其耳朵、尾巴、角等部件，与种族部件的做法相同。仍是早期原型：比 M3AT 其他自动生成的部分粗糙。\n{0}</M3AT_HintBuiltGenes>
   <M3AT_NoteTunedClothes>自动匹配（已调整）</M3AT_NoteTunedClothes>
-  <M3AT_HintTunedClothes>M3AT 没有为此内容包的服装制作模型：每件都以 M3AT 服装中最接近的一件绘制并使用其贴图，其中部分服装是手动挑选的。</M3AT_HintTunedClothes>
-  <M3AT_HintTunedArmour>M3AT 没有该模组部分护甲和头盔的专属模型：每件都以 M3AT 最接近的服装绘制，其中部分服装是手动挑选的。</M3AT_HintTunedArmour>
+  <M3AT_HintTunedClothes>M3AT 没有为此内容包的服装制作模型：每件都以 M3AT 服装中最接近的一件绘制并使用其贴图。这些匹配已由AI检查并改进。</M3AT_HintTunedClothes>
+  <M3AT_HintTunedArmour>M3AT 没有该模组部分护甲和头盔的专属模型：每件都以 M3AT 最接近的服装绘制。这些匹配已由AI检查并改进。</M3AT_HintTunedArmour>
   <M3AT_NoteTunedArmour>自动匹配（已调整）</M3AT_NoteTunedArmour>
-  <M3AT_RaceClothesTunedTip>该模组 {1} 件服装中有 {0} 件没有 M3AT 专属服装：每件以最接近的 M3AT 服装绘制，并使用其贴图。其中 {2} 件的 M3AT 服装是手动挑选的。</M3AT_RaceClothesTunedTip>
+  <M3AT_RaceClothesTunedTip>该模组 {1} 件服装中有 {0} 件没有 M3AT 专属服装：每件以最接近的 M3AT 服装绘制，并使用其贴图。这些匹配已由AI检查并改进。</M3AT_RaceClothesTunedTip>
   <M3AT_ModRowTip>{0}：不添加自己的种族。M3AT 已为其基因或服装做过调校匹配，或根据其基因的图片生成部件。</M3AT_ModRowTip>
   <M3AT_ModDrawnTip>其人物是人类（其自有的异种），以 M3AT 人物绘制。</M3AT_ModDrawnTip>
   <M3AT_ModNoRaceTip>不添加自己的种族。</M3AT_ModNoRaceTip>
-  <M3AT_ModFaceTip>其人物是人类，使用 Facial Animation 的人类面孔。</M3AT_ModFaceTip>
+  <M3AT_ModFaceTip>添加了自己的 Facial Animation 面部部件，M3AT 会在脸上显示。</M3AT_ModFaceTip>
+  <M3AT_ModFaceHumanTip>没有自己的面孔：其人物是人类，使用 Facial Animation 的人类面孔。</M3AT_ModFaceHumanTip>
   <M3AT_ModPartsNoneTip>没有 M3AT 绘制的耳朵或尾巴基因。</M3AT_ModPartsNoneTip>
   <M3AT_ModUntestedTip>不在 M3AT 的兼容性列表中。</M3AT_ModUntestedTip>
   <M3AT_RaceListedTip>在 M3AT 的兼容性列表中为 {0}。</M3AT_RaceListedTip>

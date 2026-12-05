@@ -11,7 +11,11 @@ the head and the tufts of Models/garments/Furskin.glb, so that a tuft shows what
     blender -b <copy of the rig .blend> --python anim_scripts/make_fur_texture.py -- carry <out folder>
     blender -b <copy of the rig .blend> --python anim_scripts/make_fur_texture.py -- racecoat <out folder> <name> <chibi folder> [size]
 
+    blender -b <copy of the rig .blend> --python anim_scripts/make_fur_texture.py -- transfer <out folder> <old fur_atlas.npz> <old fur_painted.png>
+
 `carry` moves the atlas onto a body changed in a few places, keeping the painting (see `carry`); then `game` again.
+`transfer` carries the painting onto a new body (a new mesh everywhere: the v2 body, 2026-12-04): `atlas` first, then
+`transfer` from the old atlas and image, then `game` (see `transfer`).
 
 The fur's atlas is its own, not the rig's UV map, as it takes in the tufts too: `atlas` makes it and keeps it in <out folder>/fur_atlas.npz; every other
 command reads that, so all the images fit one layout. It also writes fur_body.glb and fur_tufts.glb, the meshes with that atlas.
@@ -756,7 +760,9 @@ def game_places(chibi, uv, chibi_folder):
             elif q and q[0] == 'f':
                 sf.append([int(x) for x in q[1:4]])
     sv = np.array(sv)
-    cell = (chibi.places[:, 2].max() - chibi.places[:, 2].min()) / FIGURE_HEIGHT
+    # The game's scale from skin.txt's own height: the export scales by the idle pose's height (FIGURE_HEIGHT), which the
+    # rest pose's matched on the old body but not on the v2 body (off by 0.0056 cells at the extremes).
+    cell = (chibi.places[:, 2].max() - chibi.places[:, 2].min()) / (sv[:, 1].max() - sv[:, 1].min())
     game = np.stack((-chibi.places[:, 0], chibi.places[:, 2], -chibi.places[:, 1]), axis=1) / cell
     game[:, 1] -= game[:, 1].min() - sv[:, 1].min()
     d = np.linalg.norm(game[:, None, :] - sv[None, :, :], axis=2)
@@ -847,6 +853,54 @@ def carry(folder):
         raise SystemExit('CARRY a new triangle came out mirrored or flat on the atlas')
     np.savez(os.path.join(folder, 'fur_atlas.npz'), uv=uv, places=chibi.places, tris=chibi.tris, parts=chibi.parts,
              tuft_places=a['tuft_places'], tuft_tris=a['tuft_tris'], tuft_uv=a['tuft_uv'])
+
+
+TRANSFER_FACING = 0.3   # transfer: the old triangle a texel takes its paint from must face at least this much its way (cosine)
+TRANSFER_REACH = 2.0    # rig units: ... and lie this near, looked for along the skin's normal both ways when the nearest won't do
+
+
+def transfer(folder, old_atlas, old_painted):
+    """The painting carried onto a new body (the v2 body of 2026-12-04, a new mesh everywhere, where `carry` can't): each
+    texel of the new atlas (make it first with `atlas`) takes the old painted image at the nearest point of the old body to
+    its place on the new one, among the old triangles facing its way (so an arm's inside doesn't take the flank's paint),
+    found along the skin's normal if the nearest faces away. Grey, as `game` reads it; writes fur_painted.png."""
+    chibi = Chibi()
+    uv = np.load(os.path.join(folder, 'fur_atlas.npz'))['uv']
+    a = np.load(old_atlas)
+    old_places, old_tris, old_uv = a['places'], a['tris'], a['uv']
+    image = image_read(old_painted)
+    old_grey = image[:, :, :3] @ np.array((0.299, 0.587, 0.114))
+    size = old_grey.shape[0]
+    tree = BVHTree.FromPolygons([Vector(p) for p in old_places], [t.tolist() for t in old_tris])
+    corners = old_places[old_tris]
+    old_n = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+    old_n /= np.maximum(np.linalg.norm(old_n, axis=1), 1e-12)[:, None]
+    new_c = chibi.places[chibi.tris]
+    new_n = np.cross(new_c[:, 1] - new_c[:, 0], new_c[:, 2] - new_c[:, 0])
+    new_n /= np.maximum(np.linalg.norm(new_n, axis=1), 1e-12)[:, None]
+    grey = np.zeros((size, size), np.float32)
+    known = np.zeros((size, size), bool)
+    turned = far = 0
+    for t, ys, xs, shares in texels(chibi, uv, size):
+        p = shares @ chibi.places[chibi.tris[t]]
+        places, faces = nearest(tree, corners, old_uv, p)
+        bad = old_n[faces] @ new_n[t] < TRANSFER_FACING
+        for k in np.nonzero(bad)[0]:
+            best = None
+            for way in (1, -1):
+                hit = tree.ray_cast(Vector(p[k]), Vector(new_n[t] * way), TRANSFER_REACH)
+                if hit[0] is not None and old_n[hit[2]] @ new_n[t] >= TRANSFER_FACING and (best is None or hit[3] < best[3]):
+                    best = hit
+            if best is None:
+                far += 1
+                continue
+            turned += 1
+            q, _ = nearest(tree, corners, old_uv, np.array([best[0][:]]))
+            places[k] = q[0]
+        grey[ys, xs] = bilinear(old_grey, places)
+        known[ys, xs] = True
+    print('TRANSFER %d texels; %d took a triangle along the normal, %d kept the nearest facing away' % (known.sum(), turned, far))
+    png_write(os.path.join(folder, 'fur_painted.png'), dilate(grey, known, PAD)[::-1])
 
 
 def save_atlas(folder, chibi, uv, tuft_places, tuft_tris, tuft_uv):
@@ -1205,6 +1259,8 @@ def main(a):
         race_coat(folder, a[2], a[3], int(a[4]) if len(a) > 4 else 2048)
     elif what == 'carry':
         carry(folder)
+    elif what == 'transfer':
+        transfer(folder, a[2], a[3])
     elif what == 'paintfile':
         paint_file(folder, a[2])
     elif what == 'view':

@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Exports the rig (Models/v2body.blend, the main one since 2026-12-04: export_model.sh writes it into the mod) into a
+# folder of its own, by default Models/unused/chibi_v2 (not shipped), to try a change before it goes into the mod. The
+# game draws it in place of the installed chibi when started with M3AT_MODELS set to that folder (./autotest.sh passes
+# it on), e.g.
+#   ./export_v2.sh && M3AT_MODELS="$PWD/Models/unused/chibi_v2" ./autotest.sh ...
+# Save the .blend in Blender first. Extra arguments go to export_frames.py (--fit, more garment files).
+#   V2_GARMENTS=<folder of .glb>: the garments in place of Models/garments (a new loop-cut set).   OUT=<folder>: where it goes.
+# The whole of Blender's output goes to <OUT>.log. dev_notes/body_v2.md, "In the game".
+set -euo pipefail
+
+BLENDER=/home/t/Programs/blender-5.2.3-linux-x64/blender
+cd "$(dirname "$0")"
+OUT="${OUT:-Models/unused/chibi_v2}"
+V2_GARMENTS="${V2_GARMENTS:-Models/garments}"
+mkdir -p "$OUT"
+
+M3AT_GARMENTS="$V2_GARMENTS" "$BLENDER" -b Models/v2body.blend --python-exit-code 1 \
+    --python anim_scripts/export_frames.py -- "$OUT" "$@" 2>&1 \
+    | tee "$OUT.log" | grep -E "^(CLIP|SKIN|RIG|BURIED|GARMENT|SEAM|BODY_CUT|FIT|SOLID|SOLE|HEM|SHIELD|HIDE_EDGES|EXPORT|WARNING)|Error|rror:"

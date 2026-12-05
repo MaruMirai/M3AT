@@ -4,7 +4,7 @@ import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'articulation'))
 from sheet import *
 import copy
-D = os.path.join(ROOT, 'Models/unused/realistic_6heads_data')
+D = os.path.join(ROOT, 'Models/unused', os.environ.get('REALISTIC_DATA', 'realistic_6heads_data'))
 def bodies():
     b = Body(os.path.join(D, 'base.npz')); r = np.load(os.path.join(D, 'realistic.npz')); hd = np.load(os.path.join(D, 'head.npz'))
     s = copy.copy(b); s.V = r['P']; names = [str(n) for n in r['bones']]

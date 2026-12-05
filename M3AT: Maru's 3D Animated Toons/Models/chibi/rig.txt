@@ -1,0 +1,1980 @@
+# M3AT: the rig's bones, constraints and drivers (anim_scripts/export_rig.py, Source/RigProgram.cs), in
+# Blender's world space and units. scale s: cells per unit. prop name value: a rig property a driver reads.
+# bone name parent deform clip connected rotation hx hy hz length r00 r01 r02 r10 .. r22: parents first;
+#   deform: its number in skin.txt (-1: none), clip 1: posed by the clips (anim.txt), rotation q or an euler order.
+# proxy clip target: the clip bone's turn goes to target, which the clip bone copies (the shoulder lift).
+# con bone kind target ...: a constraint, in order. driver bone loc|euler|quat|influence index, then its
+#   expr and var lines (var name prop p | dist a b | world|transform|local bone channel [rotation mode] |
+#   chan bone loc|euler|quat i: a raw channel). key name, then kh bone dx dy dz: a body key's move of a bone's head.
+scale 0.0423472
+prop arm_hinge_turn 1.0000000
+prop arm_ring_from 40.0000000
+prop arm_ring_gap_from 40.0000000
+prop arm_ring_gap_to 170.0000000
+prop arm_ring_in 0.8000000
+prop arm_ring_out -0.6000000
+prop arm_ring_roll 0.5000000
+prop arm_ring_t0 0.3000000
+prop arm_ring_t1 0.7000000
+prop arm_ring_to 100.0000000
+prop fitted_push 1.0000000
+prop knee_push_cap 0.4300000
+prop knee_push_gain 1.0000000
+prop lift_back_from 30.0000000
+prop lift_back_gain 0.2500000
+prop lift_back_most 12.0000000
+prop lift_back_soft 40.0000000
+prop lift_blade_fwd 0.5000000
+prop lift_blade_fwd_from 5.0000000
+prop lift_blade_fwd_most 25.0000000
+prop lift_blade_fwd_soft 30.0000000
+prop lift_collar_share 0.4000000
+prop lift_fwd_from 20.0000000
+prop lift_fwd_gain 0.3500000
+prop lift_fwd_most 15.0000000
+prop lift_fwd_soft 40.0000000
+prop lift_last_limit 110.0000000
+prop lift_last_soft 8.0000000
+prop lift_limit 90.0000000
+prop lift_limit_soft 30.0000000
+prop lift_own 1.0000000
+prop lift_reach_from 10.0000000
+prop lift_reach_gain 0.2500000
+prop lift_reach_soft 30.0000000
+prop lift_up_from 60.0000000
+prop lift_up_gain 0.4000000
+prop lift_up_most 90.0000000
+prop lift_up_soft 10.0000000
+prop push_cap 0.8000000
+prop push_gain 1.0000000
+prop roll_even 1.0000000
+prop roll_up_bent 0.2000000
+prop roll_up_most 30.0000000
+prop roll_up_straight 0.5000000
+prop shoulder_lift 1.0000000
+bone spine -1 0 1 0 q 0.000000 0.644875 11.939250 1.778307 1.0000000 0.0000000 -0.0000000 -0.0000000 -0.2496395 -0.9683388 0.0000000 0.9683388 -0.2496394
+bone spine.001 0 1 1 1 q 0.000000 0.200939 13.661254 1.596261 1.0000000 0.0000000 0.0000000 0.0000000 -0.1229538 -0.9924123 0.0000000 0.9924123 -0.1229536
+bone spine.002 1 2 1 1 q 0.000000 0.004673 15.245403 2.019762 1.0000000 0.0000000 0.0000000 0.0000000 0.0318126 -0.9994938 0.0000000 0.9994938 0.0318128
+bone spine.003 2 3 1 1 q 0.000000 0.068927 17.264143 2.249804 1.0000000 0.0000000 0.0000000 0.0000000 0.0285598 -0.9995920 0.0000000 0.9995920 0.0285599
+bone spine.004 3 4 1 0 q 0.000000 0.133181 19.513029 0.772957 1.0000000 0.0000000 0.0000000 0.0000000 -0.3687833 -0.9295154 0.0000000 0.9295154 -0.3687831
+bone spine.005 4 5 1 1 q 0.000000 -0.151873 20.231504 0.732508 1.0000000 0.0000000 0.0000002 0.0000002 -0.1865993 -0.9824361 0.0000000 0.9824360 -0.1865991
+bone spine.006 5 6 1 1 q 0.000000 -0.288558 20.951147 8.037285 1.0000000 0.0000000 0.0000002 0.0000002 -0.0000000 -1.0000000 -0.0000000 0.9999999 0.0000001
+bone collar_fwd.L 3 -1 0 0 xyz 0.213790 -0.799084 18.892687 0.799999 1.0000000 0.0000000 0.0000000 0.0000000 -0.0000000 1.0000001 0.0000000 -0.9999999 -0.0000002
+bone collar_up.L 7 -1 0 0 xyz 0.213790 -0.799084 18.892687 0.800000 -0.9144997 0.4045866 -0.0000003 -0.4045868 -0.9144996 -0.0000003 -0.0000003 0.0000000 0.9999999
+bone shoulder.L 8 7 1 0 q 0.213790 -0.799084 18.892687 2.619617 0.4069411 0.8961335 0.1770413 -0.9133641 0.3964612 0.0926528 0.0128394 -0.1994075 0.9798325
+bone blade.L 9 31 0 0 q 2.317542 0.326688 18.751221 1.047847 0.4069411 0.8961336 0.1770412 -0.9133641 0.3964613 0.0926524 0.0128391 -0.1994072 0.9798325
+bone upper_arm.L 10 8 1 0 q 2.567542 0.326688 18.301220 3.078905 -0.4779369 0.8481575 0.2284851 -0.1831801 0.1581602 -0.9702733 -0.8590817 -0.5055833 0.0797752
+bone forearm.L 11 9 1 1 q 5.178938 0.813648 16.744577 2.562360 -0.3825506 0.9227784 0.0462061 -0.0755992 0.0185804 -0.9969651 -0.9208365 -0.3848826 0.0626536
+bone hand.L 12 10 1 1 q 7.543428 0.861257 15.758369 1.122547 0.1736909 0.9286205 0.3278647 -0.0324720 0.3381447 -0.9405336 -0.9842647 0.1527159 0.0888871
+bone hand.L.001 13 11 1 1 q 8.585848 1.240840 15.929800 0.427400 0.2608312 0.8634230 0.4318188 0.0211928 0.4420736 -0.8967283 -0.9651517 0.2430463 0.0970085
+bone hand.L.002 14 12 1 1 q 8.954875 1.429783 16.033678 0.473959 0.3033527 0.8462284 0.4380349 0.0488794 0.4452722 -0.8940601 -0.9516238 0.2926265 0.0937117
+bone fore_twist_src.L 13 -1 0 0 q 7.543428 0.861257 15.758369 0.300000 -0.3825515 0.9227778 0.0462067 -0.0756004 0.0185803 -0.9969650 -0.9208360 -0.3848837 0.0626546
+bone thumb.L 13 13 1 0 q 8.071006 0.344088 15.548149 0.643540 0.0504713 0.9683074 -0.2446095 0.8035989 0.1060572 0.5856452 0.5930272 -0.2261261 -0.7727779
+bone fore_twist.L 12 32 0 0 q 5.178938 0.813648 16.744577 2.562360 -0.3825506 0.9227784 0.0462061 -0.0755992 0.0185804 -0.9969651 -0.9208365 -0.3848826 0.0626536
+bone wrist_half.L 18 33 0 0 q 7.543428 0.861257 15.758369 0.300000 0.1736901 0.9286206 0.3278645 -0.0324726 0.3381445 -0.9405337 -0.9842647 0.1527150 0.0888874
+bone arm_probe.L 11 -1 0 0 q 5.178938 0.813648 16.744577 0.150000 -0.4779402 0.8481555 0.2284854 -0.1831804 0.1581599 -0.9702733 -0.8590798 -0.5055866 0.0797747
+bone arm_bend.L 11 -1 0 0 q 2.567543 0.326688 18.301220 0.150000 -0.4779403 0.8481555 0.2284853 -0.1831805 0.1581597 -0.9702733 -0.8590797 -0.5055867 0.0797749
+bone arm_share.L 11 -1 0 0 q 2.567543 0.326688 18.301220 0.150000 -0.4779403 0.8481555 0.2284853 -0.1831805 0.1581597 -0.9702733 -0.8590797 -0.5055867 0.0797749
+bone arm_even.L 11 -1 0 0 q 2.567543 0.326688 18.301220 0.150000 -0.4779403 0.8481555 0.2284853 -0.1831805 0.1581597 -0.9702733 -0.8590797 -0.5055867 0.0797749
+bone arm_hinge.L 11 -1 0 0 xyz 2.567543 0.326688 18.301220 0.299999 -0.4779355 0.8481583 0.2284850 -0.1831798 0.1581603 -0.9702733 -0.8590825 -0.5055819 0.0797753
+bone fore_line.L 24 -1 0 0 q 5.178938 0.813648 16.744577 0.300000 -0.3825517 0.9227780 0.0462062 -0.0755993 0.0185804 -0.9969651 -0.9208359 -0.3848839 0.0626536
+bone fore_probe.L 25 -1 0 0 q 5.178938 0.813648 16.744577 0.150000 -0.3825462 0.9227803 0.0462057 -0.0755989 0.0185804 -0.9969651 -0.9208382 -0.3848783 0.0626536
+bone fore_free.L 25 -1 0 0 xyz 5.178938 0.813648 16.744577 0.300000 -0.3825516 0.9227781 0.0462061 -0.0755993 0.0185804 -0.9969651 -0.9208360 -0.3848837 0.0626537
+bone fore_roll.L 27 34 0 0 xyz 6.611267 0.778002 16.182440 0.300000 -0.3825517 0.9227780 0.0462062 -0.0755993 0.0185804 -0.9969651 -0.9208359 -0.3848838 0.0626536
+bone arm_roll.L 24 35 0 0 xyz 2.567543 0.326688 18.301220 0.300000 -0.4779352 0.8481585 0.2284849 -0.1831798 0.1581603 -0.9702733 -0.8590827 -0.5055816 0.0797753
+bone elbow_half.L 29 36 0 0 q 5.178938 0.813648 16.744577 0.512471 -0.3825493 0.9227790 0.0462055 -0.0755979 0.0185804 -0.9969652 -0.9208372 -0.3848812 0.0626525
+bone elbow_crease.L 30 37 0 0 q 5.178938 0.813648 16.744577 0.400000 -0.4559372 0.8898858 -0.0149835 0.2053688 0.0888113 -0.9746467 -0.8659937 -0.4474547 -0.2232470
+bone elbow_ref.L 29 -1 0 0 q 7.543429 0.861257 15.758368 0.256236 0.1640119 0.9227793 0.3486816 -0.9227790 0.0185810 0.3848810 0.3486816 -0.3848812 0.8545687
+bone arm_mid.L 29 38 0 0 xyz 2.573511 0.195686 18.270252 0.300000 -0.4779352 0.8481585 0.2284849 -0.1831798 0.1581603 -0.9702733 -0.8590827 -0.5055816 0.0797753
+bone arm_ring_probe.L 10 -1 0 0 q 5.178938 0.813648 16.744576 0.150000 -0.4779404 0.8481555 0.2284849 -0.1831807 0.1581592 -0.9702734 -0.8590796 -0.5055869 0.0797752
+bone arm_ring_vals.L 10 -1 0 0 q 2.567542 0.326688 18.301220 0.150000 -0.4779394 0.8481560 0.2284853 -0.1831806 0.1581598 -0.9702733 -0.8590803 -0.5055860 0.0797751
+bone arm_ring_dir.L 10 -1 0 0 q 2.567542 0.326688 18.301220 0.150000 -0.4779394 0.8481560 0.2284853 -0.1831806 0.1581598 -0.9702733 -0.8590803 -0.5055860 0.0797751
+bone arm_ring_swing.L 10 -1 0 0 q 2.567542 0.326688 18.301220 0.350000 -0.4779370 0.8481573 0.2284850 -0.1831802 0.1581600 -0.9702734 -0.8590816 -0.5055835 0.0797752
+bone arm_ring_roll.L 37 -1 0 0 xyz 2.567542 0.326688 18.301220 0.350000 -0.4779370 0.8481573 0.2284849 -0.1831800 0.1581600 -0.9702734 -0.8590816 -0.5055835 0.0797752
+bone arm_ring_front.L 38 39 0 0 q 2.665357 -0.384250 18.242912 0.350000 -0.4779372 0.8481572 0.2284851 -0.1831802 0.1581601 -0.9702733 -0.8590815 -0.5055836 0.0797752
+bone arm_ring_up.L 38 40 0 0 q 2.936202 0.326688 18.919678 0.350000 -0.4779370 0.8481573 0.2284849 -0.1831800 0.1581599 -0.9702734 -0.8590816 -0.5055835 0.0797752
+bone arm_ring_back.L 38 41 0 0 q 2.469727 1.037625 18.359528 0.350000 -0.4779371 0.8481572 0.2284851 -0.1831802 0.1581601 -0.9702733 -0.8590816 -0.5055836 0.0797752
+bone arm_ring_under.L 38 42 0 0 q 2.198882 0.326688 17.682762 0.350000 -0.4779367 0.8481575 0.2284850 -0.1831800 0.1581601 -0.9702734 -0.8590818 -0.5055832 0.0797751
+bone blade_fwd.L 3 -1 0 0 xyz 2.567541 0.326687 18.301220 0.799999 1.0000000 0.0000000 0.0000000 0.0000000 -0.0000000 1.0000001 0.0000000 -1.0000000 -0.0000002
+bone blade_up.L 43 -1 0 0 xyz 2.567541 0.326687 18.301220 0.800000 -0.9144996 0.4045869 0.0000004 -0.4045868 -0.9144999 -0.0000001 0.0000003 -0.0000000 1.0000001
+bone blade_turn.L 44 -1 0 0 q 2.567541 0.326687 18.301220 1.047847 0.4069414 0.8961335 0.1770412 -0.9133644 0.3964613 0.0926525 0.0128392 -0.1994072 0.9798328
+bone blade_ref.L 45 -1 0 0 q 2.889375 0.326687 15.239182 0.200000 0.9890738 0.1045290 0.1039561 -0.1045290 0.0000001 0.9945221 0.1039564 -0.9945217 0.0109264
+bone blade_down.L 45 -1 0 0 q 2.567541 0.326687 18.301220 0.600001 0.9890738 0.1045287 0.1039557 -0.1045287 0.0000001 0.9945221 0.1039562 -0.9945219 0.0109263
+bone blade_aim.L 47 -1 0 0 q 2.567541 0.326687 18.301220 1.047847 0.4069413 0.8961335 0.1770414 -0.9133645 0.3964613 0.0926522 0.0128388 -0.1994072 0.9798328
+bone arm_aim.L 3 -1 0 0 xyz 2.567541 0.326687 18.301220 3.078905 -0.4779367 0.8481573 0.2284852 -0.1831800 0.1581601 -0.9702734 -0.8590816 -0.5055833 0.0797751
+bone arm_tip.L 49 -1 0 0 q 5.178937 0.813647 16.744577 0.299999 0.3788664 0.8481582 0.3702537 -0.8481582 0.1581604 0.5055817 0.3702539 -0.5055818 0.7792938
+bone ref_down.L 3 -1 0 0 q 2.567541 0.326687 15.222317 0.200000 1.0000000 0.0000000 0.0000000 0.0000000 0.0000000 -0.9999999 0.0000000 1.0000000 0.0000002
+bone ref_out.L 3 -1 0 0 q 5.646446 0.326687 18.301220 0.200001 1.0000000 0.0000000 0.0000000 0.0000000 0.0000000 -0.9999999 0.0000000 1.0000000 0.0000002
+bone ref_fwd.L 3 -1 0 0 q 2.567541 -2.752217 18.301220 0.200001 1.0000000 0.0000000 0.0000000 0.0000000 -0.0000003 -0.9999999 0.0000000 1.0000000 -0.0000001
+bone collar_fwd.R 3 -1 0 0 xyz -0.213790 -0.799084 18.892687 0.799999 1.0000000 0.0000000 0.0000000 0.0000000 0.0000000 -0.9999999 0.0000000 0.9999999 0.0000002
+bone collar_up.R 54 -1 0 0 xyz -0.213790 -0.799084 18.892687 0.800000 0.9144996 0.4045866 -0.0000001 -0.4045866 0.9144996 0.0000000 0.0000001 -0.0000000 0.9999999
+bone shoulder.R 55 14 1 0 q -0.213790 -0.799085 18.892687 2.619617 0.4069412 -0.8961335 -0.1770414 0.9133641 0.3964612 0.0926528 -0.0128393 -0.1994075 0.9798324
+bone blade.R 56 43 0 0 q -2.317542 0.326687 18.751221 1.047846 0.4069411 -0.8961335 -0.1770412 0.9133641 0.3964613 0.0926524 -0.0128390 -0.1994072 0.9798325
+bone upper_arm.R 57 15 1 0 q -2.567542 0.326687 18.301220 3.078905 -0.4779368 -0.8481574 -0.2284851 0.1831801 0.1581602 -0.9702733 0.8590817 -0.5055832 0.0797751
+bone forearm.R 58 16 1 1 q -5.178938 0.813647 16.744577 2.562361 -0.3825505 -0.9227783 -0.0462062 0.0755993 0.0185804 -0.9969651 0.9208364 -0.3848826 0.0626535
+bone hand.R 59 17 1 1 q -7.543428 0.861257 15.758369 1.122547 0.1736909 -0.9286203 -0.3278647 0.0324721 0.3381447 -0.9405337 0.9842646 0.1527158 0.0888870
+bone hand.R.001 60 18 1 1 q -8.585848 1.240840 15.929800 0.427400 0.2608312 -0.8634229 -0.4318187 -0.0211927 0.4420735 -0.8967285 0.9651517 0.2430462 0.0970084
+bone hand.R.002 61 19 1 1 q -8.954875 1.429783 16.033678 0.473959 0.3033527 -0.8462282 -0.4380347 -0.0488793 0.4452721 -0.8940602 0.9516237 0.2926265 0.0937116
+bone fore_twist_src.R 60 -1 0 0 q -7.543428 0.861257 15.758369 0.300000 -0.3825513 -0.9227778 -0.0462067 0.0756005 0.0185804 -0.9969651 0.9208360 -0.3848836 0.0626546
+bone thumb.R 60 20 1 0 q -8.071006 0.344088 15.548149 0.643540 0.0504712 -0.9683071 0.2446094 -0.8035990 0.1060572 0.5856452 -0.5930271 -0.2261261 -0.7727779
+bone fore_twist.R 59 44 0 0 q -5.178938 0.813648 16.744577 2.562360 -0.3825505 -0.9227782 -0.0462062 0.0755993 0.0185804 -0.9969651 0.9208364 -0.3848826 0.0626535
+bone wrist_half.R 65 45 0 0 q -7.543428 0.861257 15.758369 0.300000 0.1736901 -0.9286206 -0.3278643 0.0324728 0.3381444 -0.9405338 0.9842647 0.1527149 0.0888874
+bone arm_probe.R 58 -1 0 0 q -5.178938 0.813647 16.744577 0.150000 -0.4779401 -0.8481554 -0.2284855 0.1831805 0.1581599 -0.9702733 0.8590797 -0.5055866 0.0797746
+bone arm_bend.R 58 -1 0 0 q -2.567542 0.326688 18.301220 0.150000 -0.4779389 -0.8481562 -0.2284854 0.1831804 0.1581600 -0.9702733 0.8590805 -0.5055852 0.0797748
+bone arm_share.R 58 -1 0 0 q -2.567542 0.326688 18.301220 0.150000 -0.4779389 -0.8481562 -0.2284854 0.1831804 0.1581600 -0.9702733 0.8590805 -0.5055852 0.0797748
+bone arm_even.R 58 -1 0 0 q -2.567542 0.326688 18.301220 0.150000 -0.4779389 -0.8481562 -0.2284854 0.1831804 0.1581600 -0.9702733 0.8590805 -0.5055852 0.0797748
+bone arm_hinge.R 58 -1 0 0 xyz -2.567542 0.326688 18.301220 0.299999 -0.4779351 -0.8481584 -0.2284852 0.1831799 0.1581605 -0.9702733 0.8590827 -0.5055815 0.0797752
+bone fore_line.R 71 -1 0 0 q -5.178937 0.813647 16.744577 0.300000 -0.3825516 -0.9227780 -0.0462064 0.0755994 0.0185805 -0.9969651 0.9208359 -0.3848838 0.0626536
+bone fore_probe.R 72 -1 0 0 q -5.178937 0.813647 16.744577 0.150000 -0.3825461 -0.9227802 -0.0462058 0.0755990 0.0185804 -0.9969651 0.9208382 -0.3848783 0.0626535
+bone fore_free.R 72 -1 0 0 xyz -5.178937 0.813647 16.744577 0.300000 -0.3825515 -0.9227780 -0.0462063 0.0755994 0.0185804 -0.9969651 0.9208360 -0.3848837 0.0626536
+bone fore_roll.R 74 46 0 0 xyz -6.611266 0.778002 16.182438 0.300000 -0.3825515 -0.9227780 -0.0462063 0.0755994 0.0185804 -0.9969651 0.9208360 -0.3848837 0.0626536
+bone arm_roll.R 71 47 0 0 xyz -2.567542 0.326688 18.301220 0.300000 -0.4779351 -0.8481584 -0.2284850 0.1831799 0.1581603 -0.9702733 0.8590827 -0.5055815 0.0797752
+bone elbow_half.R 76 48 0 0 q -5.178938 0.813647 16.744577 0.512471 -0.3825494 -0.9227788 -0.0462057 0.0755981 0.0185804 -0.9969652 0.9208370 -0.3848814 0.0626524
+bone elbow_crease.R 77 49 0 0 q -5.178938 0.813647 16.744577 0.400000 -0.4559372 -0.8898857 0.0149834 -0.2053687 0.0888112 -0.9746467 0.8659937 -0.4474547 -0.2232470
+bone elbow_ref.R 76 -1 0 0 q -7.543428 0.861257 15.758368 0.256236 0.1640117 -0.9227789 -0.3486824 0.9227790 0.0185802 0.3848812 -0.3486815 -0.3848819 0.8545683
+bone arm_mid.R 76 50 0 0 xyz -2.573511 0.195685 18.270252 0.300000 -0.4779351 -0.8481584 -0.2284851 0.1831799 0.1581604 -0.9702733 0.8590827 -0.5055815 0.0797752
+bone arm_ring_probe.R 57 -1 0 0 q -5.178937 0.813647 16.744579 0.150000 -0.4779398 -0.8481554 -0.2284852 0.1831806 0.1581596 -0.9702733 0.8590800 -0.5055861 0.0797749
+bone arm_ring_vals.R 57 -1 0 0 q -2.567542 0.326687 18.301220 0.150000 -0.4779394 -0.8481562 -0.2284854 0.1831806 0.1581598 -0.9702733 0.8590803 -0.5055859 0.0797749
+bone arm_ring_dir.R 57 -1 0 0 q -2.567542 0.326687 18.301220 0.150000 -0.4779394 -0.8481562 -0.2284854 0.1831806 0.1581598 -0.9702733 0.8590803 -0.5055859 0.0797749
+bone arm_ring_swing.R 57 -1 0 0 q -2.567542 0.326687 18.301220 0.350000 -0.4779369 -0.8481575 -0.2284851 0.1831801 0.1581601 -0.9702734 0.8590817 -0.5055833 0.0797751
+bone arm_ring_roll.R 84 -1 0 0 xyz -2.567542 0.326687 18.301220 0.350000 -0.4779369 -0.8481574 -0.2284850 0.1831801 0.1581600 -0.9702734 0.8590816 -0.5055834 0.0797751
+bone arm_ring_front.R 85 51 0 0 q -2.665357 -0.384250 18.242912 0.350000 -0.4779372 -0.8481572 -0.2284851 0.1831803 0.1581600 -0.9702734 0.8590814 -0.5055838 0.0797752
+bone arm_ring_up.R 85 52 0 0 q -2.936202 0.326687 18.919678 0.350000 -0.4779369 -0.8481574 -0.2284850 0.1831801 0.1581600 -0.9702734 0.8590816 -0.5055834 0.0797751
+bone arm_ring_back.R 85 53 0 0 q -2.469727 1.037625 18.359528 0.350000 -0.4779372 -0.8481572 -0.2284854 0.1831803 0.1581603 -0.9702733 0.8590814 -0.5055837 0.0797750
+bone arm_ring_under.R 85 54 0 0 q -2.198882 0.326688 17.682762 0.350000 -0.4779369 -0.8481574 -0.2284850 0.1831801 0.1581600 -0.9702734 0.8590816 -0.5055834 0.0797751
+bone blade_fwd.R 3 -1 0 0 xyz -2.567541 0.326687 18.301220 0.799999 1.0000000 0.0000000 0.0000000 0.0000000 0.0000000 -0.9999999 0.0000000 0.9999999 0.0000002
+bone blade_up.R 90 -1 0 0 xyz -2.567541 0.326687 18.301220 0.800000 0.9144996 0.4045868 -0.0000001 -0.4045868 0.9144996 -0.0000000 0.0000001 0.0000000 0.9999999
+bone blade_turn.R 91 -1 0 0 q -2.567541 0.326687 18.301220 1.047847 0.4069413 -0.8961335 -0.1770412 0.9133639 0.3964612 0.0926524 -0.0128390 -0.1994072 0.9798326
+bone blade_ref.R 92 -1 0 0 q -2.889374 0.326687 15.239182 0.200000 0.9890736 -0.1045289 -0.1039561 0.1045288 0.0000000 0.9945216 -0.1039564 -0.9945217 0.0109264
+bone blade_down.R 92 -1 0 0 q -2.567541 0.326687 18.301220 0.600001 0.9890738 -0.1045286 -0.1039559 0.1045285 0.0000000 0.9945216 -0.1039560 -0.9945219 0.0109263
+bone blade_aim.R 94 -1 0 0 q -2.567541 0.326687 18.301220 1.047847 0.4069413 -0.8961335 -0.1770412 0.9133638 0.3964612 0.0926524 -0.0128391 -0.1994071 0.9798326
+bone arm_aim.R 3 -1 0 0 xyz -2.567541 0.326687 18.301220 3.078905 -0.4779367 -0.8481573 -0.2284852 0.1831800 0.1581601 -0.9702734 0.8590816 -0.5055833 0.0797751
+bone arm_tip.R 96 -1 0 0 q -5.178937 0.813647 16.744577 0.299999 0.3788664 -0.8481582 -0.3702537 0.8481582 0.1581604 0.5055817 -0.3702539 -0.5055818 0.7792938
+bone ref_down.R 3 -1 0 0 q -2.567541 0.326687 15.222317 0.200000 1.0000000 0.0000000 0.0000000 0.0000000 0.0000000 -0.9999999 0.0000000 1.0000000 0.0000002
+bone ref_out.R 3 -1 0 0 q -5.646446 0.326687 18.301220 0.200001 1.0000000 0.0000000 0.0000000 0.0000000 0.0000000 -0.9999999 0.0000000 1.0000000 0.0000002
+bone ref_fwd.R 3 -1 0 0 q -2.567541 -2.752217 18.301220 0.200001 1.0000000 0.0000000 0.0000000 0.0000000 -0.0000003 -0.9999999 0.0000000 1.0000000 -0.0000001
+bone half_spine.002 1 55 0 0 q 0.000000 0.004673 15.245403 0.500000 1.0000000 0.0000000 0.0000001 0.0000001 0.0318126 -0.9994938 -0.0000000 0.9994938 0.0318127
+bone pelvis.L 0 21 1 0 q 0.000000 0.644875 11.939250 1.905665 -0.5244614 0.7576439 -0.3884785 -0.7731569 -0.6148808 -0.1554008 -0.3566064 0.2188533 0.9082593
+bone pelvis.R 0 22 1 0 q 0.000000 0.644875 11.939250 1.905665 -0.5244614 -0.7576439 0.3884785 0.7731569 -0.6148808 -0.1554008 0.3566064 0.2188533 0.9082593
+bone thigh.L 0 23 1 0 q 1.440570 0.144863 12.363893 5.419898 0.9938436 0.1107826 -0.0015953 0.0075042 -0.0529278 0.9985721 0.1105399 -0.9924343 -0.0534327
+bone shin.L 104 24 1 1 q 2.041000 -0.142000 6.985000 5.942194 0.9939346 0.1097000 0.0077728 -0.0255706 0.1617963 0.9864948 0.1069608 -0.9807079 0.1636201
+bone foot.L 105 25 1 1 q 2.692859 0.819425 1.157444 2.592482 0.9962680 -0.0852898 -0.0132807 -0.0826400 -0.9869052 0.1385377 -0.0249225 -0.1369234 -0.9902682
+bone toe.L 106 26 1 1 q 2.471746 -1.739110 0.802473 1.306072 -0.8216982 -0.1793216 -0.5409773 0.2161802 -0.9763444 -0.0047263 -0.5273315 -0.1208324 0.8410240
+bone knee_half.L 104 56 0 0 q 2.041000 -0.142000 6.985000 1.188439 0.9939346 0.1097001 0.0077729 -0.0255706 0.1617963 0.9864948 0.1069609 -0.9807079 0.1636201
+bone knee_crease.L 108 57 0 0 q 2.041000 -0.142000 6.985000 0.500000 0.9937635 0.1108842 0.0117937 -0.0179557 0.0547516 0.9983405 0.1100544 -0.9923241 0.0564015
+bone knee_ref.L 104 -1 0 0 q 2.692859 0.819425 1.157444 0.594219 0.9896421 0.1096999 0.0926010 -0.1096986 0.1617960 0.9807100 0.0926012 -0.9807078 0.1721541
+bone thigh.R 0 27 1 0 q -1.440570 0.144863 12.363893 5.419898 0.9938436 -0.1107826 0.0015953 -0.0075042 -0.0529278 0.9985721 -0.1105399 -0.9924343 -0.0534327
+bone shin.R 111 28 1 1 q -2.041000 -0.142000 6.985000 5.942194 0.9939346 -0.1097000 -0.0077728 0.0255706 0.1617963 0.9864948 -0.1069608 -0.9807079 0.1636201
+bone foot.R 112 29 1 1 q -2.692859 0.819425 1.157444 2.592482 0.9962680 0.0852898 0.0132807 0.0826400 -0.9869052 0.1385377 0.0249225 -0.1369234 -0.9902682
+bone toe.R 113 30 1 1 q -2.471746 -1.739110 0.802473 1.306072 -0.8216982 0.1793216 0.5409773 -0.2161802 -0.9763444 -0.0047263 0.5273315 -0.1208324 0.8410240
+bone knee_half.R 111 58 0 0 q -2.041000 -0.142000 6.985000 1.188439 0.9939346 -0.1097001 -0.0077729 0.0255706 0.1617963 0.9864948 -0.1069609 -0.9807079 0.1636201
+bone knee_crease.R 115 59 0 0 q -2.041000 -0.142000 6.985000 0.500000 0.9937635 -0.1108842 -0.0117937 0.0179557 0.0547516 0.9983405 -0.1100544 -0.9923241 0.0564015
+bone knee_ref.R 111 -1 0 0 q -2.692859 0.819425 1.157444 0.594219 0.9896421 -0.1096999 -0.0926010 0.1096986 0.1617960 0.9807100 -0.0926012 -0.9807078 0.1721541
+bone half_spine.001 0 60 0 0 q 0.000000 0.200939 13.661254 0.500000 1.0000000 0.0000000 0.0000001 0.0000001 -0.1229538 -0.9924123 0.0000000 0.9924123 -0.1229536
+bone push_belly 118 61 0 0 q 0.000000 -1.800000 13.700000 0.400000 1.0000000 0.0000000 0.0000000 0.0000000 -0.0000000 -0.9999999 -0.0000000 0.9999998 0.0000001
+bone push_back 118 62 0 0 q 0.000000 1.800000 13.700000 0.400000 1.0000000 0.0000000 0.0000000 0.0000000 -0.0000000 -0.9999999 -0.0000000 0.9999998 0.0000001
+bone hip_half.L 0 63 0 0 q 1.440570 0.144863 12.363893 0.600000 0.9938436 0.1107825 -0.0015953 0.0075040 -0.0529278 0.9985720 0.1105399 -0.9924343 -0.0534327
+bone hip_half.R 0 64 0 0 q -1.440570 0.144863 12.363893 0.600000 0.9938436 -0.1107825 0.0015953 -0.0075040 -0.0529278 0.9985720 -0.1105399 -0.9924343 -0.0534327
+bone reach_vals.L -1 -1 0 0 q 6.000000 4.000000 0.000000 0.500000 1.0000000 0.0000000 0.0000000 0.0000000 0.0000000 -1.0000000 0.0000000 1.0000000 0.0000000
+bone raise_vals.L -1 -1 0 0 q 6.000000 5.000000 0.000000 0.500000 1.0000000 0.0000000 0.0000000 0.0000000 0.0000000 -1.0000000 0.0000000 1.0000000 0.0000000
+bone share_vals.L -1 -1 0 0 q 6.000000 6.000000 0.000000 0.500000 1.0000000 0.0000000 0.0000000 0.0000000 0.0000000 -1.0000000 0.0000000 1.0000000 0.0000000
+bone excess_vals.L -1 -1 0 0 q 6.000000 7.000000 0.000000 0.500000 1.0000000 0.0000000 0.0000000 0.0000000 0.0000000 -1.0000000 0.0000000 1.0000000 0.0000000
+bone gap_vals.L -1 -1 0 0 q 6.000000 8.000000 0.000000 0.500000 1.0000000 0.0000000 0.0000000 0.0000000 0.0000000 -1.0000000 0.0000000 1.0000000 0.0000000
+bone lift_vals.L -1 -1 0 0 q 6.000000 3.000000 0.000000 0.500000 1.0000000 0.0000000 0.0000000 0.0000000 0.0000000 -1.0000000 0.0000000 1.0000000 0.0000000
+bone reach_vals.R -1 -1 0 0 q -6.000000 4.000000 0.000000 0.500000 1.0000000 0.0000000 0.0000000 0.0000000 0.0000000 -1.0000000 0.0000000 1.0000000 0.0000000
+bone raise_vals.R -1 -1 0 0 q -6.000000 5.000000 0.000000 0.500000 1.0000000 0.0000000 0.0000000 0.0000000 0.0000000 -1.0000000 0.0000000 1.0000000 0.0000000
+bone share_vals.R -1 -1 0 0 q -6.000000 6.000000 0.000000 0.500000 1.0000000 0.0000000 0.0000000 0.0000000 0.0000000 -1.0000000 0.0000000 1.0000000 0.0000000
+bone excess_vals.R -1 -1 0 0 q -6.000000 7.000000 0.000000 0.500000 1.0000000 0.0000000 0.0000000 0.0000000 0.0000000 -1.0000000 0.0000000 1.0000000 0.0000000
+bone gap_vals.R -1 -1 0 0 q -6.000000 8.000000 0.000000 0.500000 1.0000000 0.0000000 0.0000000 0.0000000 0.0000000 -1.0000000 0.0000000 1.0000000 0.0000000
+bone lift_vals.R -1 -1 0 0 q -6.000000 3.000000 0.000000 0.500000 1.0000000 0.0000000 0.0000000 0.0000000 0.0000000 -1.0000000 0.0000000 1.0000000 0.0000000
+bone own_vals.L -1 -1 0 0 q 6.000000 10.000000 0.000000 0.500000 1.0000000 0.0000000 0.0000000 0.0000000 0.0000000 -1.0000000 0.0000000 1.0000000 0.0000000
+bone tot_vals.L -1 -1 0 0 q 6.000000 11.000000 0.000000 0.500000 1.0000000 0.0000000 0.0000000 0.0000000 0.0000000 -1.0000000 0.0000000 1.0000000 0.0000000
+bone fwd_vals.L -1 -1 0 0 q 6.000000 12.000000 0.000000 0.500000 1.0000000 0.0000000 0.0000000 0.0000000 0.0000000 -1.0000000 0.0000000 1.0000000 0.0000000
+bone scale_vals.L -1 -1 0 0 q 6.000000 13.000000 0.000000 0.500000 1.0000000 0.0000000 0.0000000 0.0000000 0.0000000 -1.0000000 0.0000000 1.0000000 0.0000000
+bone own_vals.R -1 -1 0 0 q -6.000000 10.000000 0.000000 0.500000 1.0000000 0.0000000 0.0000000 0.0000000 0.0000000 -1.0000000 0.0000000 1.0000000 0.0000000
+bone tot_vals.R -1 -1 0 0 q -6.000000 11.000000 0.000000 0.500000 1.0000000 0.0000000 0.0000000 0.0000000 0.0000000 -1.0000000 0.0000000 1.0000000 0.0000000
+bone fwd_vals.R -1 -1 0 0 q -6.000000 12.000000 0.000000 0.500000 1.0000000 0.0000000 0.0000000 0.0000000 0.0000000 -1.0000000 0.0000000 1.0000000 0.0000000
+bone scale_vals.R -1 -1 0 0 q -6.000000 13.000000 0.000000 0.500000 1.0000000 0.0000000 0.0000000 0.0000000 0.0000000 -1.0000000 0.0000000 1.0000000 0.0000000
+proxy upper_arm.L arm_aim.L
+proxy upper_arm.R arm_aim.R
+con blade.L copy_rotation blade_aim.L world world 1.000000
+con upper_arm.L copy_rotation arm_aim.L world world 1.000000
+con fore_twist.L copy_rotation fore_twist_src.L pose world 1.000000
+con fore_twist.L damped_track hand.L 1.000000 0.000000 1
+con wrist_half.L copy_rotation hand.L pose world 0.500000
+con arm_probe.L copy_location hand.L 1.000000 0.000000
+con fore_line.L damped_track hand.L 1.000000 0.000000 1
+con fore_probe.L copy_rotation fore_twist.L world world 1.000000
+con elbow_half.L copy_rotation fore_free.L pose pose 0.500000
+con arm_ring_probe.L copy_location forearm.L 1.000000 0.000000
+con arm_ring_swing.L damped_track forearm.L 0.300000 0.000000 1
+con blade_turn.L copy_rotation shoulder.L local local 1.000000
+con blade_down.L damped_track arm_tip.L 0.000000 0.000000 1
+con blade.R copy_rotation blade_aim.R world world 1.000000
+con upper_arm.R copy_rotation arm_aim.R world world 1.000000
+con fore_twist.R copy_rotation fore_twist_src.R pose world 1.000000
+con fore_twist.R damped_track hand.R 1.000000 0.000000 1
+con wrist_half.R copy_rotation hand.R pose world 0.500000
+con arm_probe.R copy_location hand.R 1.000000 0.000000
+con fore_line.R damped_track hand.R 1.000000 0.000000 1
+con fore_probe.R copy_rotation fore_twist.R world world 1.000000
+con elbow_half.R copy_rotation fore_free.R pose pose 0.500000
+con arm_ring_probe.R copy_location forearm.R 1.000000 0.000000
+con arm_ring_swing.R damped_track forearm.R 0.300000 0.000000 1
+con blade_turn.R copy_rotation shoulder.R local local 1.000000
+con blade_down.R damped_track arm_tip.R 0.000000 0.000000 1
+con half_spine.002 copy_rotation spine.002 pose world 0.500000
+con knee_half.L copy_rotation shin.L pose pose 0.500000
+con knee_half.R copy_rotation shin.R pose pose 0.500000
+con half_spine.001 copy_rotation spine.001 pose world 0.500000
+con hip_half.L copy_rotation thigh.L pose world 0.500000
+con hip_half.R copy_rotation thigh.R pose world 0.500000
+driver elbow_crease.L loc 2
+expr gain*0.8339*min(1/sqrt(max(1-d*d/26.2628,0.0025))-1,cap)
+var d dist hand.L elbow_ref.L
+var gain prop push_gain
+var cap prop push_cap
+driver elbow_crease.R loc 2
+expr gain*0.8339*min(1/sqrt(max(1-d*d/26.2628,0.0025))-1,cap)
+var d dist hand.R elbow_ref.R
+var gain prop push_gain
+var cap prop push_cap
+driver knee_crease.L loc 2
+expr gain*1.4915*min(1/sqrt(max(1-d*d/141.2387,0.0025))-1,cap)
+var d dist foot.L knee_ref.L
+var gain prop knee_push_gain
+var cap prop knee_push_cap
+driver knee_crease.R loc 2
+expr gain*1.4915*min(1/sqrt(max(1-d*d/141.2387,0.0025))-1,cap)
+var d dist foot.R knee_ref.R
+var gain prop knee_push_gain
+var cap prop knee_push_cap
+driver arm_ring_vals.L loc 0
+expr a+(b-a)*smoothstep(f,g,degrees(acos(max(-1,min(1,1+y/3.078904)))))
+var y local arm_ring_probe.L loc_y
+var a prop arm_ring_t0
+var b prop arm_ring_t1
+var f prop arm_ring_from
+var g prop arm_ring_to
+driver arm_ring_vals.L loc 1
+expr 1/max(cos((1-a-(b-a)*smoothstep(f,g,degrees(acos(max(-1,min(1,1+y/3.078904))))))*acos(max(-1,min(1,1+y/3.078904)))),0.05)-1
+var y local arm_ring_probe.L loc_y
+var a prop arm_ring_t0
+var b prop arm_ring_t1
+var f prop arm_ring_from
+var g prop arm_ring_to
+driver arm_ring_vals.L loc 2
+expr 1*radians(r*(min((1*degrees(w) if 1*degrees(w)<g else 1*degrees(w)-360),a)+(g-360-a)*smoothstep(a,g,(1*degrees(w) if 1*degrees(w)<g else 1*degrees(w)-360))))
+var w local upper_arm.L rot_y swing_twist_y
+var r prop arm_ring_roll
+var a prop arm_ring_gap_from
+var g prop arm_ring_gap_to
+driver arm_ring_dir.L loc 0
+expr (x*cos(w)-z*sin(w))/max(sqrt(x*x+z*z),0.000001)
+var x local arm_ring_probe.L loc_x
+var z local arm_ring_probe.L loc_z
+var w chan arm_ring_vals.L loc 2
+driver arm_ring_dir.L loc 2
+expr (x*sin(w)+z*cos(w))/max(sqrt(x*x+z*z),0.000001)
+var x local arm_ring_probe.L loc_x
+var z local arm_ring_probe.L loc_z
+var w chan arm_ring_vals.L loc 2
+driver arm_ring_swing.L influence 0
+expr t
+var t chan arm_ring_vals.L loc 0
+driver arm_ring_roll.L euler 1
+expr w
+var w chan arm_ring_vals.L loc 2
+driver arm_ring_front.L loc 0
+expr x*(x*0.13357+z*0.70750)*(min(k,m) if (x*0.13357+z*0.70750)>0 else o*min(k,1))
+var x chan arm_ring_dir.L loc 0
+var z chan arm_ring_dir.L loc 2
+var k chan arm_ring_vals.L loc 1
+var m prop arm_ring_in
+var o prop arm_ring_out
+driver arm_ring_front.L loc 2
+expr z*(x*0.13357+z*0.70750)*(min(k,m) if (x*0.13357+z*0.70750)>0 else o*min(k,1))
+var x chan arm_ring_dir.L loc 0
+var z chan arm_ring_dir.L loc 2
+var k chan arm_ring_vals.L loc 1
+var m prop arm_ring_in
+var o prop arm_ring_out
+driver arm_ring_up.L loc 0
+expr x*(x*-0.70750+z*0.13357)*(min(k,m) if (x*-0.70750+z*0.13357)>0 else o*min(k,1))
+var x chan arm_ring_dir.L loc 0
+var z chan arm_ring_dir.L loc 2
+var k chan arm_ring_vals.L loc 1
+var m prop arm_ring_in
+var o prop arm_ring_out
+driver arm_ring_up.L loc 2
+expr z*(x*-0.70750+z*0.13357)*(min(k,m) if (x*-0.70750+z*0.13357)>0 else o*min(k,1))
+var x chan arm_ring_dir.L loc 0
+var z chan arm_ring_dir.L loc 2
+var k chan arm_ring_vals.L loc 1
+var m prop arm_ring_in
+var o prop arm_ring_out
+driver arm_ring_back.L loc 0
+expr x*(x*-0.13357+z*-0.70750)*(min(k,m) if (x*-0.13357+z*-0.70750)>0 else o*min(k,1))
+var x chan arm_ring_dir.L loc 0
+var z chan arm_ring_dir.L loc 2
+var k chan arm_ring_vals.L loc 1
+var m prop arm_ring_in
+var o prop arm_ring_out
+driver arm_ring_back.L loc 2
+expr z*(x*-0.13357+z*-0.70750)*(min(k,m) if (x*-0.13357+z*-0.70750)>0 else o*min(k,1))
+var x chan arm_ring_dir.L loc 0
+var z chan arm_ring_dir.L loc 2
+var k chan arm_ring_vals.L loc 1
+var m prop arm_ring_in
+var o prop arm_ring_out
+driver arm_ring_under.L loc 0
+expr x*(x*0.70750+z*-0.13357)*(min(k,m) if (x*0.70750+z*-0.13357)>0 else o*min(k,1))
+var x chan arm_ring_dir.L loc 0
+var z chan arm_ring_dir.L loc 2
+var k chan arm_ring_vals.L loc 1
+var m prop arm_ring_in
+var o prop arm_ring_out
+driver arm_ring_under.L loc 2
+expr z*(x*0.70750+z*-0.13357)*(min(k,m) if (x*0.70750+z*-0.13357)>0 else o*min(k,1))
+var x chan arm_ring_dir.L loc 0
+var z chan arm_ring_dir.L loc 2
+var k chan arm_ring_vals.L loc 1
+var m prop arm_ring_in
+var o prop arm_ring_out
+driver arm_ring_vals.R loc 0
+expr a+(b-a)*smoothstep(f,g,degrees(acos(max(-1,min(1,1+y/3.078904)))))
+var y local arm_ring_probe.R loc_y
+var a prop arm_ring_t0
+var b prop arm_ring_t1
+var f prop arm_ring_from
+var g prop arm_ring_to
+driver arm_ring_vals.R loc 1
+expr 1/max(cos((1-a-(b-a)*smoothstep(f,g,degrees(acos(max(-1,min(1,1+y/3.078904))))))*acos(max(-1,min(1,1+y/3.078904)))),0.05)-1
+var y local arm_ring_probe.R loc_y
+var a prop arm_ring_t0
+var b prop arm_ring_t1
+var f prop arm_ring_from
+var g prop arm_ring_to
+driver arm_ring_vals.R loc 2
+expr -1*radians(r*(min((-1*degrees(w) if -1*degrees(w)<g else -1*degrees(w)-360),a)+(g-360-a)*smoothstep(a,g,(-1*degrees(w) if -1*degrees(w)<g else -1*degrees(w)-360))))
+var w local upper_arm.R rot_y swing_twist_y
+var r prop arm_ring_roll
+var a prop arm_ring_gap_from
+var g prop arm_ring_gap_to
+driver arm_ring_dir.R loc 0
+expr (x*cos(w)-z*sin(w))/max(sqrt(x*x+z*z),0.000001)
+var x local arm_ring_probe.R loc_x
+var z local arm_ring_probe.R loc_z
+var w chan arm_ring_vals.R loc 2
+driver arm_ring_dir.R loc 2
+expr (x*sin(w)+z*cos(w))/max(sqrt(x*x+z*z),0.000001)
+var x local arm_ring_probe.R loc_x
+var z local arm_ring_probe.R loc_z
+var w chan arm_ring_vals.R loc 2
+driver arm_ring_swing.R influence 0
+expr t
+var t chan arm_ring_vals.R loc 0
+driver arm_ring_roll.R euler 1
+expr w
+var w chan arm_ring_vals.R loc 2
+driver arm_ring_front.R loc 0
+expr x*(x*-0.13357+z*0.70750)*(min(k,m) if (x*-0.13357+z*0.70750)>0 else o*min(k,1))
+var x chan arm_ring_dir.R loc 0
+var z chan arm_ring_dir.R loc 2
+var k chan arm_ring_vals.R loc 1
+var m prop arm_ring_in
+var o prop arm_ring_out
+driver arm_ring_front.R loc 2
+expr z*(x*-0.13357+z*0.70750)*(min(k,m) if (x*-0.13357+z*0.70750)>0 else o*min(k,1))
+var x chan arm_ring_dir.R loc 0
+var z chan arm_ring_dir.R loc 2
+var k chan arm_ring_vals.R loc 1
+var m prop arm_ring_in
+var o prop arm_ring_out
+driver arm_ring_up.R loc 0
+expr x*(x*0.70750+z*0.13357)*(min(k,m) if (x*0.70750+z*0.13357)>0 else o*min(k,1))
+var x chan arm_ring_dir.R loc 0
+var z chan arm_ring_dir.R loc 2
+var k chan arm_ring_vals.R loc 1
+var m prop arm_ring_in
+var o prop arm_ring_out
+driver arm_ring_up.R loc 2
+expr z*(x*0.70750+z*0.13357)*(min(k,m) if (x*0.70750+z*0.13357)>0 else o*min(k,1))
+var x chan arm_ring_dir.R loc 0
+var z chan arm_ring_dir.R loc 2
+var k chan arm_ring_vals.R loc 1
+var m prop arm_ring_in
+var o prop arm_ring_out
+driver arm_ring_back.R loc 0
+expr x*(x*0.13357+z*-0.70750)*(min(k,m) if (x*0.13357+z*-0.70750)>0 else o*min(k,1))
+var x chan arm_ring_dir.R loc 0
+var z chan arm_ring_dir.R loc 2
+var k chan arm_ring_vals.R loc 1
+var m prop arm_ring_in
+var o prop arm_ring_out
+driver arm_ring_back.R loc 2
+expr z*(x*0.13357+z*-0.70750)*(min(k,m) if (x*0.13357+z*-0.70750)>0 else o*min(k,1))
+var x chan arm_ring_dir.R loc 0
+var z chan arm_ring_dir.R loc 2
+var k chan arm_ring_vals.R loc 1
+var m prop arm_ring_in
+var o prop arm_ring_out
+driver arm_ring_under.R loc 0
+expr x*(x*-0.70750+z*-0.13357)*(min(k,m) if (x*-0.70750+z*-0.13357)>0 else o*min(k,1))
+var x chan arm_ring_dir.R loc 0
+var z chan arm_ring_dir.R loc 2
+var k chan arm_ring_vals.R loc 1
+var m prop arm_ring_in
+var o prop arm_ring_out
+driver arm_ring_under.R loc 2
+expr z*(x*-0.70750+z*-0.13357)*(min(k,m) if (x*-0.70750+z*-0.13357)>0 else o*min(k,1))
+var x chan arm_ring_dir.R loc 0
+var z chan arm_ring_dir.R loc 2
+var k chan arm_ring_vals.R loc 1
+var m prop arm_ring_in
+var o prop arm_ring_out
+driver push_belly loc 0
+expr g*(x*(0.0000*x+-0.0496*y+-0.0011*z+-0.0000*w)+y*(0.0000*y+-0.0000*z+0.0289*w)+z*(0.0000*z+-1.1867*w))
+var w local spine.001 rot_w quaternion
+var x local spine.001 rot_x quaternion
+var y local spine.001 rot_y quaternion
+var z local spine.001 rot_z quaternion
+var g prop fitted_push
+driver push_belly loc 1
+expr g*(x*(0.0812*x+-0.0000*y+-0.0000*z+0.0507*w)+y*(-0.0219*y+-0.0126*z+0.0000*w)+z*(-0.0010*z+0.0000*w))
+var w local spine.001 rot_w quaternion
+var x local spine.001 rot_x quaternion
+var y local spine.001 rot_y quaternion
+var z local spine.001 rot_z quaternion
+var g prop fitted_push
+driver push_belly loc 2
+expr g*(x*(0.7521*x+0.0000*y+0.0000*z+1.8750*w)+y*(0.4928*y+-0.0240*z+-0.0000*w)+z*(0.4664*z+-0.0000*w))
+var w local spine.001 rot_w quaternion
+var x local spine.001 rot_x quaternion
+var y local spine.001 rot_y quaternion
+var z local spine.001 rot_z quaternion
+var g prop fitted_push
+driver push_back loc 0
+expr g*(x*(0.0000*x+0.0288*y+-0.0502*z+0.0000*w)+y*(0.0000*y+0.0000*z+0.1449*w)+z*(0.0000*z+-0.7390*w))
+var w local spine.001 rot_w quaternion
+var x local spine.001 rot_x quaternion
+var y local spine.001 rot_y quaternion
+var z local spine.001 rot_z quaternion
+var g prop fitted_push
+driver push_back loc 1
+expr g*(x*(0.0477*x+-0.0000*y+0.0000*z+0.0176*w)+y*(0.0181*y+0.0058*z+-0.0000*w)+z*(0.0172*z+0.0000*w))
+var w local spine.001 rot_w quaternion
+var x local spine.001 rot_x quaternion
+var y local spine.001 rot_y quaternion
+var z local spine.001 rot_z quaternion
+var g prop fitted_push
+driver push_back loc 2
+expr g*(x*(0.2021*x+0.0000*y+-0.0000*z+1.0782*w)+y*(0.1031*y+-0.0035*z+-0.0000*w)+z*(0.1016*z+-0.0000*w))
+var w local spine.001 rot_w quaternion
+var x local spine.001 rot_x quaternion
+var y local spine.001 rot_y quaternion
+var z local spine.001 rot_z quaternion
+var g prop fitted_push
+driver lift_vals.L loc 0
+expr degrees(acos(max(min((1-dd*dd/18.95931),1),-1)))
+var dd dist arm_tip.L ref_down.L
+driver lift_vals.L loc 1
+expr degrees(asin(max(min(-(1-do*do/18.95931),1),-1)))
+var do dist arm_tip.L ref_out.L
+driver lift_vals.L loc 2
+expr degrees(asin(max(min(-(1-df*df/18.95931),1),-1)))
+var df dist arm_tip.L ref_fwd.L
+driver reach_vals.L loc 0
+expr degrees(asin(max(min(0.5*sin(radians(a))-0.8660254*sin(radians(k)),1),-1)))
+var a chan lift_vals.L loc 1
+var k chan lift_vals.L loc 2
+driver raise_vals.L loc 0
+expr e+2*max(a,0)*smoothstep(0.5,0.95,-cos(radians(e)))
+var e chan lift_vals.L loc 0
+var a chan lift_vals.L loc 1
+driver share_vals.L loc 0
+expr g*(max(r-f,0)*max(r-f,0)-max(r-f-w,0)*max(r-f-w,0))/(2*w)
+var g prop lift_up_gain
+var r chan raise_vals.L loc 0
+var f prop lift_up_from
+var w prop lift_up_soft
+driver excess_vals.L loc 0
+expr (pow(max((r-6.0000-c*h-l+w/2),0),2)-pow(max((r-6.0000-c*h-l+w/2)-w,0),2))/(2*w)
+var r chan raise_vals.L loc 0
+var h chan share_vals.L loc 0
+var l prop lift_limit
+var w prop lift_limit_soft
+var c prop lift_collar_share
+driver collar_up.L euler 1
+expr radians(on*min(cs*h+x,t)*su)
+var on prop shoulder_lift
+var cs prop lift_collar_share
+var h chan share_vals.L loc 0
+var x chan excess_vals.L loc 0
+var t chan tot_vals.L loc 0
+var su chan scale_vals.L loc 0
+driver blade_up.L euler 1
+expr radians(on*t*su)
+var on prop shoulder_lift
+var t chan tot_vals.L loc 0
+var su chan scale_vals.L loc 0
+driver collar_fwd.L euler 1
+expr radians(on*(c*sf-max(0,k-max(-f,0))))
+var on prop shoulder_lift
+var c chan fwd_vals.L loc 0
+var k chan fwd_vals.L loc 2
+var sf chan scale_vals.L loc 1
+var f chan own_vals.L loc 1
+driver blade_fwd.L euler 1
+expr c+radians(on*b*sf)
+var on prop shoulder_lift
+var c chan collar_fwd.L euler 1
+var b chan fwd_vals.L loc 1
+var sf chan scale_vals.L loc 1
+driver gap_vals.L loc 0
+expr degrees(acos(max(min(1-dd*dd/18.95931,1),-1)))
+var dd dist arm_tip.L blade_ref.L
+driver blade_down.L influence 0
+expr on*(pow(max(p-l+w/2,0),2)-pow(max(p-l-w/2,0),2))/(2*w*max(p,1))
+var on prop shoulder_lift
+var p chan gap_vals.L loc 0
+var l prop lift_last_limit
+var w prop lift_last_soft
+driver lift_vals.R loc 0
+expr degrees(acos(max(min((1-dd*dd/18.95931),1),-1)))
+var dd dist arm_tip.R ref_down.R
+driver lift_vals.R loc 1
+expr degrees(asin(max(min(-(1-do*do/18.95931),1),-1)))
+var do dist arm_tip.R ref_out.R
+driver lift_vals.R loc 2
+expr degrees(asin(max(min(-(1-df*df/18.95931),1),-1)))
+var df dist arm_tip.R ref_fwd.R
+driver reach_vals.R loc 0
+expr degrees(asin(max(min(0.5*sin(radians(a))-0.8660254*sin(radians(k)),1),-1)))
+var a chan lift_vals.R loc 1
+var k chan lift_vals.R loc 2
+driver raise_vals.R loc 0
+expr e+2*max(a,0)*smoothstep(0.5,0.95,-cos(radians(e)))
+var e chan lift_vals.R loc 0
+var a chan lift_vals.R loc 1
+driver share_vals.R loc 0
+expr g*(max(r-f,0)*max(r-f,0)-max(r-f-w,0)*max(r-f-w,0))/(2*w)
+var g prop lift_up_gain
+var r chan raise_vals.R loc 0
+var f prop lift_up_from
+var w prop lift_up_soft
+driver excess_vals.R loc 0
+expr (pow(max((r-6.0000-c*h-l+w/2),0),2)-pow(max((r-6.0000-c*h-l+w/2)-w,0),2))/(2*w)
+var r chan raise_vals.R loc 0
+var h chan share_vals.R loc 0
+var l prop lift_limit
+var w prop lift_limit_soft
+var c prop lift_collar_share
+driver collar_up.R euler 1
+expr radians(on*min(cs*h+x,t)*su)
+var on prop shoulder_lift
+var cs prop lift_collar_share
+var h chan share_vals.R loc 0
+var x chan excess_vals.R loc 0
+var t chan tot_vals.R loc 0
+var su chan scale_vals.R loc 0
+driver blade_up.R euler 1
+expr radians(on*t*su)
+var on prop shoulder_lift
+var t chan tot_vals.R loc 0
+var su chan scale_vals.R loc 0
+driver collar_fwd.R euler 1
+expr radians(on*(c*sf-max(0,k-max(-f,0))))
+var on prop shoulder_lift
+var c chan fwd_vals.R loc 0
+var k chan fwd_vals.R loc 2
+var sf chan scale_vals.R loc 1
+var f chan own_vals.R loc 1
+driver blade_fwd.R euler 1
+expr c+radians(on*b*sf)
+var on prop shoulder_lift
+var c chan collar_fwd.R euler 1
+var b chan fwd_vals.R loc 1
+var sf chan scale_vals.R loc 1
+driver gap_vals.R loc 0
+expr degrees(acos(max(min(1-dd*dd/18.95931,1),-1)))
+var dd dist arm_tip.R blade_ref.R
+driver blade_down.R influence 0
+expr on*(pow(max(p-l+w/2,0),2)-pow(max(p-l-w/2,0),2))/(2*w*max(p,1))
+var on prop shoulder_lift
+var p chan gap_vals.R loc 0
+var l prop lift_last_limit
+var w prop lift_last_soft
+driver arm_bend.L loc 1
+expr degrees(acos(max(-1,min(1,y/sqrt(max(x*x+y*y+z*z,0.0001))))))
+var x local arm_probe.L loc_x
+var y local arm_probe.L loc_y
+var z local arm_probe.L loc_z
+driver arm_bend.L loc 0
+expr atan2(x*0.92579+z*-0.37804,x*0.37804+z*0.92579)
+var x local arm_probe.L loc_x
+var z local arm_probe.L loc_z
+driver arm_hinge.L euler 1
+expr h*smoothstep(15,50,b)*(a if abs(a)<1.570796 else (1 if a>0 else -1)*(pi-abs(a))*1.000000)
+var h prop arm_hinge_turn
+var a chan arm_bend.L loc 0
+var b chan arm_bend.L loc 1
+driver arm_share.L loc 0
+expr 1*radians(clamp(1*degrees(w)+360*floor((2*1*degrees(a)-(1*degrees(w)))/360+0.5),-330,330))
+var w local fore_probe.L rot_y swing_twist_y
+var a local forearm.L rot_y swing_twist_y
+driver arm_even.L loc 0
+expr -0.5*e*(1-smoothstep(15,75,b))*(v if abs(v)<2.094395 else (1 if v>0 else -1)*(pi-abs(v))*2.000000)
+var e prop roll_even
+var b chan arm_bend.L loc 1
+var v local upper_arm.L rot_y swing_twist_y
+driver arm_share.L loc 1
+expr p+(q-p)*smoothstep(15,75,b)
+var p prop roll_up_straight
+var q prop roll_up_bent
+var b chan arm_bend.L loc 1
+driver arm_roll.L euler 1
+expr clamp(r*q,-radians(c),radians(c))+n
+var r chan arm_share.L loc 0
+var q chan arm_share.L loc 1
+var n chan arm_even.L loc 0
+var c prop roll_up_most
+driver fore_free.L euler 1
+expr clamp(r*q,-radians(c),radians(c))+n
+var r chan arm_share.L loc 0
+var q chan arm_share.L loc 1
+var n chan arm_even.L loc 0
+var c prop roll_up_most
+driver fore_roll.L euler 1
+expr 0.60000*((r-clamp(r*q,-radians(c),radians(c)))-n)
+var r chan arm_share.L loc 0
+var q chan arm_share.L loc 1
+var n chan arm_even.L loc 0
+var c prop roll_up_most
+driver arm_share.L loc 2
+expr 1*radians(0.70000*(min((1*degrees(v) if 1*degrees(v)<g else 1*degrees(v)-360),a)+(g-360-a)*smoothstep(a,g,(1*degrees(v) if 1*degrees(v)<g else 1*degrees(v)-360))))-v
+var v local upper_arm.L rot_y swing_twist_y
+var a prop arm_ring_gap_from
+var g prop arm_ring_gap_to
+driver arm_mid.L euler 1
+expr m-0.60000*(p+clamp(r*q,-radians(c),radians(c))+n)
+var m chan arm_share.L loc 2
+var p chan arm_hinge.L euler 1
+var r chan arm_share.L loc 0
+var q chan arm_share.L loc 1
+var n chan arm_even.L loc 0
+var c prop roll_up_most
+driver arm_bend.R loc 1
+expr degrees(acos(max(-1,min(1,y/sqrt(max(x*x+y*y+z*z,0.0001))))))
+var x local arm_probe.R loc_x
+var y local arm_probe.R loc_y
+var z local arm_probe.R loc_z
+driver arm_bend.R loc 0
+expr atan2(x*0.92579+z*0.37804,x*-0.37804+z*0.92579)
+var x local arm_probe.R loc_x
+var z local arm_probe.R loc_z
+driver arm_hinge.R euler 1
+expr h*smoothstep(15,50,b)*(a if abs(a)<1.570796 else (1 if a>0 else -1)*(pi-abs(a))*1.000000)
+var h prop arm_hinge_turn
+var a chan arm_bend.R loc 0
+var b chan arm_bend.R loc 1
+driver arm_share.R loc 0
+expr -1*radians(clamp(-1*degrees(w)+360*floor((2*-1*degrees(a)-(-1*degrees(w)))/360+0.5),-330,330))
+var w local fore_probe.R rot_y swing_twist_y
+var a local forearm.R rot_y swing_twist_y
+driver arm_even.R loc 0
+expr -0.5*e*(1-smoothstep(15,75,b))*(v if abs(v)<2.094395 else (1 if v>0 else -1)*(pi-abs(v))*2.000000)
+var e prop roll_even
+var b chan arm_bend.R loc 1
+var v local upper_arm.R rot_y swing_twist_y
+driver arm_share.R loc 1
+expr p+(q-p)*smoothstep(15,75,b)
+var p prop roll_up_straight
+var q prop roll_up_bent
+var b chan arm_bend.R loc 1
+driver arm_roll.R euler 1
+expr clamp(r*q,-radians(c),radians(c))+n
+var r chan arm_share.R loc 0
+var q chan arm_share.R loc 1
+var n chan arm_even.R loc 0
+var c prop roll_up_most
+driver fore_free.R euler 1
+expr clamp(r*q,-radians(c),radians(c))+n
+var r chan arm_share.R loc 0
+var q chan arm_share.R loc 1
+var n chan arm_even.R loc 0
+var c prop roll_up_most
+driver fore_roll.R euler 1
+expr 0.60000*((r-clamp(r*q,-radians(c),radians(c)))-n)
+var r chan arm_share.R loc 0
+var q chan arm_share.R loc 1
+var n chan arm_even.R loc 0
+var c prop roll_up_most
+driver arm_share.R loc 2
+expr -1*radians(0.70000*(min((-1*degrees(v) if -1*degrees(v)<g else -1*degrees(v)-360),a)+(g-360-a)*smoothstep(a,g,(-1*degrees(v) if -1*degrees(v)<g else -1*degrees(v)-360))))-v
+var v local upper_arm.R rot_y swing_twist_y
+var a prop arm_ring_gap_from
+var g prop arm_ring_gap_to
+driver arm_mid.R euler 1
+expr m-0.60000*(p+clamp(r*q,-radians(c),radians(c))+n)
+var m chan arm_share.R loc 2
+var p chan arm_hinge.R euler 1
+var r chan arm_share.R loc 0
+var q chan arm_share.R loc 1
+var n chan arm_even.R loc 0
+var c prop roll_up_most
+driver own_vals.L loc 0
+expr o*(degrees(asin(max(min((0.012839*2*(x*y-w*z)+-0.199408*(1-2*(x*x+z*z))+0.979832*2*(y*z+w*x)),1),-1)))--11.50231)
+var w chan shoulder.L quat 0
+var x chan shoulder.L quat 1
+var y chan shoulder.L quat 2
+var z chan shoulder.L quat 3
+var o prop lift_own
+driver own_vals.L loc 1
+expr o*(degrees(atan2((0.913364*2*(x*y-w*z)+-0.396461*(1-2*(x*x+z*z))+-0.092653*2*(y*z+w*x)),(0.406941*2*(x*y-w*z)+0.896134*(1-2*(x*x+z*z))+0.177041*2*(y*z+w*x))))--23.86522)
+var w chan shoulder.L quat 0
+var x chan shoulder.L quat 1
+var y chan shoulder.L quat 2
+var z chan shoulder.L quat 3
+var o prop lift_own
+driver tot_vals.L loc 0
+expr min(h+x,um)
+var h chan share_vals.L loc 0
+var x chan excess_vals.L loc 0
+var um prop lift_up_most
+driver fwd_vals.L loc 0
+expr min(max(fg*(pow(max(a-ff,0),2)-pow(max(a-ff-fs,0),2))/(2*fs),rg*(pow(max(r-rf,0),2)-pow(max(r-rf-rs,0),2))/(2*rs)),fm)*(1-smoothstep(-20,20,k))
+var fg prop lift_fwd_gain
+var ff prop lift_fwd_from
+var fs prop lift_fwd_soft
+var fm prop lift_fwd_most
+var rg prop lift_reach_gain
+var rf prop lift_reach_from
+var rs prop lift_reach_soft
+var a chan lift_vals.L loc 1
+var k chan lift_vals.L loc 2
+var r chan reach_vals.L loc 0
+driver fwd_vals.L loc 1
+expr min(g*(pow(max(r-f,0),2)-pow(max(r-f-w,0),2))/(2*w),m)
+var g prop lift_blade_fwd
+var f prop lift_blade_fwd_from
+var w prop lift_blade_fwd_soft
+var m prop lift_blade_fwd_most
+var r chan reach_vals.L loc 0
+driver fwd_vals.L loc 2
+expr min(bg*(pow(max(k-bf,0),2)-pow(max(k-bf-bs,0),2))/(2*bs),bm)
+var bg prop lift_back_gain
+var bf prop lift_back_from
+var bs prop lift_back_soft
+var bm prop lift_back_most
+var k chan lift_vals.L loc 2
+driver scale_vals.L loc 0
+expr max(0,t-max(u,0))/max(t,0.000001)
+var t chan tot_vals.L loc 0
+var u chan own_vals.L loc 0
+driver scale_vals.L loc 1
+expr max(0,c+b-max(f,0))/max(c+b,0.000001)
+var c chan fwd_vals.L loc 0
+var b chan fwd_vals.L loc 1
+var f chan own_vals.L loc 1
+driver own_vals.R loc 0
+expr o*(degrees(asin(max(min((-0.012839*2*(x*y-w*z)+-0.199408*(1-2*(x*x+z*z))+0.979832*2*(y*z+w*x)),1),-1)))--11.50231)
+var w chan shoulder.R quat 0
+var x chan shoulder.R quat 1
+var y chan shoulder.R quat 2
+var z chan shoulder.R quat 3
+var o prop lift_own
+driver own_vals.R loc 1
+expr o*(degrees(atan2((-0.913364*2*(x*y-w*z)+-0.396461*(1-2*(x*x+z*z))+-0.092653*2*(y*z+w*x)),(-0.406941*2*(x*y-w*z)+0.896133*(1-2*(x*x+z*z))+0.177041*2*(y*z+w*x))))--23.86523)
+var w chan shoulder.R quat 0
+var x chan shoulder.R quat 1
+var y chan shoulder.R quat 2
+var z chan shoulder.R quat 3
+var o prop lift_own
+driver tot_vals.R loc 0
+expr min(h+x,um)
+var h chan share_vals.R loc 0
+var x chan excess_vals.R loc 0
+var um prop lift_up_most
+driver fwd_vals.R loc 0
+expr min(max(fg*(pow(max(a-ff,0),2)-pow(max(a-ff-fs,0),2))/(2*fs),rg*(pow(max(r-rf,0),2)-pow(max(r-rf-rs,0),2))/(2*rs)),fm)*(1-smoothstep(-20,20,k))
+var fg prop lift_fwd_gain
+var ff prop lift_fwd_from
+var fs prop lift_fwd_soft
+var fm prop lift_fwd_most
+var rg prop lift_reach_gain
+var rf prop lift_reach_from
+var rs prop lift_reach_soft
+var a chan lift_vals.R loc 1
+var k chan lift_vals.R loc 2
+var r chan reach_vals.R loc 0
+driver fwd_vals.R loc 1
+expr min(g*(pow(max(r-f,0),2)-pow(max(r-f-w,0),2))/(2*w),m)
+var g prop lift_blade_fwd
+var f prop lift_blade_fwd_from
+var w prop lift_blade_fwd_soft
+var m prop lift_blade_fwd_most
+var r chan reach_vals.R loc 0
+driver fwd_vals.R loc 2
+expr min(bg*(pow(max(k-bf,0),2)-pow(max(k-bf-bs,0),2))/(2*bs),bm)
+var bg prop lift_back_gain
+var bf prop lift_back_from
+var bs prop lift_back_soft
+var bm prop lift_back_most
+var k chan lift_vals.R loc 2
+driver scale_vals.R loc 0
+expr max(0,t-max(u,0))/max(t,0.000001)
+var t chan tot_vals.R loc 0
+var u chan own_vals.R loc 0
+driver scale_vals.R loc 1
+expr max(0,c+b-max(f,0))/max(c+b,0.000001)
+var c chan fwd_vals.R loc 0
+var b chan fwd_vals.R loc 1
+var f chan own_vals.R loc 1
+key Fat
+kh spine 0.000000 0.581089 -0.287894
+kh spine.001 -0.047352 0.553371 0.051689
+kh spine.002 -0.009421 0.396325 0.226095
+kh spine.003 0.000000 0.358723 0.084251
+kh spine.004 0.000000 -0.062598 0.315023
+kh spine.005 0.000000 -0.308326 0.205980
+kh spine.006 0.000000 -0.048411 0.088517
+kh collar_fwd.L 0.054731 -0.763952 0.554372
+kh collar_up.L 0.054731 -0.763952 0.554372
+kh shoulder.L 0.054731 -0.763952 0.554372
+kh blade.L 0.214827 0.140643 0.301136
+kh upper_arm.L 0.190728 0.111294 0.161252
+kh forearm.L 0.000711 0.267727 -0.005742
+kh hand.L 0.066748 0.027560 0.050338
+kh hand.L.001 0.081122 0.063280 0.146051
+kh hand.L.002 0.068154 0.046949 0.161742
+kh fore_twist_src.L 0.066748 0.027560 0.050338
+kh thumb.L 0.124860 -0.234534 -0.059341
+kh fore_twist.L 0.000711 0.267727 -0.005742
+kh wrist_half.L 0.066748 0.027560 0.050338
+kh arm_probe.L 0.000711 0.267727 -0.005742
+kh arm_bend.L 0.190728 0.111294 0.161252
+kh arm_share.L 0.190728 0.111294 0.161252
+kh arm_even.L 0.190728 0.111294 0.161252
+kh arm_hinge.L 0.190728 0.111294 0.161252
+kh fore_line.L 0.000711 0.267727 -0.005742
+kh fore_probe.L 0.000711 0.267727 -0.005742
+kh fore_free.L 0.000711 0.267727 -0.005742
+kh fore_roll.L 0.075786 0.051045 0.098706
+kh arm_roll.L 0.190728 0.111294 0.161252
+kh elbow_half.L 0.000711 0.267727 -0.005742
+kh elbow_crease.L 0.000711 0.267727 -0.005742
+kh elbow_ref.L 0.066748 0.027560 0.050338
+kh arm_mid.L 0.201443 -0.012537 0.171936
+kh arm_ring_probe.L 0.000711 0.267727 -0.005742
+kh arm_ring_vals.L 0.190728 0.111294 0.161252
+kh arm_ring_dir.L 0.190728 0.111294 0.161252
+kh arm_ring_swing.L 0.190728 0.111294 0.161252
+kh arm_ring_roll.L 0.190728 0.111294 0.161252
+kh arm_ring_front.L 0.271383 -0.590699 0.175683
+kh arm_ring_up.L 0.273132 0.055411 0.576962
+kh arm_ring_back.L 0.112625 0.861295 0.052008
+kh arm_ring_under.L 0.149847 0.139089 -0.181079
+kh blade_fwd.L 0.190728 0.111294 0.161252
+kh blade_up.L 0.190728 0.111294 0.161252
+kh blade_turn.L 0.190728 0.111294 0.161252
+kh blade_ref.L 0.593718 0.301704 0.000461
+kh blade_down.L 0.190728 0.111294 0.161252
+kh blade_aim.L 0.190728 0.111294 0.161252
+kh arm_aim.L 0.190728 0.111294 0.161252
+kh arm_tip.L 0.000711 0.267727 -0.005742
+kh ref_down.L 0.709394 0.336549 0.040138
+kh ref_out.L 0.636489 -0.310334 1.376012
+kh ref_fwd.L 0.595809 -0.208596 -0.340854
+kh collar_fwd.R -0.054731 -0.763952 0.554372
+kh collar_up.R -0.054731 -0.763952 0.554372
+kh shoulder.R -0.054731 -0.763952 0.554372
+kh blade.R -0.214827 0.140643 0.301136
+kh upper_arm.R -0.190728 0.111294 0.161252
+kh forearm.R -0.000711 0.267727 -0.005742
+kh hand.R -0.066748 0.027560 0.050338
+kh hand.R.001 -0.081122 0.063280 0.146051
+kh hand.R.002 -0.068154 0.046949 0.161742
+kh fore_twist_src.R -0.066748 0.027560 0.050338
+kh thumb.R -0.124860 -0.234534 -0.059341
+kh fore_twist.R -0.000711 0.267727 -0.005742
+kh wrist_half.R -0.066748 0.027560 0.050338
+kh arm_probe.R -0.000711 0.267727 -0.005742
+kh arm_bend.R -0.190728 0.111294 0.161252
+kh arm_share.R -0.190728 0.111294 0.161252
+kh arm_even.R -0.190728 0.111294 0.161252
+kh arm_hinge.R -0.190728 0.111294 0.161252
+kh fore_line.R -0.000711 0.267727 -0.005742
+kh fore_probe.R -0.000711 0.267727 -0.005742
+kh fore_free.R -0.000711 0.267727 -0.005742
+kh fore_roll.R -0.075786 0.051045 0.098706
+kh arm_roll.R -0.190728 0.111294 0.161252
+kh elbow_half.R -0.000711 0.267727 -0.005742
+kh elbow_crease.R -0.000711 0.267727 -0.005742
+kh elbow_ref.R -0.066748 0.027560 0.050338
+kh arm_mid.R -0.201443 -0.012537 0.171936
+kh arm_ring_probe.R -0.000711 0.267727 -0.005742
+kh arm_ring_vals.R -0.190728 0.111294 0.161252
+kh arm_ring_dir.R -0.190728 0.111294 0.161252
+kh arm_ring_swing.R -0.190728 0.111294 0.161252
+kh arm_ring_roll.R -0.190728 0.111294 0.161252
+kh arm_ring_front.R -0.271383 -0.590699 0.175683
+kh arm_ring_up.R -0.273132 0.055411 0.576962
+kh arm_ring_back.R -0.112625 0.861295 0.052008
+kh arm_ring_under.R -0.149847 0.139089 -0.181079
+kh blade_fwd.R -0.190728 0.111294 0.161252
+kh blade_up.R -0.190728 0.111294 0.161252
+kh blade_turn.R -0.190728 0.111294 0.161252
+kh blade_ref.R -0.593718 0.301704 0.000461
+kh blade_down.R -0.190728 0.111294 0.161252
+kh blade_aim.R -0.190728 0.111294 0.161252
+kh arm_aim.R -0.190728 0.111294 0.161252
+kh arm_tip.R -0.000711 0.267727 -0.005742
+kh ref_down.R -0.709394 0.336549 0.040138
+kh ref_out.R -0.636489 -0.310334 1.376012
+kh ref_fwd.R -0.595809 -0.208596 -0.340854
+kh half_spine.002 -0.009421 0.396325 0.226095
+kh pelvis.L 0.000000 0.581089 -0.287894
+kh pelvis.R 0.000000 0.581089 -0.287894
+kh thigh.L 0.551391 0.314410 0.034845
+kh shin.L 0.044941 -0.148571 -0.035252
+kh foot.L 0.048401 0.255112 -0.262981
+kh toe.L 0.002828 -0.391723 -0.158510
+kh knee_half.L 0.044941 -0.148571 -0.035252
+kh knee_crease.L 0.044941 -0.148571 -0.035252
+kh knee_ref.L 0.048401 0.255112 -0.262981
+kh thigh.R -0.551391 0.314410 0.034845
+kh shin.R -0.044941 -0.148571 -0.035252
+kh foot.R -0.048401 0.255112 -0.262981
+kh toe.R -0.002828 -0.391723 -0.158510
+kh knee_half.R -0.044941 -0.148571 -0.035252
+kh knee_crease.R -0.044941 -0.148571 -0.035252
+kh knee_ref.R -0.048401 0.255112 -0.262981
+kh half_spine.001 -0.047352 0.553371 0.051689
+kh push_belly 0.000000 -0.910423 0.138563
+kh push_back 0.000000 1.246807 0.017479
+kh hip_half.L 0.551391 0.314410 0.034845
+kh hip_half.R -0.551391 0.314410 0.034845
+kh reach_vals.L 2.075223 1.151617 -0.062211
+kh raise_vals.L 2.135645 1.420248 0.019506
+kh share_vals.L 2.193359 1.800276 0.239924
+kh excess_vals.L 2.256568 1.936485 0.458333
+kh gap_vals.L 2.152287 2.471264 0.652121
+kh lift_vals.L 2.030023 0.966366 -0.091498
+kh reach_vals.R -2.075223 1.151617 -0.062211
+kh raise_vals.R -2.135645 1.420248 0.019506
+kh share_vals.R -2.193359 1.800276 0.239924
+kh excess_vals.R -2.256568 1.936485 0.458333
+kh gap_vals.R -2.152287 2.471264 0.652121
+kh lift_vals.R -2.030023 0.966366 -0.091498
+kh own_vals.L 2.197322 3.090528 0.924913
+kh tot_vals.L 2.219863 3.400091 1.061333
+kh fwd_vals.L 2.242417 3.709619 1.197762
+kh scale_vals.L 2.620202 4.678353 1.129252
+kh own_vals.R -2.197322 3.090528 0.924913
+kh tot_vals.R -2.219863 3.400091 1.061333
+kh fwd_vals.R -2.242417 3.709619 1.197762
+kh scale_vals.R -2.620202 4.678353 1.129252
+key Female
+kh spine 0.000000 0.030982 -0.002872
+kh spine.001 0.000801 -0.000198 -0.001406
+kh spine.002 0.000716 0.008298 -0.001294
+kh spine.003 0.000000 -0.080664 -0.003843
+kh spine.004 0.000000 0.000214 0.000063
+kh spine.005 0.000000 0.004570 0.001340
+kh spine.006 0.000000 0.002378 -0.012444
+kh collar_fwd.L 0.001609 -0.099172 -0.017205
+kh collar_up.L 0.001609 -0.099172 -0.017205
+kh shoulder.L 0.001609 -0.099172 -0.017205
+kh blade.L -0.104172 0.000991 0.057259
+kh upper_arm.L -0.135649 0.001684 0.071862
+kh forearm.L -0.179994 0.000000 0.108809
+kh hand.L -0.180000 0.000000 0.108809
+kh hand.L.001 -0.180000 0.000000 0.108809
+kh hand.L.002 -0.180000 0.000000 0.108809
+kh fore_twist_src.L -0.180000 0.000000 0.108809
+kh thumb.L -0.180000 0.000000 0.108809
+kh fore_twist.L -0.179994 0.000000 0.108809
+kh wrist_half.L -0.180000 0.000000 0.108809
+kh arm_probe.L -0.179994 0.000000 0.108809
+kh arm_bend.L -0.135649 0.001684 0.071862
+kh arm_share.L -0.135649 0.001684 0.071862
+kh arm_even.L -0.135649 0.001684 0.071862
+kh arm_hinge.L -0.135649 0.001684 0.071862
+kh fore_line.L -0.179994 0.000000 0.108809
+kh fore_probe.L -0.179994 0.000000 0.108809
+kh fore_free.L -0.179994 0.000000 0.108809
+kh fore_roll.L -0.180000 0.000000 0.108809
+kh arm_roll.L -0.135649 0.001684 0.071862
+kh elbow_half.L -0.179994 0.000000 0.108809
+kh elbow_crease.L -0.179994 0.000000 0.108809
+kh elbow_ref.L -0.180000 0.000000 0.108809
+kh arm_mid.L -0.138316 0.002024 0.072560
+kh arm_ring_probe.L -0.179994 0.000000 0.108809
+kh arm_ring_vals.L -0.135649 0.001684 0.071862
+kh arm_ring_dir.L -0.135649 0.001684 0.071862
+kh arm_ring_swing.L -0.135649 0.001684 0.071862
+kh arm_ring_roll.L -0.135649 0.001684 0.071862
+kh arm_ring_front.L -0.166804 0.007492 0.082791
+kh arm_ring_up.L -0.187516 0.000257 0.099917
+kh arm_ring_back.L -0.115048 0.000000 0.071987
+kh arm_ring_under.L -0.073116 0.001022 0.036914
+kh blade_fwd.L -0.135649 0.001684 0.071862
+kh blade_up.L -0.135649 0.001684 0.071862
+kh blade_turn.L -0.135649 0.001684 0.071862
+kh blade_ref.L -0.063150 0.006992 0.040376
+kh blade_down.L -0.135649 0.001684 0.071862
+kh blade_aim.L -0.135649 0.001684 0.071862
+kh arm_aim.L -0.135649 0.001684 0.071862
+kh arm_tip.L -0.179994 0.000000 0.108809
+kh ref_down.L -0.049222 0.008054 0.033385
+kh ref_out.L -0.181266 0.000000 0.108809
+kh ref_fwd.L -0.097812 0.073015 0.072503
+kh collar_fwd.R -0.001609 -0.099172 -0.017205
+kh collar_up.R -0.001609 -0.099172 -0.017205
+kh shoulder.R -0.001609 -0.099172 -0.017205
+kh blade.R 0.104172 0.000991 0.057259
+kh upper_arm.R 0.135649 0.001684 0.071862
+kh forearm.R 0.179994 0.000000 0.108809
+kh hand.R 0.180000 0.000000 0.108809
+kh hand.R.001 0.180000 0.000000 0.108809
+kh hand.R.002 0.180000 0.000000 0.108809
+kh fore_twist_src.R 0.180000 0.000000 0.108809
+kh thumb.R 0.180000 0.000000 0.108809
+kh fore_twist.R 0.179994 0.000000 0.108809
+kh wrist_half.R 0.180000 0.000000 0.108809
+kh arm_probe.R 0.179994 0.000000 0.108809
+kh arm_bend.R 0.135649 0.001684 0.071862
+kh arm_share.R 0.135649 0.001684 0.071862
+kh arm_even.R 0.135649 0.001684 0.071862
+kh arm_hinge.R 0.135649 0.001684 0.071862
+kh fore_line.R 0.179994 0.000000 0.108809
+kh fore_probe.R 0.179994 0.000000 0.108809
+kh fore_free.R 0.179994 0.000000 0.108809
+kh fore_roll.R 0.180000 0.000000 0.108809
+kh arm_roll.R 0.135649 0.001684 0.071862
+kh elbow_half.R 0.179994 0.000000 0.108809
+kh elbow_crease.R 0.179994 0.000000 0.108809
+kh elbow_ref.R 0.180000 0.000000 0.108809
+kh arm_mid.R 0.138316 0.002024 0.072560
+kh arm_ring_probe.R 0.179994 0.000000 0.108809
+kh arm_ring_vals.R 0.135649 0.001684 0.071862
+kh arm_ring_dir.R 0.135649 0.001684 0.071862
+kh arm_ring_swing.R 0.135649 0.001684 0.071862
+kh arm_ring_roll.R 0.135649 0.001684 0.071862
+kh arm_ring_front.R 0.166804 0.007492 0.082791
+kh arm_ring_up.R 0.187516 0.000257 0.099917
+kh arm_ring_back.R 0.115048 0.000000 0.071987
+kh arm_ring_under.R 0.073116 0.001022 0.036914
+kh blade_fwd.R 0.135649 0.001684 0.071862
+kh blade_up.R 0.135649 0.001684 0.071862
+kh blade_turn.R 0.135649 0.001684 0.071862
+kh blade_ref.R 0.063150 0.006992 0.040376
+kh blade_down.R 0.135649 0.001684 0.071862
+kh blade_aim.R 0.135649 0.001684 0.071862
+kh arm_aim.R 0.135649 0.001684 0.071862
+kh arm_tip.R 0.179994 0.000000 0.108809
+kh ref_down.R 0.049222 0.008054 0.033385
+kh ref_out.R 0.181266 0.000000 0.108809
+kh ref_fwd.R 0.097812 0.073015 0.072503
+kh half_spine.002 0.000716 0.008298 -0.001294
+kh pelvis.L 0.000000 0.030982 -0.002872
+kh pelvis.R 0.000000 0.030982 -0.002872
+kh thigh.L 0.026295 0.017624 -0.001157
+kh shin.L 0.000671 0.000010 0.000080
+kh knee_half.L 0.000671 0.000010 0.000080
+kh knee_crease.L 0.000671 0.000010 0.000080
+kh thigh.R -0.026295 0.017624 -0.001157
+kh shin.R -0.000671 0.000010 0.000080
+kh knee_half.R -0.000671 0.000010 0.000080
+kh knee_crease.R -0.000671 0.000010 0.000080
+kh half_spine.001 0.000801 -0.000198 -0.001406
+kh push_belly 0.000000 0.008708 0.000818
+kh push_back 0.000000 0.030269 -0.003948
+kh hip_half.L 0.026295 0.017624 -0.001157
+kh hip_half.R -0.026295 0.017624 -0.001157
+kh raise_vals.L 0.000000 -0.000000 -0.000000
+kh share_vals.L 0.000000 -0.000000 0.000000
+kh excess_vals.L 0.000000 0.000000 0.000000
+kh gap_vals.L 0.000000 0.000000 0.000000
+kh lift_vals.L 0.000000 -0.000000 -0.000000
+kh raise_vals.R -0.000000 -0.000000 -0.000000
+kh share_vals.R -0.000000 -0.000000 0.000000
+kh excess_vals.R -0.000000 0.000000 0.000000
+kh gap_vals.R -0.000000 0.000000 0.000000
+kh lift_vals.R -0.000000 -0.000000 -0.000000
+kh own_vals.L 0.000000 0.000000 0.000000
+kh tot_vals.L 0.000000 0.000000 0.000000
+kh fwd_vals.L 0.000000 0.000000 0.000000
+kh scale_vals.L 0.000000 0.000000 0.000000
+kh own_vals.R -0.000000 0.000000 0.000000
+kh tot_vals.R -0.000000 0.000000 0.000000
+kh fwd_vals.R -0.000000 0.000000 0.000000
+kh scale_vals.R -0.000000 0.000000 0.000000
+key Male
+kh spine 0.000000 -0.065073 0.134268
+kh spine.001 -0.003056 -0.004551 0.085876
+kh spine.002 -0.019066 -0.014778 0.009992
+kh spine.003 0.000000 0.025792 0.001071
+kh spine.004 0.000000 -0.003733 -0.006763
+kh spine.005 0.000000 -0.009893 -0.002901
+kh spine.006 0.000000 -0.005706 0.029866
+kh collar_fwd.L 0.026916 -0.041512 -0.007374
+kh collar_up.L 0.026916 -0.041512 -0.007374
+kh shoulder.L 0.026916 -0.041512 -0.007374
+kh blade.L 0.146574 0.043692 -0.002974
+kh upper_arm.L 0.136750 0.038020 -0.016434
+kh forearm.L 0.268300 0.030181 -0.050536
+kh hand.L 0.441689 0.005164 -0.031746
+kh hand.L.001 0.527639 0.003643 0.024543
+kh hand.L.002 0.555375 0.004301 0.028564
+kh fore_twist_src.L 0.441689 0.005164 -0.031746
+kh thumb.L 0.508700 -0.028598 -0.009064
+kh fore_twist.L 0.268300 0.030181 -0.050536
+kh wrist_half.L 0.441689 0.005164 -0.031746
+kh arm_probe.L 0.268300 0.030181 -0.050536
+kh arm_bend.L 0.136750 0.038020 -0.016434
+kh arm_share.L 0.136750 0.038020 -0.016434
+kh arm_even.L 0.136750 0.038020 -0.016434
+kh arm_hinge.L 0.136750 0.038020 -0.016434
+kh fore_line.L 0.268300 0.030181 -0.050536
+kh fore_probe.L 0.268300 0.030181 -0.050536
+kh fore_free.L 0.268300 0.030181 -0.050536
+kh fore_roll.L 0.387122 0.004715 -0.034683
+kh arm_roll.L 0.136750 0.038020 -0.016434
+kh elbow_half.L 0.268300 0.030181 -0.050536
+kh elbow_crease.L 0.268300 0.030181 -0.050536
+kh elbow_ref.L 0.441689 0.005164 -0.031746
+kh arm_mid.L 0.139849 0.026056 -0.012632
+kh arm_ring_probe.L 0.268300 0.030181 -0.050536
+kh arm_ring_vals.L 0.136750 0.038020 -0.016434
+kh arm_ring_dir.L 0.136750 0.038020 -0.016434
+kh arm_ring_swing.L 0.136750 0.038020 -0.016434
+kh arm_ring_roll.L 0.136750 0.038020 -0.016434
+kh arm_ring_front.L 0.155981 -0.026153 -0.003225
+kh arm_ring_up.L 0.130696 0.004326 0.070200
+kh arm_ring_back.L 0.103293 0.124158 -0.049741
+kh arm_ring_under.L 0.157315 0.015494 -0.071606
+kh blade_fwd.L 0.136750 0.038020 -0.016434
+kh blade_up.L 0.136750 0.038020 -0.016434
+kh blade_turn.L 0.136750 0.038020 -0.016434
+kh blade_ref.L 0.099662 -0.010593 -0.039902
+kh blade_down.L 0.136750 0.038020 -0.016434
+kh blade_aim.L 0.136750 0.038020 -0.016434
+kh arm_aim.L 0.136750 0.038020 -0.016434
+kh arm_tip.L 0.268300 0.030181 -0.050536
+kh ref_down.L 0.084369 -0.025855 -0.040329
+kh ref_out.L 0.434899 -0.035629 0.147962
+kh ref_fwd.L 0.167533 -0.102647 0.004831
+kh collar_fwd.R -0.026916 -0.041512 -0.007374
+kh collar_up.R -0.026916 -0.041512 -0.007374
+kh shoulder.R -0.026916 -0.041512 -0.007374
+kh blade.R -0.146205 0.035178 -0.013589
+kh upper_arm.R -0.135038 0.021142 -0.035721
+kh forearm.R -0.264964 0.026627 -0.056618
+kh hand.R -0.441689 0.005164 -0.031746
+kh hand.R.001 -0.527639 0.003643 0.024543
+kh hand.R.002 -0.555375 0.004301 0.028564
+kh fore_twist_src.R -0.441689 0.005164 -0.031746
+kh thumb.R -0.508700 -0.028598 -0.009064
+kh fore_twist.R -0.264964 0.026627 -0.056618
+kh wrist_half.R -0.441689 0.005164 -0.031746
+kh arm_probe.R -0.264964 0.026627 -0.056618
+kh arm_bend.R -0.135038 0.021142 -0.035721
+kh arm_share.R -0.135038 0.021142 -0.035721
+kh arm_even.R -0.135038 0.021142 -0.035721
+kh arm_hinge.R -0.135038 0.021142 -0.035721
+kh fore_line.R -0.264964 0.026627 -0.056618
+kh fore_probe.R -0.264964 0.026627 -0.056618
+kh fore_free.R -0.264964 0.026627 -0.056618
+kh fore_roll.R -0.384607 0.004715 -0.038707
+kh arm_roll.R -0.135038 0.021142 -0.035721
+kh elbow_half.R -0.264964 0.026627 -0.056618
+kh elbow_crease.R -0.264964 0.026627 -0.056618
+kh elbow_ref.R -0.441689 0.005164 -0.031746
+kh arm_mid.R -0.136516 0.005026 -0.037461
+kh arm_ring_probe.R -0.264964 0.026627 -0.056618
+kh arm_ring_vals.R -0.135038 0.021142 -0.035721
+kh arm_ring_dir.R -0.135038 0.021142 -0.035721
+kh arm_ring_swing.R -0.135038 0.021142 -0.035721
+kh arm_ring_roll.R -0.135038 0.021142 -0.035721
+kh arm_ring_front.R -0.146010 -0.077324 -0.055942
+kh arm_ring_up.R -0.130261 0.000920 0.069349
+kh arm_ring_back.R -0.103242 0.125006 -0.047936
+kh arm_ring_under.R -0.156073 0.005121 -0.088108
+kh blade_fwd.R -0.135038 0.021142 -0.035721
+kh blade_up.R -0.135038 0.021142 -0.035721
+kh blade_turn.R -0.135038 0.021142 -0.035721
+kh blade_ref.R -0.099493 -0.010535 -0.039841
+kh blade_down.R -0.135038 0.021142 -0.035721
+kh blade_aim.R -0.135038 0.021142 -0.035721
+kh arm_aim.R -0.135038 0.021142 -0.035721
+kh arm_tip.R -0.264964 0.026627 -0.056618
+kh ref_down.R -0.084207 -0.025701 -0.040272
+kh ref_out.R -0.435583 -0.034087 0.150844
+kh ref_fwd.R -0.158817 -0.123512 -0.014990
+kh half_spine.002 -0.019066 -0.014778 0.009992
+kh pelvis.L 0.000000 -0.065073 0.134268
+kh pelvis.R 0.000000 -0.065073 0.134268
+kh thigh.L -0.077120 -0.032098 0.074954
+kh shin.L -0.007583 -0.000000 0.001323
+kh foot.L 0.000214 0.000194 0.000056
+kh toe.L -0.000283 -0.003344 -0.000583
+kh knee_half.L -0.007583 -0.000000 0.001323
+kh knee_crease.L -0.007583 -0.000000 0.001323
+kh knee_ref.L 0.000214 0.000194 0.000056
+kh thigh.R 0.072217 -0.029788 0.075817
+kh shin.R 0.007583 -0.000000 0.001323
+kh foot.R -0.000214 0.000194 0.000056
+kh toe.R 0.000283 -0.003344 -0.000583
+kh knee_half.R 0.007583 -0.000000 0.001323
+kh knee_crease.R 0.007583 -0.000000 0.001323
+kh knee_ref.R -0.000214 0.000194 0.000056
+kh half_spine.001 -0.003056 -0.004551 0.085876
+kh push_belly 0.000000 0.030946 0.034971
+kh push_back 0.000000 -0.093005 -0.000353
+kh hip_half.L -0.077120 -0.032098 0.074954
+kh hip_half.R 0.072217 -0.029788 0.075817
+kh reach_vals.L -0.004358 -0.006795 -0.001609
+kh raise_vals.L -0.004992 -0.006081 -0.001562
+kh share_vals.L 0.003736 0.006786 0.001537
+kh excess_vals.L 0.014672 -0.016538 -0.001087
+kh gap_vals.L -0.015544 0.005363 -0.000854
+kh lift_vals.L 0.003904 0.001301 0.000651
+kh reach_vals.R 0.004358 -0.006795 -0.001609
+kh raise_vals.R 0.004992 -0.006081 -0.001562
+kh share_vals.R -0.003736 0.006786 0.001537
+kh excess_vals.R -0.014672 -0.016538 -0.001087
+kh gap_vals.R 0.015544 0.005363 -0.000854
+kh lift_vals.R -0.003904 0.001301 0.000651
+kh own_vals.L -0.025318 0.010912 -0.001032
+kh tot_vals.L -0.030212 0.013679 -0.001122
+kh fwd_vals.L -0.035107 0.016442 -0.001214
+kh scale_vals.L 0.038744 0.062758 0.014688
+kh own_vals.R 0.025318 0.010912 -0.001032
+kh tot_vals.R 0.030212 0.013679 -0.001122
+kh fwd_vals.R 0.035107 0.016442 -0.001214
+kh scale_vals.R -0.038744 0.062758 0.014688
+key Hulk
+kh spine 0.000000 0.203772 -0.116547
+kh spine.001 -0.038799 0.333875 -0.036592
+kh spine.002 -0.027215 0.049284 -0.103275
+kh spine.003 0.000000 0.174933 0.073499
+kh spine.004 0.000000 0.044086 0.281240
+kh spine.005 0.000000 -0.114329 -0.014181
+kh spine.006 0.000000 0.151367 -0.190981
+kh collar_fwd.L 0.216671 -0.789845 0.442376
+kh collar_up.L 0.216671 -0.789845 0.442376
+kh shoulder.L 0.216671 -0.789845 0.442376
+kh blade.L 1.303698 0.157821 0.195739
+kh upper_arm.L 1.320043 0.079274 0.070636
+kh forearm.L 1.032519 0.174735 -0.061088
+kh hand.L 1.169484 0.017571 -0.081603
+kh hand.L.001 1.203145 0.049817 -0.002332
+kh hand.L.002 1.185200 0.067989 0.040449
+kh fore_twist_src.L 1.169484 0.017571 -0.081603
+kh thumb.L 1.188731 -0.159410 -0.038964
+kh fore_twist.L 1.032519 0.174735 -0.061088
+kh wrist_half.L 1.169484 0.017571 -0.081603
+kh arm_probe.L 1.032519 0.174735 -0.061088
+kh arm_bend.L 1.320043 0.079274 0.070636
+kh arm_share.L 1.320043 0.079274 0.070636
+kh arm_even.L 1.320043 0.079274 0.070636
+kh arm_hinge.L 1.320043 0.079274 0.070636
+kh fore_line.L 1.032519 0.174735 -0.061088
+kh fore_probe.L 1.032519 0.174735 -0.061088
+kh fore_free.L 1.032519 0.174735 -0.061088
+kh fore_roll.L 1.198408 0.025486 -0.026846
+kh arm_roll.L 1.320043 0.079274 0.070636
+kh elbow_half.L 1.032519 0.174735 -0.061088
+kh elbow_crease.L 1.032519 0.174735 -0.061088
+kh elbow_ref.L 1.169484 0.017571 -0.081603
+kh arm_mid.L 1.411027 -0.078148 0.044364
+kh arm_ring_probe.L 1.032519 0.174735 -0.061088
+kh arm_ring_vals.L 1.320043 0.079274 0.070636
+kh arm_ring_dir.L 1.320043 0.079274 0.070636
+kh arm_ring_swing.L 1.320043 0.079274 0.070636
+kh arm_ring_roll.L 1.320043 0.079274 0.070636
+kh arm_ring_front.L 1.614082 -0.729923 -0.020276
+kh arm_ring_up.L 1.693032 0.079088 0.320821
+kh arm_ring_back.L 0.775553 1.014980 0.145753
+kh arm_ring_under.L 1.137885 0.022891 -0.133693
+kh blade_fwd.L 1.320043 0.079274 0.070636
+kh blade_up.L 1.320043 0.079274 0.070636
+kh blade_turn.L 1.320043 0.079274 0.070636
+kh blade_ref.L 0.677563 0.112103 -0.151901
+kh blade_down.L 1.320043 0.079274 0.070636
+kh blade_aim.L 1.320043 0.079274 0.070636
+kh arm_aim.L 1.320043 0.079274 0.070636
+kh arm_tip.L 1.032519 0.174735 -0.061088
+kh ref_down.L 0.707169 0.109449 -0.151564
+kh ref_out.L 1.810144 -0.368724 0.692452
+kh ref_fwd.L 0.425290 -0.172808 -0.436105
+kh collar_fwd.R -0.216671 -0.789845 0.442376
+kh collar_up.R -0.216671 -0.789845 0.442376
+kh shoulder.R -0.216671 -0.789845 0.442376
+kh blade.R -1.303698 0.157821 0.195739
+kh upper_arm.R -1.320043 0.079274 0.070636
+kh forearm.R -1.032519 0.174735 -0.061088
+kh hand.R -1.169484 0.017571 -0.081603
+kh hand.R.001 -1.203145 0.049817 -0.002332
+kh hand.R.002 -1.185200 0.067989 0.040449
+kh fore_twist_src.R -1.169484 0.017571 -0.081603
+kh thumb.R -1.188731 -0.159410 -0.038964
+kh fore_twist.R -1.032519 0.174735 -0.061088
+kh wrist_half.R -1.169484 0.017571 -0.081603
+kh arm_probe.R -1.032519 0.174735 -0.061088
+kh arm_bend.R -1.320043 0.079274 0.070636
+kh arm_share.R -1.320043 0.079274 0.070636
+kh arm_even.R -1.320043 0.079274 0.070636
+kh arm_hinge.R -1.320043 0.079274 0.070636
+kh fore_line.R -1.032519 0.174735 -0.061088
+kh fore_probe.R -1.032519 0.174735 -0.061088
+kh fore_free.R -1.032519 0.174735 -0.061088
+kh fore_roll.R -1.198408 0.025486 -0.026846
+kh arm_roll.R -1.320043 0.079274 0.070636
+kh elbow_half.R -1.032519 0.174735 -0.061088
+kh elbow_crease.R -1.032519 0.174735 -0.061088
+kh elbow_ref.R -1.169484 0.017571 -0.081603
+kh arm_mid.R -1.411027 -0.078148 0.044364
+kh arm_ring_probe.R -1.032519 0.174735 -0.061088
+kh arm_ring_vals.R -1.320043 0.079274 0.070636
+kh arm_ring_dir.R -1.320043 0.079274 0.070636
+kh arm_ring_swing.R -1.320043 0.079274 0.070636
+kh arm_ring_roll.R -1.320043 0.079274 0.070636
+kh arm_ring_front.R -1.614082 -0.729923 -0.020276
+kh arm_ring_up.R -1.693032 0.079088 0.320821
+kh arm_ring_back.R -0.775553 1.014980 0.145753
+kh arm_ring_under.R -1.137885 0.022891 -0.133693
+kh blade_fwd.R -1.320043 0.079274 0.070636
+kh blade_up.R -1.320043 0.079274 0.070636
+kh blade_turn.R -1.320043 0.079274 0.070636
+kh blade_ref.R -0.677563 0.112103 -0.151901
+kh blade_down.R -1.320043 0.079274 0.070636
+kh blade_aim.R -1.320043 0.079274 0.070636
+kh arm_aim.R -1.320043 0.079274 0.070636
+kh arm_tip.R -1.032519 0.174735 -0.061088
+kh ref_down.R -0.707169 0.109449 -0.151564
+kh ref_out.R -1.810144 -0.368724 0.692452
+kh ref_fwd.R -0.425290 -0.172808 -0.436105
+kh half_spine.002 -0.027215 0.049284 -0.103275
+kh pelvis.L 0.000000 0.203772 -0.116547
+kh pelvis.R 0.000000 0.203772 -0.116547
+kh thigh.L 0.099732 0.121128 -0.073572
+kh shin.L 0.046903 0.052501 -0.011222
+kh foot.L 0.013758 0.049590 -0.024329
+kh toe.L 0.002069 -0.067062 -0.013885
+kh knee_half.L 0.046903 0.052501 -0.011222
+kh knee_crease.L 0.046903 0.052501 -0.011222
+kh knee_ref.L 0.013758 0.049590 -0.024329
+kh thigh.R -0.098399 0.121128 -0.073572
+kh shin.R -0.046903 0.052501 -0.011222
+kh foot.R -0.013758 0.049590 -0.024329
+kh toe.R -0.002069 -0.067062 -0.013885
+kh knee_half.R -0.046903 0.052501 -0.011222
+kh knee_crease.R -0.046903 0.052501 -0.011222
+kh knee_ref.R -0.013758 0.049590 -0.024329
+kh half_spine.001 -0.038799 0.333875 -0.036592
+kh push_belly 0.000000 -0.432547 -0.093173
+kh push_back 0.000000 0.400381 -0.034864
+kh hip_half.L 0.099732 0.121128 -0.073572
+kh hip_half.R -0.098399 0.121128 -0.073572
+kh reach_vals.L 0.417881 0.234794 0.011034
+kh raise_vals.L 0.430860 0.291725 0.020504
+kh share_vals.L 0.448668 0.381957 0.035695
+kh excess_vals.L 0.462555 0.404724 0.080339
+kh gap_vals.L 0.428237 0.526287 0.110389
+kh lift_vals.L 0.416227 0.197037 0.000325
+kh reach_vals.R -0.417881 0.234794 0.011034
+kh raise_vals.R -0.430860 0.291725 0.020504
+kh share_vals.R -0.448668 0.381957 0.035695
+kh excess_vals.R -0.462555 0.404724 0.080339
+kh gap_vals.R -0.428237 0.526287 0.110389
+kh lift_vals.R -0.416227 0.197037 0.000325
+kh own_vals.L 0.435719 0.662073 0.148063
+kh tot_vals.L 0.439469 0.729951 0.166906
+kh fwd_vals.L 0.443222 0.797821 0.185754
+kh scale_vals.L 0.515232 0.992769 0.171260
+kh own_vals.R -0.435719 0.662073 0.148063
+kh tot_vals.R -0.439469 0.729951 0.166906
+kh fwd_vals.R -0.443222 0.797821 0.185754
+kh scale_vals.R -0.515232 0.992769 0.171260
+key Thin
+kh spine 0.000000 -0.081036 0.054247
+kh spine.001 0.032699 -0.138682 0.001395
+kh spine.002 0.004785 -0.094871 -0.054626
+kh spine.003 0.000000 -0.064063 -0.012790
+kh spine.004 0.000000 0.024229 -0.045269
+kh spine.005 0.000000 0.083515 -0.008803
+kh spine.006 0.000000 0.017485 0.025384
+kh collar_fwd.L -0.011900 0.164370 -0.093251
+kh collar_up.L -0.011900 0.164370 -0.093251
+kh shoulder.L -0.011900 0.164370 -0.093251
+kh blade.L -0.044452 -0.019562 -0.044141
+kh upper_arm.L -0.047607 -0.007398 -0.002719
+kh forearm.L 0.001576 -0.022600 0.000266
+kh hand.L -0.000153 -0.001032 -0.001218
+kh hand.L.001 -0.000487 -0.001117 -0.004279
+kh hand.L.002 -0.000058 -0.000915 -0.004886
+kh fore_twist_src.L -0.000153 -0.001032 -0.001218
+kh thumb.L -0.000391 0.005944 0.000415
+kh fore_twist.L 0.001576 -0.022600 0.000266
+kh wrist_half.L -0.000153 -0.001032 -0.001218
+kh arm_probe.L 0.001576 -0.022600 0.000266
+kh arm_bend.L -0.047607 -0.007398 -0.002719
+kh arm_share.L -0.047607 -0.007398 -0.002719
+kh arm_even.L -0.047607 -0.007398 -0.002719
+kh arm_hinge.L -0.047607 -0.007398 -0.002719
+kh fore_line.L 0.001576 -0.022600 0.000266
+kh fore_probe.L 0.001576 -0.022600 0.000266
+kh fore_free.L 0.001576 -0.022600 0.000266
+kh fore_roll.L -0.002230 -0.004094 -0.006925
+kh arm_roll.L -0.047607 -0.007398 -0.002719
+kh elbow_half.L 0.001576 -0.022600 0.000266
+kh elbow_crease.L 0.001576 -0.022600 0.000266
+kh elbow_ref.L -0.000153 -0.001032 -0.001218
+kh arm_mid.L -0.050208 0.015129 -0.001075
+kh arm_ring_probe.L 0.001576 -0.022600 0.000266
+kh arm_ring_vals.L -0.047607 -0.007398 -0.002719
+kh arm_ring_dir.L -0.047607 -0.007398 -0.002719
+kh arm_ring_swing.L -0.047607 -0.007398 -0.002719
+kh arm_ring_roll.L -0.047607 -0.007398 -0.002719
+kh arm_ring_front.L -0.058853 0.107101 -0.003058
+kh arm_ring_up.L -0.049424 -0.011184 -0.110819
+kh arm_ring_back.L -0.011349 -0.143430 -0.006213
+kh arm_ring_under.L -0.071584 0.007560 0.085708
+kh blade_fwd.L -0.047607 -0.007398 -0.002719
+kh blade_up.L -0.047607 -0.007398 -0.002719
+kh blade_turn.L -0.047607 -0.007398 -0.002719
+kh blade_ref.L -0.138464 -0.056535 -0.010337
+kh blade_down.L -0.047607 -0.007398 -0.002719
+kh blade_aim.L -0.047607 -0.007398 -0.002719
+kh arm_aim.L -0.047607 -0.007398 -0.002719
+kh arm_tip.L 0.001576 -0.022600 0.000266
+kh ref_down.L -0.164779 -0.060080 -0.001246
+kh ref_out.L -0.066828 0.029727 -0.151497
+kh ref_fwd.L -0.172905 0.086430 0.075261
+kh collar_fwd.R 0.011900 0.164370 -0.093251
+kh collar_up.R 0.011900 0.164370 -0.093251
+kh shoulder.R 0.011900 0.164370 -0.093251
+kh blade.R 0.044452 -0.019562 -0.044141
+kh upper_arm.R 0.047607 -0.007398 -0.002719
+kh forearm.R -0.001576 -0.022600 0.000266
+kh hand.R 0.000153 -0.001032 -0.001218
+kh hand.R.001 0.000487 -0.001117 -0.004279
+kh hand.R.002 0.000058 -0.000915 -0.004886
+kh fore_twist_src.R 0.000153 -0.001032 -0.001218
+kh thumb.R 0.000391 0.005944 0.000415
+kh fore_twist.R -0.001576 -0.022600 0.000266
+kh wrist_half.R 0.000153 -0.001032 -0.001218
+kh arm_probe.R -0.001576 -0.022600 0.000266
+kh arm_bend.R 0.047607 -0.007398 -0.002719
+kh arm_share.R 0.047607 -0.007398 -0.002719
+kh arm_even.R 0.047607 -0.007398 -0.002719
+kh arm_hinge.R 0.047607 -0.007398 -0.002719
+kh fore_line.R -0.001576 -0.022600 0.000266
+kh fore_probe.R -0.001576 -0.022600 0.000266
+kh fore_free.R -0.001576 -0.022600 0.000266
+kh fore_roll.R 0.002230 -0.004094 -0.006925
+kh arm_roll.R 0.047607 -0.007398 -0.002719
+kh elbow_half.R -0.001576 -0.022600 0.000266
+kh elbow_crease.R -0.001576 -0.022600 0.000266
+kh elbow_ref.R 0.000153 -0.001032 -0.001218
+kh arm_mid.R 0.050208 0.015129 -0.001075
+kh arm_ring_probe.R -0.001576 -0.022600 0.000266
+kh arm_ring_vals.R 0.047607 -0.007398 -0.002719
+kh arm_ring_dir.R 0.047607 -0.007398 -0.002719
+kh arm_ring_swing.R 0.047607 -0.007398 -0.002719
+kh arm_ring_roll.R 0.047607 -0.007398 -0.002719
+kh arm_ring_front.R 0.058853 0.107101 -0.003058
+kh arm_ring_up.R 0.049424 -0.011184 -0.110819
+kh arm_ring_back.R 0.011349 -0.143430 -0.006213
+kh arm_ring_under.R 0.071584 0.007560 0.085708
+kh blade_fwd.R 0.047607 -0.007398 -0.002719
+kh blade_up.R 0.047607 -0.007398 -0.002719
+kh blade_turn.R 0.047607 -0.007398 -0.002719
+kh blade_ref.R 0.138464 -0.056535 -0.010337
+kh blade_down.R 0.047607 -0.007398 -0.002719
+kh blade_aim.R 0.047607 -0.007398 -0.002719
+kh arm_aim.R 0.047607 -0.007398 -0.002719
+kh arm_tip.R -0.001576 -0.022600 0.000266
+kh ref_down.R 0.164779 -0.060080 -0.001246
+kh ref_out.R 0.066828 0.029727 -0.151497
+kh ref_fwd.R 0.172905 0.086430 0.075261
+kh half_spine.002 0.004785 -0.094871 -0.054626
+kh pelvis.L 0.000000 -0.081036 0.054247
+kh pelvis.R 0.000000 -0.081036 0.054247
+kh thigh.L -0.087653 -0.047543 0.004861
+kh shin.L 0.021347 0.058932 0.011368
+kh foot.L -0.027078 -0.082885 0.042914
+kh toe.L -0.002411 0.099936 0.014854
+kh knee_half.L 0.021347 0.058932 0.011368
+kh knee_crease.L 0.021347 0.058932 0.011368
+kh knee_ref.L -0.027078 -0.082885 0.042914
+kh thigh.R 0.087653 -0.047543 0.004861
+kh shin.R -0.021347 0.058932 0.011368
+kh foot.R 0.027078 -0.082885 0.042914
+kh toe.R 0.002411 0.099936 0.014854
+kh knee_half.R -0.021347 0.058932 0.011368
+kh knee_crease.R -0.021347 0.058932 0.011368
+kh knee_ref.R 0.027078 -0.082885 0.042914
+kh half_spine.001 0.032699 -0.138682 0.001395
+kh push_belly 0.000000 0.150616 -0.029448
+kh push_back 0.000000 -0.188592 -0.005546
+kh hip_half.L -0.087653 -0.047543 0.004861
+kh hip_half.R 0.087653 -0.047543 0.004861
+kh reach_vals.L -0.621066 -0.412880 0.017010
+kh raise_vals.L -0.644442 -0.506060 0.002632
+kh share_vals.L -0.729832 -0.630246 -0.053141
+kh excess_vals.L -0.819051 -0.670376 -0.103003
+kh gap_vals.L -0.745374 -0.883008 -0.140461
+kh lift_vals.L -0.654776 -0.334692 0.010909
+kh reach_vals.R 0.621066 -0.412880 0.017010
+kh raise_vals.R 0.644442 -0.506060 0.002632
+kh share_vals.R 0.729832 -0.630246 -0.053141
+kh excess_vals.R 0.819051 -0.670376 -0.103003
+kh gap_vals.R 0.745374 -0.883008 -0.140461
+kh lift_vals.R 0.654776 -0.334692 0.010909
+kh own_vals.L -0.776635 -1.104620 -0.195255
+kh tot_vals.L -0.792278 -1.215441 -0.222650
+kh fwd_vals.L -0.807930 -1.326266 -0.250045
+kh scale_vals.L -1.027957 -1.698065 -0.266032
+kh own_vals.R 0.776635 -1.104620 -0.195255
+kh tot_vals.R 0.792278 -1.215441 -0.222650
+kh fwd_vals.R 0.807930 -1.326266 -0.250045
+kh scale_vals.R 1.027957 -1.698065 -0.266032
+key Pregnant
+kh spine 0.000000 -0.038290 -0.004091
+kh spine.001 0.000521 -0.019132 -0.001841
+kh spine.002 -0.000207 0.002710 -0.028105
+kh spine.003 0.000000 -0.026194 -0.001566
+kh spine.004 0.000000 -0.002159 0.000414
+kh spine.005 0.000000 0.000022 -0.000004
+kh spine.006 0.000000 -0.000887 0.014788
+kh collar_fwd.L 0.000252 -0.022646 0.004384
+kh collar_up.L 0.000252 -0.022646 0.004384
+kh shoulder.L 0.000252 -0.022646 0.004384
+kh blade.L 0.000000 0.000000 0.000000
+kh forearm.L -0.000000 0.000000 -0.000000
+kh thumb.L -0.000386 0.011446 0.005781
+kh fore_twist.L -0.000000 0.000000 -0.000000
+kh arm_probe.L -0.000000 0.000000 -0.000000
+kh fore_line.L -0.000000 0.000000 -0.000000
+kh fore_probe.L -0.000000 0.000000 -0.000000
+kh fore_free.L -0.000000 0.000000 -0.000000
+kh fore_roll.L 0.000000 0.000000 0.000000
+kh elbow_half.L -0.000000 0.000000 -0.000000
+kh elbow_crease.L -0.000000 0.000000 -0.000000
+kh arm_ring_probe.L -0.000000 0.000000 -0.000000
+kh arm_ring_front.L 0.000000 -0.000000 -0.000000
+kh arm_ring_up.L 0.000000 -0.000000 -0.000000
+kh arm_ring_under.L -0.000000 -0.000000 0.000001
+kh blade_ref.L 0.001545 0.003507 -0.011225
+kh arm_tip.L -0.000000 0.000000 -0.000000
+kh ref_down.L 0.000904 0.002719 -0.006681
+kh ref_out.L -0.000000 -0.000000 0.000002
+kh ref_fwd.L 0.022287 0.010784 -0.071496
+kh collar_fwd.R -0.000252 -0.022646 0.004384
+kh collar_up.R -0.000252 -0.022646 0.004384
+kh shoulder.R -0.000252 -0.022646 0.004384
+kh blade.R -0.000000 0.000000 0.000000
+kh forearm.R 0.000000 0.000000 -0.000000
+kh thumb.R 0.000386 0.011446 0.005781
+kh fore_twist.R 0.000000 0.000000 -0.000000
+kh arm_probe.R 0.000000 0.000000 -0.000000
+kh fore_line.R 0.000000 0.000000 -0.000000
+kh fore_probe.R 0.000000 0.000000 -0.000000
+kh fore_free.R 0.000000 0.000000 -0.000000
+kh fore_roll.R -0.000000 0.000000 0.000000
+kh elbow_half.R 0.000000 0.000000 -0.000000
+kh elbow_crease.R 0.000000 0.000000 -0.000000
+kh arm_ring_probe.R 0.000000 0.000000 -0.000000
+kh arm_ring_front.R -0.000000 -0.000000 -0.000000
+kh arm_ring_up.R -0.000000 -0.000000 -0.000000
+kh arm_ring_under.R 0.000000 -0.000000 0.000001
+kh blade_ref.R -0.001545 0.003507 -0.011225
+kh arm_tip.R 0.000000 0.000000 -0.000000
+kh ref_down.R -0.000904 0.002719 -0.006681
+kh ref_out.R 0.000000 -0.000000 0.000002
+kh ref_fwd.R -0.022287 0.010784 -0.071496
+kh half_spine.002 -0.000207 0.002710 -0.028105
+kh pelvis.L 0.000000 -0.038290 -0.004091
+kh pelvis.R 0.000000 -0.038290 -0.004091
+kh thigh.L 0.001252 -0.009311 -0.012335
+kh thigh.R -0.001252 -0.009311 -0.012335
+kh half_spine.001 0.000521 -0.019132 -0.001841
+kh push_belly 0.000000 -0.034745 -0.179732
+kh hip_half.L 0.001252 -0.009311 -0.012335
+kh hip_half.R -0.001252 -0.009311 -0.012335
+kh raise_vals.L 0.000000 -0.000000 -0.000000
+kh share_vals.L 0.000000 -0.000000 0.000000
+kh excess_vals.L 0.000000 0.000000 0.000000
+kh gap_vals.L 0.000000 0.000000 0.000000
+kh lift_vals.L 0.000000 -0.000000 -0.000000
+kh raise_vals.R -0.000000 -0.000000 -0.000000
+kh share_vals.R -0.000000 -0.000000 0.000000
+kh excess_vals.R -0.000000 0.000000 0.000000
+kh gap_vals.R -0.000000 0.000000 0.000000
+kh lift_vals.R -0.000000 -0.000000 -0.000000
+kh own_vals.L 0.000000 0.000000 0.000000
+kh tot_vals.L 0.000000 0.000000 0.000000
+kh fwd_vals.L 0.000000 0.000000 0.000000
+kh scale_vals.L 0.000000 0.000000 0.000000
+kh own_vals.R -0.000000 0.000000 0.000000
+kh tot_vals.R -0.000000 0.000000 0.000000
+kh fwd_vals.R -0.000000 0.000000 0.000000
+kh scale_vals.R -0.000000 0.000000 0.000000
+key Babylimbs
+kh spine 0.000000 -0.055571 0.179637
+kh spine.001 -0.013693 0.018394 0.147880
+kh spine.002 -0.004600 -0.032006 -0.021933
+kh spine.003 0.000000 -0.000703 0.003101
+kh spine.004 0.000000 -0.000000 0.000007
+kh spine.006 0.000000 -0.000887 0.014788
+kh collar_fwd.L 0.000079 -0.001655 0.000870
+kh collar_up.L 0.000079 -0.001655 0.000870
+kh shoulder.L 0.000079 -0.001655 0.000870
+kh blade.L -0.070302 0.008555 0.024057
+kh upper_arm.L -0.133135 0.016211 0.045586
+kh forearm.L -1.085331 0.136763 0.384569
+kh hand.L -1.785155 0.217447 0.611445
+kh hand.L.001 -1.928038 0.172738 0.605151
+kh hand.L.002 -2.046975 0.100637 0.568022
+kh fore_twist_src.L -1.785155 0.217447 0.611445
+kh thumb.L -1.841517 0.235724 0.636089
+kh fore_twist.L -1.085331 0.136763 0.384569
+kh wrist_half.L -1.785155 0.217447 0.611445
+kh arm_probe.L -1.085331 0.136763 0.384569
+kh arm_bend.L -0.133135 0.016211 0.045586
+kh arm_share.L -0.133135 0.016211 0.045586
+kh arm_even.L -0.133135 0.016211 0.045586
+kh arm_hinge.L -0.133135 0.016211 0.045586
+kh fore_line.L -1.085331 0.136763 0.384569
+kh fore_probe.L -1.085331 0.136763 0.384569
+kh fore_free.L -1.085331 0.136763 0.384569
+kh fore_roll.L -1.517597 0.185638 0.522004
+kh arm_roll.L -0.133135 0.016211 0.045586
+kh elbow_half.L -1.085331 0.136763 0.384569
+kh elbow_crease.L -1.085331 0.136763 0.384569
+kh elbow_ref.L -1.785155 0.217447 0.611445
+kh arm_mid.L -0.138527 0.016868 0.047432
+kh arm_ring_probe.L -1.085331 0.136763 0.384569
+kh arm_ring_vals.L -0.133135 0.016211 0.045586
+kh arm_ring_dir.L -0.133135 0.016211 0.045586
+kh arm_ring_swing.L -0.133135 0.016211 0.045586
+kh arm_ring_roll.L -0.133135 0.016211 0.045586
+kh arm_ring_front.L -0.183892 0.022400 0.062987
+kh arm_ring_up.L -0.096410 0.011697 0.032894
+kh arm_ring_back.L -0.088951 0.010853 0.030518
+kh arm_ring_under.L -0.149850 0.018219 0.051231
+kh blade_fwd.L -0.133135 0.016211 0.045586
+kh blade_up.L -0.133135 0.016211 0.045586
+kh blade_turn.L -0.133135 0.016211 0.045586
+kh blade_ref.L -0.395077 0.002555 0.061513
+kh blade_down.L -0.133135 0.016211 0.045586
+kh blade_aim.L -0.133135 0.016211 0.045586
+kh arm_aim.L -0.133135 0.016211 0.045586
+kh arm_tip.L -1.085331 0.136763 0.384569
+kh ref_down.L -0.273659 -0.023627 0.012488
+kh ref_out.L -1.083226 0.133610 0.375707
+kh ref_fwd.L -0.102396 0.012471 0.034146
+kh collar_fwd.R -0.000079 -0.001655 0.000870
+kh collar_up.R -0.000079 -0.001655 0.000870
+kh shoulder.R -0.000079 -0.001655 0.000870
+kh blade.R 0.070302 0.008555 0.024057
+kh upper_arm.R 0.133135 0.016211 0.045586
+kh forearm.R 1.085331 0.136763 0.384569
+kh hand.R 1.785155 0.217447 0.611445
+kh hand.R.001 1.928038 0.172738 0.605151
+kh hand.R.002 2.046975 0.100637 0.568022
+kh fore_twist_src.R 1.785155 0.217447 0.611445
+kh thumb.R 1.841517 0.235724 0.636089
+kh fore_twist.R 1.085331 0.136763 0.384569
+kh wrist_half.R 1.785155 0.217447 0.611445
+kh arm_probe.R 1.085331 0.136763 0.384569
+kh arm_bend.R 0.133135 0.016211 0.045586
+kh arm_share.R 0.133135 0.016211 0.045586
+kh arm_even.R 0.133135 0.016211 0.045586
+kh arm_hinge.R 0.133135 0.016211 0.045586
+kh fore_line.R 1.085331 0.136763 0.384569
+kh fore_probe.R 1.085331 0.136763 0.384569
+kh fore_free.R 1.085331 0.136763 0.384569
+kh fore_roll.R 1.517597 0.185638 0.522004
+kh arm_roll.R 0.133135 0.016211 0.045586
+kh elbow_half.R 1.085331 0.136763 0.384569
+kh elbow_crease.R 1.085331 0.136763 0.384569
+kh elbow_ref.R 1.785155 0.217447 0.611445
+kh arm_mid.R 0.138527 0.016868 0.047432
+kh arm_ring_probe.R 1.085331 0.136763 0.384569
+kh arm_ring_vals.R 0.133135 0.016211 0.045586
+kh arm_ring_dir.R 0.133135 0.016211 0.045586
+kh arm_ring_swing.R 0.133135 0.016211 0.045586
+kh arm_ring_roll.R 0.133135 0.016211 0.045586
+kh arm_ring_front.R 0.183892 0.022400 0.062987
+kh arm_ring_up.R 0.096410 0.011697 0.032894
+kh arm_ring_back.R 0.088951 0.010853 0.030518
+kh arm_ring_under.R 0.149850 0.018219 0.051231
+kh blade_fwd.R 0.133135 0.016211 0.045586
+kh blade_up.R 0.133135 0.016211 0.045586
+kh blade_turn.R 0.133135 0.016211 0.045586
+kh blade_ref.R 0.395077 0.002555 0.061513
+kh blade_down.R 0.133135 0.016211 0.045586
+kh blade_aim.R 0.133135 0.016211 0.045586
+kh arm_aim.R 0.133135 0.016211 0.045586
+kh arm_tip.R 1.085331 0.136763 0.384569
+kh ref_down.R 0.273659 -0.023627 0.012488
+kh ref_out.R 1.083226 0.133610 0.375707
+kh ref_fwd.R 0.102396 0.012471 0.034146
+kh half_spine.002 -0.004600 -0.032006 -0.021933
+kh pelvis.L 0.000000 -0.055571 0.179637
+kh pelvis.R 0.000000 -0.055571 0.179637
+kh thigh.L -0.155793 -0.040345 0.135219
+kh shin.L -0.604355 0.000001 2.019007
+kh foot.L -0.935358 -0.000000 4.363254
+kh toe.L -0.935358 0.000000 4.575470
+kh knee_half.L -0.604355 0.000001 2.019007
+kh knee_crease.L -0.604355 0.000001 2.019007
+kh knee_ref.L -0.935358 -0.000000 4.363254
+kh thigh.R 0.155793 -0.040345 0.135219
+kh shin.R 0.604355 0.000001 2.019007
+kh foot.R 0.935358 -0.000000 4.363254
+kh toe.R 0.935358 0.000000 4.575470
+kh knee_half.R 0.604355 0.000001 2.019007
+kh knee_crease.R 0.604355 0.000001 2.019007
+kh knee_ref.R 0.935358 -0.000000 4.363254
+kh half_spine.001 -0.013693 0.018394 0.147880
+kh push_belly 0.000000 0.128781 -0.029730
+kh push_back 0.000000 -0.225502 -0.033817
+kh hip_half.L -0.155793 -0.040345 0.135219
+kh hip_half.R 0.155793 -0.040345 0.135219
+kh reach_vals.L -0.962881 -0.000000 4.497975
+kh raise_vals.L -0.963663 -0.000001 4.438898
+kh share_vals.L -0.929961 -0.000001 4.334241
+kh excess_vals.L -0.987271 -0.000001 4.310843
+kh gap_vals.L -0.983151 -0.000001 4.253460
+kh lift_vals.L -0.935358 -0.000000 4.521148
+kh reach_vals.R 0.962881 -0.000000 4.497975
+kh raise_vals.R 0.963663 -0.000001 4.438898
+kh share_vals.R 0.929961 -0.000001 4.334241
+kh excess_vals.R 0.987271 -0.000001 4.310843
+kh gap_vals.R 0.983151 -0.000001 4.253460
+kh lift_vals.R 0.935358 -0.000000 4.521148
+kh own_vals.L -0.990035 -0.000001 4.130858
+kh tot_vals.L -0.993500 -0.000001 4.069585
+kh fwd_vals.L -0.996977 -0.000001 4.008317
+kh scale_vals.L -1.024422 -0.000001 4.317167
+kh own_vals.R 0.990035 -0.000001 4.130858
+kh tot_vals.R 0.993500 -0.000001 4.069585
+kh fwd_vals.R 0.996977 -0.000001 4.008317
+kh scale_vals.R 1.024422 -0.000001 4.317167
+key Hands_Pig
+kh blade.L -0.000000 0.000000 0.000000
+kh upper_arm.L -0.000004 0.000001 -0.000008
+kh forearm.L -0.000242 0.000040 -0.000510
+kh hand.L 0.002196 -0.000113 -0.004630
+kh hand.L.001 -0.213713 -0.150568 -0.095087
+kh hand.L.002 -0.365532 -0.227658 -0.119206
+kh fore_twist_src.L 0.002196 -0.000113 -0.004630
+kh thumb.L -0.036481 0.003195 0.013935
+kh fore_twist.L -0.000242 0.000040 -0.000510
+kh wrist_half.L 0.002196 -0.000113 -0.004630
+kh arm_probe.L -0.000242 0.000040 -0.000510
+kh arm_bend.L -0.000004 0.000001 -0.000008
+kh arm_share.L -0.000004 0.000001 -0.000008
+kh arm_even.L -0.000004 0.000001 -0.000008
+kh arm_hinge.L -0.000004 0.000001 -0.000008
+kh fore_line.L -0.000242 0.000040 -0.000510
+kh fore_probe.L -0.000242 0.000040 -0.000510
+kh fore_free.L -0.000242 0.000040 -0.000510
+kh fore_roll.L 0.001596 0.000277 -0.003550
+kh arm_roll.L -0.000004 0.000001 -0.000008
+kh elbow_half.L -0.000242 0.000040 -0.000510
+kh elbow_crease.L -0.000242 0.000040 -0.000510
+kh elbow_ref.L 0.002196 -0.000113 -0.004630
+kh arm_mid.L -0.000003 0.000001 -0.000007
+kh arm_ring_probe.L -0.000242 0.000040 -0.000510
+kh arm_ring_vals.L -0.000004 0.000001 -0.000008
+kh arm_ring_dir.L -0.000004 0.000001 -0.000008
+kh arm_ring_swing.L -0.000004 0.000001 -0.000008
+kh arm_ring_roll.L -0.000004 0.000001 -0.000008
+kh arm_ring_front.L 0.000001 -0.000000 0.000002
+kh arm_ring_up.L 0.000000 -0.000000 0.000000
+kh arm_ring_back.L -0.000002 0.000000 -0.000003
+kh arm_ring_under.L 0.000000 -0.000000 0.000000
+kh blade_fwd.L -0.000004 0.000001 -0.000008
+kh blade_up.L -0.000004 0.000001 -0.000008
+kh blade_turn.L -0.000004 0.000001 -0.000008
+kh blade_ref.L -0.000053 0.000009 -0.000112
+kh blade_down.L -0.000004 0.000001 -0.000008
+kh blade_aim.L -0.000004 0.000001 -0.000008
+kh arm_aim.L -0.000004 0.000001 -0.000008
+kh arm_tip.L -0.000242 0.000040 -0.000510
+kh ref_down.L -0.000004 0.000001 -0.000009
+kh ref_out.L 0.000762 -0.000125 0.001607
+kh ref_fwd.L 0.000000 -0.000000 0.000000
+kh blade.R 0.000000 0.000000 0.000000
+kh upper_arm.R 0.000004 0.000001 -0.000008
+kh forearm.R 0.000242 0.000040 -0.000510
+kh hand.R -0.002196 -0.000113 -0.004630
+kh hand.R.001 0.213713 -0.150568 -0.095087
+kh hand.R.002 0.365532 -0.227658 -0.119206
+kh fore_twist_src.R -0.002196 -0.000113 -0.004630
+kh thumb.R 0.036481 0.003195 0.013935
+kh fore_twist.R 0.000242 0.000040 -0.000510
+kh wrist_half.R -0.002196 -0.000113 -0.004630
+kh arm_probe.R 0.000242 0.000040 -0.000510
+kh arm_bend.R 0.000004 0.000001 -0.000008
+kh arm_share.R 0.000004 0.000001 -0.000008
+kh arm_even.R 0.000004 0.000001 -0.000008
+kh arm_hinge.R 0.000004 0.000001 -0.000008
+kh fore_line.R 0.000242 0.000040 -0.000510
+kh fore_probe.R 0.000242 0.000040 -0.000510
+kh fore_free.R 0.000242 0.000040 -0.000510
+kh fore_roll.R -0.001596 0.000277 -0.003550
+kh arm_roll.R 0.000004 0.000001 -0.000008
+kh elbow_half.R 0.000242 0.000040 -0.000510
+kh elbow_crease.R 0.000242 0.000040 -0.000510
+kh elbow_ref.R -0.002196 -0.000113 -0.004630
+kh arm_mid.R 0.000003 0.000001 -0.000007
+kh arm_ring_probe.R 0.000242 0.000040 -0.000510
+kh arm_ring_vals.R 0.000004 0.000001 -0.000008
+kh arm_ring_dir.R 0.000004 0.000001 -0.000008
+kh arm_ring_swing.R 0.000004 0.000001 -0.000008
+kh arm_ring_roll.R 0.000004 0.000001 -0.000008
+kh arm_ring_front.R -0.000001 -0.000000 0.000002
+kh arm_ring_up.R -0.000000 -0.000000 0.000000
+kh arm_ring_back.R 0.000002 0.000000 -0.000003
+kh arm_ring_under.R -0.000000 -0.000000 0.000000
+kh blade_fwd.R 0.000004 0.000001 -0.000008
+kh blade_up.R 0.000004 0.000001 -0.000008
+kh blade_turn.R 0.000004 0.000001 -0.000008
+kh blade_ref.R 0.000053 0.000009 -0.000112
+kh blade_down.R 0.000004 0.000001 -0.000008
+kh blade_aim.R 0.000004 0.000001 -0.000008
+kh arm_aim.R 0.000004 0.000001 -0.000008
+kh arm_tip.R 0.000242 0.000040 -0.000510
+kh ref_down.R 0.000004 0.000001 -0.000009
+kh ref_out.R -0.000762 -0.000125 0.001607
+kh ref_fwd.R -0.000000 -0.000000 0.000000
+key ElongatedFingers
+kh blade.L 0.000000 0.000000 0.000000
+kh forearm.L -0.000000 0.000000 -0.000000
+kh hand.L 0.000869 0.000578 0.000489
+kh hand.L.001 0.013748 0.003726 0.004560
+kh hand.L.002 0.125116 0.037226 0.046038
+kh fore_twist_src.L 0.000869 0.000578 0.000489
+kh thumb.L -0.001429 -0.000276 0.003259
+kh fore_twist.L -0.000000 0.000000 -0.000000
+kh wrist_half.L 0.000869 0.000578 0.000489
+kh arm_probe.L -0.000000 0.000000 -0.000000
+kh fore_line.L -0.000000 0.000000 -0.000000
+kh fore_probe.L -0.000000 0.000000 -0.000000
+kh fore_free.L -0.000000 0.000000 -0.000000
+kh fore_roll.L -0.000001 -0.000001 -0.000001
+kh elbow_half.L -0.000000 0.000000 -0.000000
+kh elbow_crease.L -0.000000 0.000000 -0.000000
+kh elbow_ref.L 0.000869 0.000578 0.000489
+kh arm_ring_probe.L -0.000000 0.000000 -0.000000
+kh arm_ring_front.L 0.000000 -0.000000 -0.000000
+kh arm_ring_up.L -0.000000 -0.000000 -0.000000
+kh blade_ref.L 0.000000 -0.000000 -0.000000
+kh arm_tip.L -0.000000 0.000000 -0.000000
+kh ref_down.L 0.000000 -0.000000 0.000000
+kh ref_out.L 0.000000 -0.000000 0.000002
+kh ref_fwd.L 0.000000 -0.000000 0.000000
+kh blade.R -0.000000 0.000000 0.000000
+kh forearm.R 0.000000 0.000000 -0.000000
+kh hand.R -0.000869 0.000578 0.000489
+kh hand.R.001 -0.013748 0.003726 0.004560
+kh hand.R.002 -0.125116 0.037226 0.046038
+kh fore_twist_src.R -0.000869 0.000578 0.000489
+kh thumb.R 0.001429 -0.000276 0.003259
+kh fore_twist.R 0.000000 0.000000 -0.000000
+kh wrist_half.R -0.000869 0.000578 0.000489
+kh arm_probe.R 0.000000 0.000000 -0.000000
+kh fore_line.R 0.000000 0.000000 -0.000000
+kh fore_probe.R 0.000000 0.000000 -0.000000
+kh fore_free.R 0.000000 0.000000 -0.000000
+kh fore_roll.R 0.000001 -0.000001 -0.000001
+kh elbow_half.R 0.000000 0.000000 -0.000000
+kh elbow_crease.R 0.000000 0.000000 -0.000000
+kh elbow_ref.R -0.000869 0.000578 0.000489
+kh arm_ring_probe.R 0.000000 0.000000 -0.000000
+kh arm_ring_front.R -0.000000 -0.000000 -0.000000
+kh arm_ring_up.R 0.000000 -0.000000 -0.000000
+kh blade_ref.R -0.000000 -0.000000 -0.000000
+kh arm_tip.R 0.000000 0.000000 -0.000000
+kh ref_down.R -0.000000 -0.000000 0.000000
+kh ref_out.R -0.000000 -0.000000 0.000002
+kh ref_fwd.R -0.000000 -0.000000 0.000000
+key WebbedPhalanges
+kh blade.L 0.000000 0.000000 0.000000
+kh forearm.L -0.000000 0.000000 -0.000000
+kh hand.L.001 0.009394 -0.006577 0.007485
+kh hand.L.002 0.002160 -0.023302 0.010548
+kh thumb.L 0.021814 0.010723 0.005549
+kh fore_twist.L -0.000000 0.000000 -0.000000
+kh arm_probe.L -0.000000 0.000000 -0.000000
+kh fore_line.L -0.000000 0.000000 -0.000000
+kh fore_probe.L -0.000000 0.000000 -0.000000
+kh fore_free.L -0.000000 0.000000 -0.000000
+kh fore_roll.L 0.000000 0.000000 0.000000
+kh elbow_half.L -0.000000 0.000000 -0.000000
+kh elbow_crease.L -0.000000 0.000000 -0.000000
+kh arm_ring_probe.L -0.000000 0.000000 -0.000000
+kh arm_ring_front.L 0.000000 -0.000000 -0.000000
+kh arm_ring_up.L -0.000000 -0.000000 -0.000000
+kh blade_ref.L 0.000000 -0.000000 -0.000000
+kh arm_tip.L -0.000000 0.000000 -0.000000
+kh ref_down.L 0.000000 -0.000000 0.000000
+kh ref_out.L 0.000000 -0.000000 0.000002
+kh ref_fwd.L 0.000000 -0.000000 0.000000
+kh blade.R -0.000000 0.000000 0.000000
+kh forearm.R 0.000000 0.000000 -0.000000
+kh hand.R.001 -0.009394 -0.006577 0.007485
+kh hand.R.002 -0.002160 -0.023302 0.010548
+kh thumb.R -0.021814 0.010723 0.005549
+kh fore_twist.R 0.000000 0.000000 -0.000000
+kh arm_probe.R 0.000000 0.000000 -0.000000
+kh fore_line.R 0.000000 0.000000 -0.000000
+kh fore_probe.R 0.000000 0.000000 -0.000000
+kh fore_free.R 0.000000 0.000000 -0.000000
+kh fore_roll.R -0.000000 0.000000 0.000000
+kh elbow_half.R 0.000000 0.000000 -0.000000
+kh elbow_crease.R 0.000000 0.000000 -0.000000
+kh arm_ring_probe.R 0.000000 0.000000 -0.000000
+kh arm_ring_front.R -0.000000 -0.000000 -0.000000
+kh arm_ring_up.R 0.000000 -0.000000 -0.000000
+kh blade_ref.R -0.000000 -0.000000 -0.000000
+kh arm_tip.R 0.000000 0.000000 -0.000000
+kh ref_down.R -0.000000 -0.000000 0.000000
+kh ref_out.R -0.000000 -0.000000 0.000002
+kh ref_fwd.R -0.000000 -0.000000 0.000000
+key ShrinkHead
+kh spine.005 0.000000 -0.010005 -0.016358
+kh spine.006 -0.000000 0.000718 -0.021117
+kh collar_fwd.L -0.000000 -0.068788 0.024858
+kh collar_up.L -0.000000 -0.068788 0.024858
+kh shoulder.L -0.000000 -0.068788 0.024858
+kh ref_fwd.L -0.532321 0.863547 -0.266032
+kh collar_fwd.R -0.000000 -0.068788 0.024858
+kh collar_up.R -0.000000 -0.068788 0.024858
+kh shoulder.R -0.000000 -0.068788 0.024858
+kh ref_fwd.R 0.532321 0.863547 -0.266032
+key Nose_Pig
+kh ref_fwd.L 0.078633 -0.283522 0.137895
+kh ref_fwd.R -0.078633 -0.283522 0.137895
+key Head_Gaunt
+kh ref_fwd.L -0.052401 0.014474 0.079489
+kh ref_fwd.R 0.052401 0.014474 0.079489
+key Jaw_Heavy
+kh spine.005 0.000000 -0.012515 -0.001825
+kh spine.006 0.000000 -0.015591 -0.002305
+kh collar_fwd.L 0.000000 0.015541 0.002458
+kh collar_up.L 0.000000 0.015541 0.002458
+kh shoulder.L 0.000000 0.015541 0.002458
+kh ref_fwd.L -0.049904 -0.439318 -0.046238
+kh collar_fwd.R 0.000000 0.015541 0.002458
+kh collar_up.R 0.000000 0.015541 0.002458
+kh shoulder.R 0.000000 0.015541 0.002458
+kh ref_fwd.R 0.049904 -0.439318 -0.046238

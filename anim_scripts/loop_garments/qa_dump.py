@@ -1,7 +1,11 @@
 """Dumps a rig for qa.py (numpy, outside Blender): the Body and Head at rest, the Body's weights, texture places and
-shape keys, and each QA pose's skinning matrices, the rig's own driven helper bones (elbow_*, knee_*) included.
+shape keys, and each QA pose's skinning matrices, the rig's own driven helper bones included: any bone with a constraint or a driver is left to the rig
+(found from the rig, not by name), and where the rig has arm_aim.X (the v2 shoulder's rule), the arm is aimed by it, as
+upper_arm copies it. Every pose is checked against Blender's own posed Body.
 
-  blender -b <rig.blend> --python qa_dump.py -- <out.npz> [poses.npz]
+  blender -b <rig.blend> --python qa_dump.py -- <out.npz> [poses.npz] [--every]
+
+--every: every pose in poses.npz after BENDS, not only CLIPS (hem_weights.py's fitting and test frames).
 
 Poses: the rest pose, hard bends of one joint or both sides' (BENDS below), then CLIPS, out of poses.npz (world turns
 from rest per bone, taken from the game's clips: anim_scripts/night_weights/select_poses.py). Without poses.npz, the
@@ -14,6 +18,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common
 
 args = sys.argv[sys.argv.index('--') + 1:]
+every = '--every' in args
+args = [a for a in args if a != '--every']
 out, poses = args[0], args[1] if len(args) > 1 else None
 body = common.Body()
 me, rig = body.me, body.rig
@@ -116,31 +122,59 @@ if poses:
         turns.append({b: q.to_matrix() for b, q in t.items()})
     P = np.load(poses)
     gb = [str(b) for b in P['bones']]
-    for c in CLIPS:
-        k = next(i for i, n in enumerate(P['names']) if str(n).startswith(c))
+    wanted = range(len(P['names'])) if every else \
+        [next(i for i, n in enumerate(P['names']) if str(n).startswith(c)) for c in CLIPS]
+    for k in wanted:
         names.append(str(P['names'][k]))
         turns.append({b: Matrix(P['R'][k][i].tolist()) for i, b in enumerate(gb)})
 else:
     names.append('rest')
     turns.append({})
 
+if rig.animation_data:
+    rig.animation_data.action = None   # (the drivers stay)
+driven = {pb.name for pb in rig.pose.bones if pb.constraints}
+for fc in (rig.animation_data.drivers if rig.animation_data else []):
+    if fc.data_path.startswith('pose.bones["'):
+        driven.add(fc.data_path.split('"')[1])
+print('DRIVEN %d bones left to the rig' % len(driven))
+for kb in (me.shape_keys.key_blocks if me.shape_keys else []):
+    kb.value = 0.0
 for pb in rig.pose.bones:
-    pb.rotation_mode = 'QUATERNION'
-K = []
+    if pb.name not in driven:
+        pb.rotation_mode = 'QUATERNION'
+        pb.matrix_basis = Matrix.Identity(4)
+rest = np.array([tuple(c) for c in body.co])
+K, worst = [], 0.0
 for t in turns:
     at = {}
     for b in order:
         pk = at[b.parent.name] if b.parent else Matrix.Identity(4)
-        driven = b.name.split('.')[0] in ('elbow_half', 'elbow_crease', 'knee_half', 'knee_crease')
-        if b.name in t and not driven:
-            at[b.name] = Matrix.Translation(pk @ b.head_local) @ t[b.name].to_4x4() @ Matrix.Translation(-b.head_local)
-            rig.pose.bones[b.name].matrix_basis = b.matrix_local.inverted() @ pk.inverted() @ at[b.name] @ b.matrix_local
+        source = 'upper_arm' + b.name[7:] if b.name.startswith('arm_aim.') else b.name
+        # A helper no pose names (a clip's turns, or BENDS' still ones outside the posed skeleton) goes with its parent.
+        posed = source in t and (b.use_deform or b.name.startswith('arm_aim.'))
+        if posed and b.name not in driven or b.name.startswith('upper_arm.') and source in t:
+            at[b.name] = Matrix.Translation(pk @ b.head_local) @ t[source].to_4x4() @ Matrix.Translation(-b.head_local)
+            if b.name not in driven:
+                rig.pose.bones[b.name].matrix_basis = b.matrix_local.inverted() @ pk.inverted() @ at[b.name] @ b.matrix_local
         else:
-            at[b.name] = pk   # a helper: its constraint or driver puts it
-            rig.pose.bones[b.name].matrix_basis = Matrix.Identity(4)
+            at[b.name] = pk
+            if b.name not in driven:
+                rig.pose.bones[b.name].matrix_basis = Matrix.Identity(4)
+    rig.update_tag()
     for _ in range(3):
         bpy.context.view_layer.update()
-    K.append([np.array(rig.pose.bones[n].matrix @ rig.data.bones[n].matrix_local.inverted()) for n in deform])
+    k = np.array([np.array(rig.pose.bones[n].matrix @ rig.data.bones[n].matrix_local.inverted()) for n in deform])
+    K.append(k)
+    X = np.einsum('vb,bij,vj->vi', W, k[:, :3, :], np.concatenate([rest, np.ones((len(rest), 1))], 1))
+    ev = body.obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    m = ev.to_mesh()
+    if len(m.vertices) == len(X):
+        worst = max(worst, float(np.abs(np.array([tuple(ev.matrix_world @ v.co) for v in m.vertices]) - X).max()))
+    else:
+        worst = float('nan')
+    ev.to_mesh_clear()
+print('CHECKED %d poses against Blender: worst %.6f rig units' % (len(K), worst))
 
 heads = np.array([tuple(rig.data.bones[n].head_local) for n in deform])
 np.savez(out, V=np.array([tuple(c) for c in body.co]), T=np.array(body.tris), UV=uv, W=W, deform=np.array(deform),

@@ -44,6 +44,7 @@ namespace M3AT
             public bool tail;           // a tail: shaped from a side picture if it has one, as the front and back draw it end on or tucked behind
             public bool ear;            // an ear: moved on the gene ears' springs (RaceTails.cs)
             public Material glow;       // drawn with a glow shader (a halo): not built, but drawn as a glow card of this material (AddonGlowOf)
+            public bool floats;         // another mod's glow on the head (Ascension or Fall's halos): lifted clear of the chibi's head (AddonGlowOf)
             public Color32[][] px = new Color32[4][];      // AddonTexSize square, rows bottom up
             public float[][] toUv = new float[4][];        // the node frame (X right, Z up the picture, cells) to the picture's uv: u = a0 + a1 X + a2 Z, v = a3 + a4 X + a5 Z
             public Vector4[] reference = new Vector4[4];   // the race's head (body) opaque box in that frame: x0, x1, z0, z1; x1 <= x0 where unknown
@@ -51,6 +52,7 @@ namespace M3AT
 
         private readonly Dictionary<string, Piece> addonPieces = new Dictionary<string, Piece>();
         private Vector3 addonHeadLow, addonHeadHigh, addonBodyLow, addonBodyHigh;
+        private Vector3 addonTorsoMid;   // the middle of the trunk's box (no arms, legs or head), where a body part's picture is centred
         private bool addonBoxes;
         private int windingSign;   // the body's triangles' winding against their outward way: +1 or -1 (0: not yet looked)
 
@@ -99,6 +101,7 @@ namespace M3AT
             addonBoxes = true;
             bool[] head = OnHead();
             Piece body = pieces[0];
+            Vector3 tl = Vector3.positiveInfinity, th = Vector3.negativeInfinity;
             Vector3[] noEars;
             body.keys.TryGetValue("No_Human_Ears", out noEars);   // (WalkFigures.NoHumanEarsKey)
             Vector3 hl = Vector3.positiveInfinity, hh = Vector3.negativeInfinity, bl = Vector3.positiveInfinity, bh = Vector3.negativeInfinity;
@@ -114,8 +117,14 @@ namespace M3AT
                 {
                     bl = Vector3.Min(bl, body.rest[i]);
                     bh = Vector3.Max(bh, body.rest[i]);
+                    if (OnTrunk(body, i))
+                    {
+                        tl = Vector3.Min(tl, body.rest[i]);
+                        th = Vector3.Max(th, body.rest[i]);
+                    }
                 }
             }
+            addonTorsoMid = tl.x <= th.x ? (tl + th) * 0.5f : (bl + bh) * 0.5f;
             addonHeadLow = hl;
             addonHeadHigh = hh;
             addonBodyLow = bl;
@@ -132,6 +141,43 @@ namespace M3AT
             windingSign = sum >= 0 ? 1 : -1;
         }
 
+        // Whether the body's vertex i rides the trunk most (a spine bone: the hips up to the neck), not a limb.
+        private bool OnTrunk(Piece body, int i)
+        {
+            int best = -1;
+            float most = 0f;
+            for (int k = body.firstWeight[i]; k < body.firstWeight[i + 1]; k++)
+            {
+                if (body.weight[k] > most)
+                {
+                    most = body.weight[k];
+                    best = body.weightBone[k];
+                }
+            }
+            return best >= 0 && best != headBone && boneNames[best].StartsWith("spine");
+        }
+
+        // The model's span across facing f (x for the front and back, z for the sides) that the race's head (body) box spans
+        // across. A head part takes the chibi's head box, which is near the race head's proportions. A body part takes the
+        // race box's own width at the scale its height has on the chibi's body, about the trunk's middle: laid on the
+        // chibi's body box axis by axis, a narrow 2D body was stretched across the A-pose arms (2.8 times on Thin) and
+        // squeezed front to back (a quarter to a half), so wings stood far out and tails were stubs.
+        private void AcrossSpan(AddonSource src, int f, Vector3 low, Vector3 high, out float from, out float to)
+        {
+            bool front = f == 0 || f == 2;
+            Vector4 box = src.reference[f];
+            if (src.onHead || box.w <= box.z)
+            {
+                from = front ? low.x : low.z;
+                to = front ? high.x : high.z;
+                return;
+            }
+            float half = 0.5f * (box.y - box.x) / (box.w - box.z) * (high.y - low.y);
+            float mid = front ? addonTorsoMid.x : addonTorsoMid.z;
+            from = mid - half;
+            to = mid + half;
+        }
+
         // Where a model point is in facing f's node frame (X across the picture, Z up it), by the race's box in that
         // facing laid on the chibi's: false if the facing has no box.
         private bool AddonPicture(AddonSource src, int f, Vector3 p, Vector3 low, Vector3 high, out float X, out float Z)
@@ -142,13 +188,14 @@ namespace M3AT
             {
                 return false;
             }
-            float across;
+            float across, a0, a1;
+            AcrossSpan(src, f, low, high, out a0, out a1);
             switch (f)
             {
-                case 2: across = (high.x - p.x) / (high.x - low.x); break;   // south: the picture's right is the figure's left
-                case 0: across = (p.x - low.x) / (high.x - low.x); break;    // north: from behind
-                case 1: across = (p.z - low.z) / (high.z - low.z); break;    // east: the picture's right is the way it faces
-                default: across = (high.z - p.z) / (high.z - low.z); break;  // west
+                case 2: across = (a1 - p.x) / (a1 - a0); break;   // south: the picture's right is the figure's left
+                case 0: across = (p.x - a0) / (a1 - a0); break;    // north: from behind
+                case 1: across = (p.z - a0) / (a1 - a0); break;    // east: the picture's right is the way it faces
+                default: across = (a1 - p.z) / (a1 - a0); break;  // west
             }
             X = box.x + across * (box.y - box.x);
             Z = box.z + (p.y - low.y) / (high.y - low.y) * (box.w - box.z);
@@ -324,13 +371,83 @@ namespace M3AT
                 }
             }
             Piece piece = TexturedAddon(src, verts, tris, low, high);
+            ShrinkAddon(piece, verts, low, high, !src.onHead);
             ChainAddon(src, piece, verts, tris);   // a tail or ear gets joints to move on (RaceTails.cs)
             return piece;
         }
 
+        // A built part comes out larger than it looks on the 2D pawn, as the race's head or body box is laid on the chibi's
+        // (whose body box takes in the A-pose arms, stretching parts across), so it is shrunk to AddonScale (Maru,
+        // 2026-12-03: wings and tails stood far out). About where it joins the head or body: the middle of its points
+        // inside that box, else its point nearest the box; a part that reaches the floor (hooves) keeps its sole there,
+        // and one that would go through it is shrunk more, to stand on it.
+        // After texturing, as the pictures were read at the unshrunk places, and before the joints, which take the
+        // shrunk surface (verts is the welded surface, piece.rest the one split at the pictures' seams).
+        private const float AddonScale = 0.7f;
+        private const float AddonFloorReach = 0.05f;   // cells above the body's lowest point counted as on the floor
+        private const float AddonLowJoin = 0.25f;      // of the body's height: a part joined below this is on the feet (hooves)
+        private const float AddonLongestOfBody = 1f;   // a body part's longest side at most this of the body's height
+
+        private void ShrinkAddon(Piece piece, List<Vector3> verts, Vector3 low, Vector3 high, bool onBody)
+        {
+            Vector3 sum = Vector3.zero, nearest = Vector3.zero, lowest = Vector3.positiveInfinity, highest = Vector3.negativeInfinity;
+            float best = float.MaxValue;
+            int inside = 0;
+            foreach (Vector3 v in verts)
+            {
+                Vector3 clamped = Vector3.Max(low, Vector3.Min(high, v));
+                float d = (v - clamped).sqrMagnitude;
+                if (d <= 0f)
+                {
+                    sum += v;
+                    inside++;
+                }
+                if (d < best)
+                {
+                    best = d;
+                    nearest = v;
+                }
+                lowest = Vector3.Min(lowest, v);
+                highest = Vector3.Max(highest, v);
+            }
+            Vector3 anchor = inside > 0 ? sum / inside : nearest;
+            float quarter = 0.25f * (highest.x - lowest.x);
+            if (onBody && addonTorsoMid.x - lowest.x > quarter && highest.x - addonTorsoMid.x > quarter)
+            {
+                anchor.x = addonTorsoMid.x;   // a pair (wings) across the back: about its middle, so both sides stay alike
+            }
+            float scale = AddonScale;
+            if (onBody)
+            {
+                // No longer than the body is tall: Alpha Genes' bat and demon wings are drawn over the whole 2D pawn at 1.4
+                // times its size, and came out 2 cells across.
+                Vector3 span = highest - lowest;
+                float longest = Mathf.Max(span.x, Mathf.Max(span.y, span.z));
+                scale = Mathf.Min(scale, AddonLongestOfBody * (high.y - low.y) / Mathf.Max(longest, 1e-4f));
+            }
+            if (onBody && anchor.y < low.y + AddonLowJoin * (high.y - low.y) && lowest.y <= low.y + AddonFloorReach)
+            {
+                anchor.y = lowest.y;   // joined low and on the floor (hooves): kept there
+            }
+            else if (onBody && anchor.y > low.y && anchor.y + scale * (lowest.y - anchor.y) < low.y)
+            {
+                // Through the floor (Alpha Genes' bat and demon wings, drawn 1.4 times the size and hanging past the
+                // feet in 2D): shrunk further, until its lowest point is on the floor.
+                scale = (anchor.y - low.y) / (anchor.y - lowest.y);
+            }
+            for (int i = 0; i < verts.Count; i++)
+            {
+                verts[i] = anchor + (verts[i] - anchor) * scale;
+            }
+            for (int i = 0; i < piece.rest.Length; i++)
+            {
+                piece.rest[i] = anchor + (piece.rest[i] - anchor) * scale;
+            }
+        }
+
         // A picture pixel's place (its column and row, at its middle with + 0.5) back on the model: across (x for the front
         // and back, z for the sides) and up.
-        private static void ToModel(AddonSource src, int f, float c, float r, Vector3 low, Vector3 high, out float acrossAt, out float y)
+        private void ToModel(AddonSource src, int f, float c, float r, Vector3 low, Vector3 high, out float acrossAt, out float y)
         {
             Vector4 box = src.reference[f];
             float[] a = src.toUv[f];
@@ -339,12 +456,14 @@ namespace M3AT
             float X = (a[5] * u - a[2] * v) / det, Z = (-a[4] * u + a[1] * v) / det;
             float across = (X - box.x) / (box.y - box.x), up = (Z - box.z) / (box.w - box.z);
             y = low.y + up * (high.y - low.y);
+            float a0, a1;
+            AcrossSpan(src, f, low, high, out a0, out a1);
             switch (f)
             {
-                case 2: acrossAt = high.x - across * (high.x - low.x); break;
-                case 0: acrossAt = low.x + across * (high.x - low.x); break;
-                case 1: acrossAt = low.z + across * (high.z - low.z); break;
-                default: acrossAt = high.z - across * (high.z - low.z); break;
+                case 2: acrossAt = a1 - across * (a1 - a0); break;
+                case 0: acrossAt = a0 + across * (a1 - a0); break;
+                case 1: acrossAt = a0 + across * (a1 - a0); break;
+                default: acrossAt = a1 - across * (a1 - a0); break;
             }
         }
 
@@ -437,7 +556,7 @@ namespace M3AT
         // The depth (z for a part shaped from the front, x from the side) of its middle at each grid row from yFrom, as the
         // other pictures place it: the mean of their opaque pixels at that height, rows they miss taking the nearest row's,
         // and the head's (body's) middle where they have none at all.
-        private static float[] Middles(AddonSource src, bool frontDom, Vector3 low, Vector3 high, float yFrom, float cell, int ny)
+        private float[] Middles(AddonSource src, bool frontDom, Vector3 low, Vector3 high, float yFrom, float cell, int ny)
         {
             float[] sum = new float[ny];
             int[] count = new int[ny];
@@ -469,7 +588,7 @@ namespace M3AT
                 }
             }
             float[] middle = new float[ny];
-            float fallback = frontDom ? (low.z + high.z) * 0.5f : (low.x + high.x) * 0.5f;
+            float fallback = src.onHead ? (frontDom ? (low.z + high.z) * 0.5f : (low.x + high.x) * 0.5f) : (frontDom ? addonTorsoMid.z : addonTorsoMid.x);
             bool any = false;
             for (int j = 0; j < ny; j++)
             {
@@ -524,6 +643,7 @@ namespace M3AT
             {
                 return false;
             }
+            bool front = f == 0 || f == 2;
             Color32[] px = src.px[f];
             bool any = false;
             for (int r = 0; r < AddonTexSize; r++)
@@ -534,20 +654,19 @@ namespace M3AT
                     {
                         continue;
                     }
-                    // The pixel's middle back to the node frame, then to the model.
-                    float u = (c + 0.5f) / AddonTexSize - a[0], v = (r + 0.5f) / AddonTexSize - a[3];
-                    float X = (a[5] * u - a[2] * v) / det, Z = (-a[4] * u + a[1] * v) / det;
-                    float across = (X - box.x) / (box.y - box.x), up = (Z - box.z) / (box.w - box.z);
-                    float y = low.y + up * (high.y - low.y);
+                    float w, y;
+                    ToModel(src, f, c + 0.5f, r + 0.5f, low, high, out w, out y);
                     lo.y = Mathf.Min(lo.y, y);
                     hi.y = Mathf.Max(hi.y, y);
-                    float w;
-                    switch (f)
+                    if (front)
                     {
-                        case 2: w = high.x - across * (high.x - low.x); lo.x = Mathf.Min(lo.x, w); hi.x = Mathf.Max(hi.x, w); break;
-                        case 0: w = low.x + across * (high.x - low.x); lo.x = Mathf.Min(lo.x, w); hi.x = Mathf.Max(hi.x, w); break;
-                        case 1: w = low.z + across * (high.z - low.z); lo.z = Mathf.Min(lo.z, w); hi.z = Mathf.Max(hi.z, w); break;
-                        default: w = high.z - across * (high.z - low.z); lo.z = Mathf.Min(lo.z, w); hi.z = Mathf.Max(hi.z, w); break;
+                        lo.x = Mathf.Min(lo.x, w);
+                        hi.x = Mathf.Max(hi.x, w);
+                    }
+                    else
+                    {
+                        lo.z = Mathf.Min(lo.z, w);
+                        hi.z = Mathf.Max(hi.z, w);
                     }
                     any = true;
                 }
@@ -990,6 +1109,9 @@ namespace M3AT
         // A glowing add-on (a halo drawn with the game's additive glow): a solid would be a dark lump, so it stays a picture,
         // drawn as a glow card facing the camera. Its middle and size are its front picture's, the whole quad's (the card
         // is drawn with the whole texture), its depth the side picture's; it rides the head bone (or the chest).
+        private const float FloatHair = 0.06f;    // cells of hair over the head's own top (the head bone's vertices), about
+        private const float FloatClear = 0.25f;   // of a floating glow card's size between its middle and the head's top (hair included)
+
         internal sealed class AddonGlow
         {
             public int bone;
@@ -1041,7 +1163,16 @@ namespace M3AT
                 {
                     bone = boneIndex.TryGetValue("spine.003", out chest) ? chest : headBone;
                 }
-                g = new AddonGlow { bone = bone, middle = new Vector3(x, y, z), size = 2f * Mathf.Abs(x1 - x) };
+                float across = 2f * Mathf.Abs(x1 - x);
+                if (src.floats && src.onHead)
+                {
+                    // A halo placed for the flat head (Ascension or Fall's: its card's middle just over the head's top, drawn
+                    // over it) is inside the chibi's round head and hair, which hide all but its tip from the front and the
+                    // back. Its middle is lifted so the card's lower part (FloatClear of its size: the picture's clear
+                    // margin and the ring's lower arc) clears the head's top and the hair over it.
+                    y = Mathf.Max(y, high.y + FloatHair + FloatClear * across);
+                }
+                g = new AddonGlow { bone = bone, middle = new Vector3(x, y, z), size = across };
             }
             addonGlows[src.key] = g;
             return g;

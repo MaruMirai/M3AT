@@ -21,6 +21,8 @@ import sys
 
 import numpy as np
 
+import animal_parts
+
 HORNS = {
     # Two short ones, set wide, out to the sides and curving up.
     'mini': dict(pair=True, az=40.0, el=56.0, swing=75.0, rise=45.0, length=0.17, radius=0.036, curve=(0.1, 1.0, -0.1), bend=1.0),
@@ -192,10 +194,13 @@ def clearance(name, horns, hair_paths):
           % (name, total, len(results), results.min(), np.percentile(results, 10), np.median(results)))
 
 
-def write(out, hair_paths=()):
+def write(out, hair_paths=(), force=False):
     """Writes horns_<name>.txt into out, from the skin.txt there."""
     verts, tris, centre = read_head(os.path.join(out, 'skin.txt'))
     for name, spec in HORNS.items():
+        if not force and animal_parts.made_in_blend(os.path.join(out, 'horns_%s.txt' % name)):
+            print('KEPT horns_%s.txt: written from the .blend (edit it there, or --force)' % name)
+            continue
         horns = horns_of(spec, verts, tris, centre)
         write_horns(os.path.join(out, 'horns_%s.txt' % name), name, horns)
         print('HORNS %s: %d vertices, %d triangles' % (name, sum(len(h[2]) for h in horns), sum(len(h[3]) for h in horns)))
@@ -204,4 +209,4 @@ def write(out, hair_paths=()):
 
 
 if __name__ == '__main__':
-    write(sys.argv[1], sys.argv[2:])
+    write(sys.argv[1], [a for a in sys.argv[2:] if a != '--force'], '--force' in sys.argv)

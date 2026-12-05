@@ -16,6 +16,7 @@ namespace M3AT
     internal enum ContentPart
     {
         Face, Hair, HeadwearFit, BodyShape, SkinColour, Clothing, Armour, GeneParts, Poses, Other,
+        Humanlikes,  // the whole figure of the people its own IsoRim figure drawer claims (FigureDrawerOrder)
         Shared,   // a patch the pack's other patches rely on (the pawn being dressed): on while any of its parts is
     }
 
@@ -50,7 +51,7 @@ namespace M3AT
 
         internal static readonly ContentPart[] Shown =
         {
-            ContentPart.Clothing, ContentPart.Armour, ContentPart.GeneParts, ContentPart.Hair, ContentPart.Face,
+            ContentPart.Humanlikes, ContentPart.Clothing, ContentPart.Armour, ContentPart.GeneParts, ContentPart.Hair, ContentPart.Face,
             ContentPart.SkinColour, ContentPart.HeadwearFit, ContentPart.BodyShape, ContentPart.Poses, ContentPart.Other,
         };
 
@@ -239,8 +240,19 @@ namespace M3AT
             {
                 return string.Equals(packageId, DefaultBody(), StringComparison.OrdinalIgnoreCase);
             }
+            if (part == ContentPart.Humanlikes && HumanlikesOursByDefault.Contains(packageId))
+            {
+                return false;
+            }
             return true;
         }
+
+        // Mods whose Humanlikes part is M3AT's by default (Maru's call, 2026-12-03): ISORIM Imported Anomaly Models draws
+        // its ghouls and shamblers as IsoRim's figure, not made with M3AT in mind, so a player saw IsoRim's figures there.
+        private static readonly HashSet<string> HumanlikesOursByDefault = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "hsk.importedmodels.anomaly",
+        };
 
         // The choice, else the default.
         private static bool Effective(string packageId, ContentPart part)
@@ -565,6 +577,38 @@ namespace M3AT
                 }
             }
             return facialRaces.ContainsKey(race) || FaceLayers.BorrowsFaces(race);
+        }
+
+        private static Dictionary<ModContentPack, bool> facialMods;
+
+        // Whether a mod adds Facial Animation face parts of its own (any def of a FacialAnimation type it defines: eyes,
+        // heads, brows, mouths...): the Other mods table's Face note for a mod with no race (RaceSupport.ModRows), which
+        // said Available for any mod with genes until 2026-12-03, as its pawns take the human faces.
+        internal static bool FacialAnimationFrom(ModContentPack mod)
+        {
+            if (mod == null)
+            {
+                return false;
+            }
+            if (facialMods == null)
+            {
+                facialMods = new Dictionary<ModContentPack, bool>();
+                foreach (Type t in GenDefDatabase.AllDefTypesWithDatabases())
+                {
+                    if (t.Namespace == null || !t.Namespace.StartsWith("FacialAnimation", StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+                    foreach (Def d in GenDefDatabase.GetAllDefsInDatabaseForDef(t))
+                    {
+                        if (d.modContentPack != null)
+                        {
+                            facialMods[d.modContentPack] = true;
+                        }
+                    }
+                }
+            }
+            return facialMods.ContainsKey(mod);
         }
 
         // ---- clothing, item by item

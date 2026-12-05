@@ -41,6 +41,8 @@
   <M3AT_OtherRaces>Other races as 3D pawns (early)</M3AT_OtherRaces>
   <M3AT_OtherRacesTip>Pawns of modded races (Ratkin, Milira and the like) are drawn as animated 3D pawns rather than flat pictures, unless an IsoRim pack already gives the race a 3D look. They get the race's skin colour, hair, clothes and face, and with the option below its ears, tails and the like. IsoRim's "Keep as paper" list still keeps any race flat.</M3AT_OtherRacesTip>
   <M3AT_RaceParts>Race parts from their pictures</M3AT_RaceParts>
+  <M3AT_GeneMatching>Match gene parts to models by name</M3AT_GeneMatching>
+  <M3AT_GeneMatchingTip>Ears, tails, horns and feathered wings from other mods' genes are drawn as M3AT's own 3D models when their names say what animal they are (fox ears, gecko tail, ram horns, angel wings). Parts no model fits are still made from their pictures. Turn this off to make them all from their pictures.</M3AT_GeneMatchingTip>
   <M3AT_RacePartsTip>A modded race's ears, tails, horns, wings and the like are made into 3D shapes from the race's own pictures, so the race keeps its look on 3D pawns. They are rough stand-ins: a part that is thin in life may come out thick.</M3AT_RacePartsTip>
   <M3AT_RaceMouthInk>Crisper mouths</M3AT_RaceMouthInk>
   <M3AT_RaceMouthInkTip>Soft, painted mouths (Facial Animation - Experimentals' own and modded races') are redrawn with dark outlines and without their pale glow and lip shading, so they read on the large 3D face. Faces already drawn with hard lines, such as Facial Animation - Retexture's, keep their lines.</M3AT_RaceMouthInkTip>
@@ -166,6 +168,9 @@
   <M3AT_OutlineDetailFaster>Faster</M3AT_OutlineDetailFaster>
   <M3AT_FewerPoses>Fewer updates with many pawns</M3AT_FewerPoses>
   <M3AT_FewerPosesTip>When many pawns are in view they are animated less often, giving a stop-motion like effect. Reduces M3AT's performance overhead around 6–9%. Off: Pawn animated as normal. (Default)</M3AT_FewerPosesTip>
+  <M3AT_RigDetail>Elbow and shoulder detail from size on screen</M3AT_RigDetail>
+  <M3AT_RigDetailAlways>always</M3AT_RigDetailAlways>
+  <M3AT_RigDetailTip>Pawns smaller on screen than this share of its height skip the body's helper bones (the folds at the elbows and knees, the raised shoulder, the turning forearm), which cost about 0.045 ms a pawn a frame; far off, nobody can see them. 0: always worked out. Only for a body with these bones. (Default {0})</M3AT_RigDetailTip>
   <M3AT_BenchmarkButton>Benchmark M3AT impact</M3AT_BenchmarkButton>
   <M3AT_BenchmarkTip>Measures how fast the game runs with M3AT's pawns and with IsoRim's own pawns (as without this mod), on the map you are looking at. Nothing in your game is changed.</M3AT_BenchmarkTip>
   <M3AT_BenchmarkNeedsGame>To measure the frame rate, load a game and turn on IsoRim's 3D view.</M3AT_BenchmarkNeedsGame>
@@ -284,7 +289,8 @@ Before you start, point the camera at your colonists the way you usually play an
   <M3AT_ClothesAdjust>M3AT look</M3AT_ClothesAdjust>
   <M3AT_ClothesAdjustDesc>How M3AT draws this person: the content packs for its race or clothes, and each piece of clothing from other mods, drawn as the closest of M3AT's own or a content pack's. Pick a different one, or none, for any of them. Kept for that piece of clothing on everyone, in every game.</M3AT_ClothesAdjustDesc>
   <M3AT_ClothesWindowTitle>Clothing look</M3AT_ClothesWindowTitle>
-  <M3AT_ClothesNoPawn>Select someone wearing clothes from another mod.</M3AT_ClothesNoPawn>
+  <M3AT_ClothesNoPawn>Select a person.</M3AT_ClothesNoPawn>
+  <M3AT_ClothesAllOwn>Everything this person wears is drawn with M3AT's own models, so there is nothing to choose for their clothes.</M3AT_ClothesAllOwn>
   <M3AT_ClothesAuto>Drawn as: {0}</M3AT_ClothesAuto>
   <M3AT_ClothesAutoNone>Not drawn: nothing close enough</M3AT_ClothesAutoNone>
   <M3AT_ClothesChosen>Your choice: {0}</M3AT_ClothesChosen>
@@ -397,6 +403,8 @@ Before you start, point the camera at your colonists the way you usually play an
   <M3AT_PolyAboutTip>Why the poly counts shown here matter, and what is light or heavy.</M3AT_PolyAboutTip>
   <M3AT_PolyAboutTitle>About poly counts</M3AT_PolyAboutTitle>
   <M3AT_PolyAboutText>Models with higher poly counts are performance heavy on M3AT's animation system with little visual benefit.\n\n&lt;b&gt;M3AT's counts, for reference&lt;/b&gt;\n  Pawn body: {0} polys\n  Shirt: {1}\n  Duster: {2}\n  Power armour: {3}\n  Cat ears pair: {4}{5}\n\nM3AT automatically reduces extreme poly counts to more reasonable levels (set in Auto Optimization), but content created as optimized will provide the best performance and looks.\n\nMaking something for M3AT? M3AT's apparel guides (in the mod's Docs folder) can help you or an AI do it in the best way.</M3AT_PolyAboutText>
+  <M3AT_OpenOptions>M3AT options</M3AT_OpenOptions>
+  <M3AT_OpenOptionsTip>Opens M3AT's mod options.</M3AT_OpenOptionsTip>
   <M3AT_PolyAboutGuides>Open the guides folder</M3AT_PolyAboutGuides>
   <M3AT_PolyAboutBodyChanged>The body in use has been changed by {0}: {1} polys.</M3AT_PolyAboutBodyChanged>
   <M3AT_BodyCopy>M3AT is running from {0}'s own copy of it, so the body and garments drawn are that mod's and may differ from M3AT's.</M3AT_BodyCopy>
@@ -439,6 +447,8 @@ Before you start, point the camera at your colonists the way you usually play an
   <M3AT_PartTip_GeneParts>The race's ears and tail, and parts drawn for genes (ears, tails, horns, scales and the like). M3AT's own are its models where it has them (a few popular races, cat ears, tails and horns), and elsewhere stand-ins built from the race's pictures. The pack's: on the pack's races only the pack's are drawn, and elsewhere its gene parts take the place of M3AT's.</M3AT_PartTip_GeneParts>
   <M3AT_PartTip_Poses>Poses and animations the pack adds.</M3AT_PartTip_Poses>
   <M3AT_PartTip_Other>Other changes the pack makes to how M3AT draws.</M3AT_PartTip_Other>
+  <M3AT_Part_Humanlikes>Humanlikes</M3AT_Part_Humanlikes>
+  <M3AT_PartTip_Humanlikes>This mod draws some people whole, its own way, in place of M3AT's figure (for example ghouls and shamblers drawn as IsoRim's figure with its own parts added). The pack's: it draws the people it claims. M3AT's: M3AT draws every person it can, and this mod only those M3AT leaves to IsoRim.</M3AT_PartTip_Humanlikes>
   <M3AT_HintNoFace>Facial Animation has no face for this race, so it is drawn without one. Download a Facial Animation face pack for this race (for example from the Steam Workshop) to give it a face.</M3AT_HintNoFace>
   <M3AT_HintBuiltEars>M3AT builds them from the race's pictures. An early prototype: rougher than M3AT's other automatic parts.</M3AT_HintBuiltEars>
   <M3AT_HintArmour>M3AT's own armour and helmets. The first packs' helmets covered the face.</M3AT_HintArmour>
@@ -548,6 +558,35 @@ Before you start, point the camera at your colonists the way you usually play an
   <M3AT_ContentLoadCached>already fitted, {0} garments from before</M3AT_ContentLoadCached>
   <M3AT_Part_Armour>Armour and helmets</M3AT_Part_Armour>
   <M3AT_PartTip_Armour>The pack's garments for armour and helmets (apparel named armour or a helmet, or in the game's armour categories). They have a row of their own because M3AT's armour and helmets came out better than the first packs' (their helmets covered the face). Items in the Clothing row's list can still be chosen one by one.</M3AT_PartTip_Armour>
+  <M3AT_ItemsTitleParts>{0}: gene parts</M3AT_ItemsTitleParts>
+  <M3AT_ItemsIntroPackClothes>The pack's clothing, item by item: what each is drawn as now. Click the garment to change it: the pack's own, M3AT's automatic match, or any of M3AT's garments. The tick at the right paints it with the item's own art.</M3AT_ItemsIntroPackClothes>
+  <M3AT_ItemsIntroModClothes>This mod's clothing, item by item: what M3AT draws each as now (Automatched: the closest of M3AT's garments, painted with the item's art). Click the garment to pick another of M3AT's. The tick at the right paints it with the item's own art.</M3AT_ItemsIntroModClothes>
+  <M3AT_ItemMenuPack>The pack's garment: {0}</M3AT_ItemMenuPack>
+  <M3AT_ItemMenuAuto>M3AT's automatic match: {0}</M3AT_ItemMenuAuto>
+  <M3AT_ItemButtonTip>Click to choose what this item is drawn as.</M3AT_ItemButtonTip>
+  <M3AT_ItemsColItem>Item</M3AT_ItemsColItem>
+  <M3AT_ItemsColDrawnAs>Drawn as</M3AT_ItemsColDrawnAs>
+  <M3AT_ItemsColGarment>M3AT garment (click to change)</M3AT_ItemsColGarment>
+  <M3AT_ItemsColPaint>Paint</M3AT_ItemsColPaint>
+  <M3AT_ItemsColPart>Part</M3AT_ItemsColPart>
+  <M3AT_ItemsColModel>M3AT model</M3AT_ItemsColModel>
+  <M3AT_ItemsColModModel>Mod · M3AT model</M3AT_ItemsColModModel>
+  <M3AT_ItemsNone>Nothing to choose here.</M3AT_ItemsNone>
+  <M3AT_ItemsAllAuto>All automatic</M3AT_ItemsAllAuto>
+  <M3AT_ItemsAllAutoTip>Every item below drawn as M3AT's automatic match (custom picks too).</M3AT_ItemsAllAutoTip>
+  <M3AT_ItemsEveryDrawn>Every item drawn</M3AT_ItemsEveryDrawn>
+  <M3AT_ItemKindPack>Pack's garment</M3AT_ItemKindPack>
+  <M3AT_ItemKindPick>Your pick</M3AT_ItemKindPick>
+  <M3AT_ItemPolys>{0} polys (M3AT's garments)</M3AT_ItemPolys>
+  <M3AT_RaceItemsPartsTip>{0}'s ears, tails, horns, wings and the like, one by one: turn any off.</M3AT_RaceItemsPartsTip>
+  <M3AT_RaceItemsClothesTip>{0}'s clothing, item by item: what M3AT draws each as, and your choice.</M3AT_RaceItemsClothesTip>
+  <M3AT_BuiltPartsIntro>Ears, tails, horns, wings and the like from other mods' genes and races, as M3AT draws them, in the same words as clothing: Custom models (M3AT's own, made or picked for the mod), Automatched (tuned) (one of M3AT's models, picked by hand), Automatched (one of M3AT's models, matched by the part's name), or Autogenerated from the mod's pictures. Turn any off to leave it off every pawn that has it.</M3AT_BuiltPartsIntro>
+  <M3AT_BuiltPartsOptionOff>M3AT's "Race parts from their pictures" option is off, so the Autogenerated ones aren't drawn. Ticks here count once it is on again.</M3AT_BuiltPartsOptionOff>
+  <M3AT_BuiltPartTip>{0}\nFrom {1}. {2}\nUntick to leave it off every pawn that has it.\n\n({3})</M3AT_BuiltPartTip>
+  <M3AT_BuiltPartModelTip>M3AT draws it as one of its own models, the match picked by hand.</M3AT_BuiltPartModelTip>
+  <M3AT_BuiltPartCustomTip>M3AT draws it as one of its own models, made or picked for this mod's pictures.</M3AT_BuiltPartCustomTip>
+  <M3AT_BuiltPartBuiltTip>M3AT builds it in 3D from the mod's pictures (an early prototype).</M3AT_BuiltPartBuiltTip>
+  <M3AT_BuiltPartsNotLoaded>Turned off, not loaded now</M3AT_BuiltPartsNotLoaded>
   <M3AT_RacesTitle>Other mods</M3AT_RacesTitle>
   <M3AT_RaceColRace>Race or mod</M3AT_RaceColRace>
   <M3AT_RaceColDrawn>Drawn</M3AT_RaceColDrawn>
@@ -573,18 +612,21 @@ Before you start, point the camera at your colonists the way you usually play an
   <M3AT_RaceOff>Off</M3AT_RaceOff>
   <M3AT_RacePartsOffTip>M3AT's "Race parts from their pictures" option is off, so the race's ears, tails and the like aren't drawn.</M3AT_RacePartsOffTip>
   <M3AT_RaceClothesNoneTip>The race's mod adds no clothing.</M3AT_RaceClothesNoneTip>
-  <M3AT_RaceClothesOwnTip>M3AT has its own garments for all {0} of the mod's clothing.</M3AT_RaceClothesOwnTip>
+  <M3AT_RaceClothesOwnTip>M3AT has its own garments for {0} of the mod's {1} pieces of clothing.</M3AT_RaceClothesOwnTip>
   <M3AT_RaceClothesMatchedTip>{0} of the mod's {1} pieces of clothing have no M3AT garment of their own: each is drawn as the closest of M3AT's garments, painted with its art.</M3AT_RaceClothesMatchedTip>
   <M3AT_RaceUntested>Untested</M3AT_RaceUntested>
   <M3AT_RaceUntestedTip>Not on M3AT's compatibility list: it gets M3AT's general support for any race, and may look off.</M3AT_RaceUntestedTip>
-  <M3AT_NoteTunedParts>Mapped</M3AT_NoteTunedParts>
-  <M3AT_HintTunedParts>Drawn as M3AT's own parts, matched by hand to their pictures, so they move like M3AT's gene ears and tails:\n{0}</M3AT_HintTunedParts>
-  <M3AT_PartKiiroEars>Kiiro's ears (cat ears, small and pointed)</M3AT_PartKiiroEars>
-  <M3AT_PartMaruEars>Maru's ears (cat ears, small and rounded)</M3AT_PartMaruEars>
-  <M3AT_PartMihoEars>Miho's fox ears</M3AT_PartMihoEars>
-  <M3AT_PartMihoTail>Miho's fox tail</M3AT_PartMihoTail>
-  <M3AT_PartRatkinEars>Ratkin's ears</M3AT_PartRatkinEars>
-  <M3AT_PartRatkinTail>Ratkin's tail</M3AT_PartRatkinTail>
+  <M3AT_NoteMatchedParts>Automatched</M3AT_NoteMatchedParts>
+  <M3AT_BuiltPartNamedTip>M3AT draws it as one of its own models, matched by the part's name (the "Match gene parts to models by name" option).</M3AT_BuiltPartNamedTip>
+  <M3AT_PartFeatherWings>Feathered wings</M3AT_PartFeatherWings>
+  <M3AT_PartMembraneWings>Membrane wings</M3AT_PartMembraneWings>
+  <M3AT_NoteTunedParts>Automatched (tuned)</M3AT_NoteTunedParts>
+  <M3AT_PartCatEarsPointed>M3AT's small pointed cat ears</M3AT_PartCatEarsPointed>
+  <M3AT_PartCatEarsRounded>M3AT's small rounded cat ears</M3AT_PartCatEarsRounded>
+  <M3AT_PartFoxEars>M3AT's fox ears</M3AT_PartFoxEars>
+  <M3AT_PartFoxTail>M3AT's bushy fox tail</M3AT_PartFoxTail>
+  <M3AT_PartRatEars>M3AT's round rat ears</M3AT_PartRatEars>
+  <M3AT_PartRatTail>M3AT's rat tail</M3AT_PartRatTail>
   <M3AT_PartRabbitEarsShaggy>M3AT's shaggy rabbit ears</M3AT_PartRabbitEarsShaggy>
   <M3AT_PartRabbitEars>M3AT's tall rabbit ears</M3AT_PartRabbitEars>
   <M3AT_PartRabbitEarsLean>M3AT's slim rabbit ears (folded or upright, as its picture)</M3AT_PartRabbitEarsLean>
@@ -604,16 +646,16 @@ Before you start, point the camera at your colonists the way you usually play an
   <M3AT_PartSnakeTail>M3AT's snake tail</M3AT_PartSnakeTail>
   <M3AT_PartSpikedHorns>M3AT's spiked horns (one side or both, as its picture)</M3AT_PartSpikedHorns>
   <M3AT_PartDemonHorns>M3AT's demon horns (shaped as its picture)</M3AT_PartDemonHorns>
-  <M3AT_HintBuiltGenes>M3AT builds these genes' ears, tails, horns and the like from their pictures, as it does a race's. An early prototype: rougher than M3AT's other automatic parts.\n{0}</M3AT_HintBuiltGenes>
   <M3AT_NoteTunedClothes>Automatched (tuned)</M3AT_NoteTunedClothes>
-  <M3AT_HintTunedClothes>M3AT has no models of its own for this pack's clothes: each is drawn as the closest match among M3AT's garments, painted with its art, and for some of them M3AT's garments were picked by hand.</M3AT_HintTunedClothes>
-  <M3AT_HintTunedArmour>M3AT has no models of its own for some of this pack's armour and helmets: each is drawn as the closest match among M3AT's garments, and for some of them M3AT's garments were picked by hand.</M3AT_HintTunedArmour>
+  <M3AT_HintTunedClothes>M3AT has no models of its own for this pack's clothes: each is drawn as the closest match among M3AT's garments, painted with its art. The matches have been checked and improved by AI.</M3AT_HintTunedClothes>
+  <M3AT_HintTunedArmour>M3AT has no models of its own for some of this pack's armour and helmets: each is drawn as the closest match among M3AT's garments. The matches have been checked and improved by AI.</M3AT_HintTunedArmour>
   <M3AT_NoteTunedArmour>Automatched (tuned)</M3AT_NoteTunedArmour>
-  <M3AT_RaceClothesTunedTip>{0} of the mod's {1} pieces of clothing have no M3AT garment of their own: each is drawn as the closest of M3AT's garments, painted with its art. For {2} of them M3AT's garments were picked by hand.</M3AT_RaceClothesTunedTip>
+  <M3AT_RaceClothesTunedTip>{0} of the mod's {1} pieces of clothing have no M3AT garment of their own: each is drawn as the closest of M3AT's garments, painted with its art, the matches checked and improved by AI.</M3AT_RaceClothesTunedTip>
   <M3AT_ModRowTip>{0}: adds no race of its own. M3AT has tuned matches for its genes or clothing, or builds its genes' parts from their pictures.</M3AT_ModRowTip>
   <M3AT_ModDrawnTip>Its people are humans (its own xenotypes), drawn as M3AT figures.</M3AT_ModDrawnTip>
   <M3AT_ModNoRaceTip>Adds no race of its own.</M3AT_ModNoRaceTip>
-  <M3AT_ModFaceTip>Its people are humans, with Facial Animation's human faces.</M3AT_ModFaceTip>
+  <M3AT_ModFaceTip>Adds Facial Animation face parts of its own, which M3AT shows on the face.</M3AT_ModFaceTip>
+  <M3AT_ModFaceHumanTip>Adds no faces of its own: its people are humans, with Facial Animation's human faces.</M3AT_ModFaceHumanTip>
   <M3AT_ModPartsNoneTip>No ear or tail genes M3AT draws.</M3AT_ModPartsNoneTip>
   <M3AT_ModUntestedTip>Not on M3AT's compatibility list.</M3AT_ModUntestedTip>
   <M3AT_RaceListedTip>On M3AT's compatibility list as {0}.</M3AT_RaceListedTip>

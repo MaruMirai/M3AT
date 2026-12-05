@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Patch>
+
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/ThingDef[defName="Apparel_Leotard" or defName="Apparel_Tights" or defName="Apparel_Stockings" or defName="Apparel_Hairband" or defName="Apparel_Ribbon" or defName="Apparel_MaidHeaddress"]/statBases/StuffEffectMultiplierArmor</xpath>
+    <match Class="PatchOperationReplace">
+      <xpath>Defs/ThingDef[defName="Apparel_Leotard" or defName="Apparel_Tights" or defName="Apparel_Stockings" or defName="Apparel_Hairband" or defName="Apparel_Ribbon" or defName="Apparel_MaidHeaddress"]/statBases/StuffEffectMultiplierArmor</xpath>
+      <value>
+        <StuffEffectMultiplierArmor>0.5</StuffEffectMultiplierArmor>
+      </value>
+    </match>
+  </Operation>
+
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/ThingDef[defName="Apparel_CropTop" or defName="Apparel_ShortShorts" or defName="Apparel_SkirtMini" or defName="Apparel_Skirt" or defName="Apparel_SkirtMedium" or defName="Apparel_SkirtMidi" or defName="Apparel_SkirtLong" or defName="Apparel_DressMini" or defName="Apparel_DressShort" or defName="Apparel_Dress" or defName="Apparel_DressMidi" or defName="Apparel_DressLong" or defName="Apparel_SleevelessDressMini" or defName="Apparel_SleevelessDressShort" or defName="Apparel_SleevelessDress" or defName="Apparel_SleevelessDressMidi" or defName="Apparel_SleevelessDressLong" or defName="Apparel_Scarf"]/statBases/StuffEffectMultiplierArmor</xpath>
+    <match Class="PatchOperationReplace">
+      <xpath>Defs/ThingDef[defName="Apparel_CropTop" or defName="Apparel_ShortShorts" or defName="Apparel_SkirtMini" or defName="Apparel_Skirt" or defName="Apparel_SkirtMedium" or defName="Apparel_SkirtMidi" or defName="Apparel_SkirtLong" or defName="Apparel_DressMini" or defName="Apparel_DressShort" or defName="Apparel_Dress" or defName="Apparel_DressMidi" or defName="Apparel_DressLong" or defName="Apparel_SleevelessDressMini" or defName="Apparel_SleevelessDressShort" or defName="Apparel_SleevelessDress" or defName="Apparel_SleevelessDressMidi" or defName="Apparel_SleevelessDressLong" or defName="Apparel_Scarf"]/statBases/StuffEffectMultiplierArmor</xpath>
+      <value>
+        <StuffEffectMultiplierArmor>1</StuffEffectMultiplierArmor>
+      </value>
+    </match>
+  </Operation>
+
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/ThingDef[defName="Apparel_Sandals" or defName="Apparel_Gloves"]/statBases/StuffEffectMultiplierArmor</xpath>
+    <match Class="PatchOperationReplace">
+      <xpath>Defs/ThingDef[defName="Apparel_Sandals" or defName="Apparel_Gloves"]/statBases/StuffEffectMultiplierArmor</xpath>
+      <value>
+        <StuffEffectMultiplierArmor>1.5</StuffEffectMultiplierArmor>
+      </value>
+    </match>
+  </Operation>
+
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/ThingDef[defName="Apparel_Shoes"]/statBases/StuffEffectMultiplierArmor</xpath>
+    <match Class="PatchOperationReplace">
+      <xpath>Defs/ThingDef[defName="Apparel_Shoes"]/statBases/StuffEffectMultiplierArmor</xpath>
+      <value>
+        <StuffEffectMultiplierArmor>2</StuffEffectMultiplierArmor>
+      </value>
+    </match>
+  </Operation>
+
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/ThingDef[defName="Apparel_Boots"]/statBases/StuffEffectMultiplierArmor</xpath>
+    <match Class="PatchOperationReplace">
+      <xpath>Defs/ThingDef[defName="Apparel_Boots"]/statBases/StuffEffectMultiplierArmor</xpath>
+      <value>
+        <StuffEffectMultiplierArmor>3</StuffEffectMultiplierArmor>
+      </value>
+    </match>
+  </Operation>
+
+  <Operation Class="PatchOperationReplace">
+    <xpath>Defs/ThingDef[defName="Apparel_Gorget"]/statBases/ArmorRating_Sharp</xpath>
+    <value>
+      <ArmorRating_Sharp>4</ArmorRating_Sharp>
+    </value>
+  </Operation>
+
+  <Operation Class="PatchOperationReplace">
+    <xpath>Defs/ThingDef[defName="Apparel_Gorget"]/statBases/ArmorRating_Blunt</xpath>
+    <value>
+      <ArmorRating_Blunt>8</ArmorRating_Blunt>
+    </value>
+  </Operation>
+
+</Patch>

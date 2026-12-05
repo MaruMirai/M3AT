@@ -1,6 +1,6 @@
 """Lists the garments made from the body's own faces: those to recut or remake when the body's mesh changes.
 
-    blender -b Models/pawnHumanRig.blend --python anim_scripts/body_faced.py -- [garments folder] [--all]
+    blender -b Models/v2body.blend --python anim_scripts/body_faced.py -- [garments folder] [--all]
 
 A garment triangle counts as a body face if each corner stands over a body vertex (its nearest, within NEAR) at the
 distance off the body most of the garment shares (the make script's push-out, within STRAY), and those three vertices

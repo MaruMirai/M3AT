@@ -42,7 +42,7 @@ namespace M3AT
     internal sealed partial class HairBuilder
     {
         private const string Tag = "[M3AT] ";
-        public const int Version = 43;   // raise when the build changes, so cached hair is made again
+        public const int Version = 44;   // raise when the build changes, so cached hair is made again
         public const int BeardVersion = 6;   // and cached beards
         internal static bool Tapered = true;    // the hull's flanks narrowing behind the head's middle (Hull; M3AT_NO_TAPER off)
         internal static bool ForeOn = true;     // the side sprites having no say over what the front one carried out (Textured; M3AT_NO_FORE off)
@@ -228,6 +228,27 @@ namespace M3AT
         private float sx, sy, sz, midX;
         private float[] widen;   // a beard's: per sprite row, how much wider than sx it is laid on the chibi (Widen); null for hair
         private float eyes, mouth;   // a beard's: where Facial Animation's eye line and mouth are drawn on the chibi, y (FaceRows)
+        // skin.txt's faceframe: the face frame's chin and top less the head's lowest and highest points (cells), when the
+        // exporter pins them (export_frames.py's face_chin and face_top) so a new head keeps the face art where it was.
+        private readonly Vector2 faceFrame;
+
+        // The chin and top the face patch's texture places are laid out from (export_frames.py's find_face): the head's
+        // lowest and highest points, moved by the pinned frame if there is one.
+        private void FaceFrame(out float chinAll, out float topAll)
+        {
+            chinAll = float.MaxValue;
+            topAll = float.MinValue;
+            for (int i = 0; i < body.Length; i++)
+            {
+                if (onHead[i])
+                {
+                    chinAll = Mathf.Min(chinAll, body[i].y);
+                    topAll = Mathf.Max(topAll, body[i].y);
+                }
+            }
+            chinAll += faceFrame.x;
+            topAll += faceFrame.y;
+        }
         private int hx0, hx1, hy0, hy1, hz0, hz1;
         private bool west;   // the style being built has a west sprite of its own (Sprites.west): Side
         private bool[][] headMask;   // per view, Size x Size, top first: the drawn-over head's outline, grown by HeadGrow
@@ -261,8 +282,9 @@ namespace M3AT
         }
 
         public HairBuilder(Vector3[] body, int[] bodyTris, bool[] onHead, Dictionary<string, Vector3[]> keys, bool reversed,
-            Vector3 headBone, string cache, bool beard = false, bool[] scalp = null, bool[] onArm = null)
+            Vector3 headBone, string cache, bool beard = false, bool[] scalp = null, bool[] onArm = null, Vector2 faceFrame = default)
         {
+            this.faceFrame = faceFrame;
             this.onArm = onArm;
             this.body = body;
             this.bodyTris = bodyTris;
@@ -644,16 +666,9 @@ namespace M3AT
         // 0.015 cells over the mouth.
         private void FaceRows()
         {
-            float lowest = float.MaxValue;
-            for (int i = 0; i < body.Length; i++)
-            {
-                if (onHead[i])
-                {
-                    lowest = Mathf.Min(lowest, body[i].y);
-                }
-            }
-            float span = FaceSpan * (top - lowest);
-            float eyeY = lowest + FaceEyes * (top - lowest);
+            FaceFrame(out float lowest, out float highest);
+            float span = FaceSpan * (highest - lowest);
+            float eyeY = lowest + FaceEyes * (highest - lowest);
             eyes = eyeY + FaceLayers.FaceRaise * span;
             mouth = eyeY + (FaceLayers.MouthCentre.y + FaceLayers.FaceRaise + FaceLayers.MouthRaise - FaceEyeV) * span;
             mouth = Mathf.Clamp(mouth, chin + 0.1f * (eyes - chin), eyes - 0.1f * (eyes - chin));   // a face set up otherwise
@@ -919,15 +934,7 @@ namespace M3AT
             {
                 return null;
             }
-            float chinAll = float.MaxValue, topAll = float.MinValue;
-            for (int i = 0; i < body.Length; i++)
-            {
-                if (onHead[i])
-                {
-                    chinAll = Mathf.Min(chinAll, body[i].y);
-                    topAll = Mathf.Max(topAll, body[i].y);
-                }
-            }
+            FaceFrame(out float chinAll, out float topAll);
             float span = FaceSpan * (topAll - chinAll);
             float eyeY = chinAll + FaceEyes * (topAll - chinAll);
             Color32[] px = new Color32[texSize * texSize];
@@ -1894,6 +1901,127 @@ namespace M3AT
             return a;
         }
 
+        // The hull past a thin core over the head (Flared; harness M3AT_FLARE: 0 off, 1 the core alone, 2 on). Past the
+        // core a voxel is kept only where both views place a lock there: in a row where the front (or back) sprite shows
+        // hair past the head's outline and the side sprite does too, only where both do; where only one view shows any,
+        // that view's lock as the hull had it (a ponytail hidden behind the head). Each slice of the hull is the front's
+        // width by the side's depth, so two tails or tufts past the head's sides, which the side sprite shows behind it,
+        // filled the whole box between them: one slab across the back (vanilla Pigtails and Ponytails, Gloomy's twinB).
+        // A side's hair counts as a lock only from FlareMinLock voxels past the head (Lockish): a sliver drawn a little
+        // wider than the head carved a lock behind it (AFUf081's swept spike, long hair) down to a thin fin at its width.
+#if AUTOTEST
+        // The autotest's before and after pictures (flarehair): M3AT_FLARE=0 builds the old hull. Clear the hair cache
+        // between such runs, as it is not keyed by this.
+        internal static int FlareMode = int.TryParse(LaunchEnv.Get("M3AT_FLARE"), out int flareMode) ? flareMode : 2;
+#else
+        internal static int FlareMode = 2;
+#endif
+        internal static int FlareCore = 4;
+        internal static int FlareHeadGrow = 1;
+        internal static int FlareMinLock = 4;   // voxels past the head a side's hair must reach to count as a lock (M3AT_FLARE_MIN; 0: any)
+
+        private static void Flared(bool[] hair, bool[] head, bool[] s, bool[] e, bool[] w, bool[] hs, bool[] he, int n)
+        {
+            bool[] near = Grown(head, n, FlareCore);
+            bool[] hsG = Grown2(hs, n, FlareHeadGrow), heG = Grown2(he, n, FlareHeadGrow);
+            for (int y = 0; y < n; y++)
+            {
+                // Each side's hair past the head's outline counts as a lock only if it reaches FlareMinLock voxels
+                // past it: a sliver (hair drawn a little wider than the head) placing a lock behind the head at
+                // its own width left that lock a thin fin there (a swept-back spike, long hair at the back).
+                bool[] fos = Lockish(s, hsG, y, n), sos = Lockish(e, heG, y, n, w);
+                bool rowFront = false, rowSide = false;
+                for (int k = 0; k < n; k++)
+                {
+                    rowFront |= fos[k];
+                    rowSide |= sos[k];
+                }
+                for (int x = 0; x < n; x++)
+                {
+                    bool fo = fos[x];
+                    for (int z = 0; z < n; z++)
+                    {
+                        int i = (y * n + x) * n + z;
+                        if (!hair[i] || near[i])
+                        {
+                            continue;
+                        }
+                        bool keep = FlareMode >= 2;
+                        if (keep)
+                        {
+                            bool so = sos[z];
+                            keep = (fo && so) || (fo && !rowSide) || (so && !rowFront);
+                        }
+                        if (!keep)
+                        {
+                            hair[i] = false;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Row y's hair past the head's outline (hair: a view's mask, or with also, either of two), each side of the
+        // head (before its first column, after its last) kept only if it has at least FlareMinLock columns. A row
+        // with no head in it is all past it.
+        private static bool[] Lockish(bool[] hair, bool[] head, int y, int n, bool[] also = null)
+        {
+            bool[] o = new bool[n];
+            int h0 = -1, h1 = -1;
+            for (int k = 0; k < n; k++)
+            {
+                o[k] = (hair[y * n + k] || (also != null && also[y * n + k])) && !head[y * n + k];
+                if (head[y * n + k])
+                {
+                    h0 = h0 < 0 ? k : h0;
+                    h1 = k;
+                }
+            }
+            if (h0 < 0)
+            {
+                return o;
+            }
+            int before = 0, after = 0;
+            for (int k = 0; k < n; k++)
+            {
+                if (o[k] && k < h0) before++;
+                if (o[k] && k > h1) after++;
+            }
+            for (int k = 0; k < n; k++)
+            {
+                if ((k < h0 && before < FlareMinLock) || (k > h1 && after < FlareMinLock) || (k >= h0 && k <= h1))
+                {
+                    o[k] = false;
+                }
+            }
+            return o;
+        }
+
+        // A 2D mask (n by n, [y, x]) grown by r in x only (the head's outline widened at each row).
+        private static bool[] Grown2(bool[] a, int n, int r)
+        {
+            bool[] b = (bool[])a.Clone();
+            for (int y = 0; y < n; y++)
+            {
+                for (int x = 0; x < n; x++)
+                {
+                    if (!a[y * n + x])
+                    {
+                        continue;
+                    }
+                    for (int d = -r; d <= r; d++)
+                    {
+                        int c = x + d;
+                        if (c >= 0 && c < n)
+                        {
+                            b[y * n + c] = true;
+                        }
+                    }
+                }
+            }
+            return b;
+        }
+
         // Marks the voxels of slice y inside both outlines (across: the front view's columns, deep: the side view's for
         // the columns before mid, deepWest: for those from it on) and inside the superellipse that fits their width and
         // depth.
@@ -2304,6 +2432,10 @@ namespace M3AT
                 }
                 curtain = CurtainOn ? Grown(hung, n, 1) : null;
                 foreCarried = frontCarried;   // for Textured, where the side sprites have no say over it
+            }
+            if (!beard && FlareMode > 0)
+            {
+                Flared(hair, inside, s, e, w, hs, he, n);
             }
             for (int i = 0; i < inside.Length; i++)
             {

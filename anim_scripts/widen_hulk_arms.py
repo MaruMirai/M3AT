@@ -1,6 +1,6 @@
 """Fits the arms to a body key that widens the trunk (Hulk, and Fat), so they hang clear of it.
 
-    blender -b Models/pawnHumanRig.blend --python anim_scripts/widen_hulk_arms.py -- <out.blend> [--key Hulk]
+    blender -b Models/v2body.blend --python anim_scripts/widen_hulk_arms.py -- <out.blend> [--key Hulk]
         [--out leg lengths] [--hand share] [--smooth passes] [--measure]
 
 The Hulk key widened the chest 0.04 to 0.056 model units a side at the arms' height, but moved the shoulder joint out only

@@ -1,6 +1,6 @@
 """Moves every garment with the body where the body's surface was reshaped, keeping the garment's own mesh.
 
-    blender -b Models/pawnHumanRig.blend --python anim_scripts/follow_body.py -- <before.blend> <out folder> [garment ...] [--check] [--from folder]
+    blender -b Models/v2body.blend --python anim_scripts/follow_body.py -- <before.blend> <out folder> [garment ...] [--check] [--from folder]
 
 recut_garments.py swaps a re-cut patch's faces into the garments made from the body's faces; it needs the garment to hold
 the body's triangles there, and it stops at hand edits (the Pants' cuffs moved onto the shoes, a shirt's shaped
@@ -79,6 +79,22 @@ def body_of():
     keys = {k.name: np.array([tuple(d.co) for d in k.data], dtype=float) for k in me.shape_keys.key_blocks}
     me.calc_loop_triangles()
     tris = np.array([tuple(t.vertices) for t in me.loop_triangles], dtype=int)
+    # The Head, a mesh of its own, is part of the surface too (in the Body's frame, its basis in the keys it hasn't), so
+    # a mask or glasses lie on the face they sit on, not on the neck below: when the body changed and the head didn't
+    # (the v2 body, 2026-12-04), the neck's moves had carried the face's garments up to 0.3 off.
+    head = bpy.data.objects.get('Head')
+    if head is not None:
+        hm = head.data
+        to_body = np.array(body.matrix_world.inverted() @ head.matrix_world)
+        hkeys = {k.name: np.array([tuple(d.co) for d in k.data], dtype=float) for k in hm.shape_keys.key_blocks} \
+            if hm.shape_keys else {'Basis': np.array([tuple(v.co) for v in hm.vertices], dtype=float)}
+        hbasis = next(iter(hkeys.values()))
+        hm.calc_loop_triangles()
+        htris = np.array([tuple(t.vertices) for t in hm.loop_triangles], dtype=int) + len(me.vertices)
+        for k in keys:
+            h = hkeys.get(k, hbasis)
+            keys[k] = np.vstack([keys[k], h @ to_body[:3, :3].T + to_body[:3, 3]])
+        tris = np.vstack([tris, htris])
     return keys, tris, np.array(body.matrix_world)[:3, 3]
 
 

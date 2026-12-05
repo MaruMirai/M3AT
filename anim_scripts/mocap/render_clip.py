@@ -1,5 +1,5 @@
 # Renders a clip json (import_take.py's, or import_pluck.py's) on the chibi to look over, without the game.
-#   blender -b Models/pawnHumanRig.blend --python anim_scripts/mocap/render_clip.py -- <clip name> <out folder> <frames>
+#   blender -b Models/v2body.blend --python anim_scripts/mocap/render_clip.py -- <clip name> <out folder> <frames>
 #       [--floor]
 # Poses the metarig by walk.mocap_at (or walk.kneel_at with --floor: set on the floor by its lowest toe) at <frames>
 # evenly spaced phases and renders the bare body from the front three-quarter and the side with Workbench, as

@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- RigProgram.cs run outside the game against Blender (anim_scripts/rigcheck/run.sh), on the game's own runtime (CLAUDE.md's harness). -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>RimWorld</AssemblyName>
+    <OutputType>Exe</OutputType>
+    <UseAppHost>false</UseAppHost>
+    <GenerateRuntimeConfigurationFiles>false</GenerateRuntimeConfigurationFiles>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <DebugType>none</DebugType>
+    <Optimize>true</Optimize>
+    <Nullable>disable</Nullable>
+    <NoWarn>CS0162;CS0169;CS0414;CS0649;CS0168;CS0219</NoWarn>
+    <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
+    <NoStdLib>true</NoStdLib>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Source/RigProgram.cs" />
+    <Compile Include="Main.cs" />
+    <Reference Include="/home/t/.local/share/Steam/steamapps/common/RimWorld/System*.dll;/home/t/.local/share/Steam/steamapps/common/RimWorld/netstandard.dll;/home/t/.local/share/Steam/steamapps/common/RimWorld/Microsoft.*.dll" Private="false" />
+    <Reference Include="Assembly-CSharp"><HintPath>/home/t/.local/share/Steam/steamapps/common/RimWorld/Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityStubs"><HintPath>/home/t/.local/share/Steam/steamapps/common/RimWorld/UnityStubs.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Waylith"><HintPath>/home/t/.local/share/Steam/steamapps/common/RimWorld/Waylith.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="IsoRim"><HintPath>/home/t/.local/share/Steam/steamapps/workshop/content/294100/3819577715/1.7/Assemblies/IsoRim.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>/home/t/.local/share/Steam/steamapps/workshop/content/294100/2009463077/1.7/Assemblies/0Harmony.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>

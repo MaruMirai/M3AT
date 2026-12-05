@@ -1,6 +1,6 @@
 """Carries a re-cut patch of the body into every garment made from the body's faces, in place in the .glb.
 
-    blender -b Models/pawnHumanRig.blend --python anim_scripts/recut_garments.py -- <before.blend> <out folder> [garment ...] [--check] [--from folder]
+    blender -b Models/v2body.blend --python anim_scripts/recut_garments.py -- <before.blend> <out folder> [garment ...] [--check] [--from folder]
 
 cut_garments.py handles one knife cut whose new vertices all lie on old edges. This handles any re-cut of a patch of
 the body (the chest cut of 2026-11-25): new vertices on old edges or inside old faces, a little off the old surface,

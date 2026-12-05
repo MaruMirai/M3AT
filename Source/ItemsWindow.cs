@@ -1,0 +1,603 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RimWorld;
+using UnityEngine;
+using Verse;
+
+namespace M3AT
+{
+    // What an items window lists: a content pack's, a race's or a mod's clothing or gene parts, all of them or only what
+    // one pawn has (M3AT look). Opened by the Items buttons in the content packs' Clothing and Gene parts rows
+    // (ContentView) and in the Other mods table's Gene parts and Clothes cells (RaceSupport).
+    internal sealed class ItemsScope
+    {
+        public AddOns.AddOn pack;   // a content pack's
+        public ThingDef race;       // a race's (its add-ons, its mod's genes and apparel)
+        public ModContentPack mod;  // a mod's with no race of its own
+        public Pawn pawn;           // only what this pawn has, if set
+        public bool clothing;       // clothing, else gene parts
+
+        public string Name
+        {
+            get { return pack != null ? pack.name : race != null ? race.LabelCap.ToString() : mod != null ? mod.Name : "?"; }
+        }
+
+        public ModContentPack ModOf
+        {
+            get { return race != null ? race.modContentPack : mod; }
+        }
+
+        public bool Same(ItemsScope o)
+        {
+            return o != null && o.pack == pack && o.race == race && o.mod == mod && o.pawn == pawn && o.clothing == clothing;
+        }
+    }
+
+    // One window for a pack's, a race's or a mod's clothing or gene parts, a line an item (2026-12-03, on Maru's ask; for a
+    // day it also had a detailed tab of a box an item, PackClothesWindow's look, dropped as the lines do it all).
+    // Gene parts: a tick an item, ticked drawn, unticked left off (Settings.builtPartsOff), with what M3AT draws it as.
+    // Clothing: no tick, as an item is always wanted drawn as something: what it is drawn as now, in the switcher's words
+    // and colours, a button naming the garments that opens a menu of the choices (a pack's garment, M3AT's automatic match,
+    // any of M3AT's garments), and the paint tick. The choices are the clothing tool's (Settings.clothingChoices), so M3AT
+    // look shows the same.
+    public class ItemsWindow : Window
+    {
+        private ItemsScope scope;
+        private Vector2 scroll;
+        private float viewHeight;
+
+        private const float RowHeight = 28f;
+
+        public override Vector2 InitialSize => new Vector2(680f, 640f);
+
+        internal static void Open(ItemsScope scope)
+        {
+            ItemsWindow open = Find.WindowStack.WindowOfType<ItemsWindow>();
+            if (open != null)
+            {
+                if (!open.scope.Same(scope))
+                {
+                    open.scope = scope;
+                    open.scroll = Vector2.zero;
+                }
+                return;
+            }
+            Find.WindowStack.Add(new ItemsWindow { scope = scope });
+        }
+
+        internal static void OpenPackClothes(AddOns.AddOn pack)
+        {
+            Open(new ItemsScope { pack = pack, clothing = true });
+        }
+
+        public ItemsWindow()
+        {
+            draggable = true;
+            resizeable = true;
+            doCloseX = true;
+            forcePause = false;
+            preventCameraMotion = false;
+            absorbInputAroundWindow = false;
+            closeOnClickedOutside = false;
+            onlyOneOfTypeAllowed = true;
+        }
+
+        // ---- what is listed
+
+        // The gene parts in scope, from every part the loaded mods could give (WalkFigures.AllBuiltParts): a race's add-ons
+        // and its mod's genes; a mod's genes and add-ons; a pack's races' add-ons and its own genes.
+        internal static List<WalkFigures.BuiltPart> PartsIn(ItemsScope s)
+        {
+            // Not those left out as markings (eyes, scars, emblems: PartOutcomes.cs), which M3AT doesn't draw at all.
+            IEnumerable<WalkFigures.BuiltPart> all = WalkFigures.AllBuiltParts().Where(p => (p.race != null || p.modPack != null) && !WalkFigures.PartLeftOut(p));
+            if (s.race != null)
+            {
+                all = all.Where(p => p.race == s.race.defName || (p.race == null && p.modPack != null && p.modPack == s.race.modContentPack));
+            }
+            else if (s.mod != null)
+            {
+                all = all.Where(p => p.modPack == s.mod);
+            }
+            else if (s.pack != null)
+            {
+                all = all.Where(p => (p.race != null && s.pack.races.Contains(p.race))
+                    || (p.modPack != null && string.Equals(p.modPack.PackageId, s.pack.packageId, StringComparison.OrdinalIgnoreCase)));
+            }
+            if (s.pawn != null)
+            {
+                HashSet<string> has = new HashSet<string>(WalkFigures.BuiltPartsOf(s.pawn).Select(p => p.key));
+                all = all.Where(p => has.Contains(p.key));
+            }
+            return all.ToList();
+        }
+
+        // The apparel in scope: a pack's that it has garments for; a race's mod's or a mod's apparel, less any M3AT has a
+        // model of its own for (nothing to choose there); with a pawn, only what it wears.
+        internal static List<ThingDef> ClothesIn(SkinnedFigure figure, ItemsScope s)
+        {
+            List<ThingDef> found;
+            if (figure == null)
+            {
+                return new List<ThingDef>();
+            }
+            if (s.pack != null)
+            {
+                found = figure.PackApparel(s.pack.packageId);
+            }
+            else
+            {
+                ModContentPack mod = s.ModOf;
+                found = mod == null ? new List<ThingDef>() : DefDatabase<ThingDef>.AllDefsListForReading
+                    .Where(d => d.IsApparel && d.modContentPack == mod && (figure.PackGarmentOf(d) > 0 || figure.GarmentOf(d) <= 0))
+                    .OrderBy(d => d.label ?? d.defName, StringComparer.OrdinalIgnoreCase).ToList();
+            }
+            if (s.pawn != null)
+            {
+                HashSet<ThingDef> worn = new HashSet<ThingDef>(s.pawn.apparel != null ? s.pawn.apparel.WornApparel.Select(a => a.def) : Enumerable.Empty<ThingDef>());
+                found = found.Where(worn.Contains).ToList();
+            }
+            return found;
+        }
+
+        // The apparel listed, kept until the packs change (a mod's is found by going through every def).
+        private List<ThingDef> clothes;
+        private ItemsScope clothesScope;
+        private int clothesVersion = -1;
+        private bool clothesTuned;
+
+        private List<ThingDef> Clothes(SkinnedFigure figure)
+        {
+            bool changed = clothesScope != scope || clothesVersion != AddOns.Version;
+            if (clothes == null || changed || scope.pawn != null)
+            {
+                clothes = ClothesIn(figure, scope);
+            }
+            if (changed)
+            {
+                clothesScope = scope;
+                clothesVersion = AddOns.Version;
+                // A list with any tuned item (named in a garment's stands_for line) is tuned as a whole: every automatic
+                // match in it says Automatched (tuned), not item by item (Maru, 2026-12-03). Judged on the whole list,
+                // not only what a pawn wears (M3AT look), once per scope.
+                List<ThingDef> whole = scope.pawn == null ? clothes : ClothesIn(figure, new ItemsScope { pack = scope.pack, race = scope.race, mod = scope.mod, clothing = true });
+                clothesTuned = whole.Any(d => figure.GarmentOf(d) <= 0 && figure.StandsFor(d).Length > 0);
+            }
+            return clothes;
+        }
+
+        // ---- the window
+
+        public override void DoWindowContents(Rect inRect)
+        {
+            SkinnedFigure figure = WalkFigures.SkinForAddOns;
+            Text.Font = GameFont.Medium;
+            string title = (scope.clothing ? "M3AT_PackClothesTitle" : "M3AT_ItemsTitleParts").Translate(scope.Name);
+            if (scope.pawn != null)
+            {
+                title += " (" + scope.pawn.LabelShortCap + ")";
+            }
+            Widgets.Label(new Rect(inRect.x, inRect.y, inRect.width, 34f), Fit(title, inRect.width - 30f));
+            Text.Font = GameFont.Small;
+            if (figure == null)
+            {
+                return;
+            }
+            float y = inRect.y + 38f;
+
+            Text.Font = GameFont.Tiny;
+            GUI.color = Color.gray;
+            string intro = scope.clothing ? (string)(scope.pack != null ? "M3AT_ItemsIntroPackClothes" : "M3AT_ItemsIntroModClothes").Translate()
+                : (string)"M3AT_BuiltPartsIntro".Translate();
+            List<WalkFigures.BuiltPart> parts = scope.clothing ? null : PartsIn(scope);
+            if (!scope.clothing && !WalkFigures.RacePartsOn && parts.Any(p => !p.model))
+            {
+                intro += "\n" + "M3AT_BuiltPartsOptionOff".Translate();
+            }
+            float introHeight = Text.CalcHeight(intro, inRect.width);
+            Widgets.Label(new Rect(inRect.x, y, inRect.width, introHeight), intro);
+            GUI.color = Color.white;
+            Text.Font = GameFont.Small;
+            y += introHeight + 6f;
+
+            List<ThingDef> defs = scope.clothing ? Clothes(figure) : null;
+            int count = scope.clothing ? defs.Count : parts.Count;
+            if (count == 0)
+            {
+                Widgets.Label(new Rect(inRect.x, y, inRect.width, 30f), "M3AT_ItemsNone".Translate());
+                return;
+            }
+
+            // Every item at once, then the columns' heads.
+            Rect heads = new Rect(inRect.x, y, inRect.width - 16f, RowHeight);
+            if (scope.clothing)
+            {
+                ClothesHeads(figure, defs, heads);
+            }
+            else
+            {
+                EveryPart(parts, heads);
+            }
+            y = heads.yMax + 4f;
+            // The columns' heads, over the rows' own columns (2026-12-03, on Maru's ask).
+            Rect columns = new Rect(inRect.x, y, inRect.width - 16f, Text.LineHeightOf(GameFont.Tiny) + 2f);
+            if (scope.clothing)
+            {
+                ClothesColumnHeads(columns);
+            }
+            else
+            {
+                PartColumnHeads(columns, scope.race == null && scope.mod == null);
+            }
+            y = columns.yMax + 3f;
+            Widgets.DrawLineHorizontal(inRect.x, y - 2f, inRect.width - 16f, new Color(1f, 1f, 1f, 0.2f));
+
+            Rect outer = new Rect(inRect.x, y, inRect.width, inRect.yMax - y);
+            Rect view = new Rect(0f, 0f, outer.width - 16f, Mathf.Max(viewHeight, outer.height));
+            Widgets.BeginScrollView(outer, ref scroll, view);
+            // Only the rows in sight are drawn: a mod's list can be hundreds long (GrimWorld's apparel).
+            float top = scroll.y - RowHeight, bottom = scroll.y + outer.height;
+            for (int i = 0; i < count; i++)
+            {
+                float at = i * RowHeight;
+                if (at < top || at > bottom)
+                {
+                    continue;
+                }
+                Rect row = new Rect(0f, at, view.width, RowHeight);
+                if (i % 2 == 1)
+                {
+                    Widgets.DrawLightHighlight(row);
+                }
+                if (scope.clothing)
+                {
+                    ThingDef def = defs[i];
+                    Apparel worn = scope.pawn != null && scope.pawn.apparel != null ? scope.pawn.apparel.WornApparel.FirstOrDefault(a => a.def == def) : null;
+                    ClothesRow(figure, def, worn, row, clothesTuned);
+                }
+                else
+                {
+                    PartRow(parts[i], row, scope.race == null && scope.mod == null);
+                }
+            }
+            viewHeight = count * RowHeight;
+            Widgets.EndScrollView();
+        }
+
+        // The text cut short with an ellipsis to fit width in the current font. The game's Truncate cuts a letter off
+        // past the start of an empty string (a part with nothing to say beside it threw every frame), so not that.
+        private static string Fit(string text, float width)
+        {
+            if (string.IsNullOrEmpty(text) || Text.CalcSize(text).x <= width)
+            {
+                return text ?? "";
+            }
+            const string More = "...";
+            int length = text.Length;
+            while (length > 0 && Text.CalcSize(text.Substring(0, length) + More).x > width)
+            {
+                length--;
+            }
+            return length > 0 ? text.Substring(0, length).TrimEnd() + More : "";
+        }
+
+        // ---- clothing
+
+        // The columns of a clothing row: the item's name, what it is drawn as, the garment button, the paint tick.
+        private struct ClothesColumns
+        {
+            public Rect name, kind, button, paint;
+        }
+
+        private static float kindWidth;
+
+        private static ClothesColumns ColumnsOf(Rect row)
+        {
+            if (kindWidth <= 0f)
+            {
+                GameFont font = Text.Font;
+                Text.Font = GameFont.Small;
+                kindWidth = new[] { "M3AT_ItemKindPack", "M3AT_ItemKindPick", "M3AT_NoteModelEars", "M3AT_NoteTunedClothes", "M3AT_NoteMatchedClothes", "M3AT_ItemNone", "M3AT_ItemsColDrawnAs" }
+                    .Max(k => Text.CalcSize(k.Translate().CapitalizeFirst()).x) + 12f;
+                Text.Font = font;
+            }
+            const float Paint = 30f;
+            float name = Mathf.Min(220f, row.width * 0.32f);
+            ClothesColumns c;
+            c.name = new Rect(row.x + 4f, row.y, name - 4f, row.height);
+            c.kind = new Rect(row.x + name, row.y, kindWidth, row.height);
+            c.button = new Rect(c.kind.xMax, row.y + 2f, row.xMax - c.kind.xMax - Paint - 4f, row.height - 4f);
+            c.paint = new Rect(row.xMax - Paint + 3f, row.y + 2f, 24f, 24f);
+            return c;
+        }
+
+        // A pack's: every item the pack's garment, or M3AT's (custom picks too). Another mod's: every item back to the
+        // automatic match. Then the columns' heads.
+        private static void ClothesHeads(SkinnedFigure figure, List<ThingDef> defs, Rect r)
+        {
+            Settings s = SettingsMod.Settings;
+            List<ThingDef> pack = defs.Where(d => figure.PackGarmentOf(d) > 0).ToList();
+            List<ThingDef> mods = defs.Where(d => figure.PackGarmentOf(d) <= 0).ToList();
+            float x = r.x;
+            if (pack.Count > 0)
+            {
+                if (HeadButton(ref x, r, "M3AT_ItemsAllPack".Translate(), "M3AT_ItemsAllPackTip".Translate()))
+                {
+                    ClothingToolWindow.SetAllItems(figure, pack, true);
+                }
+                if (HeadButton(ref x, r, "M3AT_ItemsAllM3AT".Translate(), "M3AT_ItemsAllM3ATTip".Translate()))
+                {
+                    ClothingToolWindow.SetAllItems(figure, pack, false);
+                }
+            }
+            if (mods.Count > 0 && mods.Any(d => s.clothingChoices.ContainsKey(d.defName))
+                && HeadButton(ref x, r, "M3AT_ItemsAllAuto".Translate(), "M3AT_ItemsAllAutoTip".Translate()))
+            {
+                foreach (ThingDef d in mods)
+                {
+                    s.clothingChoices.Remove(d.defName);
+                }
+                s.Write();
+                WalkFigures.ClothingChoicesChanged();
+            }
+        }
+
+        private static void ColumnHead(Rect r, string key)
+        {
+            Text.Font = GameFont.Tiny;
+            GUI.color = Color.gray;
+            Text.Anchor = TextAnchor.LowerLeft;
+            Widgets.Label(r, key.Translate());
+            Text.Anchor = TextAnchor.UpperLeft;
+            GUI.color = Color.white;
+            Text.Font = GameFont.Small;
+        }
+
+        private static void ClothesColumnHeads(Rect r)
+        {
+            ClothesColumns c = ColumnsOf(r);
+            ColumnHead(c.name, "M3AT_ItemsColItem");
+            ColumnHead(c.kind, "M3AT_ItemsColDrawnAs");
+            ColumnHead(new Rect(c.button.x + 4f, r.y, c.button.width, r.height), "M3AT_ItemsColGarment");
+            Rect paint = new Rect(c.paint.x - 6f, r.y, r.xMax - c.paint.x + 6f, r.height);
+            ColumnHead(paint, "M3AT_ItemsColPaint");
+            TooltipHandler.TipRegion(paint, "M3AT_ClothesPaintTip".Translate());
+        }
+
+        private static bool HeadButton(ref float x, Rect r, string label, string tip)
+        {
+            Rect b = new Rect(x, r.y, Text.CalcSize(label).x + 24f, r.height);
+            x = b.xMax + 6f;
+            TooltipHandler.TipRegion(b, tip);
+            return Widgets.ButtonText(b, label);
+        }
+
+        // What an item is drawn as, in the switcher's words and colours: the pack's garment, a pick, not drawn (a choice
+        // made in M3AT look, or nothing matched), Custom models (M3AT's own), Automatched (tuned) where a stands_for line
+        // names it, else Automatched. names: the garments.
+        private static string Kind(SkinnedFigure figure, ThingDef def, Apparel worn, bool tuned, out Color colour, out string names, out int[] now)
+        {
+            Settings s = SettingsMod.Settings;
+            bool chosen = s.clothingChoices.TryGetValue(def.defName, out string choice);
+            int packG = figure.PackGarmentOf(def);
+            int drawn = figure.GarmentOf(def);
+            now = packG > 0 && drawn == packG ? new[] { packG } : drawn > 0 ? new[] { drawn }
+                : worn != null && worn.Wearer != null ? figure.StandInsOn(worn, worn.Wearer) : figure.StandInsFor(def);
+            names = string.Join(" + ", now.Select(figure.GarmentLabel));
+            if (packG > 0 && drawn == packG && !(chosen && choice != figure.PieceName(packG) && choice != WalkFigures.M3atAutomatic))
+            {
+                colour = ContentView.StrongGreen;
+                return "M3AT_ItemKindPack".Translate();
+            }
+            if (now.Length == 0)
+            {
+                colour = Color.gray;
+                return "M3AT_ItemNone".Translate().CapitalizeFirst();
+            }
+            if (chosen && choice != WalkFigures.M3atAutomatic)
+            {
+                colour = new Color(0.5f, 1f, 0.55f);
+                return "M3AT_ItemKindPick".Translate();
+            }
+            if (figure.OwnGarmentOf(def) > 0)
+            {
+                colour = ContentView.StrongGreen;
+                return "M3AT_NoteModelEars".Translate();
+            }
+            if (tuned)
+            {
+                colour = ContentView.TunedAmber;
+                return "M3AT_NoteTunedClothes".Translate();
+            }
+            colour = Costs.Amber;
+            return "M3AT_NoteMatchedClothes".Translate();
+        }
+
+        private static void ClothesRow(SkinnedFigure figure, ThingDef def, Apparel worn, Rect row, bool tuned)
+        {
+            ClothesColumns c = ColumnsOf(row);
+            string kind = Kind(figure, def, worn, tuned, out Color colour, out string names, out int[] now);
+            int packG = figure.PackGarmentOf(def);
+            Pawn pawn = worn != null ? worn.Wearer : null;
+            int[] auto = figure.OwnGarmentOf(def) > 0 ? new[] { figure.OwnGarmentOf(def) }
+                : worn != null && pawn != null ? figure.AutoStandInsOn(worn, pawn) : figure.AutoStandInsFor(def);
+
+            Widgets.DrawHighlightIfMouseover(row);
+            Text.Anchor = TextAnchor.MiddleLeft;
+            Widgets.Label(c.name, Fit(def.LabelCap.ToString(), c.name.width - 6f));
+            GUI.color = colour;
+            Widgets.Label(c.kind, kind);
+            GUI.color = Color.white;
+            Text.Anchor = TextAnchor.UpperLeft;
+
+            // The tooltip: the item, what it is drawn as and the garments' polys (a pack garment's against its budget).
+            string tip = def.LabelCap + "\n" + def.defName + (def.modContentPack != null ? " (" + def.modContentPack.Name + ")" : "")
+                + "\n\n" + kind + (names.Length > 0 ? ": " + names : "");
+            if (now.Length > 0)
+            {
+                tip += "\n" + (packG > 0 && now[0] == packG ? Costs.Tris(figure, packG) : (string)"M3AT_ItemPolys".Translate(now.Sum(figure.MadeTrianglesOf).ToString("N0")));
+            }
+            TooltipHandler.TipRegion(new Rect(row.x, row.y, c.button.x - row.x, row.height), tip);
+
+            string label = names.Length > 0 ? names : (string)"M3AT_ItemNone".Translate().CapitalizeFirst();
+            TooltipHandler.TipRegion(c.button, "M3AT_ItemButtonTip".Translate());
+            if (Widgets.ButtonText(c.button, Fit(label, c.button.width - 16f)))
+            {
+                Find.WindowStack.Add(new FloatMenu(Menu(figure, def, packG, auto)));
+            }
+            PaintTick(figure, def, packG, now, c.paint);
+        }
+
+        // The choices for an item: a pack's garment and M3AT's automatic match (a pack's item), or the automatic match,
+        // then every garment M3AT has, the automatic picks first. No "not drawn": an item is always wanted drawn as
+        // something (M3AT look still offers it).
+        private static List<FloatMenuOption> Menu(SkinnedFigure figure, ThingDef def, int packG, int[] auto)
+        {
+            List<FloatMenuOption> options = new List<FloatMenuOption>();
+            string autoNames = auto.Length > 0 ? string.Join(" + ", auto.Select(figure.GarmentLabel)) : (string)"M3AT_ClothesNotDrawn".Translate();
+            if (packG > 0)
+            {
+                bool packByDefault = ContentSources.UsesPack(figure.OwnerOf(packG), ContentSources.ClothingPartOf(def));
+                string packName = figure.PieceName(packG);
+                options.Add(new FloatMenuOption("M3AT_ItemMenuPack".Translate(figure.GarmentLabel(packG)), () => ClothingToolWindow.Set(def, packByDefault ? null : packName)));
+                options.Add(new FloatMenuOption("M3AT_ItemMenuAuto".Translate(autoNames), () => ClothingToolWindow.Set(def, packByDefault ? WalkFigures.M3atAutomatic : null)));
+            }
+            else
+            {
+                options.Add(new FloatMenuOption("M3AT_ItemMenuAuto".Translate(autoNames), () => ClothingToolWindow.Set(def, null)));
+            }
+            List<int> garments = figure.ChoosableGarments().Where(g => g != packG).ToList();
+            Dictionary<string, int> sameLabel = new Dictionary<string, int>();
+            foreach (int g in garments)
+            {
+                string l = figure.GarmentLabel(g);
+                sameLabel[l] = sameLabel.TryGetValue(l, out int n) ? n + 1 : 1;
+            }
+            foreach (int g in garments.OrderBy(g => Array.IndexOf(auto, g) >= 0 ? 0 : 1).ThenBy(g => figure.GarmentLabel(g), StringComparer.OrdinalIgnoreCase))
+            {
+                string name = figure.PieceName(g);
+                string l = figure.GarmentLabel(g);
+                options.Add(new FloatMenuOption(sameLabel[l] > 1 ? l + " (" + name + ")" : l, () => ClothingToolWindow.Set(def, name)));
+            }
+            return options;
+        }
+
+        // Painted with the item's own art: a pack's garment only if ticked (Settings.paintedPackClothes, as it has an
+        // image of its own), M3AT's garments unless unticked (Settings.plainClothes). Only where the garment drawn can
+        // take the art.
+        private static void PaintTick(SkinnedFigure figure, ThingDef def, int packG, int[] now, Rect r)
+        {
+            if (!WalkFigures.SpriteClothes || now.Length == 0)
+            {
+                return;
+            }
+            Settings s = SettingsMod.Settings;
+            bool pack = packG > 0 && now[0] == packG;
+            if (pack ? !figure.PaintsArt(packG, def) : !now.Any(g => figure.PaintsArt(g, def)))
+            {
+                return;
+            }
+            bool on = pack ? s.paintedPackClothes.Contains(def.defName) : !s.plainClothes.Contains(def.defName), was = on;
+            Widgets.Checkbox(r.x, r.y, ref on, 24f);
+            TooltipHandler.TipRegion(r, (pack ? "M3AT_PackPaintTip" : "M3AT_ClothesPaintTip").Translate());
+            if (on == was)
+            {
+                return;
+            }
+            List<string> list = pack ? s.paintedPackClothes : s.plainClothes;
+            if (on == pack)
+            {
+                list.Add(def.defName);
+            }
+            else
+            {
+                list.Remove(def.defName);
+            }
+            s.Write();
+            WalkFigures.ClothingChoicesChanged();
+        }
+
+        // ---- gene parts
+
+        // One tick for every part, on while every one is, else off (a click then ticks them all).
+        private static void EveryPart(List<WalkFigures.BuiltPart> parts, Rect r)
+        {
+            bool all = parts.All(p => !WalkFigures.BuiltPartOff(p.key)), was = all;
+            Widgets.DrawHighlightIfMouseover(r);
+            Widgets.CheckboxLabeled(new Rect(r.x + 4f, r.y, Mathf.Min(r.width, 380f), r.height), "M3AT_ItemsEveryDrawn".Translate(), ref all);
+            if (all == was)
+            {
+                return;
+            }
+            foreach (WalkFigures.BuiltPart p in parts)
+            {
+                WalkFigures.SetBuiltPartOff(p.key, !all, write: false);
+            }
+            SettingsMod.Settings.Write();
+        }
+
+        private static float partNoteWidth;
+
+        private static float PartNoteWidth
+        {
+            get
+            {
+                if (partNoteWidth <= 0f)
+                {
+                    GameFont font = Text.Font;
+                    Text.Font = GameFont.Small;
+                    partNoteWidth = new[] { "M3AT_NoteBuiltEars", "M3AT_NoteTunedParts", "M3AT_NoteMatchedParts", "M3AT_NoteModelEars", "M3AT_ItemsColDrawnAs" }.Max(k => Text.CalcSize(k.Translate()).x) + 12f;
+                    Text.Font = font;
+                }
+                return partNoteWidth;
+            }
+        }
+
+        // The tick and name's column of a part's row.
+        private static Rect PartBox(Rect row)
+        {
+            return new Rect(row.x + 4f, row.y, Mathf.Min(row.width - PartNoteWidth, 300f), row.height);
+        }
+
+        private static void PartColumnHeads(Rect r, bool withMod)
+        {
+            Rect box = PartBox(r);
+            ColumnHead(new Rect(box.x + 30f, r.y, box.width - 30f, r.height), "M3AT_ItemsColPart");
+            ColumnHead(new Rect(box.xMax + 12f, r.y, PartNoteWidth, r.height), "M3AT_ItemsColDrawnAs");
+            ColumnHead(new Rect(box.xMax + 12f + PartNoteWidth, r.y, r.xMax - box.xMax - 12f - PartNoteWidth, r.height), withMod ? "M3AT_ItemsColModModel" : "M3AT_ItemsColModel");
+        }
+
+        // A tick a part, with what M3AT draws it as (WalkFigures.PartStatus, in the clothing's words and colours: Custom
+        // models, Automatched (tuned), Automatched, Autogenerated (WIP); grey when off), then
+        // the M3AT model a mapped gene is drawn as. withMod: the part's mod too (a pack's list, which may hold a race's mod's).
+        private static void PartRow(WalkFigures.BuiltPart p, Rect row, bool withMod)
+        {
+            WalkFigures.PartStatus status = p.Status;
+            float partNoteWidth = PartNoteWidth;
+            Widgets.DrawHighlightIfMouseover(row);
+            bool on = !WalkFigures.BuiltPartOff(p.key), was = on;
+            Rect box = PartBox(row);
+            Widgets.CheckboxLabeled(box, Fit(p.label, box.width - 36f), ref on);
+            Text.Anchor = TextAnchor.MiddleLeft;
+            GUI.color = on ? WalkFigures.PartStatusColour(status) : Color.gray;
+            Widgets.Label(new Rect(box.xMax + 12f, row.y, partNoteWidth, row.height), WalkFigures.PartStatusKey(status).Translate());
+            string what = PartWhat(p);
+            GUI.color = Color.gray;
+            Rect rest = new Rect(box.xMax + 12f + partNoteWidth, row.y, row.xMax - box.xMax - 12f - partNoteWidth, row.height);
+            Widgets.Label(rest, Fit((withMod ? p.mod + (what != null ? " · " : "") : "") + (what ?? ""), rest.width));
+            GUI.color = Color.white;
+            Text.Anchor = TextAnchor.UpperLeft;
+            TooltipHandler.TipRegion(row, "M3AT_BuiltPartTip".Translate(p.label, p.mod, WalkFigures.PartStatusTip(status), p.key));
+            if (on != was)
+            {
+                WalkFigures.SetBuiltPartOff(p.key, !on);
+            }
+        }
+
+        // A matched gene's part as M3AT draws it ("→ Fox ears"); null for a built one.
+        private static string PartWhat(WalkFigures.BuiltPart p)
+        {
+            return WalkFigures.PartModelLabel(p);
+        }
+    }
+}

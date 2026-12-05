@@ -27,8 +27,22 @@ class Helpers:
         perp = d - (d @ self.arm)[:, None] * self.arm; n = np.linalg.norm(perp, axis=1, keepdims=True)
         self.side = np.where(n > 1e-6, perp / np.maximum(n, 1e-9), 0) # the bend's direction across the arm
         self.J = b.head[AX]
+        self.roll = np.degrees(2 * np.arctan2(self.tw[:, 1:] @ self.arm, self.tw[:, 0])); self.roll = (self.roll + 180) % 360 - 180
+    GAP, WRAP, FULL = (40.0, 170.0), None, 150.0                 # WRAP and FULL: the dropped fades, for roll_try.py only
+    def rolled(self, share):
+        """A share of the roll in degrees (left arm). It can't be a plain share all the way round, as the roll wraps. So
+        it is one from GAP[1] - 360 up to GAP[0], where arms are (raised ones roll to -180 and past it), and crosses
+        smoothly from the one end's value to the other's over the gap, which they hardly use. Tried first: fading to
+        nothing from 90 to 180 left heavy rolls all in one place (a forward raise of 150 twisted into an X); a wrap at
+        130 with a 30 degree fade mended that but popped with the shoulder blade on (work_axe). roll_cross.py."""
+        if self.WRAP is not None:
+            w = np.where(self.roll >= self.WRAP, self.roll - 360, self.roll)
+            return share * w * (1 - ramp(np.abs(w - (self.WRAP - 180)), self.FULL, 180))
+        A, B = self.GAP; w = np.where(self.roll >= B, self.roll - 360, self.roll)
+        return share * (np.minimum(w, A) + (B - 360 - A) * ramp(w, A, B))
     def swing(self, t, tw=0.0):
-        I = np.array([1.0, 0, 0, 0]); q = qmul(slerp(I, self.sw, t), slerp(I, self.tw, tw)); return qmul(self.p.q[SH_], q)
+        I = np.array([1.0, 0, 0, 0]); a = np.radians(self.rolled(tw)) / 2
+        return qmul(self.p.q[SH_], qmul(slerp(I, self.sw, t), np.concatenate([np.cos(a)[:, None], np.sin(a)[:, None] * self.arm], 1)))
     def add(self, name, q, push=None):
         """push [P, 3] is in the bone's own (rest-aligned) frame."""
         w = None if push is None else np.einsum('pij,pj->pi', qmat(q), push)

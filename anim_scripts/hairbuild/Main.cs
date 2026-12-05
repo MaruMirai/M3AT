@@ -39,7 +39,7 @@ namespace M3AT
             s.pieces = new[] { body };
             s.ReadAnim(Path.Combine(folder, "anim.txt"));
             figure = s;
-            return new HairBuilder(body.rest, body.tris, s.OnHead(), body.keys, turn, s.boneHead[s.headBone], "", beard, s.Scalp(), s.OnArm());
+            return new HairBuilder(body.rest, body.tris, s.OnHead(), body.keys, turn, s.boneHead[s.headBone], "", beard, s.Scalp(), s.OnArm(), s.faceFrame);
         }
 
         // Cuts a written hair file (and its shell) down as LoadHair does, writing them back in the same format.
@@ -241,6 +241,9 @@ namespace M3AT
             HairBuilder.FlatSharp = string.IsNullOrEmpty(Environment.GetEnvironmentVariable("M3AT_FLAT_NEAREST"));
             if (float.TryParse(Environment.GetEnvironmentVariable("M3AT_FLAT_SOFT"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float flatSoft)) HairBuilder.FlatSoft = flatSoft;
             HairBuilder.Tapered = string.IsNullOrEmpty(Environment.GetEnvironmentVariable("M3AT_NO_TAPER"));
+            if (int.TryParse(Environment.GetEnvironmentVariable("M3AT_FLARE"), out int flare)) HairBuilder.FlareMode = flare;
+            if (int.TryParse(Environment.GetEnvironmentVariable("M3AT_FLARE_CORE"), out int flareCore)) HairBuilder.FlareCore = flareCore;
+            if (int.TryParse(Environment.GetEnvironmentVariable("M3AT_FLARE_MIN"), out int flareMin)) HairBuilder.FlareMinLock = flareMin;
             string widen = Environment.GetEnvironmentVariable("M3AT_WIDEN");   // a beard's HairBuilder.WidenEyes
             if (!string.IsNullOrEmpty(widen))
             {

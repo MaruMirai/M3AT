@@ -2,6 +2,7 @@
 // reports how they came out, so a garment can be checked without starting the game.
 //
 //   RimWorld.dll <chibi folder> [--compare] [--write folder] <garment.txt> [...]
+//   RimWorld.dll <chibi folder> --pins [folder of find_pins.py's .pins]   (every garment's pinned hem points, PinnedHems.cs)
 //   RimWorld.dll <chibi folder> --outfit <garment name> [...]   (outer first: a person in them, counted as made)
 //
 // Each file is read and fitted as SkinnedFigure.ReadModGarment does (its weights, every body key and the body triangles
@@ -75,6 +76,105 @@ namespace M3AT
             }
             r.AppendFormat("outfit {0}\n", sum);
             return r.ToString();
+        }
+
+        // Every garment of the folder's hem points as the game finds them (PinnedHems.cs), and, given a folder of
+        // find_pins.py's .pins files, how they compare: points found by one and not the other, and the most share and gap differ.
+        internal string HarnessPins(string compareTo)
+        {
+            PinBody body = PinBodyOf(pieces[0]);
+            StringBuilder r = new StringBuilder();
+            int all = 0, onlyHere = 0, onlyThere = 0;
+            float shareOff = 0f, gapOff = 0f;
+            double total = 0;
+            List<KeyValuePair<double, string>> slowest = new List<KeyValuePair<double, string>>();
+            foreach (string file in Directory.GetFiles(folder, "garment_*.txt").OrderBy(f => f, StringComparer.Ordinal))
+            {
+                Piece g = ReadMesh(file, false, null);
+                if (turnRound)
+                {
+                    TurnRound(g.tris);
+                }
+                if (g.boneName != null || g.rigid || g.held || g.genes != null)
+                {
+                    continue;
+                }
+                // Timed as the best of five (the first also warms it up), as a busy machine's times wander.
+                HemPins pins = null;
+                double fastest = double.MaxValue;
+                for (int run = 0; run < 5; run++)
+                {
+                    System.Diagnostics.Stopwatch one = System.Diagnostics.Stopwatch.StartNew();
+                    pins = PinsOf(g, pieces[0], body);
+                    fastest = Math.Min(fastest, one.Elapsed.TotalMilliseconds);
+                }
+                total += fastest;
+                slowest.Add(new KeyValuePair<double, string>(fastest, g.name + " (" + g.rest.Length + " vertices)"));
+                Dictionary<int, (int, int, float, float)> here = new Dictionary<int, (int, int, float, float)>();
+                if (pins != null)
+                {
+                    for (int k = 0; k < pins.vertex.Length; k++)
+                    {
+                        here[pins.vertex[k]] = (pins.a[k], pins.b[k], pins.share[k], pins.gap[k]);
+                    }
+                }
+                Dictionary<int, (int, int, float, float)> there = new Dictionary<int, (int, int, float, float)>();
+                string pinFile = compareTo == null ? null : Path.Combine(compareTo, g.name + ".pins");
+                if (pinFile != null && File.Exists(pinFile))
+                {
+                    foreach (string line in File.ReadAllLines(pinFile))
+                    {
+                        string[] p = line.Split(' ');
+                        if (p[0] == "pin")
+                        {
+                            there[int.Parse(p[1])] = (int.Parse(p[2]), int.Parse(p[3]), Num(p[4]), Num(p[5]));
+                        }
+                    }
+                }
+                int mine = 0, theirs = 0;
+                foreach (KeyValuePair<int, (int, int, float, float)> h in here)
+                {
+                    (int, int, float, float) t = default;
+                    if (compareTo != null && (!there.TryGetValue(h.Key, out t) || t.Item1 != h.Value.Item1 || t.Item2 != h.Value.Item2))
+                    {
+                        mine++;
+                    }
+                    else if (compareTo != null)
+                    {
+                        shareOff = Mathf.Max(shareOff, Mathf.Abs(t.Item3 - h.Value.Item3));
+                        gapOff = Mathf.Max(gapOff, Mathf.Abs(t.Item4 - h.Value.Item4));
+                    }
+                }
+                foreach (KeyValuePair<int, (int, int, float, float)> t in there)
+                {
+                    (int, int, float, float) h;
+                    if (!here.TryGetValue(t.Key, out h) || t.Value.Item1 != h.Item1 || t.Value.Item2 != h.Item2)
+                    {
+                        theirs++;
+                    }
+                }
+                all += here.Count;
+                onlyHere += mine;
+                onlyThere += theirs;
+                if (here.Count > 0 || there.Count > 0)
+                {
+                    r.AppendFormat(CultureInfo.InvariantCulture, "{0,-18} {1,4} pinned{2}\n", g.name, here.Count,
+                        compareTo == null ? "" : string.Format(CultureInfo.InvariantCulture, ", {0} not in the file, {1} of the file's not found", mine, theirs));
+                }
+            }
+            r.Append("slowest:");
+            foreach (KeyValuePair<double, string> x in slowest.OrderByDescending(x => x.Key).Take(5))
+            {
+                r.AppendFormat(CultureInfo.InvariantCulture, " {0} {1:0.0} ms,", x.Value, x.Key);
+            }
+            r.Append('\n');
+            r.AppendFormat(CultureInfo.InvariantCulture, "all {0} pinned in {1:0.000} s", all, total / 1000);
+            if (compareTo != null)
+            {
+                r.AppendFormat(CultureInfo.InvariantCulture, "; {0} not in the files, {1} of the files' not found; most share off {2:0.00000}, gap off {3:0.00000} cells",
+                    onlyHere, onlyThere, shareOff, gapOff);
+            }
+            return r.Append('\n').ToString();
         }
 
         internal string HarnessFit(string path, bool compare, string writeTo)
@@ -230,6 +330,7 @@ namespace M3AT
                     if (argv[i] == "--compare") compare = true;
                     else if (argv[i] == "--outfit") outfit = true;
                     else if (argv[i] == "--write") writeTo = argv[++i];
+                    else if (argv[i] == "--pins") { Console.Write(SkinnedFigure.HarnessFigure(argv[0]).HarnessPins(i + 1 < argv.Length ? argv[i + 1] : null)); return 0; }
                     else files.Add(argv[i]);
                 }
                 if (outfit && files.Count > 0)

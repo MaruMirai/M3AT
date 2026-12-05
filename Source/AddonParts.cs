@@ -34,11 +34,15 @@ namespace M3AT
             public readonly List<Color> tints = new List<Color>();
             public readonly List<bool> tails = new List<bool>();   // a body part below the waist the armour option hides, as the cat tail
             public bool ears;
-            public string modelEars, modelTail;   // the race's own model ears and tail drawn in place of those add-ons (RaceModels), null for none
+            public string modelEars, modelTail;   // the race's own model ears and tail drawn in place of those add-ons (PartUsers.Races), null for none
             public Color earTint, tailTint;       // in the add-on's colour times its art's
             public readonly float[] earLean = new float[2];   // degrees each model ear rests leaned out, by its add-on's picture (EarLeanOf)
-            public bool wingL, wingR;             // a winged race's model wings (RaceModels' wings), by its wing parts
+            public bool wingL, wingR;             // a winged race's model wings (PartUsers.Races' wings), by its wing parts
+            public string geneWings;              // a gene's wings drawn as M3AT's wing models (GeneMatcher.WingsOf: <name>_L.txt, _R.txt), null for none
             public Color wingTint;
+            public List<string> offList;          // the player's list of parts turned off, and its length, they were gathered for (BuiltPartsOff.cs)
+            public int offCount;
+            public readonly List<string> offered = new List<string>();   // the keys of the parts built for the pawn, those turned off too
         }
 
         private static readonly Dictionary<int, RaceParts> raceParts = new Dictionary<int, RaceParts>();
@@ -71,7 +75,7 @@ namespace M3AT
             if (!builtGenes.TryGetValue(d, out built))
             {
                 built = d.renderNodeProperties != null && d.renderNodeProperties.Count > 0 && d.modContentPack != null
-                    && !d.modContentPack.IsOfficialMod && !TunedGeneParts.ContainsKey(d.defName);
+                    && !d.modContentPack.IsOfficialMod && !PartUsers.ModGenes.ContainsKey(d.defName);
                 builtGenes[d] = built;
             }
             return built;
@@ -110,6 +114,75 @@ namespace M3AT
             return false;
         }
 
+        // Another mod's own part of the render tree that is neither a race's add-on nor a gene's: a node of the mod's own
+        // class (Ascension or Fall's halos, Workshop 3730650298, added to every halo bearer's head in code), or a node of a
+        // mod's hediff (its renderNodeProperties). Gathered with the race parts, but only a glowing one (a halo, an aura) is
+        // drawn, as a glow card (AddonGlowOf); anything solid is left out, as an implant or a wound's picture built into a
+        // lump would stand off the chibi wrongly. Not Facial Animation's nodes (the face draws them), nor HAR's (BodyAddon).
+        private static bool ForeignNode(PawnRenderNode n)
+        {
+            if (n.gene != null || n.apparel != null)
+            {
+                return false;
+            }
+            if (n.hediff != null)
+            {
+                return n.hediff.def != null && n.hediff.def.modContentPack != null && !n.hediff.def.modContentPack.IsOfficialMod;
+            }
+            Assembly a = n.GetType().Assembly;
+            if (a == typeof(PawnRenderNode).Assembly || a == typeof(WalkFigures).Assembly || a == typeof(Api).Assembly)
+            {
+                return false;
+            }
+            string type = n.GetType().FullName ?? "";
+            return !type.StartsWith("FacialAnimation", StringComparison.Ordinal) && !type.StartsWith("AlienRace", StringComparison.Ordinal);
+        }
+
+        private static readonly Dictionary<int, int> foreignLooked = new Dictionary<int, int>();   // pawn → tick looked, negated (less one) if it has none
+
+        // True if a human's render tree has another mod's node (ForeignNode), looked at every AddonLook ticks: humans are
+        // otherwise kept out of the race parts.
+        private static bool HasForeignNodes(Pawn pawn)
+        {
+            int now = Find.TickManager != null ? Find.TickManager.TicksGame : 0;
+            int seen;
+            if (foreignLooked.TryGetValue(pawn.thingIDNumber, out seen))
+            {
+                int at = seen >= 0 ? seen : -seen - 1;
+                if (now - at < AddonLook && now >= at)
+                {
+                    return seen >= 0;
+                }
+            }
+            if (foreignLooked.Count > 1024)
+            {
+                foreignLooked.Clear();
+            }
+            PawnRenderTree tree = pawn.Drawer != null && pawn.Drawer.renderer != null ? pawn.Drawer.renderer.renderTree : null;
+            bool has = tree != null && tree.rootNode != null && AnyForeign(tree.rootNode);
+            foreignLooked[pawn.thingIDNumber] = has ? now : -now - 1;
+            return has;
+        }
+
+        private static bool AnyForeign(PawnRenderNode n)
+        {
+            if (ForeignNode(n))
+            {
+                return true;
+            }
+            if (n.children != null)
+            {
+                for (int i = 0; i < n.children.Length; i++)
+                {
+                    if (n.children[i] != null && AnyForeign(n.children[i]))
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
         // True if the pawn's race parts (as last looked at) have ears, so the chibi's own are taken off.
         private static bool HasRaceEars(Pawn pawn)
         {
@@ -136,9 +209,19 @@ namespace M3AT
                     boxes.Append(" f").Append(f).Append(s.px[f] == null ? " -" : " ref " + b.x.ToString("0.00") + ".." + b.y.ToString("0.00") + " x " + b.z.ToString("0.00") + ".." + b.w.ToString("0.00")
                         + " uv " + string.Join(",", Array.ConvertAll(s.toUv[f], a => a.ToString("0.00"))));
                 }
-                names.Add(s.name.Substring(s.name.IndexOf('/') + 1) + (s.onHead ? " (head" : " (body") + (s.glow != null ? ", a glow card" : built != null ? ", " + built.tris.Length / 3 + " triangles" : ", nothing built") + boxes + ")");
+                names.Add(s.name.Substring(s.name.IndexOf('/') + 1) + (s.onHead ? " (head" : " (body") + (s.glow != null ? ", a glow card" + GlowNote(s) : built != null ? ", " + built.tris.Length / 3 + " triangles" : ", nothing built") + boxes + ")");
+            }
+            if (r.geneWings != null)
+            {
+                names.Add(r.geneWings + " wing models (a gene's, matched by name)");
             }
             return string.Join(", ", names);
+        }
+
+        private static string GlowNote(SkinnedFigure.AddonSource s)
+        {
+            SkinnedFigure.AddonGlow g = skin.AddonGlowOf(s);
+            return g == null ? " (unplaced)" : " at " + g.middle.ToString("F2") + " size " + g.size.ToString("F2") + (s.floats ? " floating" : "");
         }
 
         // For the autotest: each race part's picture atlas (north, east, south, west) written into folder.
@@ -163,11 +246,13 @@ namespace M3AT
         {
             RaceParts r;
             int now = Find.TickManager != null ? Find.TickManager.TicksGame : 0;
-            if (raceParts.TryGetValue(pawn.thingIDNumber, out r) && r.worn == worn && r.version == AddOns.Version && now - r.tick < AddonLook && now >= r.tick)
+            if (raceParts.TryGetValue(pawn.thingIDNumber, out r) && r.worn == worn && r.version == AddOns.Version && now - r.tick < AddonLook && now >= r.tick
+                && !BuiltPartsOffChanged(r.offList, r.offCount))
             {
                 return r;
             }
             r = new RaceParts { tick = now, worn = worn, version = AddOns.Version };
+            BuiltPartsOffNow(out r.offList, out r.offCount);
             if (raceParts.Count > 512)
             {
                 raceParts.Clear();
@@ -200,8 +285,8 @@ namespace M3AT
             {
                 return;
             }
-            RaceModel winged;
-            if (RaceModelsOn && RaceModels.TryGetValue(pawn.def.defName, out winged) && winged.wings != null && skin.HasModelTail(winged.wings[0]) && skin.HasModelTail(winged.wings[1]))
+            PartUsers.RaceModel winged;
+            if (RaceModelsOn && PartUsers.Races.TryGetValue(pawn.def.defName, out winged) && winged.wings != null && skin.HasModelTail(winged.wings[0]) && skin.HasModelTail(winged.wings[1]))
             {
                 WingsOf(pawn, tree, out r.wingL, out r.wingR, out r.wingTint);
             }
@@ -222,6 +307,9 @@ namespace M3AT
             bool[] headAddon = new bool[nodes.Count];   // the race's head drawn as an add-on (Maru's): read for the head's box, never built
             string[] model = new string[nodes.Count];
             bool[] modelIsEars = new bool[nodes.Count];
+            bool[] foreign = new bool[nodes.Count];   // another mod's node (ForeignNode): kept only if it glows
+            string[] partKey = new string[nodes.Count];   // what the player turns it off by (BuiltPartsOff.cs)
+            string[] geneWing = new string[nodes.Count];   // a gene's wings, matched by name: drawn as the wing models, not built
             // Ears or a tail the pawn has already, from its genes or a content pack (its ears and tail for the race, by
             // ExpansionApi or its patches on EarFileOf and HasCatTail): the race's ear and tail add-ons are left out, so
             // they aren't drawn twice.
@@ -230,11 +318,13 @@ namespace M3AT
             {
                 PawnRenderNode n = nodes[i];
                 onHead[i] = headNode != null && Under(n, headNode);
+                foreign[i] = ForeignNode(n);
                 GeneDef fromGene = n.gene != null ? n.gene.def : null;   // a gene's part (BuiltGene), not a HAR add-on
                 object addon = fromGene == null ? AddonOf(n) : null;
                 Graphic g = n.PrimaryGraphic;
                 string path = g != null ? g.path : n.Props != null ? n.Props.texPath : null;
                 List<string> named = path != null ? HairBuilder.AddonWords(System.IO.Path.GetFileName(path)) : new List<string>();
+                partKey[i] = fromGene != null ? KnowBuiltGenePart(fromGene) : KnowBuiltAddonPart(pawn.def, HairBuilder.AddonPathOf(addon) ?? path);
                 // An ear or tail by its file's name, or for a gene also by the exclusion tags the vanilla ear and tail genes
                 // share (Ears, Tail), which a mod's ear and tail genes carry so they can't be had with them.
                 // (Maru's MRTailbitU/D, its tail curled to the mouth while it bites it, count as its tail: TailHug.cs)
@@ -276,9 +366,14 @@ namespace M3AT
                     // the apparel is drawn as a garment, so its picture is not built as a part of the body as well.
                     skip[i] = "apparel, drawn as a garment";
                 }
-                if (skip[i] == null && path != null && fromGene == null)
+                if (skip[i] == null && path != null && fromGene == null && !foreign[i])
                 {
                     model[i] = ModelFileFor(pawn.def, System.IO.Path.GetFileName(path), out modelIsEars[i]);   // its pictures still read, for its colour
+                }
+                geneWing[i] = fromGene != null && skip[i] == null ? GeneMatcher.WingsOf(fromGene, n.Props) : null;
+                if (geneWing[i] != null && !(skin.HasModelTail(geneWing[i] + "_L.txt") && skin.HasModelTail(geneWing[i] + "_R.txt")))
+                {
+                    geneWing[i] = null;   // the models didn't load: built from its pictures
                 }
                 bool thin = isEar || named.Exists(w => w == "wing" || w == "wings" || w == "fin" || w == "fins" || w == "feather" || w == "feathers");
                 made[i] = new SkinnedFigure.AddonSource { onHead = onHead[i], thin = thin, tail = isTail, ear = isEar, name = pawn.def.defName + "/" + (path != null ? System.IO.Path.GetFileName(path) : "addon" + i) };
@@ -369,8 +464,30 @@ namespace M3AT
                 {
                     skip[i] = null;
                 }
+                if (foreign[i] && s.glow == null)
+                {
+                    skip[i] = "another mod's part that doesn't glow";
+                }
+                s.floats = foreign[i];
                 if (skip[i] != null || (s.px[0] == null && s.px[1] == null && s.px[2] == null && s.px[3] == null))
                 {
+                    continue;
+                }
+                if (geneWing[i] != null)
+                {
+                    // In the gene's colour times its art's, most of the way to white for feathers, as the race wings' art
+                    // (WingsOf: the shading lines take the art's mean down to a mid grey); a third of the way for membrane
+                    // wings, whose grey and black art came out a washed-out beige at 0.7.
+                    if (partKey[i] != null && !r.offered.Contains(partKey[i]))
+                    {
+                        r.offered.Add(partKey[i]);
+                    }
+                    if (partKey[i] == null || !BuiltPartOff(partKey[i]))
+                    {
+                        r.geneWings = geneWing[i];
+                        r.wingL = r.wingR = true;
+                        r.wingTint = colours[i] * Color.Lerp(SkinnedFigure.AddonMean(s), Color.white, geneWing[i] == GeneMatcher.FeatherWings ? 0.7f : 0.3f);
+                    }
                     continue;
                 }
                 if (model[i] != null)
@@ -380,8 +497,8 @@ namespace M3AT
                     {
                         r.modelEars = model[i];
                         r.earTint = tint;
-                        RaceModel lean;
-                        if (RaceModels.TryGetValue(pawn.def.defName, out lean))
+                        PartUsers.RaceModel lean;
+                        if (PartUsers.Races.TryGetValue(pawn.def.defName, out lean))
                         {
                             int side;
                             float by = EarLeanOf(lean, s, out side);
@@ -397,7 +514,28 @@ namespace M3AT
                 }
                 if (s.glow == null && Marking(pawn, s, onHead[i] ? headNode : bodyNode, tree))
                 {
+                    if (!foreign[i])
+                    {
+                        NotePartOutcome(partKey[i], false);   // for the content views' counts (PartOutcomes.cs)
+                    }
                     continue;
+                }
+                if (!foreign[i])
+                {
+                    NotePartOutcome(partKey[i], true);
+                }
+                // A part the player turned off (the content view's Autogenerated gene parts) is listed for M3AT look and
+                // left out. Another mod's glow (a halo) isn't one of them.
+                if (!foreign[i] && partKey[i] != null)
+                {
+                    if (!r.offered.Contains(partKey[i]))
+                    {
+                        r.offered.Add(partKey[i]);
+                    }
+                    if (BuiltPartOff(partKey[i]))
+                    {
+                        continue;
+                    }
                 }
                 System.Text.StringBuilder key = new System.Text.StringBuilder(s.name).Append(s.onHead ? "|h" : "|b");
                 for (int f = 0; f < 4; f++)
@@ -647,7 +785,7 @@ namespace M3AT
                 return;
             }
             if (n.GetType().Name.IndexOf("BodyAddon", StringComparison.Ordinal) >= 0
-                || (n.gene != null && n.gene.Active && BuiltGene(n.gene.def)))
+                || (n.gene != null && n.gene.Active && BuiltGene(n.gene.def)) || ForeignNode(n))
             {
                 into.Add(n);
             }
@@ -909,7 +1047,7 @@ namespace M3AT
         // or with no head; a tail under the armour that hides the cat tail; none under a blanket.
         private static void DrawRaceParts(Pawn pawn, SkinnedFigure.Posed fig, GarmentMask mask, int worn, bool headless, Vector3 at, float yaw, float size, float sat, float tailFloor, bool tailOnGround)
         {
-            if ((!RacePartsOn && !RaceModelsOn) || racePartsFailed || fig.tucked || !(pawn.def is ThingDef) || (pawn.def.defName == "Human" && !HasBuiltGenes(pawn))
+            if ((!RacePartsOn && !RaceModelsOn) || racePartsFailed || fig.tucked || !(pawn.def is ThingDef) || (pawn.def.defName == "Human" && !HasBuiltGenes(pawn) && !HasForeignNodes(pawn))
                 || ContentSources.PackOwnsGeneParts(pawn))
             {
                 return;   // (the pack's race with its gene parts on: only the pack's are drawn)
@@ -919,29 +1057,37 @@ namespace M3AT
             {
                 return;
             }
+            bool raceWings = false;
             bool earsHidden = EarHiding != EarHiding.Never && skin.HidesEars(mask, wornBuffer, EarHiding == EarHiding.Helmets);
             bool tailHidden = ArmourHidesTail && skin.HidesTail(mask, wornBuffer);
-            RaceModel m;
-            if (RaceModelsOn && (r.modelEars != null || r.modelTail != null || r.wingL || r.wingR) && RaceModels.TryGetValue(pawn.def.defName, out m))
+            PartUsers.RaceModel m;
+            if (RaceModelsOn && (r.modelEars != null || r.modelTail != null || r.wingL || r.wingR) && PartUsers.Races.TryGetValue(pawn.def.defName, out m))
             {
                 if (r.modelEars != null && !headless && !earsHidden)
                 {
-                    DrawModelEars(pawn, fig, r.modelEars, r.earLean, at, yaw, size, r.earTint, Color.Lerp(r.earTint, m.lining, m.liningShare));
+                    DrawModelEars(pawn, fig, r.modelEars, r.earLean, at, yaw, size, r.earTint);
                 }
                 if (r.modelTail != null)
                 {
-                    DrawModelTail(pawn, fig, r.modelTail, r.modelTail, tailHidden, at, yaw, size, sat, tailFloor, tailOnGround, r.tailTint, Color.Lerp(r.tailTint, m.tip, m.tipShare));
+                    DrawModelTail(pawn, fig, r.modelTail, r.modelTail, tailHidden, at, yaw, size, sat, tailFloor, tailOnGround, r.tailTint, AnimalParts.TipOf(r.modelTail, r.tailTint, r.tailTint) ?? r.tailTint);
                 }
                 // Wings: both on one set of springs, mirrored, so they open and close together.
-                Color wingTip = Color.Lerp(r.wingTint, m.tip, m.tipShare);
+                raceWings = m.wings != null;
                 if (r.wingL && m.wings != null)
                 {
-                    DrawModelTail(pawn, fig, m.wings[0], "wings", false, at, yaw, size, sat, tailFloor, tailOnGround, r.wingTint, wingTip);
+                    DrawModelTail(pawn, fig, m.wings[0], "wings", false, at, yaw, size, sat, tailFloor, tailOnGround, r.wingTint, AnimalParts.TipOf(m.wings[0], r.wingTint, r.wingTint) ?? r.wingTint);
                 }
                 if (r.wingR && m.wings != null)
                 {
-                    DrawModelTail(pawn, fig, m.wings[1], "wings", false, at, yaw, size, sat, tailFloor, tailOnGround, r.wingTint, wingTip);
+                    DrawModelTail(pawn, fig, m.wings[1], "wings", false, at, yaw, size, sat, tailFloor, tailOnGround, r.wingTint, AnimalParts.TipOf(m.wings[1], r.wingTint, r.wingTint) ?? r.wingTint);
                 }
+            }
+            if (r.geneWings != null && !raceWings && RacePartsOn)
+            {
+                // A gene's wings (GeneMatcher.cs), on the race wings' springs.
+                string left = r.geneWings + "_L.txt", right = r.geneWings + "_R.txt";
+                DrawModelTail(pawn, fig, left, "wings", false, at, yaw, size, sat, tailFloor, tailOnGround, r.wingTint, AnimalParts.TipOf(left, r.wingTint, r.wingTint) ?? r.wingTint);
+                DrawModelTail(pawn, fig, right, "wings", false, at, yaw, size, sat, tailFloor, tailOnGround, r.wingTint, AnimalParts.TipOf(right, r.wingTint, r.wingTint) ?? r.wingTint);
             }
             for (int i = 0; RacePartsOn && i < r.sources.Count; i++)
             {

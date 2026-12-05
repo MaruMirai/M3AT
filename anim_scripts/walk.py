@@ -1,4 +1,4 @@
-# Bakes an in-place walk cycle onto the chibi's metarig (Models/pawnHumanRig.blend) as plain FK keys (action "Walk").
+# Bakes an in-place walk cycle onto the chibi's metarig (Models/v2body.blend) as plain FK keys (action "Walk").
 # Legs: 2-bone IK against a planted-foot path, then converted to bone rotations.
 import bpy, contextlib, math, sys
 from mathutils import Euler, Matrix, Vector, Quaternion
@@ -38,6 +38,17 @@ RUN = dict(STANCE=0.3, STRIDE=0.7, LIFT=0.45, KICK=0.35, PEAK=0.4, DROP=0.08, BO
            CHEST=7.0, ROLL=2.0, LEAN=20.0, ARM=42.0, ARM_DOWN=40.8, FOREARM_IN=8.0, HAND_IN=30.0, NARROW=0.75,
            ELBOW=60.0, HEEL=30.0)
 WALK = {k: globals()[k] for k in RUN}
+
+# Men: the walk, the run levels and the idle again, with the arms splayed less (Maru: the shared ones read as female,
+# so they stay everyone else's). Each is added to the walk's and the run's number of that name (degrees, either way;
+# less than 0 is fine), only while as_male poses them. The export bakes them as walk_m, run1_m .. and idle_m, which the
+# game plays for male pawns where it has them (WalkFigures.MaleClip); the still pose stays shared.
+MALE_ARM_DOWN = 4.0      # the arms in closer to the sides
+MALE_ARM_FWD = 0.0       # turned forward at the shoulder
+MALE_FOREARM_IN = 4.0    # the forearm turned in at the elbow
+MALE_HAND_IN = 8.0       # the hand flared out less at the wrist
+MALE_ELBOW = 0.0         # bent more at the elbow
+MALE_KEYS = ('ARM_DOWN', 'ARM_FWD', 'FOREARM_IN', 'HAND_IN', 'ELBOW')
 
 # Standing still (stand_at): one loop of the idle, sampled at IDLE_FPS (the game blends between frames). The pawn
 # breathes BREATHS times a loop and shifts its weight onto one foot, holds it, then onto the other.
@@ -787,8 +798,9 @@ MELEE_DOWN = {
                           lean=38.0, twist=10.0, lunge=0.2, drop=0.28, look=0.35),
                  through=dict(hand=(-0.1, -0.48, 0.35), aim=(0.0, -0.97, -0.25), other=(0.25, -0.2, 0.3),
                               lean=40.0, twist=10.0, lunge=0.2, drop=0.3, look=0.35)),
-    # A hammer fist from the shoulder down, sunk low as the bare hand has no reach (fist_L is it mirrored).
-    'fist': dict(raised=dict(hand=(-0.24, -0.14, 0.72), fingers=(0.0, -0.3, 1.0), palm=(1.0, 0.0, 0.0), other=(0.19, -0.3, 0.45),
+    # A hammer fist from the shoulder down, sunk low as the bare hand has no reach (fist_L is it mirrored); raised a little
+    # out in front (2026-12-04), as the thumb went into the head.
+    'fist': dict(raised=dict(hand=(-0.24, -0.22, 0.7), fingers=(0.0, -0.3, 1.0), palm=(1.0, 0.0, 0.0), other=(0.19, -0.3, 0.45),
                              lean=4.0, twist=-16.0, lunge=-0.02, drop=0.04, look=0.6),
                  hit=dict(hand=(-0.1, -0.46, 0.3), fingers=(0.0, -1.0, 0.15), palm=(1.0, 0.0, 0.0), other=(0.2, -0.22, 0.32),
                           lean=56.0, twist=12.0, lunge=0.24, drop=0.46, look=0.3),
@@ -814,14 +826,16 @@ MELEE_GUN = {
                  raised=dict(hand=(-0.22, 0.12, 0.46), aim=(0.1, -1.0, 0.02), lean=-2.0, twist=-20.0, lunge=-0.05, drop=0.0),
                  hit=dict(hand=(-0.16, -0.4, 0.5), aim=(0.05, -1.0, 0.02), lean=12.0, twist=18.0, lunge=0.16, drop=0.05),
                  through=dict(hand=(-0.16, -0.38, 0.5), aim=(0.05, -1.0, 0.02), lean=12.0, twist=16.0, lunge=0.15, drop=0.05)),
-        # Stood on end and rammed down, the butt first, the muzzle going back past the left of the head, where that hand can follow it.
+        # Raised muzzle up and rammed down, the butt first, the muzzle going back past the left of the head, where that hand can
+        # follow it. Raised leant forward and held out (2026-12-04): stood on end over the chest, the hand up the barrel went
+        # into the big head, 0.08 cells on the minigun.
         down_butt=dict(both=True,
-                       raised=dict(hand=(-0.16, -0.42, 0.72), aim=(-0.05, 0.2, 1.0), lean=-2.0, twist=-6.0, lunge=0.0, drop=0.0, look=0.7),
+                       raised=dict(hand=(-0.16, -0.55, 0.64), aim=(-0.05, -0.45, 0.9), lean=-2.0, twist=-6.0, lunge=0.0, drop=0.0, look=0.7),
                        hit=dict(hand=(-0.06, -0.47, 0.42), aim=(0.6, 0.72, 0.34), lean=40.0, twist=6.0, lunge=0.2, drop=0.3, look=0.35),
                        through=dict(hand=(-0.06, -0.46, 0.38), aim=(0.6, 0.72, 0.34), lean=42.0, twist=6.0, lunge=0.2, drop=0.32, look=0.35)),
         # The muzzle stabbed down from up by the shoulder.
         down_jab=dict(both=True,
-                      raised=dict(hand=(-0.2, -0.05, 0.8), aim=(0.05, -0.45, -0.9), lean=0.0, twist=-14.0, lunge=-0.02, drop=0.0, look=0.7),
+                      raised=dict(hand=(-0.22, -0.24, 0.74), aim=(0.05, -0.45, -0.9), lean=0.0, twist=-14.0, lunge=-0.02, drop=0.0, look=0.7),
                       hit=dict(hand=(-0.14, -0.4, 0.42), aim=(0.05, -0.95, -0.3), lean=30.0, twist=10.0, lunge=0.18, drop=0.22, look=0.35),
                       through=dict(hand=(-0.14, -0.38, 0.38), aim=(0.05, -0.95, -0.3), lean=32.0, twist=10.0, lunge=0.18, drop=0.24, look=0.35))),
     'pistol': dict(
@@ -922,15 +936,40 @@ GROUND_RATIO = 1.36  # WalkFigures.GroundRatio for most of IsoRim's models: a we
 
 # Sitting (sit_at): thighs forward and nearly level, shins hanging down, hands resting on the thighs, breathing as the
 # idle does. The game puts the seat under whatever is lowest behind the hips (SkinnedFigure.SeatOf), so the height the
-# pose has here does not matter. Hand places are in thigh lengths from the hip joint on its side: x in toward the
-# middle, y forward along the thigh, z up.
+# pose has here does not matter.
 SIT_SECONDS = 6.0
 SIT_BREATHS = 2
 SIT_THIGH = 6.0      # thighs tipped down from level toward the knee (degrees)
 SIT_SHIN = 8.0       # shins swung forward from straight down (degrees)
 SIT_KNEES = 0.1      # knees turned out from straight ahead (share of the thigh's length)
 SIT_LEAN = -2.0      # forward lean of the spine, in place of LEAN (back: a little reclined)
-SIT_HANDS = (0.15, 0.6, 0.25)
+# The palms laid flat on top of the thighs (hand_on), not by the wrist: the palm's middle SIT_PALM[1] of the way from
+# the hip joint to the knee, SIT_PALM[0] (leg lengths) in toward the middle from the thigh's line and SIT_PALM[2] (leg
+# lengths) straight up from it, on the thigh's top (measured on the v2 body seated: 0.11-0.13 over the line from 0.4 to
+# 0.8 of the way, flat; with the wrist placed 0.12 up, as before 2026-12-04, the fingers hung down into the thighs).
+# The fingers point along the thigh toward the knee, turned SIT_PALM_TURN degrees in, the palm facing down and tilted
+# SIT_PALM_TILT degrees in, the fingers curled SIT_PALM_CURL of a fist over the thigh's roundness; elbows toward
+# SIT_PALM_ELBOW (the chest's frame, x out).
+SIT_PALM = (-0.02, 0.6, 0.14)
+SIT_PALM_TURN = 18.0
+SIT_PALM_TILT = 12.0
+SIT_PALM_CURL = 0.12
+SIT_PALM_ELBOW = (0.9, 0.5, -1.0)
+# What the arms do: 'lap' (the palms on the thighs, above) or 'folded' (sit~2: the arms crossed over the chest, the
+# right forearm in front of the left, each hand on the other arm, SIT_FOLD).
+SIT_ARMS = 'lap'
+# The folded arms: each palm's place (leg lengths from the middle of the hips at rest, in the chest's frame: x to the
+# figure's left, -y forward, z up), the way it faces and the way its fingers point, laid by hand_on as CARRY's 'palms';
+# elbows toward SIT_FOLD_ELBOW (x out). Relaxed and low (Maru, 2026-12-04): the forearms cross over the lower belly
+# (its front is 0.24-0.26 forward at the middle) at about the height of elbows hanging at the sides, the right in front
+# and a little higher, each hand resting on the other forearm just past the middle. The chibi's arms are short (0.5 leg
+# lengths of reach, shoulders 0.45 apart): a hand reaching to the other elbow or lower straightens the arm and pulls the
+# elbows in to the middle. The shoulders can be rolled forward SIT_FOLD_SHRUG degrees (about the chest's upright).
+SIT_FOLD = {'R': ((0.06, -0.29, 0.34), (0.0, 0.3, -1.0), (1.0, 0.5, -0.4)),
+            'L': ((-0.06, -0.25, 0.30), (0.3, 0.8, 0.3), (-1.0, 0.4, 0.0))}
+SIT_FOLD_ELBOW = (1.0, 0.4, -1.0)
+SIT_FOLD_CURL = 0.15
+SIT_FOLD_SHRUG = 0.0
 
 # Lying (lie_at): on the back. The game lays the figure down (as IsoRim lays its own), so here it stands straight: legs
 # straight and nearly together, arms down the sides, toes pointed so the feet lie along the legs, breathing slowly. A
@@ -1461,8 +1500,10 @@ TOOL_TAKES = {
 }
 TOOL_CLIPS = {}     # take_stroke's by kind, made at the end of this file, as it poses the raw clips
 # The chibi's arms are short for its head: a fist further than TOOL_REACH leg lengths from its shoulder has the whole
-# tool slid along toward it (keeping its way), a few times over, so both hands close round it.
-TOOL_REACH = 0.6
+# tool slid along toward it (keeping its way), a few times over, so both hands close round it. The v2 arm reaches 0.50
+# to the wrist; at 0.6 the axe's left hand fell up to 0.09 short of its handle at the ends of the stroke, so it hung
+# off it (0.55 reaches it all through, the pickaxe's too: 2026-12-04).
+TOOL_REACH = 0.55
 # ... and its handle at least TOOL_HEAD_CLEAR leg lengths from the middle of the head's ball (LOVIN_HEAD_MIDDLE; the head's
 # skin is 0.40 to 0.46 out from it, and built hair stands a little further), pushed straight out from it.
 TOOL_HEAD_CLEAR = 0.52
@@ -1598,38 +1639,53 @@ PILL_FINGERS = ((0.4, -1.0, 0.0), (0.4, -0.2, 1.0))   # the right fingers' way o
 PILL_ELBOW = (-0.7, 0.3, -0.6)
 
 # Reading (read_at, read: the game's Reading job, once the book is open, sat or standing still with it). Procedural: the
-# open book lies on the left palm under its spine, tipped up toward the face, the right hand resting on the right-hand
-# page, the trunk leant a little and the head bowed to it; once a loop the right hand lifts the page, carries it over to
-# the left and comes back. Laid over the sit or the idle from the waist up, as eating is (EAT_UPPER). The book rides the
+# open book lies on the left palm under the left page, tipped up toward the face, the right hand holding the right-hand
+# page's outer edge, the trunk leant a little and the head bowed to it; once a loop the right hand lifts the page, carries
+# it over to the left and comes back. (Until 2026-12-04 the left palm was under the spine and the right palm lay on the
+# page: on the v2 body the left arm couldn't reach that far, and the right forearm crossed the book's near edge and the
+# chest.) Laid over the sit or the idle from the waist up, as eating is (EAT_UPPER). The book rides the
 # left hand: its place is written as a `tool read open_book L` line (read_rest), so the game draws IsoRim's open book
 # model (or its map or schematic) there, and the right hand is placed on it in the book's own frame.
 READ_SECONDS = 8.0   # one loop: the breaths and one page turned
 READ_BREATHS = 2     # breaths a loop
-READ_BOOK = (0.02, -0.5, 0.32)   # the middle of the book's underside at the spine: leg lengths from the middle of the
+READ_BOOK = (0.02, -0.56, 0.34)   # the middle of the book's underside at the spine: leg lengths from the middle of the
                                    # hips at rest in a level frame turned as the chest is, x out (- is right), y back (-
                                    # forward), z up; in front of the belly, under the chin
 READ_TILT = 35.0     # the book tipped up toward the face from flat (degrees), its far edge raised
-READ_SCALE = 0.55    # the book's size: a share of IsoRim's open_book model (0.56 cells across open), at a grown pawn's size
+READ_SCALE = 0.5     # the book's size: a share of IsoRim's open_book model (0.56 cells across open), at a grown pawn's size
 READ_PALM = 0.03     # the left palm this far under the book's underside (leg lengths), so the fingers don't show through
 READ_FINGERS = (-0.3, -1.0, 0.0)   # the way the left fingers point under the book, palm up: in the book's frame (x
                                     # across, + toward the left page, y along the spine, + toward the reader, z out of its
                                     # face), away from the reader and a little in toward the right
 READ_CURL = 0.15     # share of FIST the left fingers curl round the spine
-READ_REST = (-0.62, 0.35, 0.05)   # the right palm on the right page, in the book's frame: shares of half its width across
-                                  # (- the right page), of half its depth along the spine and of half its width up off it
+READ_HOLD = (0.8, 0.35)   # the left palm's place under the book from the spine's middle: shares of half its width out
+                         # under the left page and of half its depth toward the reader (- away), so the arm reaches it
+                         # bent and the forearm comes in under the book, not through its near edge
+READ_GRIP = (-0.92, 0.1, 0.08)   # the right palm holding the right page's outer edge, turned down over it, fingers curled
+                                 # under the cover, so the forearm comes in from the side and never crosses the book (held
+                                 # out beside the edge with the palm in, it read from above as not holding it): in the
+                                 # book's frame (x across, + the left page; y along the spine, + toward the reader; z out
+                                 # of its face), shares of half its width, half its depth and half its width
+READ_GRIP_FACING = (0.6, 0.0, -1.0)   # the right palm's facing there (book's frame): down onto the page and in toward the spine
+READ_GRIP_FINGERS = (0.0, -1.0, 0.0)  # its fingers: away from the reader along the edge
+READ_GRIP_CURL = 0.5    # share of FIST the right fingers curl under the cover
 READ_TURN = (0.55, 0.85)   # the share of the loop the page turn takes, start and end
-READ_OVER = (0.55, 0.25, 0.4)   # where the turning hand goes: across onto the left page, along and up, as READ_REST
+READ_OVER = (0.3, -0.2, 0.5)    # where the turning hand goes: across onto the left page, along and up, as READ_GRIP
 READ_LIFT = 0.45     # how high the hand arcs over the book at the middle of the turn (shares of half its width)
-READ_LEAN = 6.0      # the trunk leant forward over the book (degrees, from the waist)
+READ_LEAN = 9.0      # the trunk leant forward over the book (degrees, from the waist)
 READ_LOOK = 22.0     # the head bowed further to look down at it (degrees)
 READ_ELBOW_L = (0.6, 0.4, -0.8)   # the left elbow out and down (chest's frame)
 READ_ELBOW_R = (-0.7, 0.4, -0.6)   # the right elbow out and down
+READ_ELBOW_TURN = (-1.0, 0.0, -0.2)   # the right elbow while the hand carries the page across (eased in and out with the
+                                      # lift), out from the side so the forearm reaches over the book, not across the chest
 # Showing the book to someone sat beside (read_show_L and read_show_R, read_at's show: Romance on the Rim's shared
 # reading, WalkFigures.ReadOf): the book moved out toward that side and turned to face between the two, the trunk and
 # head turned a little after it, so both can read it.
-READ_SHOW_OUT = 0.26    # leg lengths the book moves toward the watcher
-READ_SHOW_TURN = 30.0   # degrees the book turns about the vertical, to face between the two (who are also turned and leant together, WalkFigures.ShareTurn, ShareLean)
-READ_SHOW_TWIST = 16.0  # degrees the trunk turns toward the watcher
+READ_SHOW_OUT = 0.05    # leg lengths the book moves toward the watcher (most of its move is the trunk's twist: turned
+                        # READ_SHOW_TWIST, the book 0.56 leg lengths in front swings about 0.3 that way, and the hands keep
+                        # their hold; moved 0.26 and turned 30 on its own, until 2026-12-04, the far hand fell 0.2 short)
+READ_SHOW_TURN = 0.0    # degrees the book turns about the vertical beyond the trunk, to face between the two (who are also turned and leant together, WalkFigures.ShareTurn, ShareLean)
+READ_SHOW_TWIST = 32.0  # degrees the trunk turns toward the watcher, carrying the book
 READ_SHOW_LOOK = 10.0    # degrees the head turns further toward the book
 
 # Researching (research_at, work_research: the Research job, sat at the bench): inspect_clip.json (`import_pluck.py --
@@ -1672,7 +1728,7 @@ CROUCH_SECONDS = CROUCH_CLIP['frames'] / CROUCH_CLIP['fps'] if CROUCH_CLIP is no
 CROUCH_KNEE = 20.0   # degrees the raised right knee is swung in about its hip-to-ankle line, the foot kept
 CROUCH_SHIN = 0.15   # share of the way from under the raised knee back toward the hip that its foot is planted
 CROUCH_ELBOW = (1.0, 0.0, 1.0)   # the way the right elbow points, out over the knee: x out, y back, z up
-CROUCH_RAISE = 10.0  # degrees the trunk is straightened back from the waist, out of the raised thigh (raise_trunk)
+CROUCH_RAISE = 35.0  # degrees the trunk is straightened back from the waist, out of the raised thigh (raise_trunk)
 SOW_CLIP = clip_file('sow')
 SOW_SECONDS = SOW_CLIP['frames'] / SOW_CLIP['fps'] if SOW_CLIP is not None else None
 SOW_HANDS = 0.05     # the height over the floor (leg lengths) below which a fingertip is let down less and less
@@ -2554,6 +2610,11 @@ CLIMB = dict(
         palm=((0.0, 0.0, -1.0),) * 3 + (DRESS_HANG[0],) * 2 + ((0.0, 0.0, -1.0),) * 2 + (DRESS_HANG[0],) * 2,
         fingers=((0.0, -1.0, 0.0),) * 3 + (DRESS_HANG[1],) * 2 + ((0.0, -1.0, 0.0),) * 2 + (DRESS_HANG[1],) * 2,
         curl=(0.35, 0.35, 0.35, 0.2, 0.2, 0.3, 0.3, 0.2, 0.2),
+        # Where each knee points (keyed_at): forward, then up as the legs swing round in front and lie along the rim's top,
+        # where a forward pole is in line with the leg and gave nothing to bend by (the knees bent backwards under the
+        # edge as it sat, until 2026-12-04); forward again to slide off.
+        knee=((0.15, -1.0, 0.0),) * 4 + ((0.15, -0.7, 0.7), (0.15, -0.2, 1.0), (0.15, -0.7, 0.7),
+                                         (0.15, -1.0, 0.0), (0.15, -1.0, 0.0)),
     ))
 
 # Kissing (kiss_at: Romance on the Rim's kiss, RomanceOnTheRim_InitiateKiss and _ReceiveKiss, the two a cell apart east
@@ -2933,6 +2994,8 @@ VARIANTS = {
              for c in TALK_TAKES[1:] + ([MESHY_TALK_CLIP] if TALK_TAKES and MESHY_TALK_CLIP is not None else [])],
     'eat_sit': [dict(EAT_SIT_CLIP=EAT_SIT2_CLIP, EAT_SIT_SECONDS=EAT_SIT2_CLIP['frames'] / EAT_SIT2_CLIP['fps'],
                      EAT_REACH=False, EAT_LEVEL=(0.0, EAT_LEVEL[1]))] if EAT_SIT2_CLIP is not None else [],
+    # Sat with the arms folded (SIT_ARMS, SIT_FOLD).
+    'sit': [dict(SIT_ARMS='folded')],
     # Sowing stood and bent down from the hips to the ground and up again (the second mocap clip).
     'work_sow': [dict(SOW_CLIP=BENDSOW_CLIP, SOW_SECONDS=BENDSOW_CLIP['frames'] / BENDSOW_CLIP['fps'],
                       SOW_SPREAD=0.0, SOW_RAISE=0.0)] if BENDSOW_CLIP is not None else [],
@@ -2988,16 +3051,18 @@ def varied(numbers):
 #   'shift' or 'hips'), laid over the sit from the waist up in the game (EAT_UPPER).
 WORK_GRIP = 0.06     # leg lengths from the wrist along the hand to the middle of the fist round a handle
 WORK_PALM = 0.05     # and out of the palm to the handle's middle, so the curled fingers close round it, not through it
-# A tool's handle runs through the chibi's closed fist (a mitten of 47 vertices, the fingers curled into a block) not
-# square across the palm at those two but through the curled fingers' middle and slanted across them, as a hand holds a
-# handle in a power grip: measured on the closed mesh, the finger block's middle is about 0.08 leg lengths further along
-# the hand than that and inside the palm's surface, and it runs across the knuckles about 36 degrees toward the
-# fingertips at the thumb's end and 17 toward the back of the hand. Square across the palm, the handle lay along the
-# outside of the fist. Tools only (grip_handle's tool: work_grip, take_grip); a gun's support hand keeps the plain fist.
-TOOL_FIST_ALONG = 0.06   # leg lengths further along the hand than WORK_GRIP
-TOOL_FIST_IN = 0.025     # leg lengths less far out of the palm than WORK_PALM, into the fist
-TOOL_FIST_TILT = 36.0    # degrees the handle leans from square to the hand toward the fingertips, at the thumb's end
-TOOL_FIST_CANT = 17.0    # degrees the thumb's end dips toward the back of the hand
+# A tool's handle runs through the closed fist as a hand holds a handle in a power grip: laid on the palm short of the
+# knuckles, slanted across it toward the fingertips at the thumb's end, the fingers curled round it (TOOL_CURL) rather
+# than shut into a fist (FIST, which folds the v2 body's fingers flat onto the palm with no room for a handle). Fitted on
+# the v2 body's hand (2026-12-04) so the handle (0.026 to 0.031 leg lengths round: the axe's and the pickaxe's) lies on
+# the palm all across it and the fingers wrap it, with nothing sunk in: the old numbers, measured on the old 47-vertex
+# mitten, ran the handle through the knuckles' bend, half inside the curled fingers and clear of the palm. Tools only
+# (grip_handle's tool: work_grip, take_grip); a gun's support hand keeps the plain fist.
+TOOL_FIST_ALONG = 0.017  # leg lengths further along the hand than WORK_GRIP
+TOOL_FIST_IN = -0.002    # leg lengths less far out of the palm than WORK_PALM, into the fist
+TOOL_FIST_TILT = 21.6    # degrees the handle leans from square to the hand toward the fingertips, at the thumb's end
+TOOL_FIST_CANT = 30.7    # degrees the thumb's end dips toward the back of the hand
+TOOL_CURL = (0.65, 0.26, 0.55, 1.0)   # close_hand's amounts of FIST round a tool's handle (knuckle, middle, thumb, tip)
 MODEL_LEG = 0.4964   # model units per leg length (export_frames.py prints the true figure: keep it in step)
 WORK_LOOK = 0.6      # share of the lean and twist the head takes back
 # A hand round a handle has its turn set by the tool but for its turn about the handle ('wrap'), so that turn and the
@@ -3124,6 +3189,30 @@ WORK = {
 }
 # The pick held ready between strokes (TOOL_TAKES' pickaxe_idle) is the same tool held the same way.
 WORK['pickaxe_idle'] = WORK['pickaxe']
+
+@contextlib.contextmanager
+def as_male(on=True):
+    """While the block runs, the arms as the male clips have them: each MALE_<key> added to the number and to the walk's
+    and the run's (so set_gait keeps it), then put back. Does nothing when on is false."""
+    if not on:
+        yield
+        return
+    g = globals()
+    saved = {k: g[k] for k in MALE_KEYS}, dict(WALK), dict(RUN)
+    for k in MALE_KEYS:
+        d = g['MALE_' + k]
+        g[k] += d
+        if k in RUN:
+            WALK[k] += d
+            RUN[k] += d
+    try:
+        yield
+    finally:
+        g.update(saved[0])
+        WALK.clear()
+        WALK.update(saved[1])
+        RUN.clear()
+        RUN.update(saved[2])
 
 def set_gait(g):
     """0 walks, 1 runs, in between blends the two."""
@@ -3390,25 +3479,221 @@ def pose_at(p, sway=0.0, breath=0.0, grips=None):
         X[hn] = place(X[fa] @ head[hn], R_fa @ rot((0, 1, 0), HAND_IN * sign), head[hn])
     return X, clamp
 
+def posed_parent(b, X):
+    """The move of bone b's parent in pose X. A parent X leaves out (the v2 rig's helper bones between two that the clips
+    pose, as collar_up between the chest and the shoulder, Models/v2body.blend) rests on its own parent, so it moves as
+    the nearest bone above it that X has."""
+    p = b.parent
+    while p is not None and p.name not in X:
+        p = p.parent
+    return X[p.name] if p is not None else Matrix.Identity(4)
+
 def basis_of(name, X):
     b = bones[name]
     Xc = X[name]
-    Xp = X[b.parent.name] if b.parent else Matrix.Identity(4)
+    Xp = posed_parent(b, X)
     return rest[name].inverted() @ Xp.inverted() @ Xc @ rest[name]
 
+# Every pose set on the rig has its collar bones capped first (cap_collars): imported clips hunched the shoulders far
+# forward and down for whole clips (research, crouches), which the v2 rig's arm limit never touches. False for a baseline.
+COLLAR_CAP = True
+# Its limits (degrees from rest, each way): collar_cap.py's, but the lift left free, as a raised arm takes the collar up
+# with it (the lying, downed and lovin clips lift it 74 with the arm overhead; capped, the arm fell short and bent).
+COLLAR_CAP_LIMITS = dict(up=180.0, down=8.0, forward=18.0, back=15.0, twist=15.0)
+def cap_collars(X):
+    """X (a copy, changed in place) with each collar bone's turn against spine.003 capped per way (collar_cap.py), and
+    the arms then re-solved so each wrist stays where the pose put it and each hand (fingers too) keeps its place and
+    turn; the elbow goes as near the pose's own as the moved shoulder allows. Where the pose reached a wrist only by
+    the collar's turn, the hand moves to the nearest place the arm reaches (the crouch's and tame-kneel's floor hands
+    come up 0.11-0.15 leg lengths). Tried 2026-12-04 and dropped: backing the cap off there to keep the hands put (left
+    the crouch's hunch at 36-48 forward), and bending the chest forward up to 20 to reach (elbows folded back, the head
+    dropped, the hands still 0.05 short). Returns True if a collar was capped."""
+    import numpy as np
+    import collar_cap as C
+    if 'spine.003' not in X:
+        return False
+    Rch = np.array(X['spine.003'].to_3x3().normalized())
+    sides, kept, changed = [], {}, False
+    for side in ('L', 'R'):
+        sh, ua, fa, hn = 'shoulder.' + side, 'upper_arm.' + side, 'forearm.' + side, 'hand.' + side
+        if not all(n in X for n in (sh, ua, fa, hn)):
+            continue
+        sides.append(side)
+        under = [hn] + [b.name for b in bones[hn].children_recursive if b.name in X]
+        kept[side] = (X[hn] @ head[hn], X[fa] @ head[fa], {n: X[n].copy() for n in under})
+        Q = Rch.T @ np.array(X[sh].to_3x3().normalized())
+        Q2 = C.collar_cap(Q, np.array(tail[sh] - head[sh]), side, COLLAR_CAP_LIMITS)
+        if (np.trace(Q2.T @ Q) - 1) / 2 < math.cos(math.radians(0.01)):
+            X[sh] = place(X[sh] @ head[sh], Matrix((Rch @ Q2).tolist()).to_4x4(), head[sh])
+            changed = True
+    if not changed:
+        return False
+    for side in sides:
+        sh, ua, fa, hn = 'shoulder.' + side, 'upper_arm.' + side, 'forearm.' + side, 'hand.' + side
+        wrist, elbow0, hand = kept[side]
+        la, lf = (head[fa] - head[ua]).length, (head[hn] - head[fa]).length
+        # The arm to the same wrist: the elbow on its circle about the shoulder-to-wrist line, nearest the pose's elbow.
+        J = X[sh] @ head[ua]
+        d = wrist - J
+        L = max(d.length, 1e-6)
+        u = d / L
+        Lc = min(L, (la + lf) * 0.9999)
+        x = (la * la - lf * lf + Lc * Lc) / (2 * Lc)
+        rad = math.sqrt(max(la * la - x * x, 0.0))
+        v = elbow0 - J
+        v = v - v.dot(u) * u
+        if v.length < 1e-6:
+            v = u.cross(X[ua].to_3x3() @ Vector((1, 0, 0)))
+        elbow = J + u * x + v.normalized() * rad
+        new_wrist = J + u * Lc
+        R_ua, R_fa = X[ua].to_3x3().normalized(), X[fa].to_3x3().normalized()
+        R_ua = aim(R_ua @ (head[fa] - head[ua]), elbow - J).to_3x3() @ R_ua
+        R_fa = aim(R_fa @ (head[hn] - head[fa]), new_wrist - elbow).to_3x3() @ R_fa
+        X[ua] = place(J, R_ua.to_4x4(), head[ua])
+        X[fa] = place(elbow, R_fa.to_4x4(), head[fa])
+        shift = T(new_wrist - wrist)   # out of reach: the hand moves with the wrist
+        for n, m in hand.items():
+            X[n] = shift @ m
+    return True
+
+# Every pose set on the rig has its arms held to a real arm's joints next (limit_arms; False for a baseline): imported
+# clips bent elbows sideways or backwards against the elbow's hinge (crouch, tame_kneel, read: 90-112 degrees off it,
+# where good clips stay within 30) and wrung the forearm (the hand turned 145-170 on it: tame_kneel, read, eat_sit).
+ARM_LIMITS = True
+ELBOW_STEER_FROM, ELBOW_STEER_FULL = 5.0, 20.0   # degrees of elbow bend over which the hinge is steered in (unsteady below)
+ELBOW_SWIVEL_EASE, ELBOW_SWIVEL_MOST = 45.0, 60.0   # degrees the elbow may point round the shoulder-to-wrist line from the
+                          # natural way (arm_to's: down, a little back and out); good clips stay within 56, crouch, tame_kneel
+                          # and read went to 78-95. Only for an arm let down: none at level, all from 30 below
+ELBOW_OFF_EASE, ELBOW_OFF_MOST = 20.0, 30.0   # degrees the bend may lie off the hinge: untouched to the first, never past the second
+HAND_ROLL_MOST = 95.0     # degrees the hand may turn on the forearm either way from the A-pose's (good clips: -80 to 90)
+HAND_ROLL_EASE = 75.0     # eased in from here
+WRIST_BEND_MOST = 75.0    # degrees the wrist may bend from its rest bend (a real wrist: about 80 in, 70 back)
+WRIST_BEND_EASE = 60.0
+
+def eased(x, start, most):
+    """|x| unchanged up to start, then eased toward most and never past it; the sign kept."""
+    a = abs(x)
+    if a <= start:
+        return x
+    return math.copysign(start + (most - start) * math.tanh((a - start) / (most - start)), x)
+
+def twist_about(M, axis):
+    """The turn of the 3x3 M about the unit axis (degrees, signed), its swing taken off."""
+    q = M.to_quaternion()
+    t = 2 * math.degrees(math.atan2(Vector((q.x, q.y, q.z)).dot(axis), q.w))
+    return (t + 180) % 360 - 180
+
+def limit_arms(X):
+    """X (a copy, changed in place) with each arm held to a real arm's joints, every joint's place kept:
+    1. the elbow bends about its hinge (the upper arm bone's own x, Rigify's), forward, within ELBOW_OFF_MOST of it (good
+       clips keep within 30): the upper arm rolled about its length to bring its hinge that near the bend (steered in from ELBOW_STEER_FROM to ELBOW_STEER_FULL degrees of
+       bend, as a near-straight arm's bend has no steady way), and the forearm swung onto its line by the least turn;
+    2. the hand's turn on the forearm (its twist about the forearm's line, against the A-pose's) eased toward
+       HAND_ROLL_MOST either way, by turning the hand and fingers about the forearm's line;
+    3. the wrist's bend eased toward WRIST_BEND_MOST, by turning the hand and fingers toward the forearm's line.
+    Returns {side: (elbow swung round, upper arm roll added, hand turned back, wrist eased)} in degrees, for the logs."""
+    out = {}
+    for side in ('L', 'R'):
+        ua, fa, hn = 'upper_arm.' + side, 'forearm.' + side, 'hand.' + side
+        if not all(n in X for n in (ua, fa, hn)):
+            continue
+        sg = 1.0 if side == 'L' else -1.0
+        under = [hn] + [b.name for b in bones[hn].children_recursive if b.name in X]
+        shoulder, elbow, wrist = X[ua] @ head[ua], X[fa] @ head[fa], X[hn] @ head[hn]
+        du, df = elbow - shoulder, wrist - elbow
+        du0, df0, dh0 = head[fa] - head[ua], head[hn] - head[fa], tail[hn] - head[hn]
+        R_ua = X[ua].to_3x3().normalized()
+        # 0. the elbow's way round the shoulder-to-wrist line
+        swivel = 0.0
+        line = wrist - shoulder
+        if line.length > 1e-6 and math.degrees(du.angle(df)) > ELBOW_STEER_FROM:
+            u = line.normalized()
+            share = smooth(min(1.0, max(0.0, (-u.z - 0.0) / 0.5)))   # sin 30 degrees: fully held from 30 below level
+            pole = X[CHEST_BONE].to_3x3() @ Vector((sg * ELBOW_OUT, 0.25, -1.0))
+            p, v = pole - pole.dot(u) * u, du - du.dot(u) * u
+            if share > 0.0 and p.length > 1e-6 and v.length > 1e-6:
+                a = math.degrees(math.atan2(p.cross(v).dot(u), p.dot(v)))
+                swivel = (eased(a, ELBOW_SWIVEL_EASE, ELBOW_SWIVEL_MOST) - a) * share
+                if abs(swivel) > 0.01:
+                    elbow = shoulder + Matrix.Rotation(math.radians(swivel), 3, u) @ du
+                    R_ua = aim(du, elbow - shoulder).to_3x3() @ R_ua
+                    X[ua] = place(shoulder, R_ua.to_4x4(), head[ua])
+                    du, df = elbow - shoulder, wrist - elbow
+        # 1. the elbow on its hinge
+        roll = 0.0
+        bend = math.degrees(du.angle(df)) if du.length > 1e-9 and df.length > 1e-9 else 0.0
+        if bend > ELBOW_STEER_FROM:
+            hinge = R_ua @ bones[ua].matrix_local.to_3x3().col[0].normalized()
+            want = du.cross(df).normalized()
+            axis = du.normalized()
+            h = (hinge - hinge.dot(axis) * axis).normalized()
+            off = math.degrees(math.atan2(h.cross(want).dot(axis), h.dot(want)))
+            roll = off - eased(off, ELBOW_OFF_EASE, ELBOW_OFF_MOST)
+            roll *= smooth(min(1.0, (bend - ELBOW_STEER_FROM) / (ELBOW_STEER_FULL - ELBOW_STEER_FROM)))
+            R_ua = Matrix.Rotation(math.radians(roll), 3, axis) @ R_ua
+            X[ua] = place(shoulder, R_ua.to_4x4(), head[ua])
+        R_fa = aim(R_ua @ df0, df).to_3x3() @ R_ua   # the forearm with no roll of its own on the upper arm
+        X[fa] = place(elbow, R_fa.to_4x4(), head[fa])
+        # 2. the hand's turn on the forearm
+        along = df.normalized()
+        R_hn = X[hn].to_3x3().normalized()
+        t = twist_about(R_hn @ R_fa.inverted(), along) * sg
+        t2 = eased(t, HAND_ROLL_EASE, HAND_ROLL_MOST)
+        turn = Matrix.Identity(3)
+        if abs(t2 - t) > 0.01:
+            turn = Matrix.Rotation(math.radians((t2 - t) * sg), 3, along)
+        # 3. the wrist's bend
+        dh = turn @ R_hn @ dh0
+        rest_off = math.degrees(dh0.angle(df0))
+        wb = math.degrees(dh.angle(along)) - rest_off
+        wb2 = eased(wb, WRIST_BEND_EASE, WRIST_BEND_MOST) if wb > 0 else wb
+        if wb - wb2 > 0.01 and dh.cross(along).length > 1e-9:
+            turn = Matrix.Rotation(math.radians(wb - wb2), 3, dh.cross(along).normalized()) @ turn
+        if turn != Matrix.Identity(3):
+            M = T(wrist) @ turn.to_4x4() @ T(-wrist)
+            for n in under:
+                X[n] = M @ X[n]
+        out[side] = (swivel, roll, t - t2, wb - wb2)
+    return out
+
+def clip_bones():
+    """The bones a clip poses: the stand pose's (pose_at's, with the bones that follow them) and the fingers. Every other
+    bone of the rig (the v2 rig's helpers) is the rig's to work out, as the game does (RigProgram.cs, from rig.txt)."""
+    if '_clip_bones' not in globals():
+        globals()['_clip_bones'] = frozenset(stand_pose()) | frozenset(FINGERS)
+    return _clip_bones
+
 def apply_pose(X, frame=None):
-    """Sets every bone in X on the rig, and keys it when frame is given. A finger or thumb bone X leaves out lies
-    straight along its parent, so it never keeps a curl from the pose set before."""
+    """Sets the clip's own bones in X on the rig, and keys them when frame is given, as the game plays a clip: a turn
+    each, every bone but the root kept on its parent (anim.txt carries only turns), so no pose can pull a bone off its
+    joint and stretch the skin between. Every other bone (the v2 rig's helpers) is put back to rest for the rig's
+    constraints and drivers to place, even where X has it (imported clips carried the whole rig's bones, and an arm
+    re-aimed after left their copies behind: the elbow and wrist rings 0.14-0.34 leg lengths off the arm, the skin
+    between stretched up to six times; and lovin's fingers 1-2 leg lengths off the hand). A finger or thumb bone X
+    leaves out lies straight along its parent, so it never keeps a curl from the pose set before. The collar bones are
+    capped first (cap_collars), then the arms held to a real arm's joints (limit_arms)."""
     X = dict(X)
+    if COLLAR_CAP:
+        cap_collars(X)
+    if ARM_LIMITS:
+        limit_arms(X)
     for name in FINGERS:
         if name not in X and bones[name].parent.name in X:
-            X[name] = X[bones[name].parent.name]
+            X[name] = posed_parent(bones[name], X)
+    clip = clip_bones()
     for pb in arm.pose.bones:
+        if pb.name not in clip:
+            if pb.name in X or pb.matrix_basis != Matrix.Identity(4):
+                pb.location = (0.0, 0.0, 0.0)
+                pb.rotation_quaternion = (1.0, 0.0, 0.0, 0.0)
+                pb.rotation_euler = (0.0, 0.0, 0.0)
+                pb.scale = (1.0, 1.0, 1.0)
+            continue
         if pb.name not in X:
             continue
         m = basis_of(pb.name, X)
         loc, q, _ = m.decompose()
-        pb.location = loc
+        pb.location = loc if pb.parent is None else Vector((0.0, 0.0, 0.0))
         if pb.rotation_mode == 'QUATERNION':
             pb.rotation_quaternion = q
             path = 'rotation_quaternion'
@@ -3418,6 +3703,40 @@ def apply_pose(X, frame=None):
         if frame is not None:
             pb.keyframe_insert(path, frame=frame)
             pb.keyframe_insert('location', frame=frame)
+    aims = {name: aim for name, aim in aim_bones().items() if name in X}
+    if aims:
+        bpy.context.view_layer.update()   # the aim bones' parents (driven collar bones) placed first
+        for name, aim in aims.items():
+            pb = arm.pose.bones[aim]
+            m = (X[name] @ rest[name]).to_3x3().normalized().to_4x4()
+            m.translation = pb.matrix.translation
+            pb.matrix = m
+            if frame is not None:
+                pb.keyframe_insert('rotation_quaternion' if pb.rotation_mode == 'QUATERNION' else 'rotation_euler', frame=frame)
+
+def aim_bones():
+    """{clip bone: the bone it copies its whole turn from} on a rig that poses a clip bone through another (the v2 rig's
+    upper_arm copies arm_aim's turn in world space, Models/v2body.blend; dev_notes/body_v2.md, "Live rig"). Setting the
+    clip bone alone does nothing there, as the constraint replaces its turn, so apply_pose turns the aim bone instead.
+    export_rig.proxies finds the same bones for the game. Only the clips' own bones (the stand pose's, as export_frames.py's
+    CLIP_BONES), so a helper copying a driven bone (blade copies blade_aim) is left to the rig. Empty on a rig without them."""
+    if '_aims' not in globals():
+        out = {}
+        clip = clip_bones()
+        driven = {d.data_path.split('"')[1] for d in (arm.animation_data.drivers if arm.animation_data else ())
+                  if d.data_path.startswith('pose.bones["')}
+        for pb in arm.pose.bones:
+            if pb.name not in clip:
+                continue
+            for c in pb.constraints:
+                if (c.type == 'COPY_ROTATION' and not c.mute and c.influence == 1.0 and c.mix_mode == 'REPLACE'
+                        and c.target == arm and c.subtarget in arm.pose.bones and c.owner_space == 'WORLD'
+                        and c.target_space == 'WORLD' and not arm.pose.bones[c.subtarget].bone.use_deform
+                        and not arm.pose.bones[c.subtarget].constraints and c.subtarget not in driven
+                        and c.subtarget not in clip):
+                    out[pb.name] = c.subtarget
+        globals()['_aims'] = out
+    return _aims
 
 def stand_pose():
     """Standing still: the walk's posture with no stride, sway or swing (feet together, arms down)."""
@@ -3491,8 +3810,31 @@ def sit_at(t):
         knee = hip + along * L1
         ankle = knee + (down * math.cos(sh) + FWD * math.sin(sh)) * L2
         clamp = max(clamp, leg_to(side, hip, ankle, along, X))
-        hand = hip + (Vector((-sign * SIT_HANDS[0], 0, 0)) + along * SIT_HANDS[1] + Vector((0, 0, SIT_HANDS[2]))) * L1
-        clamp = max(clamp, arm_to(side, sign, hand, X))
+    if SIT_ARMS == 'folded':
+        for side, sign in (('L', 1), ('R', -1)):
+            sh = 'shoulder.' + side
+            turn_branch(X, sh, about(X[sh] @ head[sh], X[CHEST_BONE].to_3x3() @ Vector((0, 0, 1)), -SIT_FOLD_SHRUG * sign))
+        chest = X[CHEST_BONE]
+        for side, sign in (('L', 1), ('R', -1)):
+            at, facing, fingers = SIT_FOLD[side]
+            pole = Vector(SIT_FOLD_ELBOW)
+            pole.x *= sign
+            clamp = max(clamp, hand_on(side, sign, chest @ (head[HIPS] + Vector(at) * LEG), chest.to_3x3() @ Vector(fingers),
+                                       chest.to_3x3() @ Vector(facing), X, pole=pole))
+            close_hand(X, side, sign, SIT_FOLD_CURL)
+        return X, clamp
+    for side, sign in (('L', 1), ('R', -1)):
+        hip = X[HIPS] @ head['thigh.' + side]
+        knee = X['shin.' + side] @ head['shin.' + side]
+        along = (knee - hip).normalized()
+        inward = Vector((-sign, 0, 0))
+        palm = hip.lerp(knee, SIT_PALM[1]) + (inward * SIT_PALM[0] + Vector((0, 0, SIT_PALM[2]))) * LEG
+        fingers = Matrix.Rotation(math.radians(SIT_PALM_TURN) * -sign, 3, 'Z') @ along
+        facing = Matrix.Rotation(math.radians(SIT_PALM_TILT) * -sign, 3, along) @ Vector((0, 0, -1))
+        pole = Vector(SIT_PALM_ELBOW)
+        pole.x *= sign
+        clamp = max(clamp, hand_on(side, sign, palm, fingers, facing, X, pole=pole))
+        close_hand(X, side, sign, SIT_PALM_CURL)
     return X, clamp
 
 def lie_at(t):
@@ -4537,7 +4879,8 @@ def smoke_at(t):
 
 def pill_pinch(X):
     """Where the right hand's fingertips and thumb tip meet in the pose X (armature space)."""
-    return (X['hand.R.002'] @ tail['hand.R.002'] + X['thumb.R.001'] @ tail['thumb.R.001']) * 0.5
+    thumb = 'thumb.R.001' if 'thumb.R.001' in bones else 'thumb.R'   # (the v2 rig's thumb is one bone)
+    return (X['hand.R.002'] @ tail['hand.R.002'] + X[thumb] @ tail[thumb]) * 0.5
 
 def pill_at(t):
     """Taking a pill (or a powder) at t (0 .. 1, once through; see PILL_KEYS): the left palm holding it, the right
@@ -4584,7 +4927,7 @@ def read_show_R_at(t):
 
 def read_at(t, show=0):
     """Reading at t (0 .. 1 round the loop; see READ_SECONDS): standing, the open book on the left palm, the right hand
-    on its right page and turning one over READ_TURN, to be laid over the sit or the idle from the waist up (EAT_UPPER);
+    holding its right page's edge and turning one over READ_TURN, to be laid over the sit or the idle from the waist up (EAT_UPPER);
     with show 1 or -1 the book held out to someone sat on the left or right (READ_SHOW_OUT). Returns the pose and the
     worst overreach."""
     breath = 0.5 - 0.5 * math.cos(2 * math.pi * READ_BREATHS * t)
@@ -4601,32 +4944,34 @@ def read_at(t, show=0):
     R = B.to_3x3().normalized()
     ex, ey, ez = R.col[0], R.col[1], R.col[2]
     origin = B.translation
-    # The left palm under the spine, facing up into the book.
-    palm = origin - ez * READ_PALM * LEG
-    clamp = hand_on('L', 1, palm, R @ Vector(READ_FINGERS), ez, X, pole=Vector(READ_ELBOW_L))
-    close_hand(X, 'L', 1, READ_CURL)
-    # The right palm on the right page, and once a loop over to the left page and back, arcing up over the book.
     half_w = 0.282 * READ_SCALE * LEG / MODEL_LEG   # IsoRim's open_book: 0.282 model units either side of the spine
     half_d = 0.195 * READ_SCALE * LEG / MODEL_LEG
-    rest_at, over_at = Vector(READ_REST), Vector(READ_OVER)
+    # The left palm under the left page, facing up into the book.
+    palm = origin + ex * READ_HOLD[0] * half_w + ey * READ_HOLD[1] * half_d - ez * READ_PALM * LEG
+    clamp = hand_on('L', 1, palm, R @ Vector(READ_FINGERS), ez, X, pole=Vector(READ_ELBOW_L))
+    close_hand(X, 'L', 1, READ_CURL)
+    # The right hand holding the right page's outer edge, and once a loop lifting the page over to the left and coming
+    # back, arcing up over the book, the palm turning down over it as it carries the page.
+    grip_at, over_at = Vector(READ_GRIP), Vector(READ_OVER)
+    grip_facing, grip_fingers = R @ Vector(READ_GRIP_FACING), R @ Vector(READ_GRIP_FINGERS)
+    carry_facing = Matrix.Rotation(math.radians(50.0), 3, ey) @ -ez   # down, turned over toward the left page
+    carry_fingers = R @ Vector((0.4, -1.0, 0.0))
     a, b = READ_TURN
     s = (t - a) / (b - a) if a <= t < b else -1.0
-    roll = 0.0
     if s < 0:
-        v, lift = rest_at, 0.0
+        v, lift, w = grip_at, 0.0, 0.0
     elif s < 0.55:
         u = s / 0.55
-        v, lift = rest_at.lerp(over_at, smooth(u)), READ_LIFT * math.sin(math.pi * u)
-        roll = 50.0 * math.sin(math.pi * 0.5 * u)
+        v, lift, w = grip_at.lerp(over_at, smooth(u)), READ_LIFT * math.sin(math.pi * u), smooth(min(1.0, 1.6 * u))
     else:
         u = (s - 0.55) / 0.45
-        v, lift = over_at.lerp(rest_at, smooth(u)), 0.6 * READ_LIFT * math.sin(math.pi * u)
-        roll = 50.0 * (1.0 - smooth(u))
+        v, lift, w = over_at.lerp(grip_at, smooth(u)), 0.6 * READ_LIFT * math.sin(math.pi * u), 1.0 - smooth(u)
     point = origin + ex * v.x * half_w + ey * v.y * half_d + ez * (v.z + lift) * half_w
-    facing = Matrix.Rotation(math.radians(roll), 3, ey) @ -ez   # turned over toward the left page as it carries it
-    fingers = R @ Vector((0.4, -1.0, 0.0))
-    clamp = max(clamp, hand_on('R', -1, point, fingers, facing, X, pole=Vector(READ_ELBOW_R)))
-    close_hand(X, 'R', -1, 0.1 + 0.3 * math.sin(math.pi * max(0.0, min(1.0, s))) if s >= 0 else 0.1)
+    facing = grip_facing.lerp(carry_facing, w).normalized()
+    fingers = grip_fingers.lerp(carry_fingers, w).normalized()
+    pole = Vector(READ_ELBOW_R).lerp(Vector(READ_ELBOW_TURN), w)
+    clamp = max(clamp, hand_on('R', -1, point, fingers, facing, X, pole=pole))
+    close_hand(X, 'R', -1, READ_GRIP_CURL + (0.25 - READ_GRIP_CURL) * w)
     return X, clamp
 
 def read_rest():
@@ -6311,8 +6656,9 @@ def keyed_at(t, d):
     for side, sign in (('L', 1), ('R', -1)):
         ankle = ankles[side] + m(k('foot_' + side, (0, 0, 0)), sign) * LEG
         lifted = ankle.z - ankles[side].z
-        # A foot lifted is pointed down a little, as stepping into something; the knee forward and a little out.
-        clamp = max(clamp, leg_to(side, X[HIPS] @ head['thigh.' + side], ankle, FWD + Vector((sign * 0.15, 0, 0)), X,
+        # A foot lifted is pointed down a little, as stepping into something; the knee forward and a little out, or the
+        # way the 'knee' key line says (x out, y back, z up; CLIMB's knees point up as it sits with its legs forward).
+        clamp = max(clamp, leg_to(side, X[HIPS] @ head['thigh.' + side], ankle, m(k('knee', (0.15, -1.0, 0.0)), sign), X,
                                   pitch=-min(lifted / LEG, 0.3) * 60.0))
     def landmark(name, side, sign):
         if name == 'ankle':
@@ -6992,7 +7338,7 @@ def work_grip(kind, k, side, X, hold, swing=0.0):
     else:
         size = w['scale'] * LEG / MODEL_LEG
         clamp = grip_handle('L', 1, fist + d * thumb * (k.get('other', w['other']) - w['grip']) * size, d, edge, wrap, X, swing=swing, palm=WORK_PALM, tool=True)
-    close_hand(X, side, -1 if side == 'R' else 1)
+    close_hand(X, side, -1 if side == 'R' else 1, TOOL_CURL)
     return clamp
 
 def work_grips(kind):
@@ -7280,15 +7626,18 @@ def take_stroke(kind):
         out['hit'] = hit * n
     return out
 
-def take_grip(X, side, target, hold, edge_sign):
+def take_grip(X, side, target, hold, edge_sign, shift=None):
     """Closes one hand round the tool of take_targets' target, held as hold ((wrap, thumb), as work_grip's) with the
-    point the recorded one's way times edge_sign. Returns how far the wrist was out of reach."""
+    point the recorded one's way times edge_sign, the tool there moved by shift (a rigid change, armature space;
+    take_at's, against the rig's drift). Returns how far the wrist was out of reach."""
     _, fist, way, edge, poles, along = target
     wrap, thumb = hold
     sign = -1 if side == 'R' else 1
-    clamp = grip_handle(side, sign, fist + way * along[side], way * thumb, edge * edge_sign, wrap, X, palm=WORK_PALM,
+    M = shift if shift is not None else Matrix.Identity(4)
+    turn = M.to_3x3()
+    clamp = grip_handle(side, sign, M @ (fist + way * along[side]), turn @ (way * thumb), turn @ (edge * edge_sign), wrap, X, palm=WORK_PALM,
                         pole=poles[side], tool=True)
-    close_hand(X, side, sign)
+    close_hand(X, side, sign, TOOL_CURL)
     return clamp
 
 take_hold_cache = {}
@@ -7338,15 +7687,88 @@ def take_holds(kind):
         take_hold_cache[key] = (best[1], best[2])
     return take_hold_cache[key]
 
+# The v2 rig moves the hands from where a pose puts them: its shoulder lift turns the collar bone as the arm rises and
+# carries the whole arm with it, its turns kept (and apply_pose caps the collar bones). The tool rides the right hand,
+# so the left, drifting by another amount, came off the handle: up to 0.06 leg lengths in the axe's stroke, and slid
+# past the end of its handle. take_at poses the rig TAKE_SETTLE times, each time aiming the left fist off its place on
+# the handle by the right hand's drift less its own, so it lands on the tool where the rig carries it (2026-12-04). The
+# right hand is left as solved: aiming it short too went round in circles in places (the axe's raise, where a small
+# move of the fist swings the elbow and the lift with it), and the tool follows it wherever the rig puts it.
+TAKE_SETTLE = 3
+
+@contextlib.contextmanager
+def rig_live():
+    """The rig's drivers and constraints switched back to their own states for a while, then put back as they were with
+    every bone's channels: the export bakes with them all muted and the helpers at rest (export_rig.neutral), where the
+    rig moves nothing, though the game works the helpers out on the baked pose."""
+    rig_mod = sys.modules.get('export_rig')
+    before = getattr(rig_mod, '_muted_before', None) or {}
+    if not before:
+        yield
+        return
+    items = rig_mod.drivers_of(arm) + [c for pb in arm.pose.bones for c in pb.constraints]
+    was = [(x, x.mute) for x in items]
+    bases = [(pb, pb.matrix_basis.copy()) for pb in arm.pose.bones]
+    # The clip being baked taken off the rig meanwhile: switching the drivers on has the next update play it, putting
+    # its keys in place of the pose being read.
+    act = arm.animation_data.action if arm.animation_data else None
+    if act is not None:
+        arm.animation_data.action = None
+    for x, m in was:
+        x.mute = before.get(x.as_pointer(), m)
+    for pb, m in bases:
+        pb.matrix_basis = m
+    try:
+        bpy.context.view_layer.update()
+        yield
+    finally:
+        for x, m in was:
+            x.mute = m
+        if act is not None:
+            arm.animation_data.action = act
+        bpy.context.view_layer.update()
+        for pb, m in bases:
+            pb.matrix_basis = m
+        bpy.context.view_layer.update()
+
+def rig_drift(X, sides):
+    """How the rig moves each hand from where X puts it, X set on the live rig (rig_live) by apply_pose: {side: the
+    rigid change (armature space) taking the hand as X has it to the hand as the rig poses it}. Mostly a move (the lift
+    keeps the arm's turns), but the hand turns a little too, which swings the far end of a handle. Leaves X set on the
+    rig (but while baking, when rig_live puts the bake's pose back), so pose the rig after calling take_at."""
+    with rig_live():
+        # The aim bones looked up on the live rig: muted, the rig has none (aim_bones goes by live constraints), so a
+        # pose set while baking leaves arm_aim at rest, which the upper arms copy once their constraints are back on.
+        aims = globals().pop('_aims', None)
+        try:
+            apply_pose(X)
+        finally:
+            if aims is not None:
+                globals()['_aims'] = aims
+            else:
+                globals().pop('_aims', None)
+        bpy.context.view_layer.update()
+        return {side: arm.pose.bones['hand.' + side].matrix @ arm.data.bones['hand.' + side].matrix_local.inverted()
+                      @ X['hand.' + side].inverted() for side in sides}
+
 def take_at(kind, t):
     """A kind's stroke at t (0 .. 1 round it; see TOOL_TAKES): the clip's body set on the floor and placed (take_place),
-    the hands round the tool where the recorded one is. Returns the pose and the worst overreach."""
-    target = take_targets(kind, t)
-    X = target[0]
+    the hands round the tool where the recorded one is, the left where the rig carries the tool (TAKE_SETTLE). Returns
+    the pose and the worst overreach."""
     holds, edge_sign = take_holds(kind)
-    clamp = 0.0
-    for side in 'RL':
-        clamp = max(clamp, take_grip(X, side, target, holds[side], edge_sign))
+    shift = Matrix.Identity(4)
+    for step in range(TAKE_SETTLE + 1):
+        target = take_targets(kind, t)
+        X = target[0]
+        clamp = take_grip(X, 'R', target, holds['R'], edge_sign)
+        clamp = max(clamp, take_grip(X, 'L', target, holds['L'], edge_sign, shift))
+        if step == TAKE_SETTLE:
+            break
+        # The rig carries the tool with the right hand's change and the left hand with its own, so the left fist goes
+        # where the right hand's change takes its place on the handle, its own change taken back; the changes alter
+        # little as the left fist moves (settled in about three steps).
+        drift = rig_drift(X, 'RL')
+        shift = drift['L'].inverted() @ drift['R']
     return X, clamp
 
 def take_matrix(kind, t):
@@ -7361,8 +7783,15 @@ def take_matrix(kind, t):
 
 def take_held(kind):
     """A kind's tool in the right hand's rest frame as take_at holds it (its tool line): the same at every frame, as the
-    hand's hold on it is."""
-    X, _ = take_at(kind, 0.0)
+    hand's hold on it is. The rig's pose is put back as it was (take_at poses it, rig_drift), so it can be asked while
+    another pose is shown (preview.py)."""
+    bases = [(pb, pb.matrix_basis.copy()) for pb in arm.pose.bones]
+    try:
+        X, _ = take_at(kind, 0.0)
+    finally:
+        for pb, m in bases:
+            pb.matrix_basis = m
+        bpy.context.view_layer.update()
     return X['hand.R'].inverted() @ take_matrix(kind, 0.0)
 
 def pick_at(t):
@@ -7771,6 +8200,17 @@ def strike_names():
         for name in melee_own():
             out['melee_%s_%s' % (kind, name)] = (MELEE[kind], name, name, 'R')
             out['melee_down_%s_%s' % (kind, name)] = (MELEE_DOWN[kind], name, name, 'R')
+    # A weapon given a take of its own (MOCAP_STRIKES) held as the generic melee one: its own clips, from its own drafted
+    # guard if it has one, with keyed down-blows, as the game takes a weapon's own clip and its down-blow first.
+    for clip in MOCAP_STRIKES:
+        part = clip.split('_', 2)
+        if clip in out or len(part) < 3 or part[1] not in MELEE or mocap_strike(clip) is None:
+            continue
+        name = part[2]
+        guard = name if DRAFTED.get(name, {}).get('kind') == 'melee' else 'melee'
+        hold = name if name in WEAPONS else 'melee'
+        out[clip] = (MELEE[part[1]], guard, hold, 'R')
+        out['melee_down_%s_%s' % (part[1], name)] = (MELEE_DOWN[part[1]], guard, hold, 'R')
     out['melee_fist_R'] = (MELEE['fist'], 'unarmed', None, 'R')
     out['melee_fist_L'] = ({k: mirrored(v) for k, v in MELEE['fist'].items()}, 'unarmed', None, 'L')
     out['melee_down_fist_R'] = (MELEE_DOWN['fist'], 'unarmed', None, 'R')
@@ -7876,28 +8316,329 @@ def strike_ease(t, take=None):
             u = min(max((t - at[i]) / (at[i + 1] - at[i]), 0.0), 1.0)
             return i, u * u if i == blow else 1 - (1 - u) ** 2 if i == blow + 1 else smooth(u)
 
-def strike_at(t, clip):
-    """A strike clip (strike_names) at t (0 .. 1 through it, the guard at both ends). Returns the pose and the worst
-    overreach."""
+# Blows keep the wrist from folding (strike_holds): the keys give each frame's wrist and the weapon's way, and arm_to puts
+# the elbow out and down, so a weapon turned back over the shoulder (wound up, thrown back) left the forearm pointing up
+# to 180 degrees off the hand. Two things a real arm does are chosen for every frame instead: the elbow swung about the
+# line from the shoulder to the wrist, and the hand rolled about the weapon's own line through the fist (the forearm's
+# turn, which leaves the weapon's way and where it is held alone and spins it only about its length), together, so the
+# wrist bends within what one can (STRIKE_FLEX, STRIKE_DEVIATE) and the hand stays within GRIP_FREE of the forearm's
+# roll, eased from frame to frame (a shortest path) and back to the guard's own at both ends. Where no such arm reaches
+# the keyed fist with the keyed weapon's way (the heavy weapons' blows at a body on the ground), the hand then gives:
+# turned toward the forearm so the wrist bends at most STRIKE_GIVE past each limit, eased in (strike_give), so in those
+# frames the weapon's way is the hand's, not the key's.
+STRIKE_HOLD = True
+STRIKE_SWING = 150.0     # degrees the elbow may swing either way from where arm_to would put it
+STRIKE_SWING_STEP = 15.0
+STRIKE_WRAP_STEP = 20.0  # degrees between the rolls about the weapon's line tried (all the way round); bare hands don't roll
+STRIKE_FLEX = (-50.0, 60.0)     # degrees the wrist bends back (-) and toward the palm before it counts, per degree squared
+STRIKE_DEVIATE = (-30.0, 15.0)  # toward the little finger (-) and the thumb
+STRIKE_KEEP = 0.02       # cost per degree squared of swinging or rolling at all, so an unbent hand keeps the keyed pose
+STRIKE_EASE = 0.5        # cost per degree squared of the roll changing from one frame to the next
+STRIKE_ELBOW_EASE = 2e4  # and per leg length squared the elbow moves (so it doesn't jump between frames)
+STRIKE_TRUNK = 0.2       # leg lengths from the spine's line the elbow is kept, and its cost inside, per leg length squared
+STRIKE_TRUNK_COST = 4e5
+STRIKE_HEAD_CLEAR = 0.52 # leg lengths the elbow, the forearm's middle and the wrist are kept from the head ball's middle
+                         # (LOVIN_HEAD_MIDDLE; TOOL_HEAD_CLEAR's), at STRIKE_TRUNK_COST inside: the swung elbow put the
+                         # thrown-back hand behind the big head
+STRIKE_ELBOW_UP = 0.05   # leg lengths above its shoulder the elbow may come before it counts
+STRIKE_RAISE = 300.0     # and its cost past that, as degrees of bend per leg length
+STRIKE_GIVE = 15.0       # degrees past STRIKE_FLEX and STRIKE_DEVIATE the wrist is let bend before the hand gives
+
+strike_limit_cache = {}
+
+def strike_limits(clip):
+    """The wrist's bend a strike clip lets pass (STRIKE_FLEX, STRIKE_DEVIATE), widened to take in its guard's own, which
+    the clip starts and ends on and leaves alone."""
+    key = (clip, repr(strike_keys(clip)), STRIKE_FLEX, STRIKE_DEVIATE)
+    if key not in strike_limit_cache:
+        keys, guard, hold, side = strike_names()[clip]
+        a, b, u, k, X, _ = strike_base(0.0, clip)
+        strike_arm(clip, X, X[CHEST_BONE] @ (head[HIPS] + a['hand'] * LEG), strike_turn(a, b, 0.0, ''), k['elbow'], 0.0, 0.0)
+        flex, deviate = wrist_bend(X, side, 1 if side == 'L' else -1)
+        strike_limit_cache[key] = ((min(STRIKE_FLEX[0], flex), max(STRIKE_FLEX[1], flex)),
+                                   (min(STRIKE_DEVIATE[0], deviate), max(STRIKE_DEVIATE[1], deviate)))
+    return strike_limit_cache[key]
+
+def strike_give(X, side, sign, limits):
+    """Turns one hand about its wrist toward its forearm, so the wrist's bend (wrist_bend) past each limit (strike_limits)
+    is eased in to at most STRIKE_GIVE past it. Returns the turn (armature space, 3x3)."""
+    flex, deviate = wrist_bend(X, side, sign)
+    def soft(v, lo, hi):
+        if v > hi:
+            return hi + STRIKE_GIVE * math.tanh((v - hi) / STRIKE_GIVE)
+        if v < lo:
+            return lo - STRIKE_GIVE * math.tanh((lo - v) / STRIKE_GIVE)
+        return v
+    f, d = soft(flex, *limits[0]), soft(deviate, *limits[1])
+    if abs(f - flex) < 1e-3 and abs(d - deviate) < 1e-3:
+        return Matrix.Identity(3)
+    hn, fa = 'hand.' + side, 'forearm.' + side
+    d0 = (tail[hn] - head[hn]).normalized()
+    n0 = Vector((sign * HAND_PALM[0], HAND_PALM[1], HAND_PALM[2]))
+    n0 = (n0 - n0.dot(d0) * d0).normalized()
+    R = X[hn].to_3x3().normalized()
+    B = Matrix((R @ d0, R @ n0, R @ (-sign * d0.cross(n0)))).transposed()   # the hand's way, palm and thumb, as columns
+    a = (X[fa].to_3x3() @ (tail[fa] - head[fa])).normalized()
+    now = B.transposed() @ a
+    want = Vector((1.0, -math.tan(math.radians(f)), -math.tan(math.radians(d)))).normalized()
+    W = B @ want.rotation_difference(now).to_matrix() @ B.transposed()
+    pivot = X[hn] @ head[hn]
+    X[hn] = T(pivot) @ W.to_4x4() @ T(-pivot) @ X[hn]
+    return W
+
+def strike_base(t, clip):
+    """A strike clip at t before the arms are placed: (keys a and b either side of t, how far between, the body numbers,
+    the pose, the striking wrist (armature space) and the hand's turn in the chest's frame)."""
     keys, guard, hold, side = strike_names()[clip]
-    other = 'L' if side == 'R' else 'R'
     i, u = strike_ease(t, keys['take']['at'] if 'take' in keys else None)
     a, b = strike_keys(clip)[i:i + 2]
     k = {n: a[n] + (b[n] - a[n]) * u for n in ('lean', 'twist', 'lunge', 'drop', 'look', 'elbow', 'other_elbow')}
     X, clamp = strike_body(guard, k)
+    return a, b, u, k, X, clamp
+
+def strike_turn(a, b, u, pre):
+    q0, q1 = a[pre + 'turn'], b[pre + 'turn']
+    if q0.dot(q1) < 0:
+        q1 = -q1
+    return q0.slerp(q1, u)
+
+def strike_arm(clip, X, wrist, q, lift, wrap, swing, give=False):
+    """Places the striking arm at wrist with the hand's turn q (chest's frame), the hand rolled wrap degrees about the
+    weapon's line through the fist and the elbow swung swing degrees (strike_holds), and with give the hand let give
+    (strike_give). Returns (overreach, wrist, the hand's turn, armature space)."""
+    keys, guard, hold, side = strike_names()[clip]
+    sign = 1 if side == 'L' else -1
+    chest = X[CHEST_BONE].to_quaternion().to_matrix()
+    R = chest @ q.to_matrix()
+    hn = 'hand.' + side
+    if wrap and hold is not None:
+        g = R @ (tail[hn] - head[hn]).normalized() * HAND_GRIP * LEG / MODEL_LEG
+        fist = wrist + g
+        line = R @ hold_rest(WEAPONS[hold])[0]
+        R = Matrix.Rotation(math.radians(wrap * sign), 3, line) @ R
+        wrist = fist - R @ (tail[hn] - head[hn]).normalized() * HAND_GRIP * LEG / MODEL_LEG
+    pole = None
+    if swing:
+        along = (wrist - X['shoulder.' + side] @ head['upper_arm.' + side]).normalized()
+        pole = chest.inverted() @ Matrix.Rotation(math.radians(swing * sign), 3, along) @ chest @ Vector((sign * ELBOW_OUT, 0.25, -1.0))
+    turn = [math.degrees(v) for v in (chest.inverted() @ R).to_euler('XYZ')]
+    over = arm_to(side, sign, wrist, X, pole=pole, turn=turn, lift=lift)
+    if give:
+        R = strike_give(X, side, sign, strike_limits(clip)) @ R
+    return over, wrist, R
+
+strike_hold_cache = {}
+
+def strike_holds(clip):
+    """The striking hand's roll about the weapon and its elbow's swing (strike_arm's wrap and swing) at each of the
+    STRIKE_FRAMES + 1 frames from the guard round to it: those keeping the wrist least bent and the hand least wrung,
+    eased between frames, none at the guard (see STRIKE_HOLD)."""
+    import numpy as np
+    keys, guard, hold, side = strike_names()[clip]
+    cache = (clip, repr(strike_keys(clip)), STRIKE_SWING, STRIKE_SWING_STEP, STRIKE_WRAP_STEP, STRIKE_FLEX, STRIKE_DEVIATE,
+             STRIKE_KEEP, STRIKE_EASE, STRIKE_ELBOW_EASE, STRIKE_TRUNK, STRIKE_TRUNK_COST, STRIKE_HEAD_CLEAR, STRIKE_ELBOW_UP, STRIKE_RAISE, GRIP_FREE, FOREARM_TWIST, FOREARM_TWIST_MID,
+             STRIKE_FRAMES, HAND_GRIP)
+    if cache in strike_hold_cache:
+        return strike_hold_cache[cache]
+    sign = 1 if side == 'L' else -1
+    n = int(STRIKE_SWING / STRIKE_SWING_STEP)
+    swings = [i * STRIKE_SWING_STEP for i in range(-n, n + 1)]
+    wraps = [0.0] if hold is None or WEAPONS[hold]['line'] != 'hand' else \
+        [i * STRIKE_WRAP_STEP - 180.0 for i in range(int(360 / STRIKE_WRAP_STEP))]
+    states = [(w, s) for w in wraps for s in swings]
+    W = np.array([w for w, _ in states])
+    zero = states.index((0.0, 0.0))
+    flex_most, deviate_most = strike_limits(clip)
+    costs, elbows = [], []
+    for f in range(STRIKE_FRAMES + 1):
+        row = np.full(len(states), 1e12)
+        at = np.zeros((len(states), 3))
+        a, b, u, k, X, _ = strike_base(f / STRIKE_FRAMES, clip)
+        chest = X[CHEST_BONE]
+        wrist = chest @ (head[HIPS] + a['hand'].lerp(b['hand'], u) * LEG)
+        q = strike_turn(a, b, u, '')
+        low, high = X[SPINE] @ head[SPINE], X[NECK] @ head[NECK]
+        middle = X[HEAD] @ (head[HEAD] + Vector(LOVIN_HEAD_MIDDLE) * LEG)
+        for j, (wrap, swing) in enumerate(states):
+            if f in (0, STRIKE_FRAMES) and j != zero:
+                continue
+            Y = dict(X)
+            over, _, _ = strike_arm(clip, Y, wrist, q, k['elbow'], wrap, swing)
+            flex, deviate = wrist_bend(Y, side, sign)
+            elbow = Y['forearm.' + side] @ head['forearm.' + side]
+            at[j] = elbow / LEG
+            if f in (0, STRIKE_FRAMES):
+                row[j] = 0.0
+                continue
+            c = (elbow - low).dot(high - low) / (high - low).length_squared
+            inside = max(0.0, STRIKE_TRUNK - (elbow - low.lerp(high, min(max(c, 0.0), 1.0))).length / LEG)
+            hand = Y['hand.' + side] @ head['hand.' + side]
+            for p in (elbow, elbow.lerp(hand, 0.5), hand):
+                inside = max(inside, STRIKE_HEAD_CLEAR - (p - middle).length / LEG)
+            shoulder = Y['upper_arm.' + side] @ head['upper_arm.' + side]
+            raised = max(0.0, (elbow.z - shoulder.z) / LEG - STRIKE_ELBOW_UP)
+            row[j] = (max(0.0, flex - flex_most[1], flex_most[0] - flex) ** 2
+                      + max(0.0, deviate - deviate_most[1], deviate_most[0] - deviate) ** 2
+                      + max(0.0, abs(arm_twist[side]) - GRIP_FREE) ** 2
+                      + STRIKE_TRUNK_COST * inside ** 2 + (STRIKE_RAISE * raised) ** 2 + STRIKE_KEEP * (wrap * wrap + swing * swing) + 1e6 * over)
+        costs.append(row)
+        elbows.append(at)
+    dw = (W[:, None] - W[None, :] + 180.0) % 360.0 - 180.0
+    step = STRIKE_EASE * dw ** 2
+    total, back = costs[0], []
+    for f, row in enumerate(costs[1:], 1):
+        moved = ((elbows[f - 1][:, None, :] - elbows[f][None, :, :]) ** 2).sum(axis=2)
+        through = total[:, None] + step + STRIKE_ELBOW_EASE * moved   # [from, to]
+        j = np.argmin(through, axis=0)
+        back.append(j)
+        total = through[j, np.arange(len(states))] + row
+    j = int(np.argmin(total))
+    path = [j]
+    for b in reversed(back):
+        j = int(b[j])
+        path.append(j)
+    out = [states[j] for j in reversed(path)]
+    strike_hold_cache[cache] = out
+    return out
+
+def strike_hold(clip, t):
+    """strike_holds' roll and swing at t, eased between the frames either side."""
+    holds = strike_holds(clip)
+    x = min(max(t, 0.0), 1.0) * STRIKE_FRAMES
+    i = min(int(x), STRIKE_FRAMES - 1)
+    u = x - i
+    (w0, s0), (w1, s1) = holds[i], holds[i + 1]
+    return w0 + ((w1 - w0 + 180.0) % 360.0 - 180.0) * u, s0 + (s1 - s0) * u
+
+# Blows from tracker takes (2026-12-05, Maru: the keyed blows' arms "still get very twisted and warped"): a strike clip
+# named here plays a take (import_take.py's clip json) in place of its keys. 'marks' are seconds into the clip of the
+# guard it starts from, the blow wound up furthest, the hit (the blade pointing out at its fastest), the end of the
+# follow-through and the guard again, laid on 0, STRIKE_AT and 1, so the hit lands where the game expects it. The take
+# goes from the waist up on the drafted guard's hips and legs (upper_from: the feet stay planted), the hand given once the
+# turn that holds the weapon at the take's guard as the drafted guard holds it (so from there it turns as the wand did),
+# and eased from the drafted guard into the take and back over MOCAP_STRIKE_EASE of the blow at each end.
+#   swing1h: animDLs/mocap/2026-12-05/1hswing_01.csv, the second cut, `import_take.py -- <take> 10.5 12.75 --as swing1h
+#   --once --wrist 1` (the right wand held as a sword's grip; the elbow tracker lost 10.94 .. 11.18, the downswing,
+#   carried with the chest).
+#   swing2h: animDLs/mocap/2026-12-05/2hswing_02.csv, the second swing, `import_take.py -- <take> 11.5 13.9 --as swing2h
+#   --once --wrist 1` (the two wands held against a stick, the right hand on top; each hand from its own wand). Its guard
+#   is already wound up over the right shoulder, so it is wound up furthest as it starts to move.
+MOCAP_TAKES = {
+    'swing1h': (0.0, 0.45, 0.68, 0.95, 2.25),
+    'swing2h': (0.0, 0.3, 0.65, 0.92, 2.4),
+}
+# Which strike clips play which take: the generic slash the one-handed cut; every two-handed melee weapon's (WEAPON_TYPES
+# melee_2h) smash and slash the two-handed swing, as clips of its own (strike_names adds them, with keyed down-blows).
+MOCAP_BOTH = {'swing2h'}       # takes with both hands on the weapon: the other hand kept where the drafted guard has it
+MOCAP_STRIKES = dict({'melee_slash': 'swing1h'},
+                     **{'melee_%s_%s' % (k, n): 'swing2h' for n, t in WEAPON_TYPES.items() if t == 'melee_2h'
+                        for k in ('smash', 'slash')})
+MOCAP_STRIKE_EASE = 0.15
+MOCAP_HEAD_KEEP = 1.0   # share of the guard's head turn (in the world) kept through the blow, so the big head stays on the
+                        # target: the take's head tipped back 30 degrees at the two-handed hit (the tracker riding up)
+mocap_strike_files = {}
+
+def mocap_strike(clip):
+    """The take a strike clip plays (MOCAP_STRIKES), or None: keyed."""
+    take = MOCAP_STRIKES.get(clip)
+    if take is None:
+        return None
+    if take not in mocap_strike_files:
+        mocap_strike_files[take] = clip_file(take)
+    return mocap_strike_files[take]
+
+def pose_between(A, B, w):
+    """A pose w of the way from A to B (0: A, 1: B): each bone's turn on its parent eased between the two, the root's
+    place too, so the bones stay joined."""
+    X = {}
+    for b in sorted(bones, key=lambda b: len(b.parent_recursive)):
+        n = b.name
+        if n not in A or n not in B:
+            if n in A:
+                X[n] = A[n]
+            continue
+        Ra, Rb = A[n].to_3x3().normalized(), B[n].to_3x3().normalized()
+        if b.parent is not None and b.parent.name in X:
+            p = b.parent.name
+            la = A[p].to_3x3().normalized().inverted() @ Ra
+            lb = B[p].to_3x3().normalized().inverted() @ Rb
+            R = X[p].to_3x3().normalized() @ la.to_quaternion().slerp(lb.to_quaternion(), w).to_matrix()
+            pivot = X[p] @ head[n]
+        else:
+            R = Ra.to_quaternion().slerp(Rb.to_quaternion(), w).to_matrix()
+            pivot = (A[n] @ head[n]).lerp(B[n] @ head[n], w)
+        X[n] = place(pivot, R.to_4x4(), head[n])
+    return X
+
+def mocap_strike_at(t, clip):
+    """A strike clip played from its take (MOCAP_STRIKES) at t (0 .. 1 through it). Returns the pose and the worst
+    overreach."""
+    keys, guard, hold, side = strike_names()[clip]
+    C, marks = mocap_strike(clip), MOCAP_TAKES[MOCAP_STRIKES[clip]]
+    G, clamp = strike_keyed_at(0.0, clip)
+    at = (0.0,) + tuple(STRIKE_AT) + (1.0,)
+    i = max(k for k in range(len(at) - 1) if t >= at[k] or k == 0)
+    u = min(max((t - at[i]) / (at[i + 1] - at[i]), 0.0), 1.0)
+    def taken(sec):
+        n = C['frames']
+        return upper_from(dict(G), mocap_at(C, min(max(sec * C['fps'], 0.0), n - 1 - 1e-6) / n, Quaternion()))
+    X = taken(marks[i] + (marks[i + 1] - marks[i]) * u)
+    if MOCAP_HEAD_KEEP:
+        now, was = X[HEAD].to_3x3().normalized().to_quaternion(), G[HEAD].to_3x3().normalized().to_quaternion()
+        turn = Quaternion().slerp(was @ now.inverted(), MOCAP_HEAD_KEEP)
+        pivot = X[NECK] @ head[NECK]
+        turn_branch(X, NECK, T(pivot) @ turn.to_matrix().to_4x4() @ T(-pivot))
+    # The weapon hand turned once, so that at the take's guard it holds the weapon as the drafted guard does.
+    hn = 'hand.' + side
+    Y = taken(marks[0])
+    def held(P):
+        return P[CHEST_BONE].to_3x3().normalized().inverted() @ P[hn].to_3x3().normalized()
+    Q = held(Y).inverted() @ held(G)
+    X[hn] = place(X[hn] @ head[hn], (X[hn].to_3x3().normalized() @ Q).to_4x4(), head[hn])
+    if MOCAP_STRIKES[clip] in MOCAP_BOTH and hold is not None:
+        # Each arm is retargeted on its own (arm lengths from its shoulder), so the hands drifted up to 0.31 leg lengths
+        # apart along a two-handed weapon: the other hand kept where the drafted guard has it (on the haft, as the
+        # stance was set by eye), in the weapon hand's frame.
+        other, osign = ('L', 1) if side == 'R' else ('R', -1)
+        on = 'hand.' + other
+        M = X[hn] @ G[hn].inverted()
+        R = M.to_3x3().normalized() @ G[on].to_3x3().normalized()
+        turn = [math.degrees(v) for v in (X[CHEST_BONE].to_quaternion().to_matrix().inverted() @ R).to_euler('XYZ')]
+        clamp = max(clamp, arm_to(other, osign, M @ (G[on] @ head[on]), X, turn=turn,
+                                  lift=drafted_entry(guard).get(other + '_elbow')))
+    ease = min(t, 1.0 - t) / MOCAP_STRIKE_EASE
+    if ease < 1.0:
+        X = pose_between(G, X, smooth(max(ease, 0.0)))
+    close_hand(X, side, 1 if side == 'L' else -1)
+    return X, clamp
+
+def strike_at(t, clip):
+    """A strike clip (strike_names) at t (0 .. 1 through it, the guard at both ends): from its take (MOCAP_STRIKES) if it
+    has one, else from its keys. Returns the pose and the worst overreach."""
+    if mocap_strike(clip) is not None:
+        return mocap_strike_at(t, clip)
+    return strike_keyed_at(t, clip)
+
+def strike_keyed_at(t, clip):
+    """A strike clip (strike_names) at t (0 .. 1 through it, the guard at both ends) from its keys. Returns the pose and
+    the worst overreach."""
+    keys, guard, hold, side = strike_names()[clip]
+    other = 'L' if side == 'R' else 'R'
+    a, b, u, k, X, clamp = strike_base(t, clip)
     chest = X[CHEST_BONE]
     for s, pre, at in ((side, '', 'hand'), (other, 'other_', 'other')):
         sign = 1 if s == 'L' else -1
-        q0, q1 = a[pre + 'turn'], b[pre + 'turn']
-        if q0.dot(q1) < 0:
-            q1 = -q1
-        q = q0.slerp(q1, u)
+        q = strike_turn(a, b, u, pre)
         wrist = chest @ (head[HIPS] + a[at].lerp(b[at], u) * LEG)
         if pre and keys.get('both'):
             continue
-        clamp = max(clamp, arm_to(s, sign, wrist, X, turn=[math.degrees(v) for v in q.to_euler('XYZ')], lift=k[pre + 'elbow']))
         if not pre:
-            held = wrist, chest.to_3x3() @ q.to_matrix()
+            wrap, swing = strike_hold(clip, t) if STRIKE_HOLD else (0.0, 0.0)
+            over, wrist, R = strike_arm(clip, X, wrist, q, k['elbow'], wrap, swing, give=STRIKE_HOLD)
+            clamp = max(clamp, over)
+            held = wrist, R
+            continue
+        clamp = max(clamp, arm_to(s, sign, wrist, X, turn=[math.degrees(v) for v in q.to_euler('XYZ')], lift=k[pre + 'elbow']))
     if keys.get('both'):
         # The other hand stays on the weapon wherever the blow takes it, as the aim has it there.
         wrist, R = held

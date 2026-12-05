@@ -1,4 +1,4 @@
-"""blender -b Models/pawnHumanRig.blend --python anim_scripts/grip_detect/truth.py -- anim_scripts/grip_detect/truth.json
+"""blender -b Models/v2body.blend --python anim_scripts/grip_detect/truth.py -- anim_scripts/grip_detect/truth.json
 Blender: where each weapon's slab hold puts the fist on its sprite (u, v; v up), as preview.place_slab draws it."""
 import sys, os, json, math
 sys.path.insert(0, '/home/t/Programs/rimworld/M3AT/anim_scripts')

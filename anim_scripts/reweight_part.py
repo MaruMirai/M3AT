@@ -1,7 +1,7 @@
 """Puts the weights back on the parts a script added to an armour (make_locust.py's boosters, make_grenadier.py's
 launcher) after the .glb has been edited and saved without its rig, keeping the edits.
 
-    blender -b Models/pawnHumanRig.blend --python anim_scripts/reweight_part.py -- <source.glb> <edited.glb> <out.glb> [--whole]
+    blender -b Models/v2body.blend --python anim_scripts/reweight_part.py -- <source.glb> <edited.glb> <out.glb> [--whole]
 
 source.glb is the armour the part was added to (Models/garments/powerArmor.glb, ArmorRecon.glb); every vertex of the
 edited file further than ON_SOURCE from its surface is the part's. The part is split into pieces joined by edges (copies

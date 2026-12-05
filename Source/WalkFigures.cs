@@ -12,7 +12,7 @@ using Verse.AI.Group;
 
 namespace M3AT
 {
-    // People drawn as the chibi model (Models/pawnHumanRig.blend), walking, in place of IsoRim's figure
+    // People drawn as the chibi model (Models/v2body.blend), walking, in place of IsoRim's figure
     // (People.Draw). The walk is baked in Blender to one posed OBJ per frame (anim_scripts/export_frames.py ->
     // Models/chibi); the frame shown follows
     // IsoRim's own stride tracker (Animals.Track), which steps a phase by the ground the pawn covers, so the feet keep
@@ -84,7 +84,10 @@ namespace M3AT
     public static partial class WalkFigures
     {
         internal const string Tag = "[M3AT] ";
-        internal const string Folder = "Models/chibi";
+        // The models, in the mod's folder; or, for development, any folder named by M3AT_MODELS (LaunchEnv; an absolute
+        // path, which Path.Combine with the mod's folder gives alone), as the v2 body's export is tried (export_v2.sh,
+        // dev_notes/body_v2.md "In the game").
+        internal static readonly string Folder = LaunchEnv.Get("M3AT_MODELS") ?? "Models/chibi";
         // (ScaleUp, on top of IsoRim's size for the life stage, is the export's: WeaponTypes.cs, from anim.txt's game_scale line.)
         private const bool ColonistsOnly = false;   // true: everyone else keeps IsoRim's figure, to compare side by side
         private const float WalkingGait = 0.5f;   // the placing's gait (0 still .. 1 walking) from which the walk shows
@@ -141,12 +144,37 @@ namespace M3AT
                                                  // spread, in the old keys' amounts, looks as it did
         private const float FatShare = 0.4f;   // of the spread: how far a varied build that isn't the Fat body type goes into the Fat key,
                                                // which is extreme, so its full share made too many plain pawns look heavy
-        private const float BabyYears = 3f;   // years: the age the baby's shape grows over
+        // Of BabyFat, by age in years: how much baby fat (BabyBody) a pawn has, carried on into the child's body past
+        // babyhood. Children are chubbiest at about one and leanest at five or six (the BMI curve's "adiposity rebound"),
+        // so it holds through the first year and is mostly gone by four, all by six (2026-12-03; it was a straight
+        // line to none at 8, which left 3 to 7 year olds pear-shaped).
+        private static readonly SimpleCurve BabyFatByAge = new SimpleCurve
+        {
+            new CurvePoint(0f, 1f),
+            new CurvePoint(1f, 1f),
+            new CurvePoint(3f, 0.45f),
+            new CurvePoint(5f, 0.12f),
+            new CurvePoint(6f, 0f),
+        };
+        private const float BabyFatSteps = 20f;   // how many shapes the baby fat slims through (each is made and kept once per build)
         private const float PregnantSteps = 20f;   // how many shapes a pregnancy grows through (each is made and kept once per body type)
-        private const float BabyLimbsYears = 10f;   // years: the age the Babylimbs key, full at birth, is gone by (skinned figure only)
+        // Of the Babylimbs key, by age in years. The key takes the legs from the grown chibi's share of its height to 0.7
+        // of it, as a newborn's are against a grown person's; real legs then catch up fastest in the first years (about
+        // 0.85 of grown by three, 0.95 by eight) and last in the early teens, so the key goes as fast (2026-12-03; it was
+        // a straight line to none at 10, which kept 3 to 6 year olds toddler-stubby). Skinned figure only.
+        private static readonly SimpleCurve BabyLimbsByAge = new SimpleCurve
+        {
+            new CurvePoint(0f, 1f),
+            new CurvePoint(1f, 0.8f),
+            new CurvePoint(3f, 0.5f),
+            new CurvePoint(5f, 0.3f),
+            new CurvePoint(8f, 0.15f),
+            new CurvePoint(12f, 0f),
+        };
         private const float BabyLimbsSteps = 20f;   // how many shapes the limbs grow through (each is made and kept once per body type)
-        private const float BabyHeadShrink = 0.25f;   // of the mod options' head shrink a newborn takes, growing to all of it as the Babylimbs key goes (HeadShrinkOf)
-        private const string BabyBody = "Fat";   // the body key a newborn takes in full, with no gender's, gone by BabyYears: round and chubby (skinned figure only)
+        private const float BabyHeadShrink = 0.25f;   // of the mod options' head shrink a newborn takes, growing to all of it as the Babylimbs key goes, for a body without the keys to measure (HeadShrinkOf, ChildHeads.cs)
+        private const string BabyBody = "Fat";   // the body key a newborn takes (BabyFat of it), with no gender's, gone along BabyFatByAge: round and chubby (skinned figure only)
+        private const float BabyFat = 0.8f;   // of the BabyBody key a newborn takes: the full key made them too round
         private const string BedMiddleClip = "sleep";   // the lying clip the others are lined up with in a bed (LaidMiddleOf)
         private const float LieMiddle = 0.6f;   // of the head's height: how far along a figure lying on the ground (or crawling)
                                                 // the spot it is drawn at is, from its feet (in bed it is the head)
@@ -459,8 +487,8 @@ namespace M3AT
         private const float StrikeHit = 0.5f;   // lands (or lets go)
         private const float StrikeThrough = 0.6f;   // and has followed through
         private const float PackTake = 0.15f;   // walk.PACK_TAKE['at']: how far through throw_pack the right hand is at the pack
-        private const int WindTicks = 12;   // game ticks from a melee blow's tick to its landing as drawn (wound up and brought down)
-        private const int RecoverTicks = 36;   // and from there through and back to the guard
+        private const int WindTicks = 12;   // game ticks a melee blow is wound up and brought down over, ending on the tick it lands (MeleeOf)
+        private const int RecoverTicks = 36;   // and from there through and back to the guard (less if the cool-down is short)
         private const int ThrowRecover = 40;   // game ticks a throw takes from leaving the hand back to the guard
 
         private static ModContentPack content;
@@ -501,6 +529,16 @@ namespace M3AT
             return SizeOf(pawn);
         }
         private static string[] clipNames;   // the clips in anim.txt for the walk, then run1 .. runN
+        // The men's walk and run levels (walk_m, run1_m .. runN_m: walk.py's MALE_*, the arms splayed less), or null for an
+        // export without them, when men play the shared ones as everyone else does. Their idle is idle_m (MaleClip).
+        private static string[] maleClipNames;
+
+        // The man's version of a clip (walk.py's MALE_*: the walk, run levels and idle, the arms splayed less) for a male
+        // pawn where the export has it; anyone else, or an export without it, plays the clip itself.
+        private static string MaleClip(Pawn pawn, string clip)
+        {
+            return maleClipNames != null && pawn.gender == Gender.Male && skin.Has(clip + "_m") ? clip + "_m" : clip;
+        }
         private static readonly Dictionary<int, Ease> eases = new Dictionary<int, Ease>();
         private static readonly List<int> stale = new List<int>();
         private static bool tried, ready;
@@ -538,6 +576,8 @@ namespace M3AT
             public float bent = 1f;   // how far through its last bend to the ground (BendOf), 0 .. 1; 1: done
             public int bentTick;   // the game tick it was last moved on
             public int bentRoll;   // picks the bend's variant (SkinnedFigure.Variant), new with each bend
+            public bool sitting;   // seated when last drawn
+            public int sitRoll;    // picks the sit's variant (hands in the lap, or sit~2 arms folded), new each time it sits
             public int holding;   // the person it carried when last drawn (thingIDNumber; a corpse's pawn), 0 none
             public int dropped;   // the person it is setting down (Dropping), 0 none
             public int droppedTick;   // the game tick it let go of them
@@ -1447,6 +1487,7 @@ namespace M3AT
                     return;
                 }
                 Api.AddFigureDrawer(DrawFigure, FigureKinds.People);
+                GeneMatcher.Apply();   // other mods' gene parts matched to our models by name, into PartUsers.ModGenes
                 AddRaceRule();   // other humanlike races as figures, with the otherRaces option (OtherRaces.cs)
                 Api.AddFacingHold(CuddledAnimal);
                 if (Api.Version >= 77)
@@ -1681,6 +1722,15 @@ namespace M3AT
                         if (!skin.Has(clipNames[c]))
                         {
                             skin = null;
+                        }
+                    }
+                    maleClipNames = new string[levels + 1];
+                    for (int c = 0; skin != null && maleClipNames != null && c <= levels; c++)
+                    {
+                        maleClipNames[c] = clipNames[c] + "_m";
+                        if (!skin.Has(maleClipNames[c]))
+                        {
+                            maleClipNames = null;   // an older export: men walk as everyone else does
                         }
                     }
                     if (skin != null && skin.Has("idle"))
@@ -1938,7 +1988,7 @@ namespace M3AT
         // relative to its size, so its head comes out as big as an unarmoured pawn's. 1 drawing the baked frames.
         private static float KeptHeight(Pawn pawn)
         {
-            return skin != null ? skin.KeptHeightScale(HeadShrinkOf(BabyLimbsOf(pawn))) : 1f;
+            return skin != null ? skin.KeptHeightScale(HeadShrinkOf(pawn, BabyLimbsOf(pawn))) : 1f;
         }
 
         private const float MostGrownAge = 10000f;   // years: a life stage starting later than this is not one a pawn ages into (GrownAge)
@@ -2054,10 +2104,42 @@ namespace M3AT
             return pawn.DevelopmentalStage.Baby();
         }
 
-        // How far a baby has grown, 0 at birth to 1 at BabyYears.
-        private static float BabyGrowth(Pawn pawn)
+        // How much of the BabyBody key a baby or child has: BabyFat at birth, less along BabyFatByAge, in BabyFatSteps so
+        // the shapes it takes on the way are few.
+        private static float BabyFatOf(Pawn pawn)
         {
-            return pawn.ageTracker != null ? Mathf.Clamp01(pawn.ageTracker.AgeBiologicalYearsFloat / BabyYears) : 1f;
+            if (pawn.ageTracker == null)
+            {
+                return 0f;
+            }
+            float age = pawn.ageTracker.AgeBiologicalYearsFloat;
+#if AUTOTEST
+            if (LegacyYoungHeads)
+            {
+                return BabyFat * Mathf.Round((1f - Mathf.Clamp01(age / 8f)) * BabyFatSteps) / BabyFatSteps;
+            }
+#endif
+            return BabyFat * Mathf.Round(BabyFatByAge.Evaluate(age) * BabyFatSteps) / BabyFatSteps;
+        }
+
+        // A child's builds with its baby fat (BabyFatOf) added to any BabyBody key they already have.
+        private static List<KeyValuePair<string, float>> WithBabyFat(List<KeyValuePair<string, float>> builds, float fat)
+        {
+            if (fat <= 0f)
+            {
+                return builds;
+            }
+            List<KeyValuePair<string, float>> found = builds != null ? new List<KeyValuePair<string, float>>(builds) : new List<KeyValuePair<string, float>>();
+            int at = found.FindIndex(f => f.Key == BabyBody);
+            if (at < 0)
+            {
+                found.Add(new KeyValuePair<string, float>(BabyBody, fat));
+            }
+            else
+            {
+                found[at] = new KeyValuePair<string, float>(BabyBody, found[at].Value + fat);
+            }
+            return found;
         }
 
         // How far along a pregnancy is, 0 (none) to 1 (full term, and in labour), in PregnantSteps so the shapes it
@@ -2077,7 +2159,7 @@ namespace M3AT
             return pregnant != null ? Mathf.Ceil(Mathf.Clamp01(pregnant.GestationProgress) * PregnantSteps) / PregnantSteps : 0f;
         }
 
-        // How much of the Babylimbs key the pawn has: all at birth, none by BabyLimbsYears, in BabyLimbsSteps so the
+        // How much of the Babylimbs key the pawn has: all at birth, less along BabyLimbsByAge, in BabyLimbsSteps so the
         // shapes it takes on the way are few.
         private static float BabyLimbsOf(Pawn pawn)
         {
@@ -2085,8 +2167,18 @@ namespace M3AT
             {
                 return 0f;
             }
-            float grown = Mathf.Clamp01(pawn.ageTracker.AgeBiologicalYearsFloat / BabyLimbsYears);
-            return Mathf.Round((1f - grown) * BabyLimbsSteps) / BabyLimbsSteps;
+            return BabyLimbsAt(pawn.ageTracker.AgeBiologicalYearsFloat);
+        }
+
+        private static float BabyLimbsAt(float age)
+        {
+#if AUTOTEST
+            if (LegacyYoungHeads)
+            {
+                return Mathf.Round((1f - Mathf.Clamp01(age / 10f)) * BabyLimbsSteps) / BabyLimbsSteps;
+            }
+#endif
+            return Mathf.Round(BabyLimbsByAge.Evaluate(age) * BabyLimbsSteps) / BabyLimbsSteps;
         }
 
         // The body's shape for the pawn: its body type's key with its gender's added on a build, or a baby's (BabyBody, less of it as it grows),
@@ -2094,14 +2186,6 @@ namespace M3AT
         private static float HeadShrink
         {
             get { return SettingsMod.Settings != null ? SettingsMod.Settings.headShrink : 0f; }   // 0 .. 1 of the Shrinkhead key, from the mod's options
-        }
-
-        // The head shrink for a pawn with limbs of the Babylimbs key: a young head stays nearer the full chibi one, from
-        // BabyHeadShrink of the options' shrink at birth to all of it by BabyLimbsYears. It goes in the limbs' steps, so it
-        // makes no shapes of its own.
-        private static float HeadShrinkOf(float limbs)
-        {
-            return HeadShrink * Mathf.Lerp(1f, BabyHeadShrink, limbs);
         }
 
         // The body keys named for a gene (the same name in the .blend), added whole while the gene is active, and the one that
@@ -2187,13 +2271,14 @@ namespace M3AT
         private static SkinnedFigure.Shape ShapeFor(Pawn pawn)
         {
             float limbs = BabyLimbsOf(pawn);
-            float shrink = HeadShrinkOf(limbs);
+            float shrink = HeadShrinkOf(pawn, limbs);
             List<string> genes = GeneKeysOf(pawn);
             if (Baby(pawn))
             {
-                return skin.ShapeOf(BabyBody, null, 0f, shrink, 1f - BabyGrowth(pawn), 0f, limbs, null, genes);
+                return skin.ShapeOf(BabyBody, null, 0f, shrink, BabyFatOf(pawn), 0f, limbs, null, genes);
             }
             string body = BodyKeyOf(pawn.story.bodyType, pawn.gender);   // a race's own body type by its name (OtherRaces.cs)
+            float babyFat = body == "Child" ? BabyFatOf(pawn) : 0f;   // what is left of its baby fat, on top of its build
             // Bulked up by its armour (ArmourSize.cs): broader. Grown by it at all: its head shrunk to keep a normal pawn's size.
             bool bulky = body != "Child" && ArmourBulky(pawn);
             List<KeyValuePair<string, float>> wornKeys = body != "Child" ? WornKeysOf(pawn) : null;   // its armour's frame, the Armoured key (ArmourSize.cs)
@@ -2211,7 +2296,7 @@ namespace M3AT
                 // The gender's key whole, as a Male or Female body has it and a build is added on (GenderOnBuilds), and the
                 // builds on top; a child's on the base body, with no gender's.
                 string key = body == "Child" ? null : gender ?? (body == "Male" || body == "Female" ? body : null);
-                return skin.ShapeOf(key, null, 0f, shrink, 1f, PregnancyOf(pawn), limbs, WithWornKeys(bulky ? ArmouredBuild(builds, body, strength) : builds, wornKeys), genes);
+                return skin.ShapeOf(key, null, 0f, shrink, 1f, PregnancyOf(pawn), limbs, WithBabyFat(WithWornKeys(bulky ? ArmouredBuild(builds, body, strength) : builds, wornKeys), babyFat), genes);
             }
             if (bulky)
             {
@@ -2221,7 +2306,7 @@ namespace M3AT
             }
             // A Thin, Fat or Hulk body's own key at the strength; a Male or Female one is a gender's shape, left whole.
             float bodyAmount = body != null && System.Array.IndexOf(BuildKeys, body) >= 0 ? strength : 1f;
-            return skin.ShapeOf(body, gender, GenderOnBuilds, shrink, bodyAmount, PregnancyOf(pawn), limbs, WithWornKeys(null, wornKeys, body, bodyAmount), genes);
+            return skin.ShapeOf(body, gender, GenderOnBuilds, shrink, bodyAmount, PregnancyOf(pawn), limbs, WithBabyFat(WithWornKeys(null, wornKeys, body, bodyAmount), babyFat), genes);
         }
 
         // Varied bodies (the mod options): the pawn's build as amounts of the Thin, Fat and Hulk keys, spread about its body
@@ -4212,6 +4297,7 @@ namespace M3AT
         // sat by them; the game turns the visitor to face them), once there and not on its way.
         internal static int TalkTestPawn = -1;   // the autotest's: this pawn talks on (TalkOf) ..
         internal static string TalkTestClip;     // .. playing only this variant, from its start (TalkVariant, TalkLoop)
+        internal static float TalkTestSeconds;   // .. over this many game seconds, if above 0 (the clips scenario: a clip not on the clock)
 
         private static bool TalkOf(Pawn pawn)
         {
@@ -5971,14 +6057,20 @@ namespace M3AT
         // The talk variant a pawn talking on and on (a board game, a speech) is playing, and how far through it (at): each
         // starts and ends with the hands down, so another is picked each time one ends, the last one's end blended out
         // under it over TalkJoin (prev, and the new one's share of the two, join; null and 1 once done).
+        // A talk clip's length in game seconds; the autotest's own length for its clip (TalkTestSeconds).
+        private static float TalkSeconds(Pawn pawn, string clip)
+        {
+            return pawn.thingIDNumber == TalkTestPawn && clip == TalkTestClip && TalkTestSeconds > 0f ? TalkTestSeconds : skin.SecondsOf(clip);
+        }
+
         private static string TalkLoop(Pawn pawn, Ease e, out float at, out string prev, out float join)
         {
             int now = Find.TickManager.TicksGame;
-            int length = e.talkClip != null ? Mathf.Max(1, Mathf.RoundToInt(skin.SecondsOf(e.talkClip) * 60f)) : 1;
+            int length = e.talkClip != null ? Mathf.Max(1, Mathf.RoundToInt(TalkSeconds(pawn, e.talkClip) * 60f)) : 1;
             if (e.talkClip == null || e.talkFrom > now || now - e.talkFrom >= 2 * length)
             {
                 e.talkClip = TalkVariant(pawn, now);   // (begun afresh, part way through so pawns don't all start together)
-                length = Mathf.Max(1, Mathf.RoundToInt(skin.SecondsOf(e.talkClip) * 60f));
+                length = Mathf.Max(1, Mathf.RoundToInt(TalkSeconds(pawn, e.talkClip) * 60f));
                 e.talkFrom = pawn.thingIDNumber == TalkTestPawn ? now : now - (pawn.thingIDNumber * 37) % length;
                 e.talkPrev = null;
             }
@@ -5987,7 +6079,7 @@ namespace M3AT
                 e.talkFrom += length;
                 e.talkPrev = e.talkClip;
                 e.talkClip = TalkVariant(pawn, e.talkFrom);
-                length = Mathf.Max(1, Mathf.RoundToInt(skin.SecondsOf(e.talkClip) * 60f));
+                length = Mathf.Max(1, Mathf.RoundToInt(TalkSeconds(pawn, e.talkClip) * 60f));
             }
             at = Mathf.Clamp01((now - e.talkFrom) / (float)length);
             int into = now - e.talkFrom;
@@ -6423,104 +6515,42 @@ namespace M3AT
             return drawn;
         }
 
-        // The blow or throw the pawn is in, while it fights hand to hand or throws (its stance is busy with such a verb):
-        // the export's clip for it, how far through it the pawn is (0 .. 1, landing or letting go at StrikeHit, the guard
-        // at both ends) and which way the target is (degrees clockwise from north). Null when it is doing neither, or the
-        // export has no clip for it.
-        //   A melee blow is played from the tick it landed (its Stance_Cooldown's startedTick): wound up and brought down over WindTicks,
-        //   then through and back to the guard over RecoverTicks, and held at the guard for the rest of the cool-down. The
-        //   game picks the next blow (a slash or a stab, the left fist or the right) only as it lands, so it cannot be
-        //   wound up beforehand. By the blow's maneuver: melee_smash, melee_slash or melee_stab (the weapon's own, if it
-        //   has them), or a fist (melee_fist_L, melee_fist_R) for one dealt with the body. A ranged weapon's by its kind
-        //   (the weapon's own first): melee_jab_<kind> for a poke, else melee_butt_<kind>; one that is thrown is left to the
-        //   aim. A blow at a target already down (LowBlows) takes the same clip's melee_down_ one.
-        //   A throw (a grenade, a pilum: IsoRim's Projectiles.Thrown) is cocked back over the warm-up and let go as it
-        //   ends, then followed through over ThrowRecover: throw_R for one held in the right hand, throw_pack (taken from
-        //   the pack in the left hand and thrown with the right) for one held in the left.
+        // The blow or throw the pawn is in, while it fights hand to hand or throws: the export's clip for it, how far
+        // through it the pawn is (0 .. 1, landing or letting go at StrikeHit, the guard at both ends) and which way the
+        // target is (degrees clockwise from north). Null when it is doing neither, or the export has no clip for it.
+        //   Melee meleeBlows are MeleeOf's. A throw (a grenade, a pilum: IsoRim's Projectiles.Thrown) is cocked back over the
+        //   warm-up and let go as it ends, then followed through over ThrowRecover: throw_R for one held in the right hand,
+        //   throw_pack (taken from the pack in the left hand and thrown with the right) for one held in the left.
         private static string StrikeOf(Pawn pawn, out float phase, out float? face)
         {
             phase = 0f;
             face = null;
             Stance_Busy busy = pawn.stances != null ? pawn.stances.curStance as Stance_Busy : null;
             Verb verb = busy != null ? busy.verb : null;
-            if (verb == null)
+            if (verb == null || verb.IsMeleeAttack)
+            {
+                // (Also between meleeBlows, with no busy stance: a wind-up may be under way.)
+                return verb != null || meleeBlows.ContainsKey(pawn.thingIDNumber) ? MeleeOf(pawn, busy, out phase, out face) : null;
+            }
+            int since = Find.TickManager.TicksGame - verb.LastShotTick;
+            ThingWithComps weapon = pawn.equipment != null ? pawn.equipment.Primary : null;
+            if (weapon == null || verb.EquipmentSource != weapon || !Thrown(weapon.def))
             {
                 return null;
             }
-            int since = Find.TickManager.TicksGame - verb.LastShotTick;
-            string clip;
-            if (verb.IsMeleeAttack)
+            SkinnedFigure.Hold hold = HoldOf(weapon);
+            // One held in the left hand is a pack (grenades on an older export): the right takes one from it and
+            // throws (throw_pack; an older export still throws with the left).
+            string clip = hold == null || hold.hand != "L" ? "throw_R" : skin.Has("throw_pack") ? "throw_pack" : "throw_L";
+            Stance_Warmup warmup = busy as Stance_Warmup;
+            if (warmup != null)
             {
-                ThingWithComps source = verb.EquipmentSource;
-                if (source == null)
-                {
-                    BodyPartGroupDef group = verb.tool != null ? verb.tool.linkedBodyPartsGroup : null;
-                    clip = group != null && group.defName.Contains("Left") ? "melee_fist_L" : "melee_fist_R";
-                }
-                else if (source.def.IsMeleeWeapon)
-                {
-                    string m = verb.maneuver != null ? verb.maneuver.defName : null;
-                    string kind = m == "Slash" ? "slash" : m == "Stab" || m == "Poke" ? "stab" : "smash";
-                    string own = "melee_" + kind + "_" + WeaponName(source.def);
-                    clip = skin.Has(own) ? own : "melee_" + kind;
-                }
-                else if (!Thrown(source.def))
-                {
-                    string blow = verb.maneuver != null && verb.maneuver.defName == "Poke" ? "jab" : "butt";
-                    string own = "melee_" + blow + "_" + WeaponName(source.def);
-                    string kind = "melee_" + blow + "_" + KindOf(source.def);
-                    clip = skin.Has(own) ? own : skin.Has(kind) ? kind : "melee_" + blow + "_rifle";   // a launcher is clubbed as a rifle (walk.GUN_STRIKE_KIND)
-                }
-                else
-                {
-                    return null;
-                }
-                // The game sets LastShotTick only for ranged verbs, so a melee blow is timed from its cool-down, which
-                // starts on the tick it lands (a melee verb has no warm-up).
-                Stance_Cooldown cooldown = busy as Stance_Cooldown;
-                if (cooldown == null)
-                {
-                    return null;
-                }
-                since = Find.TickManager.TicksGame - cooldown.startedTick;
-                int lowTick;
-                if (LowBlows.TryGetValue(pawn.thingIDNumber, out lowTick) && lowTick == cooldown.startedTick)
-                {
-                    string low = "melee_down_" + clip.Substring("melee_".Length);
-                    clip = skin.Has(low) ? low : clip;
-                }
-                // A variant per blow, picked by the tick it lands on.
-                clip = skin.Variant(clip, Gen.HashCombineInt(pawn.thingIDNumber, cooldown.startedTick));
-                if (since >= 0 && since < WindTicks)
-                {
-                    phase = StrikeHit * since / WindTicks;
-                }
-                else if (since >= WindTicks && since < WindTicks + RecoverTicks)
-                {
-                    phase = StrikeHit + (1f - StrikeHit) * (since - WindTicks) / RecoverTicks;
-                }
+                int done = Find.TickManager.TicksGame - warmup.startedTick;
+                phase = StrikeHit * Mathf.Clamp01((float)done / Mathf.Max(1, done + warmup.ticksLeft));
             }
-            else
+            else if (since >= 0 && since < ThrowRecover)
             {
-                ThingWithComps weapon = pawn.equipment != null ? pawn.equipment.Primary : null;
-                if (weapon == null || verb.EquipmentSource != weapon || !Thrown(weapon.def))
-                {
-                    return null;
-                }
-                SkinnedFigure.Hold hold = HoldOf(weapon);
-                // One held in the left hand is a pack (grenades on an older export): the right takes one from it and
-                // throws (throw_pack; an older export still throws with the left).
-                clip = hold == null || hold.hand != "L" ? "throw_R" : skin.Has("throw_pack") ? "throw_pack" : "throw_L";
-                Stance_Warmup warmup = busy as Stance_Warmup;
-                if (warmup != null)
-                {
-                    int done = Find.TickManager.TicksGame - warmup.startedTick;
-                    phase = StrikeHit * Mathf.Clamp01((float)done / Mathf.Max(1, done + warmup.ticksLeft));
-                }
-                else if (since >= 0 && since < ThrowRecover)
-                {
-                    phase = StrikeHit + (1f - StrikeHit) * since / ThrowRecover;
-                }
+                phase = StrikeHit + (1f - StrikeHit) * since / ThrowRecover;
             }
             if (!skin.Has(clip))
             {
@@ -6528,6 +6558,356 @@ namespace M3AT
             }
             face = FaceOf(pawn, busy.focusTarg);
             return clip;
+        }
+
+        // A melee blow has no warm-up: the game deals it on the tick it decides to, and picks which blow (a slash or a
+        // stab, the left fist or the right) only then. Played from that tick, every swing came after its hit (WindTicks
+        // late). So the next blow is foreseen instead: a pawn in a melee attack (JobDriver_AttackMelee, a social fight's
+        // too) next to its target strikes again as its cool-down runs out, on the first tick after that its job looks
+        // (BlowLands), and the blow is wound up over the WindTicks before then, landing on that tick as drawn.
+        //   The blow wound up is guessed, not asked of the game (asking it, Pawn_MeleeVerbs.TryGetMeleeVerb, would roll
+        //   the game's pick early and change fights): the job's own verb if it gives one, else the game's current pick if
+        //   it will still stand when the blow lands (it is kept 60 ticks), else a pick of ours weighted as the game weighs
+        //   them (GuessVerb). Once wound up, the swing is played through as it was wound up even if the game deals
+        //   another, as switching at the hit showed more than a slash for a stab.
+        //   A blow with no wind-up shown (the first of a fight, a pawn just come into view, a cool-down too short) is
+        //   caught up from where the pose was over CatchTicks from the hit. A wind-up for a blow that never comes (the
+        //   target fell, moved off or the job ended) eases back to the guard over BackTicks.
+        //   Through and back to the guard over RecoverTicks, shortened when the cool-down leaves no room for the next
+        //   wind-up; held at the guard for the rest of the cool-down. A blow at a target already down (LowBlows, or seen as
+        //   it is wound up) takes the same clip's melee_down_ one.
+        private const int CatchTicks = 6;   // game ticks a blow seen only as it landed takes from the guard to the hit
+        private const int BackTicks = 10;   // game ticks a wound-up blow that never came takes back to the guard
+        private const int LateTicks = 8;   // game ticks a blow may land after the wind-up was last drawn and still follow on from it (at top speed several ticks pass a frame)
+        private const int RecoverLeast = 12;   // game ticks the follow-through is kept to at least, however short the cool-down
+        private const float WindLate = 0.6f;   // a wind-up first seen with less than this share of WindTicks left is left to the catch-up
+
+        // Each fighting pawn's meleeBlows (by thingIDNumber), between draws.
+        private sealed class MeleeBlow
+        {
+            public int dealt = -1;   // the cool-down (its startedTick) of the blow being followed through
+            public string dealtClip;   // the clip it is played in
+            public float dealtFrom;   // the phase it was at as it landed (StrikeHit when wound up whole, 0 when unforeseen)
+            public int windLand = -1;   // the tick the blow being wound up should land on; -1 none
+            public string windClip;   // the clip it is wound up in, picked once a blow
+            public int shownTick = -9999;   // when a wind-up (or the ease back from one) was last drawn,
+            public float shownPhase;   // how far through
+            public string shownClip;   // in which clip
+            public int backTick = -1;   // when a wind-up was given up; -1 none
+            public float backFrom;   // and the phase it eases back from
+            public string backClip;
+        }
+
+        private static readonly Dictionary<int, MeleeBlow> meleeBlows = new Dictionary<int, MeleeBlow>();
+
+        private static string MeleeOf(Pawn pawn, Stance_Busy busy, out float phase, out float? face)
+        {
+            phase = 0f;
+            face = null;
+            int now = Find.TickManager.TicksGame;
+            MeleeBlow b;
+            meleeBlows.TryGetValue(pawn.thingIDNumber, out b);
+            Stance_Cooldown cooldown = busy as Stance_Cooldown;
+            string clip = null;
+            if (cooldown != null && cooldown.verb != null && cooldown.verb.IsMeleeAttack)
+            {
+                if (b == null)
+                {
+                    if (meleeBlows.Count >= 400)
+                    {
+                        meleeBlows.Clear();   // (a blow under way just loses its wind-up)
+                    }
+                    b = new MeleeBlow();
+                    meleeBlows[pawn.thingIDNumber] = b;
+                }
+                if (b.dealt != cooldown.startedTick)
+                {
+                    // Just landed: on from the wind-up drawn for it, if one was drawn up to now, else caught up from the guard.
+                    b.dealt = cooldown.startedTick;
+                    bool wound = b.shownClip != null && b.shownTick >= cooldown.startedTick - LateTicks && b.shownPhase > 0f;
+                    b.dealtClip = wound ? b.shownClip : BlowClipOf(pawn, cooldown.verb, cooldown.startedTick, LowBlows.TryGetValue(pawn.thingIDNumber, out int low) && low == cooldown.startedTick);
+                    b.dealtFrom = wound ? Mathf.Min(b.shownPhase, StrikeHit) : 0f;
+                    b.windLand = -1;
+                    b.windClip = null;
+                    b.backTick = -1;
+                    b.shownClip = null;
+                }
+                if (b.dealtClip == null)
+                {
+                    return null;   // (a thrown weapon's: left to the aim)
+                }
+                int since = now - cooldown.startedTick;
+                int catchUp = Mathf.RoundToInt(CatchTicks * (1f - b.dealtFrom / StrikeHit));
+                int recover = Mathf.Clamp(since + cooldown.ticksLeft - WindTicks - catchUp, RecoverLeast, RecoverTicks);
+                if (since >= 0 && since < catchUp)
+                {
+                    clip = b.dealtClip;
+                    phase = Mathf.Lerp(b.dealtFrom, StrikeHit, (float)since / catchUp);
+                }
+                else if (since >= catchUp && since < catchUp + recover)
+                {
+                    clip = b.dealtClip;
+                    phase = StrikeHit + (1f - StrikeHit) * (since - catchUp) / recover;
+                }
+                face = FaceOf(pawn, busy.focusTarg);
+            }
+            if (b == null)
+            {
+                return null;
+            }
+            // The next blow, wound up once the follow-through is done.
+            Thing target;
+            int land = BlowLands(pawn, cooldown, out target);
+            if (clip == null && land >= 0 && land - now <= WindTicks && (b.windClip != null || land - now >= WindTicks * WindLate))
+            {
+                if (b.windClip == null)
+                {
+                    b.windClip = BlowClipOf(pawn, GuessVerb(pawn, target, land), land, Low(target));
+                }
+                b.windLand = land;
+                if (b.windClip != null)
+                {
+                    clip = b.windClip;
+                    phase = StrikeHit * (1f - (float)(land - now) / WindTicks);
+                    face = FaceOf(pawn, target);
+                    b.backTick = -1;
+                    b.shownTick = now;
+                    b.shownPhase = phase;
+                    b.shownClip = clip;
+                    return clip;
+                }
+            }
+            else if (b.windClip != null && clip == null)
+            {
+                // The blow wound up for won't come: eased back from where it got to.
+                b.backTick = now;
+                b.backFrom = b.shownTick >= now - 1 ? b.shownPhase : 0f;
+                b.backClip = b.windClip;
+                b.windClip = null;
+                b.windLand = -1;
+            }
+            if (clip == null && b.backTick >= 0 && now - b.backTick < BackTicks && b.backFrom > 0f)
+            {
+                clip = b.backClip;
+                phase = b.backFrom * (1f - (float)(now - b.backTick) / BackTicks);
+                b.shownTick = now;
+                b.shownPhase = phase;
+                b.shownClip = clip;
+                face = target != null ? FaceOf(pawn, target) : busy != null ? FaceOf(pawn, busy.focusTarg) : null;
+            }
+            if (clip == null && busy == null && b.windClip == null && (b.backTick < 0 || now - b.backTick >= BackTicks))
+            {
+                meleeBlows.Remove(pawn.thingIDNumber);   // out of the fight (back in at its next blow)
+                return null;
+            }
+            return clip != null && skin.Has(clip) ? clip : null;
+        }
+
+        // The tick the pawn's next melee blow should land on, or -1 if none is coming: in a melee attack job, next to a
+        // target it will still strike (FollowAndMeleeAttack's own checks), the first tick from the end of its cool-down (or
+        // the next, with none) on which its job looks again (the pawn's TickInterval: every UpdateRateTicks, by the
+        // camera's zoom, at its HashOffset).
+        private static int BlowLands(Pawn pawn, Stance_Cooldown cooldown, out Thing target)
+        {
+            target = null;
+            JobDriver_AttackMelee driver = pawn.jobs != null ? pawn.jobs.curDriver as JobDriver_AttackMelee : null;
+            Job job = pawn.CurJob;
+            if (driver == null || job == null || pawn.Downed)
+            {
+                return -1;
+            }
+            Thing thing = job.targetA.Thing;
+            if (thing == null || !thing.Spawned || thing.Map != pawn.Map)
+            {
+                return -1;
+            }
+            Pawn victim = thing as Pawn;
+            if (victim != null && (victim.Downed && !job.killIncappedTarget || job.reactingToMeleeThreat && !victim.Awake()))
+            {
+                return -1;
+            }
+            if (!pawn.CanReachImmediate(thing, PathEndMode.Touch))
+            {
+                return -1;
+            }
+            target = thing;
+            int ends = Find.TickManager.TicksGame + (cooldown != null ? Mathf.Max(1, cooldown.ticksLeft) : 1);
+            int every = Mathf.Clamp(pawn.UpdateRateTicks, 1, 15);
+            int off = ((ends + pawn.HashOffset()) % every + every) % every;
+            return off == 0 ? ends : ends + every - off;
+        }
+
+        private static bool Low(Thing target)
+        {
+            Pawn victim = target as Pawn;
+            return victim != null && (victim.Downed || victim.GetPosture() != PawnPosture.Standing);
+        }
+
+        // The game's current melee pick (Pawn_MeleeVerbs), only read: it is used again for a blow at the same target within
+        // 60 ticks of being picked.
+        private static AccessTools.FieldRef<Pawn_MeleeVerbs, Verb> curMeleeVerb;
+        private static AccessTools.FieldRef<Pawn_MeleeVerbs, Thing> curMeleeTarget;
+        private static AccessTools.FieldRef<Pawn_MeleeVerbs, int> curMeleeTick;
+        private static bool meleeFieldsTried;
+        private static readonly List<Verb> guessVerbs = new List<Verb>();
+        private static readonly List<float> guessWeights = new List<float>();
+
+        // The blow the pawn will most likely deal at target on tick land, without asking the game to pick (which rolls
+        // its dice): the job's own verb; the game's current pick if it will still be used then; else one of the pawn's
+        // melee verbs (its weapons', its body's, its hediffs') picked as Pawn_MeleeVerbs.ChooseMeleeVerb weighs them, with
+        // a roll of our own fixed by the pawn and the tick, so every draw agrees.
+        private static Verb GuessVerb(Pawn pawn, Thing target, int land)
+        {
+            Verb given = pawn.CurJob != null ? pawn.CurJob.verbToUse : null;
+            if (given != null && given.IsMeleeAttack)
+            {
+                return given;
+            }
+            Pawn_MeleeVerbs melee = pawn.meleeVerbs;
+            if (melee == null)
+            {
+                return null;
+            }
+            if (!meleeFieldsTried)
+            {
+                meleeFieldsTried = true;
+                try
+                {
+                    curMeleeVerb = AccessTools.FieldRefAccess<Pawn_MeleeVerbs, Verb>("curMeleeVerb");
+                    curMeleeTarget = AccessTools.FieldRefAccess<Pawn_MeleeVerbs, Thing>("curMeleeVerbTarget");
+                    curMeleeTick = AccessTools.FieldRefAccess<Pawn_MeleeVerbs, int>("curMeleeVerbUpdateTick");
+                }
+                catch (Exception e)
+                {
+                    curMeleeVerb = null;
+                    Log.Warning(Tag + "can't read the game's melee pick, meleeBlows are guessed: " + e.Message);
+                }
+            }
+            if (curMeleeVerb != null)
+            {
+                Verb current = curMeleeVerb(melee);
+                if (current != null && curMeleeTarget(melee) == target && land < curMeleeTick(melee) + 60 && current.IsStillUsableBy(pawn))
+                {
+                    return current;
+                }
+            }
+            guessVerbs.Clear();
+            guessWeights.Clear();
+            AddMeleeVerbs(pawn, pawn.verbTracker != null ? pawn.verbTracker.AllVerbs : null, target);
+            if (pawn.equipment != null)
+            {
+                List<ThingWithComps> held = pawn.equipment.AllEquipmentListForReading;
+                for (int i = 0; i < held.Count; i++)
+                {
+                    CompEquippable eq = held[i].GetComp<CompEquippable>();
+                    AddMeleeVerbs(pawn, eq != null ? eq.AllVerbs : null, target);
+                }
+            }
+            if (pawn.health != null)
+            {
+                AddMeleeVerbs(pawn, pawn.health.hediffSet.GetHediffsVerbs(), target);
+            }
+            float best = 0f;
+            for (int i = 0; i < guessWeights.Count; i++)
+            {
+                best = Mathf.Max(best, guessWeights[i]);
+            }
+            int bests = 0, mids = 0;
+            for (int i = 0; i < guessWeights.Count; i++)
+            {
+                VerbSelectionCategory c = VerbUtility.SelectionCategoryForWeight(guessWeights[i], best);
+                bests += c == VerbSelectionCategory.Best ? 1 : 0;
+                mids += c == VerbSelectionCategory.Mid ? 1 : 0;
+            }
+            float total = 0f;
+            for (int i = 0; i < guessWeights.Count; i++)
+            {
+                VerbSelectionCategory c = VerbUtility.SelectionCategoryForWeight(guessWeights[i], best);
+                guessWeights[i] = VerbUtility.FinalSelectionWeightFor(c, c == VerbSelectionCategory.Best ? bests : mids);
+                total += guessWeights[i];
+            }
+            if (total <= 0f)
+            {
+                return guessVerbs.Count > 0 ? guessVerbs[0] : null;
+            }
+            // (HashCombineInt alone hardly changes between nearby ticks, so every blow rolled the same: its bits mixed first.)
+            uint h = (uint)Gen.HashCombineInt(pawn.thingIDNumber, land);
+            h ^= h >> 16;
+            h *= 0x7feb352d;
+            h ^= h >> 15;
+            h *= 0x846ca68b;
+            h ^= h >> 16;
+            float roll = (h & 0xFFFFFF) / 16777216f * total;
+            for (int i = 0; i < guessVerbs.Count; i++)
+            {
+                roll -= guessWeights[i];
+                if (roll < 0f)
+                {
+                    return guessVerbs[i];
+                }
+            }
+            return guessVerbs[guessVerbs.Count - 1];
+        }
+
+        private static void AddMeleeVerbs(Pawn pawn, List<Verb> verbs, Thing target)
+        {
+            if (verbs == null)
+            {
+                return;
+            }
+            for (int i = 0; i < verbs.Count; i++)
+            {
+                Verb v = verbs[i];
+                if (v != null && v.IsMeleeAttack && v.IsStillUsableBy(pawn) && v.IsUsableOn(target) && !guessVerbs.Contains(v))
+                {
+                    guessVerbs.Add(v);
+                    guessWeights.Add(VerbUtility.InitialVerbWeight(v, pawn));
+                }
+            }
+        }
+
+        // The clip for a melee blow with verb, a variant per blow (picked by the tick it lands on): by its maneuver,
+        // melee_smash, melee_slash or melee_stab (the weapon's own, if it has them), or a fist (melee_fist_L, melee_fist_R)
+        // for one dealt with the body. A ranged weapon's by its kind (the weapon's own first): melee_jab_<kind> for a poke,
+        // else melee_butt_<kind>. At a target already down (low), the same clip's melee_down_ one. Null for a thrown
+        // weapon's (left to the aim) or no verb.
+        private static string BlowClipOf(Pawn pawn, Verb verb, int tick, bool low)
+        {
+            if (verb == null)
+            {
+                return null;
+            }
+            string clip;
+            ThingWithComps source = verb.EquipmentSource;
+            if (source == null)
+            {
+                BodyPartGroupDef group = verb.tool != null ? verb.tool.linkedBodyPartsGroup : null;
+                clip = group != null && group.defName.Contains("Left") ? "melee_fist_L" : "melee_fist_R";
+            }
+            else if (source.def.IsMeleeWeapon)
+            {
+                string m = verb.maneuver != null ? verb.maneuver.defName : null;
+                string kind = m == "Slash" ? "slash" : m == "Stab" || m == "Poke" ? "stab" : "smash";
+                string own = "melee_" + kind + "_" + WeaponName(source.def);
+                clip = skin.Has(own) ? own : "melee_" + kind;
+            }
+            else if (!Thrown(source.def))
+            {
+                string blow = verb.maneuver != null && verb.maneuver.defName == "Poke" ? "jab" : "butt";
+                string own = "melee_" + blow + "_" + WeaponName(source.def);
+                string kind = "melee_" + blow + "_" + KindOf(source.def);
+                clip = skin.Has(own) ? own : skin.Has(kind) ? kind : "melee_" + blow + "_rifle";   // a launcher is clubbed as a rifle (walk.GUN_STRIKE_KIND)
+            }
+            else
+            {
+                return null;
+            }
+            if (low)
+            {
+                string down = "melee_down_" + clip.Substring("melee_".Length);
+                clip = skin.Has(down) ? down : clip;
+            }
+            return skin.Variant(clip, Gen.HashCombineInt(pawn.thingIDNumber, tick));
         }
 
         // How much of a blow or throw clip is laid on at phase (StrikeOf's): none at the guard, eased in over the wind-up
@@ -8562,6 +8942,31 @@ namespace M3AT
             return Api.Version >= BlanketApi;
         }
 
+        // Whether a figure is too small on screen for the rig's helper bones (the v2 body's elbow and knee creases, shoulder
+        // lift, arm roll: RigProgram.cs, about 45 microseconds a figure a frame): its height from the feet at position (true
+        // space) to the top of a figure of its size, as drawn, against the option's share of the screen's height. A little
+        // margin, so one at the line doesn't switch every frame; size: cells a model unit, as Place draws it.
+        private static bool RigFarOf(bool was, Vector3 position, float size)
+        {
+            float share = RigDetailOverride >= 0f ? RigDetailOverride : SettingsMod.Settings.rigDetail;
+            if (share <= 0f || !Api.ViewReady || Screen.height <= 0)
+            {
+                return false;
+            }
+            Vector2 feet = Api.WorldToScreen(position);
+            Vector2 top = Api.WorldToScreen(position + Vector3.up * (RigFigureTall * size));
+            float tall = (top - feet).magnitude / Screen.height;
+            PerfTallSum += tall;
+            PerfTallCount++;
+            return tall < share * (was ? 1.1f : 0.9f);
+        }
+
+        // M3AT_RIG_DETAIL (LaunchEnv, a share such as 0.08): in place of the option, for measuring; -1 none.
+        private static readonly float RigDetailOverride = float.TryParse(LaunchEnv.Get("M3AT_RIG_DETAIL") ?? "", System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture, out float d) ? d : -1f;
+
+        private const float RigFigureTall = 1.25f;   // model units: the chibi's height standing (export_frames' FIGURE_HEIGHT)
+
         private static bool DrawSkinned(FigureDrawContext ctx)
         {
             Pawn pawn = ctx.Pawn;
@@ -8829,6 +9234,11 @@ namespace M3AT
             {
                 SkinnedFigure.Shape shape = ShapeFor(pawn);
                 SkinnedFigure.Posed fig = skin.For(pawn.thingIDNumber, shape);
+                fig.rigFar = skin.rig != null && !ctx.ForOtherMod && RigFarOf(fig.rigFar, placed.Position, size);
+                if (fig.rigFar)
+                {
+                    PerfRigFar++;
+                }
                 // At a lesson, the head turned toward the other (not lying or on the move), eased on real time.
                 // Under the blanket at lovin, toward the partner beside it (LovinOf).
                 float lovinSide = lying && !dead ? LovinOf(pawn, placed, yaw) : 0f;
@@ -8839,6 +9249,12 @@ namespace M3AT
                 float headHeight = skin.HeadHeight(shape);
                 float floor = 0f;   // cells: what it lies on
                 float sat = seated && skin.Has("sit") ? seatAmount : 0f;   // without the clip: standing on the seat
+                string sitClip = null;   // the sit played (sit, or sit~2 with the arms folded), once added (AUTOTEST: SitForced)
+                if (sat > 0f && !ease.sitting)
+                {
+                    ease.sitRoll = Gen.HashCombineInt(pawn.thingIDNumber, Find.TickManager.TicksGame);
+                }
+                ease.sitting = sat > 0f;
                 Matrix4x4 whole = Matrix4x4.identity;
                 ease.shownWork = 0f;   // (set below if it stands at work)
                 ease.armsOut = 0f;     // (and if it holds a weapon in the stance)
@@ -8980,6 +9396,9 @@ namespace M3AT
                 {
                     float moving = Mathf.SmoothStep(0f, 1f, gait);
                     float cycle = phase / (2f * Mathf.PI);
+                    // A man's own walk, run and idle (MaleClip), else the shared ones.
+                    string[] gaits = maleClipNames != null && pawn.gender == Gender.Male ? maleClipNames : clipNames;
+                    string idle = MaleClip(pawn, "idle");
                     // The stance for the weapon held, crossfaded from the last one's when it swaps.
                     float drafted = ease.stance != null ? ease.drafted * (1f - ease.carry) : 0f;
                     float swap = ease.fromStance != null ? ease.swap : 1f;
@@ -9054,7 +9473,7 @@ namespace M3AT
                     float tossing = ease.tossAt >= 0f && skin.Has(tossClip)
                         ? ease.toss * TossWeight(ease.tossAt) * (1f - ease.carry) * (1f - ease.drafted) * (1f - hunker) * (1f - reel) * (1f - daze) * (1f - work) : 0f;
                     float tossPhase = ease.tossAt * (skin.FramesOf(tossClip) - 1) / Mathf.Max(1, skin.FramesOf(tossClip));
-                    skin.Add(fig, "idle", LoopPhase(pawn, "idle"), (1f - moving) * (1f - drafted) * (1f - sat) * (1f - hunker) * (1f - work) * (1f - daze) * (1f - reel) * (1f - tossing) * up);
+                    skin.Add(fig, idle, LoopPhase(pawn, idle), (1f - moving) * (1f - drafted) * (1f - sat) * (1f - hunker) * (1f - work) * (1f - daze) * (1f - reel) * (1f - tossing) * up);
                     if (tossing > 0f)
                     {
                         skin.Add(fig, tossClip, tossPhase, (1f - moving) * (1f - drafted) * (1f - sat) * tossing * up);
@@ -9094,7 +9513,7 @@ namespace M3AT
                     {
                         skin.Add(fig, ease.fromStance, LoopPhase(pawn, ease.fromStance), (1f - moving) * drafted * (1f - sat) * (1f - swap) * up * stanceShown);
                     }
-                    skin.Add(fig, ease.stance ?? "idle", LoopPhase(pawn, ease.stance ?? "idle"), (1f - moving) * drafted * (1f - sat) * swap * up * stanceShown);
+                    skin.Add(fig, ease.stance ?? idle, LoopPhase(pawn, ease.stance ?? idle), (1f - moving) * drafted * (1f - sat) * swap * up * stanceShown);
                     if (aimed > 0f)
                     {
                         LayAim(pawn, ease, fig, (1f - moving) * drafted * (1f - sat) * up * aimed * (1f - struck), size, true);
@@ -9103,16 +9522,20 @@ namespace M3AT
                     {
                         skin.Add(fig, ease.strikeClip, ease.strikePhase, (1f - moving) * drafted * (1f - sat) * up * struck);
                     }
-                    skin.Add(fig, clipNames[below], cycle, stride * (1f - (level - below)) * (1f - limp) * (1f - wade));
-                    skin.Add(fig, clipNames[above], cycle, stride * (level - below) * (1f - limp) * (1f - wade));
+                    skin.Add(fig, gaits[below], cycle, stride * (1f - (level - below)) * (1f - limp) * (1f - wade));
+                    skin.Add(fig, gaits[above], cycle, stride * (level - below) * (1f - limp) * (1f - wade));
                     if (limp > 0f)
                     {
                         skin.Add(fig, ease.limpClip, cycle, stride * limp * (1f - wade));
                     }
                     skin.Add(fig, "wade", cycle, stride * wade);
                     // Stepping round on the spot to face the way the trunk has turned (StepOf).
-                    skin.Add(fig, clipNames[0], ease.stepCycle, StepShare * ease.step * (1f - moving) * (1f - sat) * up);
-                    skin.Add(fig, "sit", LoopPhase(pawn, "sit"), sat * land);
+                    skin.Add(fig, gaits[0], ease.stepCycle, StepShare * ease.step * (1f - moving) * (1f - sat) * up);
+                    sitClip = skin.Variant("sit", ease.sitRoll);
+#if AUTOTEST
+                    sitClip = SitForced != null && skin.Has(SitForced) ? SitForced : sitClip;
+#endif
+                    skin.Add(fig, sitClip, LoopPhase(pawn, "sit"), sat * land);
                     skin.Add(fig, skin.Variant("bend", ease.bentRoll), 0f, bend * (1f - onTheMove) * land);
                     skin.Add(fig, skin.Variant("land", ease.landedRoll), 0f, crouch * land);
                     // Behind cover, or an old pawn's knees giving a little standing still (Aging.cs).
@@ -9375,6 +9798,8 @@ namespace M3AT
                         {
                             skin.Reached(fig, whole);
                         }
+                        // (Not the folded sit, sit~2: ArmsClear's elbow swing lifted the folded arms up the chest of every Fat
+                        // and Hulk body, 2026-12-05; left as posed they lie on the belly, a Fat one's hands a little in.)
 #if AUTOTEST
                         ease.armsClear = "out " + skin.armsOutSeen.ToString("F3") + "; " + skin.armsClearSeen;
 #endif
@@ -9443,6 +9868,10 @@ namespace M3AT
                 {
                     float calfBack;
                     float seatAt = skin.SeatOf(fig, SeatSlab / size, out calfBack);
+                    if (ease.doll == null && !ease.dollNew && skin.LapHands(fig, whole, sat))
+                    {
+                        skin.Reached(fig, whole);   // hands on a thicker lap than the base body's lifted onto it (LapHands.cs)
+                    }
                     y = Mathf.Max(Mathf.Lerp(y, seatHeight - seatAt * size, sat), -lowest * size);   // feet not through the floor
                     seatSlide = SeatSlideOf(SeatUnder(pawn), calfBack, size) * sat;
                 }

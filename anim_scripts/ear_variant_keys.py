@@ -1,9 +1,9 @@
 # Puts the cat ears' race variants on the rig as shape keys of Cat_Ears, so they can be seen and edited in Blender:
-#   blender -b Models/pawnHumanRig.blend --python anim_scripts/ear_variant_keys.py -- [--force]
+#   blender -b Models/v2body.blend --python anim_scripts/ear_variant_keys.py -- [--force]
 # (saves the .blend; close it in Blender first, or File > Revert after, so a save there doesn't drop the keys).
 #
 # Each variant is a shape key on the cat ears; export_cat.py writes every key the ears have as `key <name>` and `d` lines,
-# and the game draws "ears.txt#<name>" as the cat ears with that key applied in full (CatEars.cs, EarsOf), each ear joint
+# and the game draws "ears_cat.txt#<name>" as the cat ears with that key applied in full (CatEars.cs, EarsOf), each ear joint
 # moved as its nearest vertex is, so the springs still bend the ear about its own joints:
 #   kiiro  Kiiro's ears (and AFU's lovely cat ears): the tip pulled in, down and a little back, the top of the ear following
 #          it, as Maru did by hand on 2026-11-30 (the tip moved with proportional editing, Smooth falloff, Connected).

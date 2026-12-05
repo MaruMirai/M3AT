@@ -2,7 +2,7 @@
 
     python3 anim_scripts/make_long_tail.py "<mod>/Models/chibi" [name] [--long L] [--thick T] [--curl degrees] [--view out.png] [--texture]
 
-Reads <chibi folder>/tail.txt (export_cat.py's cat tail: v, tail joint, tw weight and f lines) and writes tail_<name>.txt
+Reads <chibi folder>/tail_cat.txt (export_cat.py's cat tail: v, tail joint, tw weight and f lines) and writes tail_<name>.txt
 (default name maru) beside it, which SkinnedFigure reads as a pawn's own tail (WalkFigures.RaceTailFile, the same way a
 content pack's tail comes in). Each segment of the joint chain is made LONG times as long and turned up and back about the
 figure's side axis, more toward the tip (CURL degrees in all, as the square of the share down the tail), so the longer tail
@@ -23,6 +23,8 @@ import os
 import sys
 
 import numpy as np
+
+import animal_parts
 
 LONG = 1.3          # each segment's length, times the cat tail's
 THICK = 1.55        # the tail's girth from about a third of the way down, times the cat tail's
@@ -265,7 +267,7 @@ def remake(vs, joints, long=LONG, thick=THICK, thick_root=THICK_ROOT, curl=CURL)
 
 def write(path, head, vs, joints, other, note):
     with open(path, 'w') as f:
-        f.write('# M3AT: %s (anim_scripts/make_long_tail.py, from tail.txt).\n' % note)
+        f.write('# M3AT: %s (anim_scripts/make_long_tail.py, from tail_cat.txt).\n' % note)
         for v in vs:
             f.write('v %.5f %.5f %.5f\n' % tuple(v))
         for j, p in enumerate(joints):
@@ -306,7 +308,9 @@ def main(a):
     def opt(flag, default):
         return float(a[a.index(flag) + 1]) if flag in a else default
     long, thick, curl = opt('--long', LONG), opt('--thick', THICK), opt('--curl', CURL)
-    head, vs, joints, other = read(os.path.join(folder, 'tail.txt'))
+    if '--force' not in a and animal_parts.made_in_blend(os.path.join(folder, 'tail_%s.txt' % name)):
+        raise SystemExit('KEPT tail_%s.txt: written from the .blend (edit it there, or --force)' % name)
+    head, vs, joints, other = read(os.path.join(folder, 'tail_cat.txt'))
     out, new_joints = remake(vs, joints, long, thick, THICK_ROOT, curl)
     path = os.path.join(folder, 'tail_%s.txt' % name)
     note = 'the cat tail %.2f times as long, %.2f as thick, curled %.0f degrees, for %s' % (long, thick, curl, name)

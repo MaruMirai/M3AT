@@ -2,7 +2,7 @@
 Models/unused/pawnHumanRigPauldron.blend, over the figure's right shoulder, set up on the recon armour, with a `Big` shape
 key for Space Marine armour), in place of make_pauldrons.py's round domes, for GrimWorld 40,000's shoulder pads.
 
-    blender -b Models/pawnHumanRig.blend --python anim_scripts/make_pauldrons_from.py -- <out folder> [out.blend]
+    blender -b Models/v2body.blend --python anim_scripts/make_pauldrons_from.py -- <out folder> [out.blend]
 
 Writes <out folder>/Pauldrons.glb (the Basis shape) and PauldronsBig.glb (the Big key), each the pad and its mirror over
 the left shoulder. The pad was placed on the recon armour, but GrimWorld's armour is drawn as the marine power armour

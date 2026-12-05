@@ -191,6 +191,7 @@ namespace M3AT
             public Piece shell;         // hair: the shell its outline is drawn from; null: its own mesh
             public bool[] skinVert;     // a shell's: vertices on no hair, outlined in the skin's colour
             public Vector4[][] packed;  // each vertex's bones for the graphics card (GpuSkinning.cs, PackedOf); null until first skinned there
+            internal HemPins pins;      // its hem points pinned to the body's edges (PinnedHems.cs, a prototype); null none
         }
 
         // A piece's rest pose in one body shape.
@@ -208,6 +209,7 @@ namespace M3AT
             internal PieceShape[] pieces;
             internal Vector3[] boneHead;   // each bone's rest head in this shape, cells
             internal Vector3[] boneMove;   // and how far that is from the base skeleton the clips were made for
+            internal double[] rigHead;     // every bone of the rig's rest head in this shape (RigProgram.Heads), null without a rig
             internal Vector3[] faceRest;
             internal Vector3 faceCentre;
             internal List<KeyValuePair<string, float>> mix;   // the keys and amounts it is made of
@@ -220,6 +222,7 @@ namespace M3AT
             internal readonly Dictionary<(int, GarmentMask), PieceShape> letOut = new Dictionary<(int, GarmentMask), PieceShape>();   // webbing let out, by garment and garments under it (LetOut.cs)
             internal readonly Dictionary<(int, GarmentMask), PieceShape> tucked = new Dictionary<(int, GarmentMask), PieceShape>();   // a garment kept under those over it, by garment and garments over it (TuckUnder.cs)
             internal readonly Dictionary<GarmentMask, ArmRoom> armRoom = new Dictionary<GarmentMask, ArmRoom>();   // the trunk's girth for the held arms, by garments worn (ArmsClear.cs)
+            internal readonly Dictionary<Piece, Vector3[]> pinEdges = new Dictionary<Piece, Vector3[]>();   // each pinned garment's hem edges (PinnedHems.cs)
             internal float[] handScale;   // each hand's size against the base body's, R then L (HandSize.cs); null until asked
         }
 
@@ -243,6 +246,7 @@ namespace M3AT
         private Vector2[] faceUvs;
         private int[] faceTris;
         private Vector3 faceCentre;
+        internal Vector2 faceFrame;   // skin.txt's faceframe: the pinned face frame's chin and top less the head's own (cells; HairBuilder)
         private readonly Dictionary<string, Clip> clips = new Dictionary<string, Clip>();
         // How many ways each clip with variants (walk.VARIANTS, exported as <clip>~2, <clip>~3 ...) can be played, itself
         // included; a clip without any is not listed.
@@ -404,7 +408,7 @@ namespace M3AT
             public TailState tailState;   // and how it is moving
             internal readonly Dictionary<Piece, TailState> raceTails = new Dictionary<Piece, TailState>();   // its race's built tails' springs (RaceTails.cs)
             internal readonly Dictionary<Piece, EarState> raceEars = new Dictionary<Piece, EarState>();     // and its built ears'
-            internal readonly Dictionary<string, TailState> modelTails = new Dictionary<string, TailState>();   // its race's model tail's, by file (RaceModels)
+            internal readonly Dictionary<string, TailState> modelTails = new Dictionary<string, TailState>();   // its race's model tail's, by file (PartUsers.Races)
             internal readonly Dictionary<string, EarState> modelEars = new Dictionary<string, EarState>();     // and model ears'
             public FaceLayers.Patch face;   // null without a face patch
             public Vector3[] faceVerts;
@@ -459,6 +463,8 @@ namespace M3AT
             public bool tucked;   // under IsoRim's blanket in bed: only the head is drawn (BedTuck.cs); set before HideUnder
             public Matrix4x4[] bones;   // what the meshes are skinned by: a cut bone squashed to the joint it was cut at
             public Matrix4x4[] whole;   // the same uncut, for what rides a bone (BoneOf, JointOf)
+            public Matrix4x4 placedWhole;    // the whole move the last Place was given (RigOver works from it)
+            public bool rigFar;              // too small on screen for the rig's helper bones (WalkFigures.RigFarOf): they ride their limbs
             internal int coverFrame = -1, coverSlot = -1;   // the frame and slot the screen-space outline's box was last drawn for (ScreenOutlines.cs)
             public float[] boneRows;   // bones as 12 numbers each, the top three rows (ReadBones), what the meshes are skinned from
             public Matrix4x4[] shownBones, shownWhole;   // bones, whole and pos as the meshes were last posed (Finish)
@@ -925,6 +931,26 @@ namespace M3AT
             return ap != null && ap.layers != null && ap.layers.Exists(l => BodyLayerOf(l) == "OnSkin" || UnderSkin(l));
         }
 
+        // True if the apparel's garment may carry wounds (SetWounds): worn on a body layer (underwear, skin, middle, shell).
+        // Hats and belts are on no body layer. Which of its triangles carry them is by how near the body they lie (SkinOf),
+        // which leaves hard armour, built well off the body, clean.
+        public static bool CarriesWounds(ApparelProperties ap)
+        {
+            if (ap == null || ap.layers == null)
+            {
+                return false;
+            }
+            for (int i = 0; i < ap.layers.Count; i++)
+            {
+                string layer = BodyLayerOf(ap.layers[i]);
+                if (layer == "OnSkin" || layer == "Middle" || layer == "Shell" || layer == UnderwearLayer)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         // The draw order of the outermost layer the apparel is worn on. An underwear layer is always under the skin layer:
         // Maru Race's Innerwear (MRNeck) has a draw order over it, which put its underwear over the shirt.
         private static float OuterLayer(ApparelProperties ap)
@@ -1127,6 +1153,7 @@ namespace M3AT
                 s.ReadAnim(animPath);
                 s.BuildFrames();   // garments' frames as body keys, once the bones are known (Frames.cs)
                 s.GrainFur();
+                s.FindPins();   // hem points pinned to the body's edges (PinnedHems.cs)
                 LoadTotal = loading.Elapsed.TotalSeconds;
                 LogLoadCosts();
                 s.LogBodyChange();
@@ -1478,6 +1505,9 @@ namespace M3AT
                     case "centre":
                         faceCentre = Vec(p, 1);
                         break;
+                    case "faceframe":
+                        faceFrame = new Vector2(Num(p[1]), Num(p[2]));
+                        break;
                     case "head":
                         headBone = int.Parse(p[1]);
                         break;
@@ -1603,12 +1633,15 @@ namespace M3AT
         }
 
         private List<KeyValuePair<string, Dictionary<int, Vector3>>> pendingBoneKeys;
+        private int keyedBones = int.MaxValue;   // the bones the clips pose (anim.txt's keyed line), first in its order; the rest are the rig's helpers
+        internal RigProgram rig;                 // the rig's helper bones (rig.txt), null without them
 
         private void ReadAnim(string path)
         {
             List<Vector3> heads = new List<Vector3>();
             List<int> parents = new List<int>();
             Clip clip = null;
+            int keyed = -1;   // k lines a frame: every bone (-1), or the first keyed (the rest are the rig's helpers, rig.txt)
             int frame = 0, bone = 0;
             foreach (string raw in File.ReadAllLines(path))
             {
@@ -1623,6 +1656,10 @@ namespace M3AT
                     heads.Add(Vec(p, 2));
                     parents.Add(p.Length > 5 ? int.Parse(p[5]) : -1);   // an older export without parents: no corrections down the chain
                 }
+                else if (p[0] == "keyed")
+                {
+                    keyed = int.Parse(p[1]);
+                }
                 else if (p[0] == "clip")
                 {
                     int frames = int.Parse(p[2]);
@@ -1631,13 +1668,18 @@ namespace M3AT
                     {
                         clip.turn[f] = new Quaternion[heads.Count];
                         clip.head[f] = new Vector3[heads.Count];
+                        for (int b = keyed < 0 ? heads.Count : keyed; b < heads.Count; b++)
+                        {
+                            clip.turn[f][b] = Quaternion.identity;   // a helper: at rest on its parent (made so below), until the rig moves it
+                            clip.head[f][b] = heads[b];
+                        }
                     }
                     clips[p[1]] = clip;
                     frame = bone = 0;
                 }
                 else if (p[0] == "k" && clip != null)
                 {
-                    if (bone == heads.Count)
+                    if (bone == (keyed < 0 ? heads.Count : keyed))
                     {
                         frame++;
                         bone = 0;
@@ -1768,6 +1810,24 @@ namespace M3AT
             }
             boneHead = heads.ToArray();
             boneParent = parents.ToArray();
+            keyedBones = keyed < 0 ? heads.Count : keyed;
+            // The rig's helper bones (the v2 body's crease, lift, roll and push bones), worked out after each posing
+            // (RigProgram.cs). M3AT_RIG=off leaves them at rest on their parents, to compare.
+            string rigPath = Path.Combine(Path.GetDirectoryName(path), "rig.txt");
+            if (keyed >= 0 && File.Exists(rigPath) && LaunchEnv.Get("M3AT_RIG") != "off")
+            {
+                rig = RigProgram.Load(rigPath);
+                if (rig.DeformCount != heads.Count)
+                {
+                    Log.Warning(Tag + "rig.txt has " + rig.DeformCount + " deforming bones but anim.txt " + heads.Count + "; the helper bones are left at rest.");
+                    rig = null;
+                }
+                else
+                {
+                    Log.Message(Tag + "the rig's helper bones: " + (heads.Count - keyed) + " deforming, " + rig.Bones + " bones in all, "
+                                + rig.DriverCount + " drivers (rig.txt)");
+                }
+            }
             armBone = new bool[boneHead.Length];
             trunkBone = new bool[boneHead.Length];
             legBone = new bool[boneHead.Length];
@@ -1826,9 +1886,20 @@ namespace M3AT
                 foreach (Quaternion[] turn in c.turn)
                 {
                     Quaternion[] model = (Quaternion[])turn.Clone();
-                    for (int b = 0; b < turn.Length; b++)
+                    for (int b = keyedBones; b < turn.Length; b++)
                     {
                         if (boneParent[b] >= 0)
+                        {
+                            model[b] = model[boneParent[b]];   // a helper turns with its parent (parents come first), so a clip bone under one (upper_arm under blade) keeps its own turn
+                        }
+                    }
+                    for (int b = 0; b < turn.Length; b++)
+                    {
+                        if (b >= keyedBones)
+                        {
+                            turn[b] = Quaternion.identity;   // a helper bone: at rest on its parent
+                        }
+                        else if (boneParent[b] >= 0)
                         {
                             turn[b] = Quaternion.Inverse(model[boneParent[b]]) * model[b];
                         }
@@ -2046,6 +2117,10 @@ namespace M3AT
             s = new Shape { pieces = new PieceShape[pieces.Length], mix = mix, geneKeys = shownGeneKeys };
             s.pieces[0] = ShapePiece(pieces[0], mix);
             s.boneHead = Mixed(boneHead, boneKeys, mix);
+            if (rig != null)
+            {
+                s.rigHead = rig.Heads(mix);   // every bone of the rig, its helpers' too (RigProgram.cs)
+            }
             s.boneMove = new Vector3[boneHead.Length];
             for (int b = 0; b < boneHead.Length; b++)
             {
@@ -3227,30 +3302,65 @@ namespace M3AT
                 }
                 Quaternion q = p.turn[b];
                 p.whole[b] = whole * Matrix4x4.TRS(p.pos[b] - q * shapedHead[b], q, Vector3.one);
-                p.bones[b] = p.whole[b];
-                if (p.thin[b] < 0 && parent >= 0 && p.thin[parent] >= 0 && p.thinAll[parent])
-                {
-                    p.thin[b] = p.thin[parent];   // a peg's foot goes with its shin
-                    p.thinBy[b] = p.thinBy[parent];
-                    p.thinAll[b] = true;
-                }
-                if (p.thin[b] >= 0)
-                {
-                    // A peg or pylon (Prosthetics.cs): drawn in at rest about the line of the bone it was thinned at, then posed.
-                    p.bones[b] = p.whole[b] * Thinned(shapedHead, p.thin[b], p.thinBy[b]);
-                }
-                if (p.cut[b] || (parent >= 0 && p.cut[parent]))
-                {
-                    // Everything on it put at the joint it was cut at: its own head, or the one its parent was cut at.
-                    Vector3 joint = p.cut[b] && (parent < 0 || !p.cut[parent])
-                        ? p.whole[b].MultiplyPoint3x4(shapedHead[b]) : p.bones[parent].GetColumn(3);
-                    Matrix4x4 squashed = Matrix4x4.zero;
-                    squashed.SetColumn(3, new Vector4(joint.x, joint.y, joint.z, 1f));
-                    p.bones[b] = squashed;
-                    p.cut[b] = true;   // so its own children are cut too
-                }
-                p.dress[b] = p.thin[b] >= 0 && !p.cut[b] ? p.whole[b] : p.bones[b];
+                FinishBone(p, b, parent, shapedHead);
             }
+            p.placedWhole = whole;
+        }
+
+        private Matrix4x4[] rigSkin;
+
+        // The rig's helper bones (RigProgram.cs) worked out from the pose Place last made, once a drawn pose (from Finish,
+        // after every reach, grip and ragdoll has placed the bones again), in model space (whole left out, as the rig's
+        // numbers are the body's own); every deforming bone's matrix taken from the rig and finished again (thinned, cut,
+        // dressed). Only whole, bones and dress change: pos and turn stay the clips' and the game's own posing.
+        private void RigOver(Posed p, Matrix4x4 whole, Vector3[] shapedHead)
+        {
+            int n = boneOrder.Length;
+            if (rigSkin == null || rigSkin.Length != n)
+            {
+                rigSkin = new Matrix4x4[n];
+            }
+            for (int b = 0; b < keyedBones; b++)
+            {
+                Quaternion q = p.turn[b];
+                rigSkin[b] = Matrix4x4.TRS(p.pos[b] - q * shapedHead[b], q, Vector3.one);
+            }
+            rig.Run(p.shape.rigHead, rigSkin);
+            for (int i = 0; i < n; i++)
+            {
+                int b = boneOrder[i];
+                p.whole[b] = whole * rigSkin[b];
+                FinishBone(p, b, boneParent[b], shapedHead);
+            }
+        }
+
+        // What Place does to each bone once it is posed (whole): the matrix the meshes are skinned by, a thinned or cut
+        // limb's, and the one the clothes take.
+        private void FinishBone(Posed p, int b, int parent, Vector3[] shapedHead)
+        {
+            p.bones[b] = p.whole[b];
+            if (p.thin[b] < 0 && parent >= 0 && p.thin[parent] >= 0 && p.thinAll[parent])
+            {
+                p.thin[b] = p.thin[parent];   // a peg's foot goes with its shin
+                p.thinBy[b] = p.thinBy[parent];
+                p.thinAll[b] = true;
+            }
+            if (p.thin[b] >= 0)
+            {
+                // A peg or pylon (Prosthetics.cs): drawn in at rest about the line of the bone it was thinned at, then posed.
+                p.bones[b] = p.whole[b] * Thinned(shapedHead, p.thin[b], p.thinBy[b]);
+            }
+            if (p.cut[b] || (parent >= 0 && p.cut[parent]))
+            {
+                // Everything on it put at the joint it was cut at: its own head, or the one its parent was cut at.
+                Vector3 joint = p.cut[b] && (parent < 0 || !p.cut[parent])
+                    ? p.whole[b].MultiplyPoint3x4(shapedHead[b]) : p.bones[parent].GetColumn(3);
+                Matrix4x4 squashed = Matrix4x4.zero;
+                squashed.SetColumn(3, new Vector4(joint.x, joint.y, joint.z, 1f));
+                p.bones[b] = squashed;
+                p.cut[b] = true;   // so its own children are cut too
+            }
+            p.dress[b] = p.thin[b] >= 0 && !p.cut[b] ? p.whole[b] : p.bones[b];
         }
 
         // Turns the pose Chain left toward another by w (0 .. 1): turn, each bone's in model space, and root, the root's
@@ -3264,7 +3374,8 @@ namespace M3AT
             }
             Quaternion spin = frame.rotation;
             int r = boneOrder[0];
-            Vector3 at = Vector3.Lerp(p.whole[r].MultiplyPoint3x4(p.shape.boneHead[r]), frame.MultiplyPoint3x4(root), w);
+            Matrix4x4[] placed = p.whole;   // (as Place left it: the rig's helpers come after, in Finish)
+            Vector3 at = Vector3.Lerp(placed[r].MultiplyPoint3x4(p.shape.boneHead[r]), frame.MultiplyPoint3x4(root), w);
             // Each bone's turn on its parent's, in both poses, blended there (the root in model space): blended in model
             // space bone by bone, a joint between two poses far apart (lying face down, getting up off its back) took
             // turns on its parent neither pose has, and the skin about it stretched. Place rebuilds the chain from them
@@ -3272,7 +3383,7 @@ namespace M3AT
             for (int b = 0; b < turn.Length; b++)
             {
                 int parent = boneParent[b];
-                Quaternion canned = parent < 0 ? p.whole[b].rotation : Quaternion.Inverse(p.whole[parent].rotation) * p.whole[b].rotation;
+                Quaternion canned = parent < 0 ? placed[b].rotation : Quaternion.Inverse(placed[parent].rotation) * placed[b].rotation;
                 Quaternion doll = parent < 0 ? spin * turn[b] : Quaternion.Inverse(turn[parent]) * turn[b];
                 p.turn[b] = Quaternion.Slerp(canned, p.nudge[b] * doll, w);   // the canned pose has its nudge already
             }
@@ -3290,6 +3401,10 @@ namespace M3AT
                 Array.Copy(p.shownWhole, p.whole, p.whole.Length);
                 Array.Copy(p.shownPos, p.pos, p.pos.Length);
                 return;
+            }
+            if (rig != null && p.shape.rigHead != null && !p.rigFar)
+            {
+                RigOver(p, p.placedWhole, p.shape.boneHead);
             }
             Array.Copy(p.bones, p.shownBones, p.bones.Length);
             Array.Copy(p.whole, p.shownWhole, p.whole.Length);
@@ -3661,7 +3776,7 @@ namespace M3AT
         {
             if (GpuSkinning)
             {
-                GpuPose(piece, shape, m);
+                GpuPose(piece, shape, m, p.shape);
                 return;
             }
             if (m.gpuShape != null)
@@ -3689,6 +3804,7 @@ namespace M3AT
             float[] weight = piece.weight;
             Vector3[] verts = m.verts, hulled = m.hulled, normals = m.normals;
             bool own = piece.shell == null;   // outlined by its own mesh
+            Vector3[] edges = PinEdges(piece, p.shape);
             for (int i = 0; i < rest.Length; i++)
             {
                 Vector3 r = rest[i], d = normal[i], o = own ? hull[i] : Vector3.zero;
@@ -3709,6 +3825,13 @@ namespace M3AT
                     nx += (m00 * d.x + m01 * d.y + m02 * d.z) * w;   // left unnormalised: the shaders normalise per pixel
                     ny += (m10 * d.x + m11 * d.y + m12 * d.z) * w;
                     nz += (m20 * d.x + m21 * d.y + m22 * d.z) * w;
+                }
+                if (edges != null && piece.pins.of[i] >= 0)
+                {
+                    Vector3 pin = PinMove(piece.pins, edges, piece.pins.of[i], f);
+                    vx += pin.x;
+                    vy += pin.y;
+                    vz += pin.z;
                 }
                 verts[i] = new Vector3(vx, vy, vz);
                 if (own && hulls)
@@ -5263,7 +5386,7 @@ namespace M3AT
             Material flat = FlatBeardOf(style);
             if (flat != null)
             {
-                FaceLayers.DrawFlat(p.face, flat, Shade(Rounded(tint), 1f), position, yaw, size);
+                FaceLayers.DrawFlat(p.face, flat, Shade(Rounded(tint), 1f), position, yaw, size, true);
             }
         }
 
@@ -5518,7 +5641,7 @@ namespace M3AT
                 Piece body = pieces[0];
                 string cache = Path.Combine(GenFilePaths.ConfigFolderPath, "M3AT", "hair", stamp);
                 PruneCaches(Path.GetDirectoryName(cache), stamp);
-                made = new HairBuilder(body.rest, body.tris, OnHead(), body.keys, turnRound, boneHead[headBone], cache, beard, Scalp(), OnArm());
+                made = new HairBuilder(body.rest, body.tris, OnHead(), body.keys, turnRound, boneHead[headBone], cache, beard, Scalp(), OnArm(), faceFrame);
                 Log.Message(Tag + what + " without a file are built from their sprites into " + cache + ".");
             }
             catch (Exception e)

@@ -14,7 +14,7 @@ Written to <out.glb> as export_frames.py's import_garments takes it (Models/garm
 the mesh at rest with its keys, its weights and own_weights. out.blend also saves the .blend with it on the rig; it never
 saves over the .blend it opened.
 
-blender -b Models/pawnHumanRig.blend --python anim_scripts/make_tribal.py -- <out.glb> [out.blend]
+blender -b Models/v2body.blend --python anim_scripts/make_tribal.py -- <out.glb> [out.blend]
 """
 import bpy, os, sys
 from mathutils import Vector

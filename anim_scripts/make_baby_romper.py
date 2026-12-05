@@ -2,7 +2,7 @@
 cut off at the shoulder, so it is sleeveless, and the legs cut short high on the thigh. The game puts it on a baby once
 it has been put to bed (WalkFigures.BabyRomperOf), so it is drawn for no apparel of its own.
 
-    blender -b Models/pawnHumanRig.blend --python anim_scripts/make_baby_romper.py -- <out.glb>
+    blender -b Models/v2body.blend --python anim_scripts/make_baby_romper.py -- <out.glb>
 
 The glb goes in Models/garments/ as BabyRomper.glb (the garment BabyRomper). The .blend is never saved. Each cut is a
 plane square across its limb's upper bone, dropping only what is round that limb (as make_shirt.py cuts its sleeves),

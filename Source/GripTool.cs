@@ -500,8 +500,8 @@ namespace M3AT
             }
         }
 
-        // While the toggle is on: an Adjust grip button on a pawn of the colony with a weapon, and an Adjust clothing one on
-        // a person wearing apparel drawn by a stand-in.
+        // While the toggle is on: an Adjust grip button on a pawn of the colony with a weapon, and an M3AT look one on any
+        // humanlike person.
         private static IEnumerable<Gizmo> GizmosPostfix(IEnumerable<Gizmo> __result, Pawn __instance)
         {
             foreach (Gizmo g in __result)
@@ -524,8 +524,8 @@ namespace M3AT
                     action = () => GripToolWindow.Open(pawn),
                 };
             }
-            // Adjust clothing on any person drawn wearing apparel with no garment of its own (ClothingTool.cs).
-            if (__instance.Spawned && HasStandInApparel(__instance))
+            // M3AT look on any humanlike person (ClothingTool.cs).
+            if (__instance.Spawned && HasLook(__instance))
             {
                 Pawn pawn = __instance;
                 yield return new Command_Action

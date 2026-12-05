@@ -84,8 +84,11 @@ def trim_spatter(alpha):
     """A gunshot cell's alpha with the spatter faded out by its distance from the wound's blot."""
     blot = largest_piece(alpha >= SPATTER_SOLID)
     ys, xs = np.nonzero(blot)
-    far = np.indices(alpha.shape)
-    far = np.sqrt(np.min((far[0][..., None] - ys) ** 2 + (far[1][..., None] - xs) ** 2, axis=-1))
+    far = np.empty(alpha.shape)
+    every = np.indices(alpha.shape)
+    for y0 in range(0, alpha.shape[0], 8):   # a few rows at a time: all at once took a few GB a cell
+        py, px = every[0][y0:y0 + 8, :, None], every[1][y0:y0 + 8, :, None]
+        far[y0:y0 + 8] = np.sqrt(np.min((py - ys) ** 2 + (px - xs) ** 2, axis=-1))
     t = np.clip((far - SPATTER_NEAR) / (SPATTER_FAR - SPATTER_NEAR), 0, 1)
     return alpha * (1 - t * t * (3 - 2 * t))
 

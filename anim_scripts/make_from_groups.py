@@ -15,7 +15,7 @@ Each is written to <out folder>/<Name>.glb, as export_frames.py's import_garment
 folder it reads): the mesh at rest with its keys, its weights and its custom properties. --blend also saves the .blend
 with them on the rig; it never saves over the .blend it opened.
 
-blender -b Models/pawnHumanRig.blend --python anim_scripts/make_from_groups.py -- <out folder> [garment ...] [--blend out.blend]
+blender -b Models/v2body.blend --python anim_scripts/make_from_groups.py -- <out folder> [garment ...] [--blend out.blend]
 """
 import bpy, bmesh, math, numpy, os, sys
 from mathutils import Vector, interpolate

@@ -2,7 +2,7 @@
 # make_gene_parts.py) into the rig's .blend as editable meshes, each skinned to a small armature of its own parented to a
 # metarig bone, as the cat ears and tail are, so they can be sculpted and re-weighted in Blender; export_cat.py (and so a
 # full export) then writes them back out:
-#   blender -b Models/pawnHumanRig.blend --python anim_scripts/import_race_parts.py -- "<mod>/Models/chibi" [--over | out.blend] [part ...]
+#   blender -b Models/v2body.blend --python anim_scripts/import_race_parts.py -- "<mod>/Models/chibi" [--over | out.blend] [part ...]
 # or the Text Editor's Run Script in the open session (unsaved; the folder below). With --over it saves over the .blend
 # it opened. A part already in the .blend is left alone unless named (by its mesh name, Rabbit_Ears, or its file).
 #

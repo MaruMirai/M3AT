@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using IsoRim;
 using RimWorld;
 using UnityEngine;
@@ -8,7 +9,7 @@ using Verse;
 
 namespace M3AT
 {
-    // Ears for the Ears_Cat, Ears_Pig and Ears_Floppy genes, on the skinned figure: Models/chibi/ears.txt, ears_pig.txt and
+    // Ears for the Ears_Cat, Ears_Pig and Ears_Floppy genes, on the skinned figure: Models/chibi/ears_cat.txt, ears_pig.txt and
     // ears_floppy.txt, the rig's own ears as anim_scripts/export_cat.py writes them. They ride the head bone, as hair does, fitted
     // to this shape's head, a pig's in the skin colour and the others' in the hair's (with a lining of their own if the mesh has
     // an `inner` vertex group).
@@ -25,11 +26,11 @@ namespace M3AT
     // along the ear is on a softer spring than the one before, so the tip lags and flops after the root.
     public sealed partial class SkinnedFigure
     {
-        public const string CatEarFile = "ears.txt", PigEarFile = "ears_pig.txt", FloppyEarFile = "ears_floppy.txt";
+        public const string CatEarFile = AnimalParts.CatEars, PigEarFile = AnimalParts.PigEars, FloppyEarFile = AnimalParts.FloppyEars;
         // A race's ears drawn from its Humanoid Alien Races ear add-on, and other mods' genes mapped to them (TunedGenes.cs):
-        // the cat ears with one of their shape keys applied in full ("ears.txt#<key>"), with the file's lining (or, in a
+        // the cat ears with one of their shape keys applied in full ("ears_cat.txt#<key>"), with the file's lining (or, in a
         // file without one, the forward-facing side, LiningFacing). Not files of their own. The keys are on the rig's
-        // Cat_Ears_Gene, to see and edit in Blender (anim_scripts/ear_variant_keys.py made them from what this file used
+        // Cat_Ears, to see and edit in Blender (anim_scripts/ear_variant_keys.py made them from what this file used
         // to work out, EarSquishes, on 2026-11-30). Kiiro's: small pointed ears, the tip pulled in and down with the top of
         // the ear following it, as Maru squished them by hand. Maru's: squished much further down over a wider reach and
         // a little smaller, a snow leopard's small rounded ears, as its art (MRleftEar/MRrightEar) has them.
@@ -39,13 +40,9 @@ namespace M3AT
         // Whether an ear file is a variant of the cat ears (a race's), not a file of its own.
         public static bool IsRaceEarFile(string file)
         {
-            return file != null && file.StartsWith(CatEarFile + "#");
+            return file != null && (file.StartsWith(CatEarFile + "#") || file.StartsWith("ears.txt#"));   // (a pack's old name: AnimalParts.OldNames)
         }
         private const float LiningFacing = 0.45f;       // a vertex's normal along the front (+z) past this is the lining (a file without one)
-        private static readonly Color RaceLining = new Color(1f, 0.9f, 0.88f);   // pale, nearly white
-        private const float RacePink = 0.85f;           // the skin's colour this share of the way to RaceLining
-        private const float EarPink = 0.5f;   // the lining's colour: the skin's, this share of the way to EarLining
-        private static readonly Color EarLining = new Color(1f, 0.74f, 0.72f);
         private static readonly float[] EarShare = { 0.5f, 0.3f, 0.2f };   // each joint's share of a three-boned ear's swing, root first
         public const int EarMostBones = 8;   // on one ear, and how far apart in earBones the two ears' bones are
         // A floppy ear's curl: a joint's bend at a curl of 1 is taken out wholly, this many degrees past it, so the nearly straight
@@ -130,10 +127,17 @@ namespace M3AT
             {
                 return ears;
             }
+            string now = AnimalParts.Current(file);
+            if (now != file)
+            {
+                ears = EarsOf(now);   // an old name, from a content pack
+                earFiles[file] = ears;
+                return ears;
+            }
             earFiles[file] = null;
             // "<file>#<key>": a file's shape key applied in full (the cat ears' race variants, a gene's, make_gene_parts.py).
             int hash = file.IndexOf('#');
-            string path = Path.Combine(folder, hash >= 0 ? file.Substring(0, hash) : file);
+            string path = AnimalParts.PathOf(folder, hash >= 0 ? file.Substring(0, hash) : file);
             if (!File.Exists(path))
             {
                 return null;
@@ -327,7 +331,7 @@ namespace M3AT
                 }
             }
             // A paler, fluffy inside from a texture (EarLining.cs): the inside split from the outside along the rim.
-            string lining = e.plain ? null : LiningTextureOf(Path.GetFileName(path), race);
+            string lining = e.plain ? null : LiningTextureOf(path, race);
             Texture2D liningTexture = lining != null ? EarTexture(lining) : null;
             List<int> twins = null;
             int unsplit = n;
@@ -618,7 +622,7 @@ namespace M3AT
             Material solid = GrainedMaterial(piece, p.ears);
             PoseEars(p, p.ears, e, s, goneL, goneR);
             // The lining goes in the scalp's place: DrawMeshes shades that ScalpShade, which is taken back out here.
-            Color inner = (IsRaceEarFile(file) ? Color.Lerp(skin, RaceLining, RacePink) : Color.Lerp(skin, EarLining, EarPink)) / ScalpShade;
+            Color inner = AnimalParts.LiningColourOf(file, tint, skin) / ScalpShade;
             if (piece.lining > 0f)
             {
                 // All in the hair's colour: the shader pales the inside from there, by the texture (EarLining.cs).
@@ -735,18 +739,14 @@ namespace M3AT
         private const float FlapCurl = 0.35f, FlapBack = 10f, FlapIn = 0.09f, FlapOut = 0.22f;
         private const float TwitchCurl = 0.12f;
 
-        private static GeneDef catEarsGene, pigEarsGene, floppyEarsGene;
-        private static bool earGenesLooked;
+        private static GeneDef[] earGenes;   // EarGenes' defs, null for one not loaded
 
         // The file of the ears this pawn's genes give it; null for none, or if the export hasn't them.
         private static string EarFileOf(Pawn pawn)
         {
-            if (!earGenesLooked)
+            if (earGenes == null)
             {
-                earGenesLooked = true;
-                catEarsGene = DefDatabase<GeneDef>.GetNamedSilentFail("Ears_Cat");
-                pigEarsGene = DefDatabase<GeneDef>.GetNamedSilentFail("Ears_Pig");
-                floppyEarsGene = DefDatabase<GeneDef>.GetNamedSilentFail("Ears_Floppy");
+                earGenes = EarGenes.Select(g => DefDatabase<GeneDef>.GetNamedSilentFail(g)).ToArray();
             }
             if (ContentSources.PackOwnsGeneParts(pawn))
             {
@@ -758,9 +758,14 @@ namespace M3AT
             }
             // (Other mods' ear genes drawn as these by hand, TunedGenes.cs, count as them, and those drawn as a race's ears
             // or a variant of the cat ears come first.)
-            string file = ModelPartOf(pawn, GenePartKind.Ears, out GeneDef _) ?? (HasGeneOrTuned(pawn, catEarsGene, "Ears_Cat") ? SkinnedFigure.CatEarFile
-                : HasGeneOrTuned(pawn, pigEarsGene, "Ears_Pig") ? SkinnedFigure.PigEarFile
-                : HasGeneOrTuned(pawn, floppyEarsGene, "Ears_Floppy") ? SkinnedFigure.FloppyEarFile : null);
+            string file = ModelPartOf(pawn, GenePartKind.Ears, out GeneDef _);
+            for (int i = 0; file == null && i < earGenes.Length; i++)
+            {
+                if (HasGeneOrTuned(pawn, earGenes[i], EarGenes[i]))
+                {
+                    file = PartUsers.VanillaGenes[EarGenes[i]];
+                }
+            }
             return file != null && skin.HasEars(file) ? file : PackEars(pawn) ?? RaceEars(pawn);
         }
 
@@ -774,8 +779,9 @@ namespace M3AT
         // A race's own ears, for a cat-like one with an ear add-on (HairBuilder.CatLikeAddon), or null.
         private static string RaceEars(Pawn pawn)
         {
-            string file = pawn.def.defName == "Maru" ? SkinnedFigure.MaruEarFile : SkinnedFigure.RaceEarFile;   // (Maru's rounder, smaller)
-            return HairBuilder.CatLikeAddon(pawn.def, "ear") && skin.HasEars(file) ? file : null;
+            PartUsers.CatLike own;
+            return PartUsers.CatLikeRaces.TryGetValue(pawn.def.defName, out own) && HairBuilder.CatLikeAddon(pawn.def, "ear")
+                && skin.HasEars(own.ears) ? own.ears : null;
         }
 
         // How the pawn's state holds its ears: the up key's and the down key's amounts.

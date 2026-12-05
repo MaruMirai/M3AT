@@ -8,14 +8,14 @@ using Verse;
 
 namespace M3AT
 {
-    // A cat tail for the Tail_Furry and Tail_Smooth genes, on the skinned figure: Models/chibi/tail.txt, the rig's own tail as
+    // A cat tail for the Tail_Furry and Tail_Smooth genes, on the skinned figure: Models/chibi/tail_cat.txt, the rig's own tail as
     // anim_scripts/export_cat.py writes it, or for Tail_Furry tail_furry.txt, the same tail shorter and tufted (fur_tail.py). It rides the hips bone, in the hair colour, and is a chain of joints that bend
     // on springs (StepTail): each follows the one before it, so the tail trails behind a walk, swings out in a turn and
     // sways a little at rest. The springs are drawing only, so they take no game random numbers, and stop with the game paused.
     // Lying, it is kept above what the pawn lies on (OnFloor), and on the ground it also droops onto it and lies out to one side.
     public sealed partial class SkinnedFigure
     {
-        private const string TailFile = "tail.txt", FurTailFile = "tail_furry.txt", TailBoneName = "spine";
+        private const string TailFile = AnimalParts.CatTail, FurTailFile = AnimalParts.FurryTail, TailBoneName = "spine";
         private const int TailProbeJoint = 3;   // the joint whose motion drives the tail: far enough along to feel a turn
         private const float TailFloorClear = 0.03f;   // model units its middle is kept off the floor: about its thickness
         private const float TailDroop = 0.5f;         // of a bone's length, how far each bone falls lying on the ground, till it is on it
@@ -130,7 +130,7 @@ namespace M3AT
                 turned = Quaternion.AngleAxis(Num(by[0]), Vector3.forward) * Quaternion.AngleAxis(Num(by[1]), Vector3.right);
                 file = file.Substring(0, fan);
             }
-            string path = Path.Combine(folder, file);
+            string path = AnimalParts.PathOf(folder, file);
             if (!File.Exists(path) || !boneIndex.TryGetValue(TailBoneName, out hipsBone))
             {
                 return null;
@@ -574,7 +574,7 @@ namespace M3AT
         private const float TailSwayHz = 0.27f;        // sways a second
         private const float TailSitLift = 22f;         // degrees the root is lifted sitting, so the tail clears the seat
         private const float TailLayEase = 0.6f;        // game seconds to drape on the ground as it falls, or gather up as it rises
-        private static readonly string[] TailGenes = { "Tail_Furry", "Tail_Smooth" };
+        private static readonly string[] TailGenes = PartUsers.VanillaWith(AnimalParts.IsTail);
 
         private static GeneDef[] tailGenes;
         private static GeneDef furTailGene;

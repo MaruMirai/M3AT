@@ -379,7 +379,7 @@ namespace M3AT
             DrawMeshes(p, m, piece.rest.Length, solid, position, yaw, size, tint, lineTint: tint * piece.mean);
         }
 
-        // A race's bespoke ears and tail (RaceModels, anim_scripts/make_race_parts.py): files in the gene ears' and tail's
+        // A race's bespoke ears and tail (PartUsers.Races, anim_scripts/make_race_parts.py): files in the gene ears' and tail's
         // own form, read once, moved on the same springs.
         private readonly Dictionary<string, Tail> modelTails = new Dictionary<string, Tail>();
 
@@ -430,8 +430,8 @@ namespace M3AT
             return m;
         }
 
-        // The ears in tint, their lining (inner) in lining.
-        internal void DrawModelEars(Posed p, string file, EarState s, bool goneL, bool goneR, Vector3 position, float yaw, float size, Color tint, Color lining)
+        // The ears in tint, their lining (inner) the part's own (AnimalParts.LiningColourOf), as a gene's ears are drawn.
+        internal void DrawModelEars(Posed p, string file, EarState s, bool goneL, bool goneR, Vector3 position, float yaw, float size, Color tint, Color skin)
         {
             Ears e = EarsOf(file);
             if (e == null || SolidMaterial() == null)
@@ -451,7 +451,12 @@ namespace M3AT
             s.low[0] = lowL;
             s.low[1] = lowR;
             // The lining goes in the scalp's place, shaded ScalpShade, which is taken back out here (as DrawEars does).
-            DrawMeshes(p, m, e.piece.rest.Length, solid, position, yaw, size, tint, null, default(Color), e.inner, lining / ScalpShade);
+            if (e.piece.lining > 0f)
+            {
+                DrawMeshes(p, m, e.piece.rest.Length, solid, position, yaw, size, tint, null, default(Color), null, default(Color));   // paled by the shader
+                return;
+            }
+            DrawMeshes(p, m, e.piece.rest.Length, solid, position, yaw, size, tint, null, default(Color), e.inner, AnimalParts.LiningColourOf(file, tint, skin) / ScalpShade);
         }
 
         // The tail in tint, its tip (inner) in tip.
@@ -493,32 +498,6 @@ namespace M3AT
     public static partial class WalkFigures
     {
 
-        // The races with ears and tails of their own made for them (anim_scripts/make_race_parts.py), drawn in place of
-        // those built from their sprites: each a race's defName, then its ears' and tail's files (null for none) and the
-        // colour of the ears' lining and the tail's tip, as a share of the way from the part's colour to its own.
-        private sealed class RaceModel
-        {
-            public string ears, tail;
-            public string[] wings;   // left and right, for a race whose wings are body parts (Milira's, drawn by AncotLibrary's nodes)
-            public Color lining, tip;
-            public float liningShare, tipShare;
-            // The lean out (degrees, EarLeanOf) of the race's upright ears in its front pictures: an ear whose picture leans
-            // out further rests leaned out by the difference. NaN: the model's own lean always (the race's art doesn't vary).
-            public float earUpright = float.NaN;
-        }
-
-        private static readonly Dictionary<string, RaceModel> RaceModels = new Dictionary<string, RaceModel>
-        {
-            { "Ratkin", new RaceModel { ears = "race_ratkin_ears.txt", tail = "race_ratkin_tail.txt", lining = new Color(1f, 0.55f, 0.55f), liningShare = 0.9f } },
-            { "Wolfein_Race", new RaceModel { ears = "race_wolfein_ears.txt", tail = "race_wolfein_tail.txt", lining = new Color(0.97f, 0.95f, 0.92f), liningShare = 0f,   // the inner colour the hair's: the pale inside is the fluffy texture's (EarLining.cs)
-                tip = new Color(0.97f, 0.95f, 0.92f), tipShare = 0.75f } },
-            // Miho's (Miho, the celestial fox): Wolfein's ears broader, shorter and more upright, its tail longer, bushier
-            // and pointed (anim_scripts/make_miho_parts.py). The art has each ear upright (Ear1) or leaning out about 31
-            // degrees (Ear), picked per ear, so many Miho have one ear tilted: earUpright 0 leans those.
-            { "Alien_Miho", new RaceModel { ears = "race_miho_ears.txt", tail = "race_miho_tail.txt", earUpright = 0f } },
-            { "Milira_Race", new RaceModel { wings = new[] { "race_milira_wing_L.txt", "race_milira_wing_R.txt" }, tip = new Color(0.82f, 0.84f, 0.9f), tipShare = 0.35f } },
-        };
-
         private const float EarLeanLeast = 8f;   // degrees past the race's upright an ear's picture must lean to lean the model ear
         private const float EarLeanMost = 50f;   // and the most it is leaned
 
@@ -527,7 +506,7 @@ namespace M3AT
         // highest, from upright. In the front picture the pawn's left is on the right, so a tip toward the picture's right
         // is the left ear leaning out. 0 for a race whose art doesn't vary (earUpright NaN), an ear within EarLeanLeast of
         // upright, or no front picture.
-        private static float EarLeanOf(RaceModel m, SkinnedFigure.AddonSource s, out int side)
+        private static float EarLeanOf(PartUsers.RaceModel m, SkinnedFigure.AddonSource s, out int side)
         {
             side = 0;
             Color32[] px = s.px[2];
@@ -576,8 +555,8 @@ namespace M3AT
         private static string ModelFileFor(ThingDef race, string addonName, out bool ears)
         {
             ears = false;
-            RaceModel m;
-            if (race == null || !RaceModelsOn || !RaceModels.TryGetValue(race.defName, out m))
+            PartUsers.RaceModel m;
+            if (race == null || !RaceModelsOn || !PartUsers.Races.TryGetValue(race.defName, out m))
             {
                 return null;
             }
@@ -679,8 +658,8 @@ namespace M3AT
             return null;
         }
 
-        // Whether M3AT has ears or a tail of its own made for this race (RaceModels), for the content switcher's hint.
-        // M3AT's own models of these races' ears and tails (RaceModels), for the content switcher's M3AT column: how many
+        // Whether M3AT has ears or a tail of its own made for this race (PartUsers.Races), for the content switcher's hint.
+        // M3AT's own models of these races' ears and tails (PartUsers.Races), for the content switcher's M3AT column: how many
         // files and their mean triangles. 0 files when any race has none (its parts are then built from its sprites, whose
         // counts are known only once drawn).
         internal static void OwnRaceParts(SkinnedFigure figure, IEnumerable<string> races, out int files, out int mean)
@@ -689,8 +668,8 @@ namespace M3AT
             long sum = 0;
             foreach (string race in races)
             {
-                RaceModel m;
-                if (!HasOwnEarsTail(race) || !RaceModels.TryGetValue(race, out m))
+                PartUsers.RaceModel m;
+                if (!HasOwnEarsTail(race) || !PartUsers.Races.TryGetValue(race, out m))
                 {
                     files = 0;
                     mean = 0;
@@ -712,14 +691,14 @@ namespace M3AT
         // Whether M3AT has any model of its own for this race's parts (ears, tail or wings), for Races without a pack.
         internal static bool HasOwnRaceModel(string race)
         {
-            RaceModel m;
-            return race != null && RaceModelsOn && RaceModels.TryGetValue(race, out m) && (m.ears != null || m.tail != null || m.wings != null);
+            PartUsers.RaceModel m;
+            return race != null && RaceModelsOn && PartUsers.Races.TryGetValue(race, out m) && (m.ears != null || m.tail != null || m.wings != null);
         }
 
         internal static bool HasOwnEarsTail(string race)
         {
-            RaceModel m;
-            return race != null && RaceModelsOn && RaceModels.TryGetValue(race, out m) && (m.ears != null || m.tail != null);
+            PartUsers.RaceModel m;
+            return race != null && RaceModelsOn && PartUsers.Races.TryGetValue(race, out m) && (m.ears != null || m.tail != null);
         }
 
         internal static bool RaceModelsOn
@@ -742,7 +721,7 @@ namespace M3AT
         }
 
         // Steps and draws a race's model ears (both, from one file) on the gene ears' springs.
-        private static void DrawModelEars(Pawn pawn, SkinnedFigure.Posed fig, string file, float[] lean, Vector3 at, float yaw, float size, Color tint, Color lining)
+        private static void DrawModelEars(Pawn pawn, SkinnedFigure.Posed fig, string file, float[] lean, Vector3 at, float yaw, float size, Color tint)
         {
             SkinnedFigure.EarState s;
             if (!fig.modelEars.TryGetValue(file, out s))
@@ -769,7 +748,7 @@ namespace M3AT
                     goneR |= side == "R";
                 }
             }
-            skin.DrawModelEars(fig, file, s, goneL, goneR, at, yaw, size, tint, lining);
+            skin.DrawModelEars(fig, file, s, goneL, goneR, at, yaw, size, tint, pawn.story != null ? pawn.story.SkinColor : tint);
         }
 
         // And its model tail, on the gene tail's, stepped while hidden too.

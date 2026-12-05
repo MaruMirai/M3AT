@@ -279,8 +279,8 @@ namespace M3AT
 
         private static LaidGarment LaidOf(int g, bool child)
         {
-            float limbs = child ? Mathf.Round((1f - Mathf.Clamp01(ChildClothesAge / BabyLimbsYears)) * BabyLimbsSteps) / BabyLimbsSteps : 0f;
-            float shrink = HeadShrinkOf(limbs);
+            float limbs = child ? BabyLimbsAt(ChildClothesAge) : 0f;
+            float shrink = HeadShrinkOf(limbs, child ? ChildClothesAge / 18f : 1f);
             string key = g + "|" + child + "|" + shrink.ToString(System.Globalization.CultureInfo.InvariantCulture);
             LaidGarment lg;
             if (laid.TryGetValue(key, out lg))

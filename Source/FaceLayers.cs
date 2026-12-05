@@ -559,11 +559,13 @@ namespace M3AT
             return sum;
         }
 
-        // Which layers fade where the patch turns under (MarusFace.frag.glsl's UnderFrom): the overlays of FaceAreas.cs
-        // (skin overlays, emotions, the head's cover) and the pieces split from them. Their art reaches below the mouth (Wanted:
-        // A facial anim. Extension's stubble and goatee, drawn to the sprite head's jaw line), which the projection smeared
-        // over the underside of the chin, seen from below as a dark patch over the whole lower face. Not the eyes, brows,
-        // mouth or nose, which keep their art where the patch turns under them (the nose's underside).
+        // Which layers fade where the patch turns under (MarusFace.frag.glsl's UnderFrom): were the overlays of FaceAreas.cs
+        // (skin overlays, emotions, the head's cover) and the pieces split from them, whose art reaches below the mouth (Wanted:
+        // A facial anim. Extension's stubble and goatee), smeared by the projection over the underside of the chin. Since
+        // Dec 2026 none do (Maru): the fade left their colour (the head's cover, the plaster's skin) ending in a soft edge under
+        // the chin; the flat beard fades instead (DrawFlat's under). OverlaysFadeUnder turns the old rule back on.
+        private const bool OverlaysFadeUnder = false;
+
         private static bool FadesUnder(string kind, string layer)
         {
 #if AUTOTEST
@@ -572,7 +574,7 @@ namespace M3AT
                 return false;
             }
 #endif
-            return HasAreas(kind, layer) || kind == EyeAreaKind || kind == MouthAreaKind;
+            return OverlaysFadeUnder && (HasAreas(kind, layer) || kind == EyeAreaKind || kind == MouthAreaKind);
         }
 
 #if AUTOTEST
@@ -1820,8 +1822,9 @@ namespace M3AT
         }
 
         // Draws a flat beard on this frame's patch, placed as Draw places the face. Its colour is the tint, multiplied into the
-        // texture by the shader.
-        public static void DrawFlat(Patch patch, Material mat, Color tint, Vector3 position, float yaw, float size)
+        // texture by the shader. under: faded where the patch turns under (the shader's UnderFrom), for the beard, whose art
+        // drawn to the jaw line is otherwise smeared over the chin's underside; not the ridges.
+        public static void DrawFlat(Patch patch, Material mat, Color tint, Vector3 position, float yaw, float size, bool under = false)
         {
             if (patch == null || mat == null || !Api.ViewReady)
             {
@@ -1838,6 +1841,10 @@ namespace M3AT
             block.SetColor("_Color", tint);
             AddBones(block, patch);
             SetNoShift(block);
+            if (under)
+            {
+                block.SetFloat("_EyeCut", CutUnder);
+            }
             if (patch.smooth)
             {
                 block.SetFloat("_Smooth", 1f);

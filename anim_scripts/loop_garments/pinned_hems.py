@@ -46,7 +46,7 @@ class Placed:
         self.P = np.einsum('pc,pcx->px', self.s, self.X)
         n_ = np.einsum('pc,pcx->px', self.s, N[self.idx])
         self.P += n_ / np.linalg.norm(n_, axis=1)[:, None] * d['extra'][:, None]
-        assert np.abs(self.P - d['rest']).max() < 1e-3, np.abs(self.P - d['rest']).max()
+        assert np.abs(self.P - d['rest']).max() < 1e-3, 'the body is not the one it was cut on: %.4f' % np.abs(self.P - d['rest']).max()
         self.V = self.P
         Wi = body.W[self.idx]                                               # [p, 3, bones]
         self.W = np.einsum('pc,pcb->pb', self.s, Wi)

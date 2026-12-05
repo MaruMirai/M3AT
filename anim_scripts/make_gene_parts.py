@@ -1,17 +1,19 @@
-"""Makes the ears, tails and horns of other mods' genes (AFU Cosmetic Gene Expanded's so far), which Source/TunedGenes.cs
-draws in place of parts built from their pictures.
+"""Makes the ears, tails, horns and wings of other mods' genes (AFU Cosmetic Gene Expanded's; the membrane wings for any
+mod's bat, demon and dragon wings, GeneMatcher.cs), which Source/TunedGenes.cs and AddonParts.cs draw in place of parts
+built from their pictures.
 
     python3 anim_scripts/make_gene_parts.py "<mod>/Models/chibi" [file stem ...] [--out folder] [--view picture.png] [--force]
 
 A few bases, each a function (sheet_ear, tube, horn), with every variant a set of settings (EARS, TAILS, HORNS below)
 written as a file of its own: shape keys would move the mesh but not the joints the springs turn (dev_notes/body.md).
 The files are in the forms the game already reads:
-  gene_<name>_ears.txt   export_cat.py's ears (v, f, ear, ew, inner), and `plain` for bare skin (no strand grain, no fluff)
-  gene_<name>_tail.txt   export_cat.py's tail (v, f, tail, tw, inner, plain), and `t`/`texture` for one with an image
+  ears_<name>.txt   export_cat.py's ears (v, f, ear, ew, inner), and `plain` for bare skin (no strand grain, no fluff)
+  tail_<name>.txt   export_cat.py's tail (v, f, tail, tw, inner, plain), and `t`/`texture` for one with an image
   horns_<name>.txt       make_horns.py's horns (v, f, horn, root)
+  wing_<name>_L.txt, _R.txt   the feather wings' form (a tail's, with `bone spine.003` and `mirror`)
 A file written from the .blend (its first line names export_cat.py) is left alone unless --force is given, so this never
 throws hand edits away (anim_scripts/import_race_parts.py puts the ears and tails into a .blend). Placed from the head in
-skin.txt and the cat tail's root in tail.txt, so run it again after the body changes. --view draws each part on the plain
+skin.txt and the cat tail's root in tail_cat.txt, so run it again after the body changes. --view draws each part on the plain
 body, from the front, side and back, without the game (there is no hair in it). numpy, and PIL for --view and the images.
 
 Lengths are cells in the game's model space (x the figure's side, y up, z forward). Settings give (out, up, forward) for
@@ -35,16 +37,20 @@ unit = race.unit
 # line from the root; `face` the way the ear's inside faces; `width` the half width at shares along it, as (share, outer
 # edge, inner edge); `teeth` (from, to, how far out, how far on) pulls every other rim vertex of the outer (and, with
 # `both`, inner) edge out and toward the tip, for shaggy fur or a fin's spines.
-RABBIT_LINE = [(0, 0, 0), (0.025, 0.11, -0.005), (0.055, 0.24, -0.01), (0.075, 0.36, 0.0)]
-RABBIT_WIDTH = [(0, 0.034, 0.034), (0.2, 0.056, 0.050), (0.5, 0.080, 0.068), (0.72, 0.074, 0.064), (0.9, 0.038, 0.034), (1, 0, 0)]
-# The rabbit ears' variants are shape keys on one mesh, so they share its rows, columns and bones (12 rows, 3 to a bone,
+# The rabbit ears follow AFU's short-haired sprite: a narrow pointed leaf, widest two fifths up, splayed a little. On
+# 2026-12-03 (Maru: "very large") they came down to two thirds: true to the sprite against the head, they read as huge
+# on the chibi; the lean and fold to their own sprites' share of it (about half), the dwarf's to two fifths. The files
+# before: Models/unused/gene_parts_before_resize_2026-12-03/.
+RABBIT_LINE = [(0, 0, 0), (0.016, 0.08, -0.004), (0.036, 0.165, -0.008), (0.052, 0.245, 0.0)]
+RABBIT_WIDTH = [(0, 0.028, 0.028), (0.2, 0.040, 0.036), (0.4, 0.043, 0.038), (0.65, 0.034, 0.030), (0.85, 0.020, 0.018), (1, 0, 0)]
+# The rabbit ears' variants are shape keys on one mesh, so they share its rows, columns and bones (8 rows, 2 to a bone,
 # so each joint has a row through it).
-UPRIGHT = dict(at=(24, 4), line=RABBIT_LINE, face=(0.3, 0, 1), width=RABBIT_WIDTH, cup=0.022, thick=0.02, rows=12, cols=4, bones=4)
-LOVELY_UP = dict(UPRIGHT, at=(27, 4), line=[(0, 0, 0), (0.06, 0.10, 0), (0.12, 0.20, 0.005), (0.175, 0.30, 0.015)],
-                 width=[(0, 0.026, 0.026), (0.3, 0.038, 0.034), (0.55, 0.043, 0.038), (0.8, 0.030, 0.028), (1, 0, 0)])
-LOVELY_FOLD = dict(UPRIGHT, at=(27, 4), face=(0.35, 0.15, 1), cup=0.014,
-                   line=[(0, 0, 0), (0.045, 0.10, 0.005), (0.095, 0.165, 0.02), (0.155, 0.155, 0.045), (0.195, 0.085, 0.065), (0.215, 0.0, 0.075)],
-                   width=[(0, 0.028, 0.028), (0.3, 0.046, 0.040), (0.55, 0.050, 0.042), (0.78, 0.040, 0.034), (1, 0, 0)])
+UPRIGHT = dict(at=(24, 4), line=RABBIT_LINE, face=(0.3, 0, 1), width=RABBIT_WIDTH, cup=0.016, thick=0.016, rows=8, cols=4, bones=4)
+LOVELY_UP = dict(UPRIGHT, at=(27, 4), line=[(0, 0, 0), (0.04, 0.055, 0), (0.08, 0.11, 0.004), (0.12, 0.16, 0.01)],
+                 width=[(0, 0.022, 0.022), (0.3, 0.032, 0.028), (0.55, 0.033, 0.029), (0.8, 0.022, 0.020), (1, 0, 0)])
+LOVELY_FOLD = dict(UPRIGHT, at=(27, 4), face=(0.35, 0.15, 1), cup=0.011,
+                   line=[(0, 0, 0), (0.03, 0.065, 0.004), (0.062, 0.107, 0.013), (0.10, 0.10, 0.03), (0.127, 0.055, 0.042), (0.14, 0.0, 0.049)],
+                   width=[(0, 0.022, 0.022), (0.3, 0.034, 0.030), (0.55, 0.036, 0.031), (0.78, 0.028, 0.024), (1, 0, 0)])
 DEER = dict(at=(58, -6), line=[(0, 0, 0), (0.07, 0.022, -0.005), (0.15, 0.030, -0.01), (0.235, 0.012, -0.012)],
             face=(0.15, -0.25, 1), width=[(0, 0.022, 0.022), (0.25, 0.046, 0.044), (0.5, 0.056, 0.052), (0.75, 0.040, 0.038), (1, 0, 0)],
             cup=0.026, thick=0.018, rows=8, cols=4, bones=3)
@@ -59,63 +65,68 @@ FIN = dict(at=(92, -8), line=[(0, 0, 0), (0.055, 0.06, -0.015), (0.095, 0.15, -0
 # written as a shape key (`key`/`d` lines, as export_cat.py writes the cat ears' kiiro and maru), which the game applies
 # in full for "<file>#<key>" (Source/CatEars.cs, RaceEars) and Blender shows as a key on the mesh.
 EARS = {
-    'gene_rabbit_ears': dict(title='rabbit ears, tall and upright, with their variants as keys', both=UPRIGHT, keys={
-        'shaggy': dict(both=dict(UPRIGHT, teeth=(0.05, 0.75, 0.030, 0.034),
-                                 width=[(0, 0.034, 0.034), (0.2, 0.060, 0.048), (0.5, 0.076, 0.062), (0.75, 0.066, 0.054), (0.92, 0.030, 0.026), (1, 0, 0)])),
-        'dwarf': dict(both=dict(UPRIGHT, at=(25, 4), line=[(0, 0, 0), (0.012, 0.06, 0), (0.025, 0.125, 0), (0.035, 0.185, 0.005)],
-                                width=[(0, 0.038, 0.036), (0.3, 0.056, 0.046), (0.6, 0.060, 0.050), (0.85, 0.048, 0.042), (0.95, 0.030, 0.026), (1, 0, 0)])),
+    'ears_rabbit': dict(title='rabbit ears, tall and upright, with their variants as keys', both=UPRIGHT, keys={
+        # AFU's long-haired sprite has its tufts on the lower half, on both edges.
+        'shaggy': dict(both=dict(UPRIGHT, teeth=(0.08, 0.66, 0.013, 0.012), both=True,
+                                 width=[(0, 0.028, 0.028), (0.2, 0.042, 0.036), (0.4, 0.044, 0.038), (0.65, 0.033, 0.029), (0.85, 0.018, 0.016), (1, 0, 0)])),
+        'dwarf': dict(both=dict(UPRIGHT, at=(25, 4), line=[(0, 0, 0), (0.008, 0.042, 0), (0.016, 0.085, 0), (0.024, 0.125, 0.004)],
+                                width=[(0, 0.030, 0.028), (0.3, 0.042, 0.036), (0.6, 0.044, 0.038), (0.85, 0.034, 0.030), (0.95, 0.022, 0.020), (1, 0, 0)])),
         'lean': dict(both=LOVELY_UP),
         'fold': dict(both=LOVELY_FOLD),
         'fold_right': dict(right=LOVELY_FOLD, left=LOVELY_UP),
         'fold_left': dict(right=LOVELY_UP, left=LOVELY_FOLD),
     }),
-    'gene_deer_ears': dict(title='deer ears, with the little deer\'s as a key', both=DEER, keys={
+    'ears_deer': dict(title='deer ears, with the little deer\'s as a key', both=DEER, keys={
         'small': dict(both=dict(DEER, at=(54, -4), line=[(0, 0, 0), (0.05, 0.028, -0.004), (0.10, 0.044, -0.008), (0.15, 0.048, -0.01)],
                                 width=[(0, 0.026, 0.026), (0.3, 0.046, 0.044), (0.6, 0.050, 0.048), (0.85, 0.042, 0.040), (0.95, 0.028, 0.026), (1, 0, 0)])),
     }),
-    'gene_goblin_ears': dict(title='long goblin ears', plain=True, both=GOBLIN),
-    'gene_merfolk_ears': dict(title="merfolk's fin ears", plain=True, both=FIN),
+    'ears_goblin': dict(title='long goblin ears', plain=True, both=GOBLIN),
+    'ears_fin': dict(title="merfolk's fin ears", plain=True, both=FIN),
 }
 
 # Tails: `path` from the cat tail's root as (side, up, forward), `radius` the thickness at shares along it, and what is
 # added: `tufts` (make_fluffy_tail's settings), `spikes`, `spade`, `scales` (an image). `tip` the share past which the
 # vertices are the tip (inner), which the game may colour apart.
-POM = dict(path=[(0, 0.012, 0.01), (0, 0.006, -0.05), (0, 0.006, -0.11), (0, 0.012, -0.155)], bones=3, sides=9, rings=7)
-LIZARD_RADIUS = [(0, 0.086), (0.12, 0.094), (0.35, 0.080), (0.65, 0.055), (0.88, 0.034), (1, 0)]
-LONG_PATH = [(0, 0.02, 0.05), (0, -0.05, -0.06), (0, -0.19, -0.16), (0, -0.33, -0.26), (0.01, -0.44, -0.38), (0.02, -0.48, -0.52),
-             (0.02, -0.46, -0.65), (0.01, -0.39, -0.74)]
-LONG_RADIUS = [(0, 0.070), (0.1, 0.084), (0.3, 0.076), (0.6, 0.050), (0.85, 0.024), (1, 0)]
+# Sizes (2026-12-03, Maru: too large): about 1.5 times the sprite's against the body (the hips are 0.26 cells across, the
+# sprite's 82 pixels, so a pixel is 0.0032 cells); the approved cat tail is about twice its own.
+POM = dict(path=[(0, 0.012, 0.01), (0, 0.006, -0.04), (0, 0.006, -0.085), (0, 0.012, -0.12)], bones=3, sides=9, rings=7)
+LIZARD_RADIUS = [(0, 0.060), (0.12, 0.064), (0.35, 0.055), (0.65, 0.038), (0.88, 0.022), (1, 0)]
+LONG_PATH = [(0, 0.015, 0.04), (0, -0.03, -0.04), (0, -0.115, -0.10), (0, -0.20, -0.16), (0.006, -0.265, -0.23), (0.012, -0.29, -0.315),
+             (0.012, -0.275, -0.39), (0.006, -0.235, -0.445)]
+LONG_RADIUS = [(0, 0.052), (0.1, 0.060), (0.3, 0.054), (0.6, 0.036), (0.85, 0.018), (1, 0)]
 
 TAILS = {
-    'gene_rabbit_tail': dict(POM, title="a rabbit's shaggy round tail", radius='ball', ball=0.074,
-                             tufts=dict(GAP=0.036, LENGTH=0.044, HALF_WIDTH=0.020, LIFT=26.0, ROOT_BARE=0.2)),
-    'gene_rabbit_small_tail': dict(POM, title="a rabbit's small round tail", radius='ball', ball=0.066, lumps=0.09),
-    'gene_deer_tail': dict(title="a deer's short tail, flicked up", bones=3, sides=8, rings=8,
-                           path=[(0, 0.01, 0.015), (0, 0.0, -0.05), (0, 0.015, -0.115), (0, 0.06, -0.18)],
-                           radius=[(0, 0.030), (0.3, 0.046), (0.6, 0.038), (1, 0)],
-                           tufts=dict(GAP=0.036, LENGTH=0.046, HALF_WIDTH=0.018, LIFT=14.0, ROOT_BARE=0.3)),
-    'gene_lion_tail': dict(title="a lion's tail, thin with a tuft at the end", bones=9, sides=7, rings=20, path='cat', tip=0.80,
+    # The rabbits' and the deer's without fur tufts (Maru, 2026-12-03): lumps give the rabbit's its fluff.
+    'tail_rabbit': dict(POM, title="a rabbit's round tail", radius='ball', ball=0.058, lumps=0.16, seed=3),
+    'tail_rabbit_small': dict(POM, title="a rabbit's small round tail", radius='ball', ball=0.045, lumps=0.09,
+                              path=[(0, 0.01, 0.01), (0, 0.006, -0.03), (0, 0.006, -0.065), (0, 0.01, -0.095)]),
+    # A flat leaf hanging back and down, wide across and thin through (`flat`), as AFU's is from behind and the side.
+    'tail_deer': dict(title="a deer's short flat tail", bones=3, sides=6, rings=6, flat=0.55,
+                           path=[(0, 0.01, 0.02), (0, -0.015, -0.035), (0, -0.055, -0.085), (0, -0.095, -0.125)],
+                           radius=[(0, 0.026), (0.4, 0.052), (0.75, 0.040), (1, 0)]),
+    'tail_lion': dict(title="a lion's tail, thin with a tuft at the end", bones=9, sides=7, rings=20, path='cat', tip=0.80,
                            radius=[(0, 0.026), (0.1, 0.022), (0.5, 0.017), (0.78, 0.016), (0.80, 0.020), (0.86, 0.046), (0.91, 0.048), (1, 0)],
                            tufts=dict(GAP=0.026, LENGTH=0.044, HALF_WIDTH=0.016, LIFT=16.0, ROOT_BARE=0.82, TIP_LONGER=0.2)),
-    'gene_devil_tail': dict(title="a thin devil's tail with a spade", plain=True, bones=9, sides=6, rings=18,
+    'tail_devil': dict(title="a thin devil's tail with a spade", plain=True, bones=9, sides=6, rings=18,
                             path=[(0, 0.0, 0.0), (0, -0.07, -0.09), (0, -0.20, -0.16), (0, -0.33, -0.21), (0, -0.40, -0.31), (0, -0.37, -0.42), (0, -0.28, -0.49)],
                             radius=[(0, 0.020), (0.2, 0.016), (1, 0.011)], spade=dict(long=0.13, half=0.066, thick=0.016, barb=0.035)),
-    'gene_pig_tail': dict(title="a pig's curly tail", plain=True, bones=2, sides=6, rings=24, joints='axis',
+    'tail_pig': dict(title="a pig's curly tail", plain=True, bones=2, sides=6, rings=24, joints='axis',
                           path='helix', helix=dict(turns=1.6, radius=0.036, long=0.10, lead=0.035),
                           radius=[(0, 0.016), (0.6, 0.013), (0.95, 0.008), (1, 0.003)]),
-    'gene_lizard_tail': dict(title="a lizard's thick smooth tail", plain=True, bones=7, sides=10, rings=14,
-                             path=[(0, 0.03, 0.06), (0, -0.04, -0.06), (0, -0.16, -0.18), (0, -0.26, -0.31), (0, -0.32, -0.45), (0, -0.33, -0.55)],
+    # Short and thick, back and down with its tip turning up, as AFU's.
+    'tail_lizard': dict(title="a lizard's thick smooth tail", plain=True, bones=5, sides=8, rings=10,
+                             path=[(0, 0.025, 0.045), (0, -0.03, -0.04), (0, -0.10, -0.12), (0, -0.16, -0.21), (0, -0.19, -0.30), (0, -0.18, -0.37)],
                              radius=LIZARD_RADIUS),
-    'gene_lizard_spiked_tail': dict(title="a lizard's tail with spikes along it", plain=True, bones=9, sides=10, rings=18,
-                                    path=LONG_PATH, radius=LONG_RADIUS, spikes=dict(count=10, tall=0.066, half=0.026, start=0.10, end=0.86)),
-    'gene_snake_tail': dict(title="a snake's tail, scaled", plain=True, bones=9, sides=10, rings=18, path=LONG_PATH,
+    'tail_lizard_spiked': dict(title="a lizard's tail with spikes along it", plain=True, bones=6, sides=8, rings=12,
+                                    path=LONG_PATH, radius=LONG_RADIUS, spikes=dict(count=7, tall=0.046, half=0.020, start=0.12, end=0.84)),
+    'tail_snake': dict(title="a snake's tail, scaled", plain=True, bones=6, sides=8, rings=12, path=LONG_PATH,
                             radius=LONG_RADIUS, scales=True),
 }
 
 # Only made when named: drafts no gene is drawn as yet. The fluffy fox's huge curled brush (AFU_BA_FluffyFoxTail is drawn
 # as Miho's tail, Maru's choice).
 DRAFTS = {
-    'gene_fox_fluffy_tail': dict(title="a huge curled fox's brush", bones=9, sides=10, rings=18, lumps=0.08,
+    'tail_fox_fluffy': dict(title="a huge curled fox's brush", bones=9, sides=10, rings=18, lumps=0.08,
                                  path=[(0, 0.0, 0.0), (0, -0.03, -0.10), (0, 0.03, -0.24), (0, 0.17, -0.40), (0, 0.38, -0.50), (0, 0.54, -0.46),
                                        (0, 0.58, -0.34), (0, 0.49, -0.26)],
                                  radius=[(0, 0.034), (0.15, 0.065), (0.4, 0.125), (0.65, 0.145), (0.85, 0.095), (1, 0)],
@@ -159,6 +170,133 @@ HORNS = {
              more=[(0.5, [(0, 0, 0), (0.045, 0.02, 0.0), (0.085, 0.05, 0)], [(0, 0.020), (0.65, 0.022), (0.92, 0.016), (1, 0)])])]),
 }
 HORN_SIDES, HORN_RINGS, HORN_SINK = 7, 8, 0.03
+
+
+# Wings: bat, demon and dragon wings (Alpha Genes', Biotech Expansion's, Big and Small's; GeneMatcher.cs matches them by
+# name), in the form of the Milira feather wings (make_race_parts.write_wing): one file a side, a chain of `bones` riding
+# the chest (bone spine.003), the left mirrored, so the race wings' springs move them. Half spread, as the sprites draw
+# them: the arm from the shoulder blade up and out to the wrist, its claw hooked up; the fingers fanning down from the
+# wrist to their tips; the membrane between them scalloped in toward the wrist, and from the last finger back to the
+# root. In the wing's plane: (out from the back's middle, up from the root), cells. The membrane is the lining (`inner`),
+# the arm and fingers the rest, so the bones show darker. Sized to the feather wings (0.28 out, 0.54 tall): Maru found the
+# built ones far too big.
+MEMBRANE = dict(
+    root=(0.045, 0.765, -0.07),   # as the feather wings' (the left's x mirrored); back is -z
+    wrist=(0.25, 0.23),
+    tips=[(0.41, 0.10), (0.40, -0.07), (0.31, -0.21), (0.17, -0.27)],   # the fingers' tips, front to back
+    trail=(0.04, -0.12),          # where the membrane meets the back below the root
+    scallop=0.20,                 # how far each edge between tips is pulled in toward the wrist, of the gap between them
+    claw=0.045,                   # the wrist's claw, up and out
+    sweep=35.0, tilt=12.0,        # degrees the plane turns back and its top leans back
+    thick=0.012, bone=0.010,      # the membrane's thickness; how far the arm and fingers stand out of it either side
+    rings=4, between=3,           # rings round the wrist; columns between two fingers
+    bones=3,
+)
+WINGS = {
+    'wing_membrane': dict(title='membrane wings (bat, demon, dragon)', spec=MEMBRANE),
+}
+
+
+def write_membrane_wing(path, title, s, side):
+    """One membrane wing (side -1 the figure's left), a polar sheet round the wrist: columns at each finger (bone) and
+    between them (membrane, its rim pulled in), from the wrist out to the rim; two sheets `thick` apart, closed at the
+    rim; then the arm from the root to the wrist, and the claw. Weights along the chain by the distance from the root."""
+    sx = float(side)
+    root = np.array(s['root'], float) * np.array([sx, 1.0, 1.0])
+    out = race.rot((0, 1, 0), sx * s['sweep']) @ np.array([sx, 0.0, 0.0])
+    up = race.rot(out, sx * s['tilt']) @ np.array([0.0, 1.0, 0.0])
+    up = unit(up - out * (up @ out))
+    normal = np.cross(out, up) * sx
+    if normal[2] > 0:
+        normal = -normal
+
+    def at(q, lift=0.0):
+        return root + out * q[0] + up * q[1] + normal * lift
+
+    wrist = np.array(s['wrist'], float)
+    # The rim, round the wrist from the arm's end: the root, then each tip with a pulled-in point between, the last gap
+    # back to the trailing point and the root again. Each column: (rim point, is it a finger).
+    rim = [(np.zeros(2), True)]
+    corners = [np.array(t, float) for t in s['tips']] + [np.array(s['trail'], float), np.zeros(2)]
+    prev = np.zeros(2)
+    for k, c in enumerate(corners):
+        finger = k < len(s['tips'])
+        for j in range(1, s['between'] + 1):
+            u = j / (s['between'] + 1)
+            mid = prev + (c - prev) * u
+            pull = s['scallop'] * math.sin(math.pi * u) * (1.0 if k > 0 else 0.4)   # the arm's edge less: a leading membrane
+            rim.append((mid + (wrist - mid) * pull, False))
+        if k < len(corners) - 1:
+            rim.append((c, finger))
+        prev = c
+    far = max(np.linalg.norm(at(q) - root) for q, _ in rim) or 1.0
+
+    def weights(p):
+        return race.chain_weights(min(1.0, np.linalg.norm(p - root) / far), s['bones'])
+
+    m = race.Mesh()
+    rings = s['rings']
+    grid = {}
+    centre = m.add(at(wrist), weights(at(wrist)))
+    for c, (q, finger) in enumerate(rim):
+        for i in range(1, rings + 1):
+            r = i / rings
+            q2 = wrist + (q - wrist) * r
+            edge = i == rings
+            for back in (0, 1):
+                if back and edge:
+                    grid[c, i, 1] = grid[c, i, 0]   # the rim: both sheets meet
+                    continue
+                lift = (s['thick'] / 2 + (s['bone'] if finger else 0.0) * (1 - r)) * (1 if back == 0 else -1)
+                p = at(q2, lift)
+                grid[c, i, back] = m.add(p, weights(p), inner=not finger)
+    cols = len(rim)
+    for c in range(cols - 1):
+        for back in (0, 1):
+            w = normal if back == 0 else -normal
+            m.tri(centre, grid[c, 1, back], grid[c + 1, 1, back], w)
+            for i in range(1, rings):
+                a, b, cc, d = grid[c, i, back], grid[c + 1, i, back], grid[c + 1, i + 1, back], grid[c, i + 1, back]
+                m.tri(a, b, cc, w)
+                m.tri(a, cc, d, w)
+    # The arm (the first column, root to wrist) closed between the sheets, so its edge has a body.
+    for i in range(1, rings):
+        a, b, cc, d = grid[0, i, 0], grid[0, i + 1, 0], grid[0, i + 1, 1], grid[0, i, 1]
+        w = unit(np.cross(normal, at(rim[0][0]) - at(wrist))) * (1 if (at(rim[1][0]) - at(wrist)) @ np.cross(normal, at(rim[0][0]) - at(wrist)) < 0 else -1)
+        m.tri(a, b, cc, w)
+        m.tri(a, cc, d, w)
+    # The claw: a small spike from the wrist, up and out.
+    tip = at(wrist + np.array([0.35, 1.0]) / math.hypot(0.35, 1.0) * s['claw'])
+    base = [at(wrist + np.array([-0.012, 0.0]), s['bone']), at(wrist + np.array([0.012, 0.0]), s['bone']),
+            at(wrist + np.array([0.0, 0.0]), -s['bone'])]
+    t_i = m.add(tip, weights(tip))
+    b_i = [m.add(b, weights(b)) for b in base]
+    mid = sum(base) / 3
+    for k in range(3):
+        a, b = b_i[k], b_i[(k + 1) % 3]
+        m.tri(a, b, t_i, (base[k] + base[(k + 1) % 3]) / 2 - mid)
+    # The chain: the root, the wrist, the middle finger's tip.
+    middle = np.array(s['tips'][len(s['tips']) // 2], float)
+    path_pts = [np.zeros(2), wrist, middle]
+    joints = [at(race.catmull([np.asarray(q, float) for q in path_pts], k / s['bones'])) for k in range(s['bones'] + 1)]
+    joints[0] = root
+    with open(path, 'w') as f:
+        f.write("# M3AT: %s, made by anim_scripts/make_gene_parts.py (in the form of export_cat.py's tail, on the chest).\n" % title)
+        f.write('bone spine.003\n')
+        f.write('mirror %d\n' % (-1 if sx < 0 else 1))
+        f.write('plain\n')   # bare skin: no hair strand grain
+        for p in m.v:
+            f.write('v %.5f %.5f %.5f\n' % tuple(p))
+        for t in m.f:
+            f.write('f %d %d %d\n' % t)
+        for b, p in enumerate(joints):
+            f.write('tail %d %.5f %.5f %.5f\n' % ((b,) + tuple(p)))
+        for i, ws in enumerate(m.w):
+            f.write('tw %d %s\n' % (i, ' '.join('%d %.5f' % w for w in ws)))
+        if m.inner:
+            f.write('inner %s\n' % ' '.join(str(i) for i in sorted(m.inner)))
+    print('WING %s: %d vertices, %d triangles' % (os.path.basename(path), len(m.v), len(m.f)))
+    return np.array(m.v), np.array(m.f)
 
 
 def line_at(points, count):
@@ -206,6 +344,10 @@ def sheet_ear(m, s, sx, name, head, plain=False):
     flip = np.array([sx, 1.0, 1.0])
     shares = [w[0] for w in s['width']]
     teeth = s.get('teeth')
+    # The rim has a depth of its own (`rim`, cells; 0.6 of `thick` if not given), as Maru's cat ears do: each rim point is a
+    # front point (the lining's edge) and a back point behind it, with a band of skin between them round the edge and tip.
+    # With the back meeting the front at the rim, the edge was paper thin seen side on (2026-12-03, Maru asked).
+    rim = s.get('rim', 0.6 * s['thick'])
     grid, across_at, face_at = {}, [], []
     for i in range(rows + 1):
         v = i / rows
@@ -217,9 +359,11 @@ def sheet_ear(m, s, sx, name, head, plain=False):
         outer, inner = (np.interp(v, shares, [w[k] for w in s['width']]) for k in (1, 2))
         ws = [(name, b, w) for b, w in race.chain_weights(v, bones)]
         if outer < 1e-6:
-            k = m.add(line[i] * flip, ws, True)
+            # The tip: a front and a back point, so the rim's band closes round it blunt, not to a needle.
+            k = m.add(line[i] * flip, ws, not plain)
+            kb = m.add((line[i] - front * rim * 0.5) * flip, ws)
             for j in range(cols + 1):
-                grid[i, j, 0] = grid[i, j, 1] = k
+                grid[i, j, 0], grid[i, j, 1] = k, kb
             continue
         for j in range(cols + 1):
             u = -1 + 2 * j / cols
@@ -231,12 +375,10 @@ def sheet_ear(m, s, sx, name, head, plain=False):
                 push = (across * (teeth[2] * (1 if j else -1)) + along * teeth[3]) * big
             dish = -s['cup'] * (1 - u * u) * math.sin(math.pi * min(1.0, v + 0.12)) ** 0.7 if v < 0.88 else -s['cup'] * 0.4 * (1 - u * u)
             place = line[i] + across * spread + front * dish + push
-            # Bare skin's inside leaves out the rim, which the back shares, or the back's edge would take the lining's colour.
+            # Bare skin's inside leaves out the rim's front points, so its band and the back stay skin.
             grid[i, j, 0] = m.add(place * flip, ws, not plain or j not in (0, cols))
-            if j in (0, cols):
-                grid[i, j, 1] = grid[i, j, 0]
-            else:
-                grid[i, j, 1] = m.add((place - front * s['thick'] * (1 - u * u) * (1 - 0.5 * v)) * flip, ws)
+            depth = (rim + (s['thick'] - rim) * (1 - u * u)) * (1 - 0.5 * v)
+            grid[i, j, 1] = m.add((place - front * depth) * flip, ws)
     for i in range(rows):
         for j in range(cols):
             for back in (0, 1):
@@ -244,6 +386,11 @@ def sheet_ear(m, s, sx, name, head, plain=False):
                 out = (face_at[i] if not back else -face_at[i]) * flip
                 m.tri(a, b, c, out)
                 m.tri(a, c, d, out)
+        for j, way in ((0, -1), (cols, 1)):     # the rim's band, facing out from the ear's middle
+            a, b, c, d = grid[i, j, 0], grid[i + 1, j, 0], grid[i + 1, j, 1], grid[i, j, 1]
+            out = across_at[i] * way * flip
+            m.tri(a, b, c, out)
+            m.tri(a, c, d, out)
     for j in range(cols):      # the open root, in the head
         a, b, c, d = grid[0, j, 0], grid[0, j + 1, 0], grid[0, j + 1, 1], grid[0, j, 1]
         down = (line[0] - line[1]) * flip
@@ -299,9 +446,10 @@ def write_ears(path, spec, head):
 
 # Tubes: tails and horns ---------------------------------------------------------------------------------------------
 
-def tube(m, line, radius, sides, weights, lumps=0.0, seam=False, seed=7, inner=None, first=(1.0, 0.0, 0.0)):
+def tube(m, line, radius, sides, weights, lumps=0.0, seam=False, seed=7, inner=None, first=(1.0, 0.0, 0.0), flat=1.0):
     """A capped tube along a line, its vertices' weights(share) and inner(share). seam: the first side's vertices are
-    there twice (the underside, for a texture). Returns each ring's vertices and their (round, along) places."""
+    there twice (the underside, for a texture). flat: the share of the radius kept across the first side's way (a leaf).
+    Returns each ring's vertices and their (round, along) places."""
     rng = np.random.default_rng(seed)
     n = len(line) - 1
     rings, places = [], {}
@@ -321,7 +469,7 @@ def tube(m, line, radius, sides, weights, lumps=0.0, seam=False, seed=7, inner=N
         lump = [1 + lumps * (rng.random() * 2 - 1) for _ in range(sides)]
         for j in range(count):
             ang = 2 * math.pi * j / sides
-            k = m.add(line[i] + (a * math.cos(ang) + b * math.sin(ang)) * r * lump[j % sides], weights(t), tip)
+            k = m.add(line[i] + (a * math.cos(ang) + b * math.sin(ang) * flat) * r * lump[j % sides], weights(t), tip)
             places[k] = (j / sides, t)
             ids.append(k)
         rings.append(ids)
@@ -338,7 +486,7 @@ def tube(m, line, radius, sides, weights, lumps=0.0, seam=False, seed=7, inner=N
         if len(set(rings[end])) < 3:
             continue
         t = end / n
-        cap = m.add(line[end] + unit(way) * radius(t) * 0.3, weights(t), inner is not None and inner(t))
+        cap = m.add(line[end] + unit(way) * radius(t) * 0.3 * flat, weights(t), inner is not None and inner(t))
         places[cap] = (0.5, t)
         for j in range(count if not seam else count - 1):
             m.tri(cap, rings[end][j], rings[end][(j + 1) % count], unit(way))
@@ -359,7 +507,7 @@ def helix(s):
 def write_tail(path, spec, root, folder):
     rings, sides, bones = spec['rings'], spec['sides'], spec['bones']
     if spec['path'] == 'cat':
-        _, _, joints, _ = make_fluffy_tail.read(os.path.join(folder, 'tail.txt'))
+        _, _, joints, _ = make_fluffy_tail.read(os.path.join(folder, 'tail_cat.txt'))
         line = line_at(joints, rings)
     else:
         line = root + line_at(helix(spec['helix']) if spec['path'] == 'helix' else spec['path'], rings)
@@ -380,19 +528,30 @@ def write_tail(path, spec, root, folder):
         joints = line_at(list(line), bones)
     ids, places = tube(m, line, radius, sides, lambda t: race.chain_weights(t, bones), spec.get('lumps', 0.0), scaled,
                        inner=None if tip is None else (lambda t: t >= tip),
-                       first=(1.0, 0.0, 0.0) if not scaled else (0.0, -1.0, 0.0))
+                       first=(1.0, 0.0, 0.0) if not scaled else (0.0, -1.0, 0.0), flat=spec.get('flat', 1.0),
+                       seed=spec.get('seed', 7))
     fr = frames(line, (1.0, 0.0, 0.0))
     if 'spade' in spec:
         sp = spec['spade']
         end, (way, side, other) = line[-1], fr[-1]
         w = race.chain_weights(1.0, bones)
-        barbs = [m.add(end + side * sp['half'] * k - way * sp['barb'], w) for k in (-1, 1)]
-        notch = [m.add(end + side * 0.010 * k, w) for k in (-1, 1)]
-        point = m.add(end + way * sp['long'] * 0.8, w)
+        # The outline (barb, point, barb, notch, notch) twice, `rim` cells apart, with a band between, so its edge has depth
+        # as the ears' rims do; each face's middle fans to its own loop.
+        outline = [end + side * sp['half'] * -1 - way * sp['barb'], end + way * sp['long'] * 0.8,
+                   end + side * sp['half'] - way * sp['barb'], end + side * 0.010, end - side * 0.010]
+        rim = sp.get('rim', 0.4 * sp['thick'])
+        loops = {k: [m.add(p + other * rim * 0.5 * k, w) for p in outline] for k in (-1, 1)}
+        centre = end + way * sp['long'] * 0.2
         for k in (-1, 1):
-            mid = m.add(end + way * sp['long'] * 0.2 + other * sp['thick'] * k, w)
-            for a, b in ((barbs[0], point), (point, barbs[1]), (barbs[1], notch[1]), (notch[1], notch[0]), (notch[0], barbs[0])):
-                m.tri(mid, a, b, other * k)
+            mid = m.add(centre + other * sp['thick'] * k, w)
+            for n in range(5):
+                m.tri(mid, loops[k][n], loops[k][(n + 1) % 5], other * k)
+        for n in range(5):
+            a, b = loops[-1][n], loops[-1][(n + 1) % 5]
+            c, d = loops[1][(n + 1) % 5], loops[1][n]
+            out = (outline[n] + outline[(n + 1) % 5]) / 2 - centre
+            m.tri(a, b, c, out)
+            m.tri(a, c, d, out)
     if 'spikes' in spec:
         sp = spec['spikes']
         for k in range(sp['count']):
@@ -578,9 +737,9 @@ def view(path, made, body):
     pen = ImageDraw.Draw(sheet)
     for k, (name, verts, tris) in enumerate(made):
         x, y = (k % cols) * 800, (k // cols) * 330
-        tail = name.split('#')[0].endswith('_tail')
+        tail = name.startswith('tail_') or name.startswith('wing_')
         low, high = (-0.05, 1.4) if tail else (0.75, 1.75)
-        for j, yaw in enumerate((0, 90, 180) if not tail else (135, 90, 180)):
+        for j, yaw in enumerate((0, 90, 180) if not name.startswith('tail_') else (135, 90, 180)):
             meshes = [(body[0], body[1], (0.93, 0.78, 0.68)), (verts, tris, (0.50, 0.33, 0.22))]
             sheet.paste(Image.fromarray(draw(meshes, yaw, low, high)), (x + j * 264, y + 24))
         pen.text((x + 6, y + 6), name, fill=(255, 255, 255))
@@ -603,17 +762,31 @@ def main():
     folder, wanted = args[0], set(args[1:])
     out = given.get('--out', folder)
     body = make_horns.read_head(os.path.join(folder, 'skin.txt'))
-    root = race.tail_root(os.path.join(folder, 'tail.txt'))
+    root = race.tail_root(os.path.join(folder, 'tail_cat.txt'))
     # The head alone for the roots: a line out from its middle can't end on a raised arm or the body.
     head_verts, _ = race.read_skin(os.path.join(folder, 'skin.txt'))
     low = head_verts.min(axis=0)[1]
     head = (body[0], body[1][(body[0][body[1]][:, :, 1] >= low - 1e-6).all(axis=1)], body[2])
     made = []
-    known = set(EARS) | set(TAILS) | set(DRAFTS) | set('horns_' + n for n in HORNS)
+    known = set(EARS) | set(TAILS) | set(DRAFTS) | set('horns_' + n for n in HORNS) | set(WINGS)
     if wanted - known:
         raise SystemExit('no part ' + ', '.join(sorted(wanted - known)))
-    for name in list(EARS) + list(TAILS) + list(DRAFTS) + ['horns_' + n for n in HORNS]:
+    for name in list(EARS) + list(TAILS) + list(DRAFTS) + ['horns_' + n for n in HORNS] + list(WINGS):
         if name not in (wanted or known - set(DRAFTS)):
+            continue
+        if name in WINGS:
+            # A pair of files, <name>_L.txt and _R.txt, each left alone if written from the .blend.
+            both = []
+            for side, letter in ((-1, 'L'), (1, 'R')):
+                path = os.path.join(out, '%s_%s.txt' % (name, letter))
+                if not force and os.path.exists(path) and '(anim_scripts/export_cat.py)' in open(path).readline():
+                    print('KEPT %s: written from the .blend (edit it there, or --force)' % os.path.basename(path))
+                    continue
+                both.append(write_membrane_wing(path, WINGS[name]['title'] + (' (left)' if side < 0 else ' (right)'), WINGS[name]['spec'], side))
+            if len(both) == 2:
+                v = np.concatenate([both[0][0], both[1][0]])
+                f = np.concatenate([both[0][1], both[1][1] + len(both[0][0])])
+                made.append((name, v, f))
             continue
         path = os.path.join(out, name + '.txt')
         if not force and os.path.exists(path) and '(anim_scripts/export_cat.py)' in open(path).readline():

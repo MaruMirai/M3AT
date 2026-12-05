@@ -212,44 +212,69 @@ bool RoofSpace(vec3 local, vec3 world, vec3 origin, out vec2 owner, out vec3 roo
     return false;
 }
 
-// One packed bone of a vertex (GPU skinning): its share of where the bone takes the rest place at and the normal.
-void Influence(float packed, vec4 at, vec3 normal, inout vec3 moved, inout vec3 turned, inout float total)
+// One packed bone of a vertex (GPU skinning): its share of where the bone takes the rest place at and the normal. A
+// pinned hem point's (PinnedHems.cs: edge not 0) is of its body edge's first end, or of its second if 128 is added to
+// it; each end's bones' turns of the edge are added up apart, and the second end's shares, which are how far along the
+// edge the point is.
+void Influence(float packed, vec4 at, vec3 normal, bool pinned, vec3 edge, inout vec3 moved, inout vec3 turned,
+    inout float total, inout vec3 turnA, inout vec3 turnB, inout float along)
 {
     if (packed <= 0.0)
     {
         return;
     }
+    bool second = packed >= 128.0;
     float bone = floor(packed);
     float w = (packed - bone) * 2.0;
-    int o = 3 * int(bone);
+    int o = 3 * (int(bone) - (second ? 128 : 0));
     vec4 r0 = marusBones[o], r1 = marusBones[o + 1], r2 = marusBones[o + 2];
     moved += vec3(dot(r0, at), dot(r1, at), dot(r2, at)) * w;
     turned += vec3(dot(r0.xyz, normal), dot(r1.xyz, normal), dot(r2.xyz, normal)) * w;
     total += w;
+    if (pinned)
+    {
+        vec3 turn = vec3(dot(r0.xyz, edge), dot(r1.xyz, edge), dot(r2.xyz, edge)) * w;
+        if (second)
+        {
+            turnB += turn;
+            along += w;
+        }
+        else
+        {
+            turnA += turn;
+        }
+    }
 }
 
 // Poses the vertex and its normal by its bones, as SkinnedFigure.Pose does on the CPU (the normal left unnormalised, as
-// there); left as it is with none.
+// there); left as it is with none. A pinned hem point carries its body edge in texture coordinate 1's fourth place
+// (PinnedHems.cs, PinPacked: eight bits a part, steps of 0.0015 cells, 128 for none), and is moved onto it.
 void Skin(inout vec3 pos, inout vec3 normal)
 {
     vec4 at = vec4(pos, 1.0);
-    vec3 moved = vec3(0.0), turned = vec3(0.0);
-    float total = 0.0;
-    Influence(inUv2.x, at, normal, moved, turned, total);
-    Influence(inUv2.y, at, normal, moved, turned, total);
-    Influence(inUv2.z, at, normal, moved, turned, total);
-    Influence(inUv2.w, at, normal, moved, turned, total);
-    Influence(inUv3.x, at, normal, moved, turned, total);
-    Influence(inUv3.y, at, normal, moved, turned, total);
-    Influence(inUv3.z, at, normal, moved, turned, total);
-    Influence(inUv3.w, at, normal, moved, turned, total);
-    Influence(inTangent.x, at, normal, moved, turned, total);
-    Influence(inTangent.y, at, normal, moved, turned, total);
-    Influence(inTangent.z, at, normal, moved, turned, total);
-    Influence(inTangent.w, at, normal, moved, turned, total);
+    vec3 moved = vec3(0.0), turned = vec3(0.0), turnA = vec3(0.0), turnB = vec3(0.0), edge = vec3(0.0);
+    float total = 0.0, along = 0.0;
+    bool pinned = inUv1.w > 0.5;
+    if (pinned)
+    {
+        uint e = uint(inUv1.w + 0.5);
+        edge = (vec3(float(e & 255u), float((e >> 8) & 255u), float((e >> 16) & 255u)) - 128.0) * 0.0015;
+    }
+    Influence(inUv2.x, at, normal, pinned, edge, moved, turned, total, turnA, turnB, along);
+    Influence(inUv2.y, at, normal, pinned, edge, moved, turned, total, turnA, turnB, along);
+    Influence(inUv2.z, at, normal, pinned, edge, moved, turned, total, turnA, turnB, along);
+    Influence(inUv2.w, at, normal, pinned, edge, moved, turned, total, turnA, turnB, along);
+    Influence(inUv3.x, at, normal, pinned, edge, moved, turned, total, turnA, turnB, along);
+    Influence(inUv3.y, at, normal, pinned, edge, moved, turned, total, turnA, turnB, along);
+    Influence(inUv3.z, at, normal, pinned, edge, moved, turned, total, turnA, turnB, along);
+    Influence(inUv3.w, at, normal, pinned, edge, moved, turned, total, turnA, turnB, along);
+    Influence(inTangent.x, at, normal, pinned, edge, moved, turned, total, turnA, turnB, along);
+    Influence(inTangent.y, at, normal, pinned, edge, moved, turned, total, turnA, turnB, along);
+    Influence(inTangent.z, at, normal, pinned, edge, moved, turned, total, turnA, turnB, along);
+    Influence(inTangent.w, at, normal, pinned, edge, moved, turned, total, turnA, turnB, along);
     if (total > 0.0)
     {
-        pos = moved;
+        pos = moved - turnA * along + turnB * (1.0 - along);
         normal = turned;
     }
 }

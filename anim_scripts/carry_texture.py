@@ -72,7 +72,10 @@ for pad in (PAD, 0):
         r = np.linalg.norm(pts - mid, axis=1).max()
         near = np.nonzero(np.linalg.norm(mids - mid, axis=1) < r + reach + NEAR)[0]
         if len(near) == 0:
-            sys.exit('carry_texture.py: no old triangle near the new one at %s' % mid.round(2))
+            # Past where the old garment reached (the v2 loincloth's briefs are fuller at the crotch than the old
+            # ones): read from the nearest few old triangles, by distance as the rest.
+            near = np.argsort(np.linalg.norm(mids - mid, axis=1))[:8]
+            print('carry_texture.py: no old triangle near the new one at %s; the nearest 8 used' % mid.round(2))
         bake(src, picture, uv_new[t] * [W, H], pts, [([int(v) for v in old_tris[k]], None) for k in near],
              old_pos, uv_old, W, H, pad, True)
 

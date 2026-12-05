@@ -1,4 +1,4 @@
-"""The Tail_Furry gene's tail made from Wolfein's (race_wolfein_tail.txt): thinner, with tufts of fur.
+"""The Tail_Furry gene's tail made from Wolfein's (tail_wolf.txt): thinner, with tufts of fur.
 
     python3 anim_scripts/make_fluffy_tail.py "<mod>/Models/chibi" [out.txt]
 
@@ -16,6 +16,8 @@ import os
 import sys
 
 import numpy as np
+
+import animal_parts
 
 THIN = 0.55            # the share of its thickness the tail keeps
 ROOT_LEAST = 0.024     # cells: the least thickness kept at the root, as the cat tail's
@@ -134,9 +136,12 @@ def build(v, f, joints, tw):
 
 
 def main():
-    folder = sys.argv[1]
-    out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(folder, 'tail_furry.txt')
-    v, f, joints, tw = read(os.path.join(folder, 'race_wolfein_tail.txt'))
+    args = [a for a in sys.argv[1:] if a != '--force']
+    folder = args[0]
+    out = args[1] if len(args) > 1 else os.path.join(folder, 'tail_furry.txt')
+    if '--force' not in sys.argv and animal_parts.made_in_blend(out):
+        raise SystemExit('KEPT %s: written from the .blend (edit it there, or --force)' % out)
+    v, f, joints, tw = read(os.path.join(folder, 'tail_wolf.txt'))
     verts, tris, weights, tufts = build(v, f, joints, tw)
     with open(out, 'w') as fh:
         fh.write("# M3AT: the furry tail, made from Wolfein's tail thinner and tufted (anim_scripts/make_fluffy_tail.py).\n")

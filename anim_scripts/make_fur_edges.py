@@ -1,6 +1,6 @@
 """Makes the Furskin gene's fur by pulling a few of the body's own edges out into triangles, in place of make_furskin.py's spikes.
 
-    blender -b Models/pawnHumanRig.blend --python anim_scripts/make_fur_edges.py -- <out.glb> [out.blend] [--like <tufts.glb>] [--forehead] [--crown] [--hairline <cells>]
+    blender -b Models/v2body.blend --python anim_scripts/make_fur_edges.py -- <out.glb> [out.blend] [--like <tufts.glb>] [--forehead] [--crown] [--hairline <cells>]
 
 With --like, the tufts are placed where another fur mesh has its own (each piece of it a tuft, its root the corners nearest the
 skin): for each in turn, the nearest body edges within LIKE_REACH of its root are tried, nearest first, and the first that makes a

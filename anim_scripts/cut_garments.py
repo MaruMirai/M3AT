@@ -1,6 +1,6 @@
 """Makes the body's knife cut in every garment that was derived from the body's faces, in place in the .glb.
 
-    blender -b Models/pawnHumanRig.blend --python anim_scripts/cut_garments.py -- <out folder> [garment ...] [--check] [--from folder]
+    blender -b Models/v2body.blend --python anim_scripts/cut_garments.py -- <out folder> [garment ...] [--check] [--from folder]
 
 For the cut Maru made across the belly (body vertices 432, 433 and 434, see CUT), each garment holding the cut's four
 old faces whole (found by matching its vertices to the body's, as the garment stands `offset` out from the skin) gets

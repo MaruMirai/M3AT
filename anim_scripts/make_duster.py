@@ -44,7 +44,7 @@ them all.
 
 With --low (alongside any of them) the skirt is lower poly: LOW's fewer rings and every SKIRT_EVERY-th column.
 
-blender -b Models/pawnHumanRig.blend --python anim_scripts/make_duster.py -- <out.glb> [out.blend] [--robe | --burka | --labcoat | --skirt [length] | --dress [length] | --skirtlong | --dresslong] [--low]
+blender -b Models/v2body.blend --python anim_scripts/make_duster.py -- <out.glb> [out.blend] [--robe | --burka | --labcoat | --skirt [length] | --dress [length] | --skirtlong | --dresslong] [--low]
 """
 import bpy, os, sys
 from mathutils import Vector
@@ -94,6 +94,15 @@ WAIST_SNAP = 0.35      # a vertex this near over the cut is kept whole, so the c
 WAIST_DIP = 0.0        # the cut dipping this much lower at the front's middle, in a V
 WAIST_DIP_WIDTH = 1.5  # out to this far either side of the middle
 RING_STEP = 1.2        # with RINGS None, a ring about this far down each column
+POINTS = 0.0           # every other column's hem vertex hangs this much lower (rig units): a jagged hem, as
+                       # make_tribal.py's POINT
+A_LINE = 0.0           # with HULL, past the widest hip the hem goes on out at this share of the slope above it
+A_LINE_MOST = 0.8      # and at most this much (rig units) further out than the hem would be without it (a steep back
+                       # over the buttocks carried on down tented the duster's back)
+HULL = False           # each column's radii laid over their concave outline (build): no kick out at the hip
+RING_BUNCH = 1.0       # ring k sits (k / RINGS) ** RING_BUNCH of the way down: over 1 packs the rings under the top edge,
+                       # so the skirt follows the hip's curve out instead of kicking out to clear it at the first ring and
+                       # dropping straight (Maru, 2026-12-03: "a very hard angle near the top then a vertical drop")
 
 # The robe: open in a V at the neck, closed below, to the ankle and fuller, vented back and front from the shin down.
 ROBE = dict(NAME='Robe', CLOSED=True, OPEN_WIDTH=0.8, OPEN_LOW=17.9, HEM=1.9, RINGS=6, EASE=0.7, FLARE=1.1,
@@ -180,6 +189,14 @@ if '--loops' in argv:
     k = argv.index('--loops')
     LOOPS_TOP = argv[k + 1]
     del argv[k:k + 2]
+# --spec <garment>: the garment as garments.json has it (anim_scripts/loop_garments, or the folder LOOP_LIB names), its
+# top cut by its own loops and its "skirt" block giving the rest (below, after the rig is read), in place of the
+# presets above. Heights there follow the body: see skirt_spec().
+SPEC, DEFS = None, None
+if '--spec' in argv:
+    k = argv.index('--spec')
+    SPEC = argv[k + 1]
+    del argv[k:k + 2]
 if not argv:
     sys.exit('make_duster.py: give an out .glb')
 out = os.path.abspath(argv[0])
@@ -194,6 +211,72 @@ rig = body.find_armature()
 me = body.data
 names = {g.index: g.name for g in body.vertex_groups}
 bones = {b.name for b in rig.data.bones if b.use_deform}
+
+
+def skirt_spec(name):
+    """The settings for garments.json's garment name, which has a "skirt" block, as this script's globals. Every height
+    follows the body, as the loops do (the presets above are heights on the body they were made on):
+    - a number is a share down the leg: 0 the hip joint (thigh.L's head), 0.5 the knee (shin.L's head), 1 the ankle
+      (foot.L's head), straight between; below 0 it goes on up at the thigh's rate, past 1 down at the shin's;
+    - {"bone": b, "at": s} is the height of the point that share along bone b (as loops.json's points are placed).
+    The block's keys (all but hem optional; the duster's numbers where left out):
+      hem             the hem's height
+      opening         "open" (the duster: open down the front, widening from the neck's V to open_width at open_low),
+                      "v" (the robe: a V at the neck to its point at open_low, closed below), "closed" (default)
+      open_width      half the opening's width, rig units (at open_low; for "v", at the neck)
+      open_low        the opening's low point (a height)
+      vents           {"back": height, "front": height}: where each vent up the skirt starts (none: {})
+      ease, flare     room at the hem: over the body's reach, growing from none at the top; and again with the square
+      rings           rings of vertices from the top down to the hem (or one about every 1.2 down)
+      every           keep every this many of the top edge's columns (2: lower poly)
+      thigh, shin, curve   [front, back]: the legs' share of the weights at the hem; the shin's part of it below the knee;
+                      how soon down the skirt the legs take their share (below 1: sooner)
+      knee            where the shin starts taking its part (a height; the knee by default): higher, and a heel kicked
+                      back pulls the skirt's back with it from higher up
+      hood            a .glb (from the repository's root) to join on, as the burka's
+    The top is the garment's own loops (its "loops" and "seeds"), at its layer's offset (or "offset")."""
+    import json
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'loop_garments')
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import common as lg
+    spec = lg.resolved(json.load(open(lg.GARMENTS_JSON)), name)   # ("like" filled in)
+    sk = spec['skirt']
+    Mi = body.matrix_world.inverted()   # heights here are in the body mesh's own frame, as its vertices are
+
+    def bone_z(bone, at):
+        b = rig.data.bones[bone]
+        W = rig.matrix_world
+        return (Mi @ (W @ b.head_local).lerp(W @ b.tail_local, at)).z
+    hip, knee, ankle = bone_z('thigh.L', 0.0), bone_z('shin.L', 0.0), bone_z('foot.L', 0.0)
+
+    def height(v):
+        if isinstance(v, dict):
+            return bone_z(v['bone'], float(v['at']))
+        x = float(v)
+        return hip + (knee - hip) * x / 0.5 if x <= 0.5 else knee + (ankle - knee) * (x - 0.5) / 0.5
+    opening = sk.get('opening', 'closed')
+    if opening not in ('open', 'v', 'closed'):
+        sys.exit('make_duster.py: %s: opening is "open", "v" or "closed", not %r' % (name, opening))
+    layer = {'OnSkin': 0.1, 'Middle': 0.2, 'Shell': 0.3, 'Webbing': 0.4}   # loop_cut.py's LAYER_OFFSET
+    out = dict(NAME=name, LOOPS_TOP=name, ABOVE=None, WAIST=None, CLOSED=opening != 'open',
+               OFFSET=spec.get('offset', layer[spec.get('layer', 'OnSkin')]),
+               OPEN_WIDTH=float(sk.get('open_width', {'open': 1.5, 'v': 0.8, 'closed': 0.0}[opening])),
+               OPEN_LOW=height(sk['open_low']) if 'open_low' in sk else height({'bone': 'spine.003', 'at': 0.3}),
+               HEM=height(sk['hem']), KNEE=height(sk['knee']) if 'knee' in sk else knee, VENTS={k: height(v) for k, v in sk.get('vents', {}).items()},
+               EASE=float(sk.get('ease', EASE)), FLARE=float(sk.get('flare', FLARE)), RINGS=sk.get('rings'), RING_BUNCH=float(sk.get('bunch', 1.6)), HULL=bool(sk.get('hull', True)), A_LINE=float(sk.get('a_line', 0.3)), POINTS=float(sk.get('points', 0.0)),
+               SKIRT_EVERY=int(sk.get('every', 1)), HOOD=sk.get('hood'), DEFS=spec.get('defs'))
+    for key, (front, back) in (('thigh', ('FRONT_THIGH', 'BACK_THIGH')), ('shin', ('FRONT_SHIN', 'BACK_SHIN')),
+                               ('curve', ('FRONT_CURVE', 'BACK_CURVE'))):
+        if key in sk:
+            out[front], out[back] = (float(x) for x in sk[key])
+    print('SPEC %s: hem at %.2f (knee %.2f, ankle %.2f), opening %s, vents %s' % (
+        name, out['HEM'], knee, ankle, opening, ', '.join('%s %.2f' % kv for kv in out['VENTS'].items()) or 'none'))
+    return out
+
+
+if SPEC:
+    globals().update(skirt_spec(SPEC))
 
 def weights_of(i):
     ws = {names[g.group]: g.weight for g in me.vertices[i].groups if names[g.group] in bones and g.weight > 0}
@@ -392,6 +475,11 @@ hem_share = (HEM - floor_rest) / (top_rest - floor_rest)
 if RINGS is None:
     RINGS = max(2, round((top_rest - HEM) / RING_STEP))
 
+def ring_t(k):
+    """How far down the skirt ring k is (0 the top edge, 1 the hem)."""
+    return (k / RINGS) ** RING_BUNCH
+
+
 def build(pos):
     """The garment's vertices for the body's vertices at pos: the upper part's, then the skirt's ring by ring."""
     n = normals(pos)
@@ -403,14 +491,53 @@ def build(pos):
     hem = floor + hem_share * (sum(p.z for p in top) / n_chain - floor)
     pts = list(top)
     for k in range(1, RINGS + 1):
-        t = k / RINGS
+        t = ring_t(k)
         for j in cols:
             p = top[j]
             way = Vector((p.x - middle.x, p.y - middle.y, 0)).normalized()
             z = p.z + (hem - p.z) * t
+            if POINTS and k == RINGS and col[j] % 2:
+                z -= POINTS
             reach = max((pos[v] - middle).dot(way) for v in reach_verts if pos[v].z >= z - 0.3)
             r = max(reach + OFFSET + EASE * t + FLARE * t * t, (p - middle).to_2d().dot(way.to_2d()))
             pts.append(Vector((middle.x + way.x * r, middle.y + way.y * r, z)))
+    if HULL:
+        # Each column's radii down the skirt laid over their concave outline (the upper hull of (t, r) from the top
+        # edge to the hem): a ring only clears the body above it, so the skirt kicked out to the widest hip and then
+        # hung straight; on the outline it runs as a line over the hip and on out to the hem, never inside a ring.
+        for c, j in enumerate(cols):
+            p = top[j]
+            way = Vector((p.x - middle.x, p.y - middle.y, 0)).normalized().to_2d()
+            ts = [0.0] + [ring_t(k) for k in range(1, RINGS + 1)]
+            rs = [(p - middle).to_2d().dot(way)] + [(pts[n_chain + (k - 1) * n_cols + c] - middle).to_2d().dot(way)
+                                                    for k in range(1, RINGS + 1)]
+            def outline():
+                hull = [0]
+                for i in range(1, len(ts)):
+                    while len(hull) >= 2:
+                        a, b = hull[-2], hull[-1]
+                        # b is under the line from a to i: drop it
+                        if (rs[b] - rs[a]) * (ts[i] - ts[a]) <= (rs[i] - rs[a]) * (ts[b] - ts[a]):
+                            hull.pop()
+                        else:
+                            break
+                    hull.append(i)
+                return hull
+            hull = outline()
+            if A_LINE > 0 and len(hull) >= 3:
+                # Past the widest hip the hem goes on out at A_LINE of the slope coming down to it, so the outline's
+                # turn there is spread down the skirt instead of a corner over straight sides.
+                a, b = hull[-2], hull[-3]
+                slope = (rs[a] - rs[b]) / max(ts[a] - ts[b], 1e-6)
+                if slope > 0:
+                    rs[-1] = max(rs[-1], min(rs[-1] + A_LINE_MOST, rs[a] + A_LINE * slope * (1.0 - ts[a])))
+                    hull = outline()
+            for k in range(1, RINGS + 1):
+                a = max(h for h in hull if h <= k)
+                b = min(h for h in hull if h >= k)
+                r = rs[a] if a == b else rs[a] + (rs[b] - rs[a]) * (ts[k] - ts[a]) / (ts[b] - ts[a])
+                q = pts[n_chain + (k - 1) * n_cols + c]
+                pts[n_chain + (k - 1) * n_cols + c] = Vector((middle.x + way.x * r, middle.y + way.y * r, q.z))
     # Each ring is set out by the body's reach at its own height, but the faces between two rings are flat and can cut
     # inside a bulge of the hip between them. A body vertex the skirt passes inside of pushes the rings of the face it
     # pokes through out, until none does.
@@ -432,6 +559,16 @@ def build(pos):
             if far < 1e-6:
                 continue
             hit, _, face, gap = tree.ray_cast(Vector((middle.x, middle.y, p.z)), out_ / far, far + OFFSET)
+            if hit is not None and LOOPS_TOP and face < n_cols - 1:
+                # The top row hinges on the bottom edge, which doesn't move: a poke in its upper half is the edge's (it
+                # stands off the skin as the upper part does), and pushing the first ring for it only levers the face,
+                # so it never clears: body vertex 206, 0.02 within the offset just under the hip edge, walked the first
+                # ring 0.3 out over the passes, and the skirt never coming back in hung it down the side as a spike.
+                q0, q1 = quads[face][0], quads[face][3]
+                edge_z = (pts[q0].z + pts[q1].z) / 2
+                ring_z = (pts[quads[face][1]].z + pts[quads[face][2]].z) / 2
+                if (edge_z - hit.z) < 0.5 * (edge_z - ring_z):
+                    continue
             if hit is not None and far + OFFSET - gap > 1e-4:
                 for q in quads[face]:
                     if q >= n_chain:
@@ -518,6 +655,10 @@ g.parent = rig
 g.matrix_world = body.matrix_world.copy()
 g.modifiers.new('Armature', 'ARMATURE').object = rig
 g['own_weights'] = True
+if SPEC:
+    if DEFS:
+        g['defs'] = DEFS   # the apparel it is drawn for (garments.json's "defs")
+    g['body_cut'] = True   # export_frames.py: its faces on the skin take the body's weights as they are (BODY_CUT)
 
 
 def add_uvs():
@@ -720,8 +861,10 @@ def skirt_weights(k, j, plus_side=None):
     if plus_side is not None:
         left = 1.0 if plus_side else 0.0
     front = min(1.0, (0.5 - 0.5 * way.y) * FRONT_REACH)   # -y is the front
-    share = (BACK_THIGH + (FRONT_THIGH - BACK_THIGH) * front) * (k / RINGS) ** (BACK_CURVE + (FRONT_CURVE - BACK_CURVE) * front)
-    shin = (BACK_SHIN + (FRONT_SHIN - BACK_SHIN) * front) * min(1.0, max(0.0, (KNEE - z) / (KNEE - HEM)))
+    share = (BACK_THIGH + (FRONT_THIGH - BACK_THIGH) * front) * ring_t(k) ** (BACK_CURVE + (FRONT_CURVE - BACK_CURVE) * front)
+    # (A hem over the knee, a short skirt's, gives a negative span: the shin's part then grows from the knee down to the
+    # hem, as it should. Only a hem right at the knee divided by nothing: an agent's skirt, 2026-12-03.)
+    shin = (BACK_SHIN + (FRONT_SHIN - BACK_SHIN) * front) * min(1.0, max(0.0, (KNEE - z) / ((KNEE - HEM) if abs(KNEE - HEM) > 1e-3 else 1e-3)))
     ws = {b: w * (1 - share) for b, w in top.items()}
     for b, w in ((plus_thigh, share * left * (1 - shin)), (minus_thigh, share * (1 - left) * (1 - shin)),
                  (plus_shin, share * left * shin), (minus_shin, share * (1 - left) * shin)):

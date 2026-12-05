@@ -12,7 +12,8 @@ below are for a body about 29.7 high with a head of 4.1, and all of it is then s
   python build_key.py     reads realistic_6heads_data/base.npz and head.npz (dump.py, dump_head.py), writes realistic.npz"""
 import numpy as np, os
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-DATA = os.path.join(ROOT, 'Models/unused/realistic_6heads_data')
+# The data folder (Models/unused/<name>): REALISTIC_DATA picks another, e.g. realistic_2026-12-04_data for the body as it is now.
+DATA = os.path.join(ROOT, 'Models/unused', os.environ.get('REALISTIC_DATA', 'realistic_6heads_data'))
 HEADS = 6.0         # how many heads tall with the whole ShrinkHead key
 NECK = 1.08         # the neck's girth, of its table's: a 6 head figure's larger head wants a little more under it
 RISE = 0.60         # how much higher the head's joint is than the neck's own table puts it: the chibi's head hangs lower
@@ -32,6 +33,14 @@ class Source:
         self.tail = {n: d['tail'][i] for i, n in enumerate(self.bones)}
         self.keys = {k[4:]: d[k] for k in d.files if k.startswith('key_')}
         h = np.load(os.path.join(DATA, 'head.npz')); self.hd = h
+        # PLACES and NUDGES are numbered on the Dec 1 body (old_base.npz). On a body renumbered since, each goes to the
+        # vertex now where it was then; one with nothing left there (the remade crotch) is dropped.
+        self.renumber = None
+        if os.path.exists(os.path.join(DATA, 'old_base.npz')):
+            ov = np.load(os.path.join(DATA, 'old_base.npz'))['V']; self.renumber = {}
+            for i in list(PLACES) + list(NUDGES):
+                d = np.linalg.norm(self.V - ov[i], axis=1); j = int(np.argmin(d))
+                if d[j] < 1e-3: self.renumber[i] = j
 
 def joints(s, clavicle=3.25):
     """Each bone's new head and tail: lengths changed, directions kept."""
@@ -59,9 +68,10 @@ def joints(s, clavicle=3.25):
             for h in ('_half', '_crease'): H[n(a + h)] = H[n(j)].copy()
             # (the reference point: where the limb's end sits with the joint straight)
             H[n(a + '_ref')] = H[n(e)].copy()
-    for b in s.bones:   # tails: the next joint's, or the old length scaled as the bone it is in
+    for b in list(H):   # tails: the next joint's, or the old length scaled as the bone it is in (the rig's helpers: helpers())
         v = t[b] - o[b]
-        kid = [c for c in s.bones if s.parent[s.bi[c]] == s.bi[b] and np.linalg.norm(o[c] - t[b]) < 0.2]
+        # (the next joint by place, not by parent: the arm now hangs from the shoulder blade, between it and the shoulder)
+        kid = [c for c in s.bones if c in H and c != b and not c.startswith(('elbow', 'knee')) and np.linalg.norm(o[c] - t[b]) < 0.2]
         if kid and not b.startswith(('elbow', 'knee')): T[b] = H[kid[0]] + (t[b] - o[kid[0]])
         else:
             k = 1.0 if b == 'spine.006' else 1.35 if b.startswith('hand') else 1.2
@@ -134,9 +144,60 @@ def hand_place(s, H, p):
     h = s.head['hand.L']; u = s.tail['hand.L'] - h; u /= np.linalg.norm(u); f = p - h; al = f @ u
     return H['hand.L'] + np.outer(al * 1.35, u) + (f - np.outer(al, u)) * 0.95
 
-def share(s, *starts):
-    cols = [i for i, n in enumerate(s.bones) if n.startswith(starts) and (n.endswith('.L') or '.L.' in n)]
-    return s.W[:, cols].sum(1)
+def share(s, *starts, part={}):
+    """How much of each vertex goes with the left bones named; part: bones (by start) that count only in part."""
+    out = np.zeros(len(s.V))
+    for i, n in enumerate(s.bones):
+        if not (n.endswith('.L') or '.L.' in n): continue
+        k = next((v for p, v in part.items() if n.startswith(p)), 1.0 if n.startswith(starts) else 0.0)
+        out += k * s.W[:, i]
+    return out
+
+# The rig's helpers that skin the limbs (since Dec 2): hip_half is half thigh, the arm's twist, roll and thumb bones are arm,
+# and the shoulder ring's pushes hang from the shoulder, so are only partly arm. Counted so, the shares match the Dec 1 body's.
+LEG = ('thigh', 'shin', 'knee', 'foot', 'toe'); LEG_PART = {'hip_half': 0.5}
+ARM = ('upper_arm', 'forearm', 'elbow', 'hand', 'thumb', 'wrist', 'fore_', 'arm_'); ARM_PART = {'arm_ring': 0.3}
+
+def helpers(s, H, T, P):
+    """The rig's other bones (the shoulder's, the arm's twist and ring, the half bones...): a point on a joint goes with
+    it; a point the upper arm's length from its head (the shoulder lift's reference points) stays that far, the new
+    length; a point in the hand goes as the hand; any other point keeps its place against its nearest moved ancestor,
+    scaled along it as it is lengthened and across it as the flesh round it is."""
+    o, t = s.head, s.tail; core = list(H)
+    old = [(o[c], H[c]) for c in core] + [(t[c], T[c]) for c in core]
+    def ancestor(b):
+        while b not in core: b = s.bones[s.parent[s.bi[b]]]
+        return b
+    def across(c):
+        i = s.bi[c]; w = s.W[:, i]
+        if w.sum() < 2: return None
+        u = (t[c] - o[c]) / np.linalg.norm(t[c] - o[c]); nu = (T[c] - H[c]) / np.linalg.norm(T[c] - H[c])
+        def spread(V, h, u): d = V - h; d = d - np.outer(d @ u, u); m = np.average(d, 0, w); return w @ ((d - m) ** 2).sum(1)
+        return np.sqrt(spread(P, H[c], nu) / spread(s.V, o[c], u))
+    def place(p, b):
+        for a, n in old:
+            if np.linalg.norm(p - a) < 1e-3: return n.copy()
+        sd = b[-1] if b[-2:] in ('.L', '.R') else None
+        if sd:
+            ua = 'upper_arm.' + sd; L0 = np.linalg.norm(o['forearm.' + sd] - o[ua]); r = p - o[ua]
+            if abs(np.linalg.norm(r) - L0) < 1e-3: return H[ua] + r * (np.linalg.norm(H['forearm.' + sd] - H[ua]) / L0)
+        c = ancestor(b)
+        if c.startswith('hand.'):
+            m = np.array([-1, 1, 1]) if sd == 'R' else np.ones(3)
+            return hand_place(s, H, (p * m)[None])[0] * m
+        u = (t[c] - o[c]); L0 = np.linalg.norm(u); u = u / L0; nu = T[c] - H[c]; along = np.linalg.norm(nu) / L0; nu = nu / along / L0
+        ac = across(c) or along; d = p - o[c]; a = d @ u
+        return H[c] + a * along * nu + (d - a * u) * ac
+    def joint_at(p):
+        for a, n in old:
+            if np.linalg.norm(p - a) < 1e-3: return n
+    for b in s.bones:
+        if b in H: continue
+        # The tail keeps the bone's direction (every rest direction stays, as the clips' turns are against them), at
+        # the length to the joint it ends on, if it does, else its own.
+        H[b] = place(o[b], b); v = t[b] - o[b]; j = joint_at(t[b])
+        T[b] = H[b] + v * (np.linalg.norm(j - H[b]) / np.linalg.norm(v) if j is not None and np.linalg.norm(j - H[b]) > 1e-6 else 1.0)
+    return H, T
 
 def build(variant=None):
     v = VARIANTS[variant] if variant else {}
@@ -149,8 +210,8 @@ def build(variant=None):
         return rows
     left = s.V[:, 0] >= -1e-5; V = s.V
     P = trunk(V, v)
-    leg = share(s, 'thigh', 'shin', 'knee', 'foot', 'toe')
-    arm = share(s, 'upper_arm', 'forearm', 'elbow', 'hand')
+    leg = share(s, *LEG, part=LEG_PART)
+    arm = share(s, *ARM, part=ARM_PART)
     # The leg: the mid-thigh ring up a little, the ring in the shin's middle up to the calf's belly, the ankle ring to the
     # ankle's narrowest. Outside is +x, behind +y: the calf's belly is behind the bone, the thigh's front bows forward.
     legs = limb(V, o, H, 'thigh.L', 'shin.L', 'foot.L',
@@ -171,11 +232,13 @@ def build(variant=None):
     lw, aw = smooth(leg, 0.45, 0.97)[:, None], smooth(arm, 0.05, 0.40)[:, None]
     P = P * (1 - lw - aw) + legs * lw + arms * aw
     P = contour(s, P, H, v)
+    P = keep_cap(s, P)
     P[:, 0] = np.where(left & (np.abs(V[:, 0]) > 1e-4), np.maximum(P[:, 0], 0.03), P[:, 0])   # fat thighs meet, not cross
     # mirrored from the left side exactly
     mid = np.abs(V[:, 0]) < 1e-4; P[mid, 0] = 0
     pair = np.array([np.argmin(np.linalg.norm(V * [-1, 1, 1] - v, axis=1)) for v in V])
     P = np.where((V[:, 0] < -1e-4)[:, None], P[pair] * [-1, 1, 1], P)
+    H, T = helpers(s, H, T, P)   # (both sides: the rig's helpers aren't all mirror images of each other)
     # All of it to the size that makes HEADS heads, then the head put on its joint as it is.
     k = scale_for(s, H, P); P = P * k; H = {n: h * k for n, h in H.items()}; T = {n: h * k for n, h in T.items()}
     T['spine.006'] = H['spine.006'] + (s.tail['spine.006'] - o['spine.006'])
@@ -207,22 +270,54 @@ NUDGES = {   # chest muscles over a dip at the breastbone, shoulder blades besid
 
 FOOT_PLACES = [i for i, p in PLACES.items() if p[2] < 3]
 
+# The shoulder cap's top (Maru's rounding, Dec 2; left side, where they are on the chibi). Mostly blade with a fifth arm,
+# they land between the trunk's and the arm's shapes, which sank them into a groove: so each keeps the chibi's own
+# standing out from its neighbours instead, grown as the neighbours spread.
+CAP = [(3.19, 0.39, 18.81), (3.07, 0.91, 18.70), (3.16, 0.66, 18.76), (3.17, 0.08, 18.76)]
+
+def keep_cap(s, P):
+    cap = [int(np.argmin(np.linalg.norm(s.V - c, axis=1))) for c in CAP]
+    cap = [i for i, c in zip(cap, CAP) if np.linalg.norm(s.V[i] - c) < 0.02]
+    if not cap: return P
+    nb = {i: set() for i in cap}
+    for a, b in s.E:
+        if a in nb: nb[a].add(b)
+        if b in nb: nb[b].add(a)
+    P = P.copy()
+    for _ in range(20):   # (they neighbour each other, so settled together)
+        Q = P.copy()
+        for i in cap:
+            n = sorted(nb[i]); m0, m1 = s.V[n].mean(0), P[n].mean(0)
+            g = np.sqrt(((P[n] - m1) ** 2).sum() / ((s.V[n] - m0) ** 2).sum())
+            Q[i] = m1 + (s.V[i] - m0) * g
+        P = Q
+    return P
+
 def contour(s, P, H, v={}):
     P = P.copy(); neck, foot = NECK * v.get('neck', 1.0), v.get('foot', 1.0)
     axis = np.array([0, 0.25]); ankle = np.array([H['foot.L'][0], H['foot.L'][1]])
+    ren = s.renumber
     for i, p in PLACES.items():
+        foot_place = i in FOOT_PLACES
+        if ren is not None:
+            if i not in ren: continue
+            i = ren[i]
         p = np.array(p, float)
-        if i in FOOT_PLACES: p[:2] = ankle + (p[:2] - ankle) * (foot * (1.08 if p[2] > 1.4 and foot > 1 else 1))
+        if foot_place: p[:2] = ankle + (p[:2] - ankle) * (foot * (1.08 if p[2] > 1.4 and foot > 1 else 1))
         else: p[:2] = axis + (p[:2] - axis) * (1 + (neck - 1) * float(1 - smooth(p[2], 25.4, 26.5)))
         P[i] = p
-    for i, p in NUDGES.items(): P[i] = P[i] + np.array(p) * v.get('nudge', 1.0)
+    for i, p in NUDGES.items():
+        if ren is not None:
+            if i not in ren: continue
+            i = ren[i]
+        P[i] = P[i] + np.array(p) * v.get('nudge', 1.0)
     P[:, 2] += RISE * smooth(P[:, 2], 24.7, 25.8)   # the neck drawn up to the joint (the shoulders are below this)
     return P
 
 def belly(s, P, k):
     """The realistic body's pregnancy: the front of the trunk out, the most at its middle."""
     P = P / k; out = np.interp(P[:, 2], *np.array(BELLY).T); front = smooth(-P[:, 1], -0.2, 1.7)
-    trunk_w = 1 - sum(s.W[:, i] for i, n in enumerate(s.bones) if n.startswith(('upper_arm', 'forearm', 'hand', 'elbow', 'shin', 'knee')))
+    trunk_w = 1 - sum(s.W[:, i] for i, n in enumerate(s.bones) if n.startswith(('upper_arm', 'forearm', 'hand', 'elbow', 'shin', 'knee', 'thumb', 'wrist', 'fore_', 'arm_')))
     D = np.zeros_like(P); D[:, 1] = -out * front * trunk_w * (1 - 0.45 * (P[:, 0] / 2.4) ** 2).clip(0, 1)
     D[:, 0] = np.sign(P[:, 0]) * 0.10 * out * front * trunk_w * np.minimum(np.abs(P[:, 0]), 1); return D * k
 
