@@ -506,13 +506,13 @@
   <M3AT_PackPaintTip>用这件服装自己的贴图（按游戏的上色方式）为内容包的模型上色，保留模型形状。适用于颜色不对的模型。</M3AT_PackPaintTip>
   <M3AT_LookTitle>M3AT 外观</M3AT_LookTitle>
   <M3AT_GarmentDetail>自动优化</M3AT_GarmentDetail>
-  <M3AT_GarmentDetail_0>高</M3AT_GarmentDetail_0>
+  <M3AT_GarmentDetail_0>较低面数</M3AT_GarmentDetail_0>
   <M3AT_GarmentDetail_1>默认</M3AT_GarmentDetail_1>
   <M3AT_GarmentDetail_2>无</M3AT_GarmentDetail_2>
-  <M3AT_GarmentDetail_3>低</M3AT_GarmentDetail_3>
+  <M3AT_GarmentDetail_3>较高面数</M3AT_GarmentDetail_3>
   <M3AT_GarmentDetailRange>{0}（M3AT 的 {1} 倍，{2}-{3} 个面）</M3AT_GarmentDetailRange>
   <M3AT_GarmentDetailUpTo>{0}（最多 {1} 个面）</M3AT_GarmentDetailUpTo>
-  <M3AT_GarmentDetailTip>其他模组的每件服装都有自己的预算，以 M3AT 对应的同类服装为准（或 M3AT 会为它绘制的服装：连体服即 M3AT 的衬衫加裤子），超过时会在加载时优化。边长超过 {4} 像素的贴图会被缩小。因为每一帧每个穿着它的小人都要绘制它的全部面。\n\n高：最多为 M3AT 的 {1} 倍，削减最多，适合较慢的电脑。\n默认：最多为 M3AT 的 {0} 倍。\n低：最多为 M3AT 的 {2} 倍，保留更多作者的细节。\n无：按作者原样保留，最多 {5} 个面，贴图上限加倍。\n\n默认下，任何服装的预算都不低于 {3} 个面。本次已优化：{6} 件；内容切换器和错误报告中会列出。重启游戏后生效。</M3AT_GarmentDetailTip>
+  <M3AT_GarmentDetailTip>将其他模组中面数较高的模型重建为较低面数，以 M3AT 类似服装的面数为准；边长超过 {4} 像素的贴图会被缩小。\n\n较低面数：最多为 M3AT 的 {1} 倍，削减最多，适合较慢的电脑。\n默认：最多为 M3AT 的 {0} 倍。\n较高面数：最多为 M3AT 的 {2} 倍，保留更多作者的细节。\n无：按作者原样保留，最多 {5} 个面，贴图上限加倍。\n\n本次已优化：{6} 件；内容切换器和错误报告中会列出。重启游戏后生效。</M3AT_GarmentDetailTip>
   <M3AT_ContentPatches>修改了 M3AT 自己的 {0} 个方法，其中一些每帧都会运行。使用 M3AT API 的内容包无需这样做。</M3AT_ContentPatches>
   <M3AT_HintOther>以 M3AT 无法识别的方式修改了 M3AT 的代码；切换为 M3AT 的会移除这些修改。</M3AT_HintOther>
   <M3AT_CostTris>{0} 个面</M3AT_CostTris>
@@ -557,9 +557,9 @@
   <M3AT_ContentLoadSome>{0} 件服装已适配并保存，{1} 件来自之前</M3AT_ContentLoadSome>
   <M3AT_ContentLoadCached>已适配，{0} 件服装来自之前</M3AT_ContentLoadCached>
   <M3AT_Part_Armour>护甲和头盔</M3AT_Part_Armour>
-  <M3AT_PartTip_Armour>内容包为护甲和头盔提供的模型（名称含护甲或头盔，或属于游戏的护甲类别）。单独成行，因为 M3AT 的护甲和头盔比最初几个内容包的效果更好（它们的头盔会遮住脸）。仍可在“服装”一行的列表中逐件选择。</M3AT_PartTip_Armour>
+  <M3AT_PartTip_Armour>内容包为护甲和头盔提供的模型（名称含护甲或头盔，或属于游戏的护甲类别）。单独成行，因为 M3AT 的护甲和头盔比最初几个内容包的效果更好（它们的头盔会遮住脸）。可在这一行的物品列表中逐件选择。</M3AT_PartTip_Armour>
   <M3AT_ItemsTitleParts>{0}：基因部件</M3AT_ItemsTitleParts>
-  <M3AT_ItemsIntroPackClothes>此内容包的服装，逐件列出：每件当前的绘制方式。点击服装可更换：内容包自带的、M3AT的自动匹配，或M3AT的任意服装。右侧的勾选框会用物品自身的贴图上色。</M3AT_ItemsIntroPackClothes>
+  <M3AT_ItemsIntroPackClothes>此内容包的服装，逐件列出：每件可选内容包自带的或M3AT的。M3AT的为其自动匹配，也可点击服装选择M3AT的任意服装。右侧的勾选框会用物品自身的贴图上色。</M3AT_ItemsIntroPackClothes>
   <M3AT_ItemsIntroModClothes>此模组的服装，逐件列出：M3AT当前如何绘制每一件（自动匹配：最接近的M3AT服装，并用物品的贴图上色）。点击服装可另选M3AT的服装。右侧的勾选框会用物品自身的贴图上色。</M3AT_ItemsIntroModClothes>
   <M3AT_ItemMenuPack>内容包的服装：{0}</M3AT_ItemMenuPack>
   <M3AT_ItemMenuAuto>M3AT的自动匹配：{0}</M3AT_ItemMenuAuto>
@@ -666,4 +666,28 @@
   <M3AT_RaceStatus_Partialearly>部分（早期）</M3AT_RaceStatus_Partialearly>
   <M3AT_RaceStatus_Partial>部分</M3AT_RaceStatus_Partial>
   <M3AT_RaceStatus_Untested>未测试</M3AT_RaceStatus_Untested>
+  <M3AT_PackArmourTitle>{0}：护甲和头盔</M3AT_PackArmourTitle>
+  <M3AT_ItemsEveryItem>全部物品</M3AT_ItemsEveryItem>
+  <M3AT_ItemsIntroPackParts>此内容包自带的基因部件，逐件列出：每件可选内容包的或M3AT的。下方是M3AT自己为该内容包种族绘制的部件，可逐个关闭。</M3AT_ItemsIntroPackParts>
+  <M3AT_ItemsColM3ATDraws>M3AT的替代</M3AT_ItemsColM3ATDraws>
+  <M3AT_PackPartEars>耳朵</M3AT_PackPartEars>
+  <M3AT_PackPartTail>尾巴</M3AT_PackPartTail>
+  <M3AT_PackPartEarsTip>内容包为{0}提供的耳朵。M3AT的：有自制模型时用模型，否则由种族贴图生成。</M3AT_PackPartEarsTip>
+  <M3AT_PackPartTailTip>内容包为{0}提供的尾巴。M3AT的：有自制模型时用模型，否则由种族贴图生成。</M3AT_PackPartTailTip>
+  <M3AT_PackPartGeneTip>内容包为基因{0}提供的模型。
+
+（{1}）</M3AT_PackPartGeneTip>
+  <M3AT_PackPartPackTip>绘制内容包自带的此部件模型。</M3AT_PackPartPackTip>
+  <M3AT_PackPartM3ATTip>绘制M3AT的此部件：{0}。</M3AT_PackPartM3ATTip>
+  <M3AT_PackPartsAllPackTip>下方所有部件都用内容包自带的。</M3AT_PackPartsAllPackTip>
+  <M3AT_PackPartsAllM3ATTip>下方所有部件都用M3AT的。</M3AT_PackPartsAllM3ATTip>
+  <M3AT_PackPartsBuiltHead>M3AT为该内容包种族绘制的部件（取消勾选可关闭）</M3AT_PackPartsBuiltHead>
+  <M3AT_ModelHands>双手贴合3D武器模型</M3AT_ModelHands>
+  <M3AT_ModelHandsTip>武器以3D模型显示时，它保持在姿势所握的位置，双手向它靠拢：手掌贴在模型上，枪的握把卡在拇指与食指之间，手指按武器宽度尽量弯曲握住。关闭：持握的手保持姿势中的位置，武器放到手下。</M3AT_ModelHandsTip>
+  <M3AT_GripOffHold>另一只手在3D模型上：</M3AT_GripOffHold>
+  <M3AT_GripOffHoldTip>这把枪以3D模型显示时另一只手的握法。平托在下：手平放在枪下，掌心朝上。握前握把：手竖直握住前握把或弹匣，平时在它前面，瞄准时绕到侧面。按姿势：手按征召动画的方向转动。</M3AT_GripOffHoldTip>
+  <M3AT_GripOffHoldFlat>平托在下</M3AT_GripOffHoldFlat>
+  <M3AT_GripOffHoldUpright>握前握把</M3AT_GripOffHoldUpright>
+  <M3AT_GripOffHoldStance>按姿势</M3AT_GripOffHoldStance>
+  <M3AT_GripOffHoldNoFore>此模型上没有找到前握把或弹匣：在上方设置另一只手的位置来选择它握住的部位。</M3AT_GripOffHoldNoFore>
 </LanguageData>

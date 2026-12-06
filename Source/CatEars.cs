@@ -748,7 +748,7 @@ namespace M3AT
             {
                 earGenes = EarGenes.Select(g => DefDatabase<GeneDef>.GetNamedSilentFail(g)).ToArray();
             }
-            if (ContentSources.PackOwnsGeneParts(pawn))
+            if (ContentSources.PackOwnsGeneParts(pawn, ContentSources.EarsItem))
             {
                 return PackEars(pawn);   // the pack's race: its ears or none (its patches fill in theirs)
             }
@@ -780,7 +780,7 @@ namespace M3AT
         private static string RaceEars(Pawn pawn)
         {
             PartUsers.CatLike own;
-            return PartUsers.CatLikeRaces.TryGetValue(pawn.def.defName, out own) && HairBuilder.CatLikeAddon(pawn.def, "ear")
+            return PartUsers.CatLikeRaces.TryGetValue(pawn.def.defName, out own) && HairBuilder.CatLikeAddon(pawn.def, "ear") && !OwnRacePartOff(pawn.def, false)
                 && skin.HasEars(own.ears) ? own.ears : null;
         }
 

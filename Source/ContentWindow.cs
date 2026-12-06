@@ -37,7 +37,7 @@ namespace M3AT
             return rect.height;
         }
 
-        // Shows a button beside About poly counts that opens M3AT's options. Set by the window over the map; the options'
+        // Shows a button at the title's right that opens M3AT's options. Set by the window over the map; the options'
         // own Content tab leaves it off, as the options are already open there.
         internal bool optionsButton;
 
@@ -52,15 +52,9 @@ namespace M3AT
                 string heading = "M3AT_ContentTitle".Translate();
                 Widgets.Label(title, heading);
                 Text.Font = GameFont.Small;
-                Rect about = new Rect(title.xMax - 220f, title.y + (title.height - 30f) / 2f, 220f, 30f);
-                if (Widgets.ButtonText(about, "M3AT_PolyAbout".Translate()))
-                {
-                    Costs.ShowAbout();
-                }
-                TooltipHandler.TipRegion(about, "M3AT_PolyAboutTip".Translate());
                 if (optionsButton)
                 {
-                    Rect options = new Rect(about.x - 4f - 160f, about.y, 160f, 30f);
+                    Rect options = new Rect(title.xMax - 160f, title.y + (title.height - 30f) / 2f, 160f, 30f);
                     if (Widgets.ButtonText(options, "M3AT_OpenOptions".Translate()))
                     {
                         SettingsMod.OpenOptions();
@@ -408,7 +402,8 @@ namespace M3AT
             Widgets.DrawHighlightIfMouseover(label);
             TooltipHandler.TipRegion(label, "M3AT_ContentEveryPartTip".Translate());
             Text.Anchor = TextAnchor.MiddleLeft;
-            Widgets.Label(new Rect(label.x + 4f, label.y, label.width - 8f, label.height), "M3AT_ContentEveryPart".Translate());
+            float items = NarrowItems(label);
+            Widgets.Label(new Rect(label.x + items + 4f, label.y, label.width - items - 8f, label.height), "M3AT_ContentEveryPart".Translate());
             Text.Anchor = TextAnchor.UpperLeft;
             bool allPack = parts.All(p => ContentSources.UsesPack(a.packageId, p));
             bool allOurs = parts.All(p => !ContentSources.UsesPack(a.packageId, p));
@@ -446,7 +441,7 @@ namespace M3AT
             get
             {
                 Measure();
-                return labelWidth + 8f + PackCountWidth + RadioWidth * 2f + 2f + CountWidth + NoteWidth;
+                return ItemsWidth + labelWidth + 8f + PackCountWidth + RadioWidth * 2f + 2f + CountWidth + NoteWidth;
             }
         }
 
@@ -491,7 +486,7 @@ namespace M3AT
             foreach (ContentPart p in ContentSources.Shown)
             {
                 float name = Text.CalcSize(("M3AT_Part_" + p).Translate()).x + 8f;
-                names = Mathf.Max(names, p == ContentPart.Clothing || p == ContentPart.GeneParts ? name + 12f + ItemsWidth : name);
+                names = Mathf.Max(names, name);   // the Items buttons have a column of their own, left of the names
             }
             labelWidth = Mathf.Ceil(names) + 12f;
             Text.Font = font;
@@ -501,7 +496,7 @@ namespace M3AT
 
         private struct Columns
         {
-            public Rect label, made, pack, ours, m3at, note;
+            public Rect items, label, made, pack, ours, m3at, note;
 
             // Each side's block: its figures and its radio (M3AT's with its note), shaded when chosen, a click for it.
             public Rect PackSide => new Rect(made.x, made.y, pack.xMax - made.x, made.height);
@@ -514,8 +509,10 @@ namespace M3AT
         {
             Columns c = new Columns();
             float block = PackCountWidth + RadioWidth * 2f + 2f + CountWidth + NoteWidth;
-            float x = row.x + Mathf.Min(labelWidth, row.width - block - 4f) + 4f;
-            c.label = new Rect(row.x, row.y, x - 4f - row.x, row.height);
+            // The Items buttons' column first (2026-12-06, Maru's ask: left of the names, so they line up down the table).
+            c.items = new Rect(row.x, row.y, ItemsWidth, row.height);
+            float x = c.items.xMax + Mathf.Min(labelWidth, row.width - ItemsWidth - block - 4f) + 4f;
+            c.label = new Rect(c.items.xMax, row.y, x - 4f - c.items.xMax, row.height);
             c.made = new Rect(x, row.y, PackCountWidth, row.height);
             x += PackCountWidth;
             c.pack = new Rect(x, row.y, RadioWidth, row.height);
@@ -534,14 +531,14 @@ namespace M3AT
         {
             GUI.color = GridLine;
             float y = c.made.y, h = c.made.height;
-            foreach (float x in new[] { c.made.x, c.pack.x, c.m3at.x, c.note.x, c.note.xMax })
+            foreach (float x in new[] { c.label.x, c.made.x, c.pack.x, c.m3at.x, c.note.x, c.note.xMax })
             {
                 Widgets.DrawLineVertical(x, y, h);
             }
             Widgets.DrawLineVertical(c.ours.xMax, y, h);
             if (foot)
             {
-                Widgets.DrawLineHorizontal(c.label.x, c.made.yMax, c.note.xMax - c.label.x);
+                Widgets.DrawLineHorizontal(c.items.x, c.made.yMax, c.note.xMax - c.items.x);
             }
             GUI.color = Color.white;
         }
@@ -637,19 +634,44 @@ namespace M3AT
         // How many items the row's Items button opens (ItemsWindow): the pack's garments for Clothing; for Gene parts the
         // parts M3AT draws for its races (built from their pictures, or a gene mapped to M3AT's), which can be turned off one
         // by one; 0 (no button) for the other rows.
+        // Armour and helmets have their own (2026-12-06, on Maru's ask), so Clothing counts only the rest. Gene parts: the
+        // pack's own (its races' ears and tail, its gene part garments), each the pack's or M3AT's, and those M3AT builds.
+        // Kept per pack and row until the packs change.
         private static int ItemCount(AddOns.AddOn a, ContentPart part)
         {
-            if (part == ContentPart.Clothing)
+            if (part != ContentPart.Clothing && part != ContentPart.Armour && part != ContentPart.GeneParts)
             {
-                return a.garments;
+                return 0;
             }
-            return part == ContentPart.GeneParts ? ItemsWindow.PartsIn(new ItemsScope { pack = a }).Count : 0;
+            SkinnedFigure figure = WalkFigures.SkinForAddOns;
+            if (figure == null)
+            {
+                return 0;
+            }
+            if (itemCountsVersion != AddOns.Version)
+            {
+                itemCounts.Clear();
+                itemCountsVersion = AddOns.Version;
+            }
+            string key = a.packageId + "/" + part;
+            int n;
+            if (!itemCounts.TryGetValue(key, out n))
+            {
+                n = part == ContentPart.GeneParts
+                    ? ItemsWindow.PackPartsOf(figure, a).Count + ItemsWindow.PartsIn(new ItemsScope { pack = a }).Count
+                    : ItemsWindow.ClothesIn(figure, new ItemsScope { pack = a, clothing = true, armour = part == ContentPart.Armour }).Count;
+                itemCounts[key] = n;
+            }
+            return n;
         }
 
-        // The Items button sits just after the row's name rather than at the label's far edge, so it reads as part of that row.
-        private static float ItemsX(Rect label, string name, float items)
+        private static readonly Dictionary<string, int> itemCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        private static int itemCountsVersion = -1;
+
+        // The narrow view's Items column, at the left of the names as the wide view's (ColumnsOf).
+        private static float NarrowItems(Rect label)
         {
-            return Mathf.Min(label.x + 4f + Text.CalcSize(name).x + 12f, label.xMax - items);
+            return Mathf.Min(ItemsWidth, label.width * 0.4f);
         }
 
         private static void WidePartRow(Rect row, AddOns.AddOn a, ContentPart part)
@@ -658,14 +680,13 @@ namespace M3AT
             Widgets.DrawHighlightIfMouseover(c.label);
             TooltipHandler.TipRegion(c.label, ("M3AT_PartTip_" + part).Translate());
             int count = ItemCount(a, part);
-            float items = count > 0 ? Mathf.Min(ItemsWidth, c.label.width * 0.45f) : 0f;
             Text.Anchor = TextAnchor.MiddleLeft;
             string name = ("M3AT_Part_" + part).Translate();
-            Widgets.Label(new Rect(c.label.x + 4f, c.label.y, c.label.width - items - 8f, c.label.height), name);
+            Widgets.Label(new Rect(c.label.x + 4f, c.label.y, c.label.width - 8f, c.label.height), name);
             Text.Anchor = TextAnchor.UpperLeft;
-            if (items > 0f && Widgets.ButtonText(new Rect(ItemsX(c.label, name, items), row.y + 2f, items - 4f, row.height - 4f), "M3AT_ContentItems".Translate(count)))
+            if (count > 0 && Widgets.ButtonText(new Rect(c.items.x + 2f, row.y + 2f, c.items.width - 6f, row.height - 4f), "M3AT_ContentItems".Translate(count)))
             {
-                ItemsWindow.Open(new ItemsScope { pack = a, clothing = part == ContentPart.Clothing });
+                ItemsWindow.Open(new ItemsScope { pack = a, clothing = part != ContentPart.GeneParts, armour = part == ContentPart.Armour });
             }
             bool pack = ContentSources.UsesPack(a.packageId, part);
             bool byDefault = ContentSources.Default(a.packageId, part);
@@ -955,14 +976,14 @@ namespace M3AT
             Widgets.DrawHighlightIfMouseover(label);
             TooltipHandler.TipRegion(label, ("M3AT_PartTip_" + part).Translate());
             int count = ItemCount(a, part);
-            float items = count > 0 ? Mathf.Min(110f, label.width * 0.45f) : 0f;
+            float items = NarrowItems(label);
             Text.Anchor = TextAnchor.MiddleLeft;
             string name = ("M3AT_Part_" + part).Translate();
-            Widgets.Label(new Rect(label.x + 4f, label.y, label.width - items - 8f, label.height), name);
+            Widgets.Label(new Rect(label.x + items + 4f, label.y, label.width - items - 8f, label.height), name);
             Text.Anchor = TextAnchor.UpperLeft;
-            if (items > 0f && Widgets.ButtonText(new Rect(ItemsX(label, name, items), row.y + 2f, items - 4f, row.height - 4f), "M3AT_ContentItems".Translate(count)))
+            if (count > 0 && Widgets.ButtonText(new Rect(label.x + 2f, row.y + 2f, items - 6f, row.height - 4f), "M3AT_ContentItems".Translate(count)))
             {
-                ItemsWindow.Open(new ItemsScope { pack = a, clothing = part == ContentPart.Clothing });
+                ItemsWindow.Open(new ItemsScope { pack = a, clothing = part != ContentPart.GeneParts, armour = part == ContentPart.Armour });
             }
             bool pack = ContentSources.UsesPack(a.packageId, part);
             bool byDefault = ContentSources.Default(a.packageId, part);
@@ -1091,7 +1112,7 @@ namespace M3AT
             }
         }
 
-        private static bool HasModelParts(string race)
+        internal static bool HasModelParts(string race)
         {
             if (WalkFigures.HasOwnEarsTail(race))
             {
@@ -1108,8 +1129,7 @@ namespace M3AT
             string row = part == ContentPart.Armour ? "Armour" : "Clothes";
             switch (Matches(a, part))
             {
-                case 2:
-                    return "M3AT_HintTuned" + row;
+                case 2:   // picked by hand for some: not told apart, it only says the pack was checked over
                 case 1:
                     return "M3AT_HintMatched" + row;
                 default:

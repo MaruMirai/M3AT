@@ -91,17 +91,17 @@ namespace M3AT
         static AutoTest()
         {
             string which;
-            if (!GenCommandLine.TryGetCommandLineArg("m3atTest", out which) || string.IsNullOrEmpty(which))
+            if (!LaunchEnv.TestArg("m3atTest", out which) || string.IsNullOrEmpty(which))
             {
                 return;
             }
             wanted = new List<string>(which == "all" ? All : which.Split(','));
-            video = GenCommandLine.CommandLineArgPassed("m3atTestVideo");
-            screen = GenCommandLine.CommandLineArgPassed("m3atTestScreen");
+            video = LaunchEnv.TestFlag("m3atTestVideo");
+            screen = LaunchEnv.TestFlag("m3atTestScreen");
             ticksPerFrame = Math.Min(6, Math.Max(1, IntArg("m3atTestTicksPerFrame", 2)));
-            quit = GenCommandLine.CommandLineArgPassed("m3atTestQuit");
+            quit = LaunchEnv.TestFlag("m3atTestQuit");
             string dir;
-            if (!GenCommandLine.TryGetCommandLineArg("m3atTestOut", out dir) || string.IsNullOrEmpty(dir))
+            if (!LaunchEnv.TestArg("m3atTestOut", out dir) || string.IsNullOrEmpty(dir))
             {
                 dir = Path.Combine(GenFilePaths.ConfigFolderPath, "M3AT", "autotest");
             }
@@ -114,7 +114,7 @@ namespace M3AT
             AccessTools.Field(typeof(LudeonTK.EditWindow_Log), "canAutoOpen")?.SetValue(null, false);
             FaceLayers.StackSize = Math.Min(8, Math.Max(1, IntArg("m3atStackSize", 8)));
             string save;
-            if (GenCommandLine.TryGetCommandLineArg("m3atTestLoad", out save) && !string.IsNullOrEmpty(save))
+            if (LaunchEnv.TestArg("m3atTestLoad", out save) && !string.IsNullOrEmpty(save))
             {
                 LongEventHandler.ExecuteWhenFinished(() => GameDataSaveLoader.LoadGame(save));
             }
@@ -391,7 +391,7 @@ namespace M3AT
         {
             List<PerfCondition> list = new List<PerfCondition>();
             string counts;
-            if (GenCommandLine.TryGetCommandLineArg("m3atPerfCounts", out counts) && !string.IsNullOrEmpty(counts))
+            if (LaunchEnv.TestArg("m3atPerfCounts", out counts) && !string.IsNullOrEmpty(counts))
             {
                 foreach (string raw in counts.Split(','))
                 {
@@ -855,7 +855,7 @@ namespace M3AT
         private static int IntArg(string name, int fallback)
         {
             string v;
-            return GenCommandLine.TryGetCommandLineArg(name, out v) && int.TryParse(v, out int i) ? i : fallback;
+            return LaunchEnv.TestArg(name, out v) && int.TryParse(v, out int i) ? i : fallback;
         }
 
         private static void Finish()
@@ -946,6 +946,14 @@ namespace M3AT
                 case "romance": return RomanceTest(null);
                 case "readroom": return ReadRoomTest();
                 case "preview": return PreviewTest();
+                case "gifs": return GifsTest(null);
+                case "gifs_camp": return GifsTest("camp");
+                case "gifs_walk": return GifsTest("walk");
+                case "gifs_melee": return GifsTest("melee");
+                case "gifs_mine": return GifsTest("mine");
+                case "gifs_base": return GifsTest("base");
+                case "gifs_duel": return GifsTest("duel");
+                case "gifs_firefight": return GifsTest("firefight");
                 case "bedcompare": return BedCompareTest();
                 case "sharedbed": return SharedBedTest();
                 case "sleepwear": return SleepWearTest();
@@ -957,6 +965,7 @@ namespace M3AT
                 case "kidbed": return KidBedTest();
                 case "fpeye": return FirstPersonEyeTest();
                 case "gibbet": return GibbetTest();
+                case "corpses": return CorpsesTest();
                 case "tietree": return TieTreeTest();
                 case "skeletons": return SkeletonTest();
                 case "ghoul": return GhoulTest();
@@ -1022,6 +1031,7 @@ namespace M3AT
                 case "hulkarms": return HulkArmsTest();
                 case "armourgrip": return ArmourGripTest();
                 case "anchors": return AnchorsTest();
+                case "gripsheet": return GripSheetTest();
                 case "faceab": return FaceAbTest();
                 case "beard": return BeardTest();
                 case "stubble": return StubbleTest();
@@ -1749,6 +1759,101 @@ namespace M3AT
         // Children and a baby asleep under IsoRim's blanket (the bedBlankets option, on for the test), each alone in a single
         // bed, beside a grown sleeper to compare: the lump's size (BlanketScaleOf, measured from the body in its shape) and where it starts
         // (the neck, BlanketNeck), and where the head lies against the pillow.
+        // Corpses on the ground with ragdolls off (2026-12-06): first one for each corpse pose (dead and its variants: the falls'
+        // ends; picked
+        // by the pawn: colonists made until each pose has one), killed before they are ever drawn, as a map's own corpses
+        // lie; then three more killed where they stand, each falling by the die variant that ends in its corpse's pose
+        // (WalkFigures.DieInto) and easing into it, filmed through the fall.
+        private static IEnumerator CorpsesTest()
+        {
+            bool was = SettingsMod.Settings.ragdolls;
+            SettingsMod.Settings.ragdolls = false;
+            try
+            {
+                // (the models load on the first figure drawn: one stood here until they have)
+                Pawn first = PawnGenerator.GeneratePawn(new PawnGenerationRequest(PawnKindDefOf.Colonist, Faction.OfPlayer,
+                    fixedBiologicalAge: 30f, fixedChronologicalAge: 30f, developmentalStages: DevelopmentalStage.Adult));
+                Spawn(first, middle + new IntVec3(0, 0, -7));
+                lookAt = middle.ToVector3Shifted();
+                for (int wait = 0; wait < 20 && WalkFigures.CorpseClipOf(first) == null; wait++)
+                {
+                    yield return Ticks(5, "corpses loading", null);
+                }
+                first.Destroy();
+                Dictionary<string, Pawn> byPose = new Dictionary<string, Pawn>();
+                for (int tries = 0; tries < 400; tries++)
+                {
+                    Pawn made = PawnGenerator.GeneratePawn(new PawnGenerationRequest(PawnKindDefOf.Colonist, Faction.OfPlayer,
+                        fixedBiologicalAge: 30f, fixedChronologicalAge: 30f, developmentalStages: DevelopmentalStage.Adult));
+                    string pose = WalkFigures.CorpseClipOf(made);
+                    if (pose == null || byPose.ContainsKey(pose))
+                    {
+                        made.Destroy();
+                        continue;
+                    }
+                    byPose[pose] = made;
+                }
+                Check("corpses: a pawn for each corpse pose (8)", byPose.Count >= 8, byPose.Count + " poses: " + string.Join(", ", byPose.Keys));
+                List<string> poses = byPose.Keys.OrderBy(k => k.Length).ThenBy(k => k).ToList();
+                for (int k = 0; k < poses.Count; k++)
+                {
+                    Pawn pawn = byPose[poses[k]];
+                    pawn.equipment.DestroyAllEquipment();
+                    Spawn(pawn, middle + new IntVec3(3 * (k % 7) - 9, 0, 3 * (k / 7) - 3));
+                    pawn.Kill(null);
+                    Note(poses[k] + ": " + pawn.LabelShort);
+                }
+                lookAt = middle.ToVector3Shifted();
+                lookYaw = 0f;
+                yield return WaitReal(2f);
+                yield return Ticks(30, "corpses", null);
+                yield return Shot("all");
+                float wasDistance = lookDistance;
+                lookDistance = 3.5f;
+                for (int k = 0; k < poses.Count; k++)
+                {
+                    Pawn pawn = byPose[poses[k]];
+                    if (pawn.Corpse != null && pawn.Corpse.Spawned)
+                    {
+                        lookAt = pawn.Corpse.DrawPos;
+                        yield return Shot(poses[k].Replace('~', '_'));
+                    }
+                }
+                lookDistance = wasDistance;
+                // Killed standing: the fall into each one's own pose.
+                Pawn[] standing = new Pawn[3];
+                for (int k = 0; k < standing.Length; k++)
+                {
+                    standing[k] = PawnGenerator.GeneratePawn(new PawnGenerationRequest(PawnKindDefOf.Colonist, Faction.OfPlayer,
+                        fixedBiologicalAge: 30f, fixedChronologicalAge: 30f, developmentalStages: DevelopmentalStage.Adult));
+                    standing[k].equipment.DestroyAllEquipment();
+                    Spawn(standing[k], middle + new IntVec3(3 * k - 3, 0, -7));
+                }
+                lookAt = middle.ToVector3Shifted() + new Vector3(0f, 0f, -7f);
+                yield return Ticks(60, "corpses standing", null);
+                yield return Shot("standing");
+                foreach (Pawn pawn in standing)
+                {
+                    Note("killed standing: " + pawn.LabelShort + " into " + WalkFigures.CorpseClipOf(pawn));
+                    pawn.Kill(null);
+                }
+                for (int step = 0; step < 6; step++)
+                {
+                    yield return Ticks(8, "corpses falling", null);
+                    yield return Shot("falling_" + step);
+                }
+                yield return Ticks(150, "corpses fallen", null);   // (the longest fall, electrocuted, is about 140 ticks)
+                yield return Shot("fallen");
+                Note("Look at: 8 different corpse poses (the falls' ends: on the back, curled on the side, face down; each also mirrored), "
+                    + "every limb down on the ground, none floating or sunk in; the three killed standing fall and ease into "
+                    + "their own pose without a jump at the end.");
+            }
+            finally
+            {
+                SettingsMod.Settings.ragdolls = was;
+            }
+        }
+
         // Corpses hung in Ideology's gibbet cages (a grown man, a grown woman, a child), which the chibi draws slumped upright
         // on the cage floor (WalkFigures.DrawCaged) where it used to leave them to IsoRim's figure.
         private static IEnumerator GibbetTest()
@@ -6030,7 +6135,8 @@ namespace M3AT
                     for (int k = 0; k < 3; k++)
                     {
                         Probe(run + names[k], pawns[k]);
-                        Note(run + names[k] + ": " + Field<string>(pawns[k], "armsClear"));
+                        Note(run + names[k] + ": " + Field<string>(pawns[k], "armsClear") + "; arms: "
+                            + (WalkFigures.AutoArms.TryGetValue(pawns[k].thingIDNumber, out string arms) ? arms : "-"));
                         lookAt = pawns[k].DrawPos;
                         foreach (float yaw in new[] { 0f, 35f, 90f, -35f })
                         {
@@ -6096,6 +6202,7 @@ namespace M3AT
             bool models = iso.weaponModels3D;
             List<KeyValuePair<string, Vector2>> found = new List<KeyValuePair<string, Vector2>>();
             int one = 0;
+            WalkFigures.anchorsHeld = true;   // placed the old way, the table unused
             try
             {
                 set.weaponScales = new Dictionary<string, float>();
@@ -6119,7 +6226,6 @@ namespace M3AT
                     }
                     p.equipment.DestroyAllEquipment();
                     p.equipment.AddEquipment(w);
-                    Vector2 last = new Vector2(-1f, -1f);
                     foreach (bool asModel in new[] { true, false })
                     {
                         iso.weaponModels3D = asModel;
@@ -6128,18 +6234,9 @@ namespace M3AT
                         {
                             continue;   // no model: only its slab, the next round
                         }
-                        Vector2 spot;
-                        string why;
-                        if (WalkFigures.AnchorsProbe(p, WalkFigures.AutoSizeOf(p), out spot, out why))
-                        {
-                            found.Add(new KeyValuePair<string, Vector2>(WalkFigures.AnchorKeyOf(def, slab, "off"), spot));
-                            Note(def.defName + (slab ? " (slab)" : " (model)") + ": other hand at (" + spot.x.ToString("F3") + ", " + spot.y.ToString("F3") + "), " + why);
-                            one++;
-                        }
-                        else
-                        {
-                            Note(def.defName + (slab ? " (slab)" : " (model)") + ": none, " + why);
-                        }
+                        int before = found.Count;
+                        Note(def.defName + (slab ? " (slab)" : " (model)") + ": " + WalkFigures.AnchorsProbe(p, WalkFigures.AutoSizeOf(p), found));
+                        one += found.Count - before;
                     }
                 }
                 p.equipment.DestroyAllEquipment();
@@ -6152,10 +6249,92 @@ namespace M3AT
                 set.pawnHeight = height;
                 set.slabScale = slabScale;
                 iso.weaponModels3D = models;
+                WalkFigures.anchorsHeld = false;
             }
             string path = WalkFigures.WriteAnchors(found);
             Check("anchors written", one > 0, one + " spots to " + path + ", at size " + WalkFigures.AutoSizeOf(p).ToString("F3"));
             yield return Ticks(1, "anchors_done", null);
+        }
+
+        // gripsheet: every weapon loaded (the game's, and any mod's put in with M3AT_ADD_MODS), held by a bare man drawn as its
+        // model and as its sprite's slab, written to grip_review.json in the run's folder (WalkFigures.GripSheetEntry) for
+        // the grip review page: python3 anim_scripts/grip_review.py. No pictures.
+        private static IEnumerator GripSheetTest()
+        {
+            ClearPatch();
+            Pawn p;
+            Rand.PushState(20261206);
+            try
+            {
+                p = PawnGenerator.GeneratePawn(new PawnGenerationRequest(PawnKindDefOf.Colonist, Faction.OfPlayer,
+                    fixedBiologicalAge: 30f, fixedChronologicalAge: 30f, fixedGender: Gender.Male,
+                    developmentalStages: DevelopmentalStage.Adult, forcedXenotype: XenotypeDefOf.Baseliner));
+            }
+            finally
+            {
+                Rand.PopState();
+            }
+            p.story.bodyType = BodyTypeDefOf.Male;
+            p.story.traits.allTraits.RemoveAll(t => t.def.disabledWorkTags.HasFlag(WorkTags.Violent));
+            p.equipment.DestroyAllEquipment();
+            p.apparel.DestroyAll();
+            p.inventory.innerContainer.ClearAndDestroyContents();
+            Spawn(p, middle);
+            Hold(p);
+            yield return Ticks(5, "gripsheet_spawn", null);
+            IsoRim.IsoRimSettings iso = IsoRim.IsoRimMod.Settings;
+            bool models = iso.weaponModels3D;
+            List<string> entries = new List<string>();
+            try
+            {
+                List<ThingDef> weapons = DefDatabase<ThingDef>.AllDefs.Where(d => d.IsWeapon && d.equipmentType == EquipmentType.Primary
+                    && d.graphicData != null && d.modContentPack != null).OrderBy(d => d.defName).ToList();
+                foreach (ThingDef def in weapons)
+                {
+                    ThingWithComps w;
+                    try
+                    {
+                        w = (ThingWithComps)ThingMaker.MakeThing(def, def.MadeFromStuff ? GenStuff.DefaultStuffFor(def) : null);
+                    }
+                    catch (Exception e)
+                    {
+                        Note(def.defName + ": couldn't be made (" + e.Message + ")");
+                        continue;
+                    }
+                    p.equipment.DestroyAllEquipment();
+                    p.equipment.AddEquipment(w);
+                    foreach (bool asModel in new[] { true, false })
+                    {
+                        iso.weaponModels3D = asModel;
+                        if (asModel && WalkFigures.AutoAsSlab(w))
+                        {
+                            continue;   // no model: only its slab, the next round
+                        }
+                        string entry = null;
+                        try
+                        {
+                            entry = WalkFigures.GripSheetEntry(p);
+                        }
+                        catch (Exception e)
+                        {
+                            Note(def.defName + ": " + e.Message);
+                        }
+                        if (entry != null)
+                        {
+                            entries.Add(entry);
+                        }
+                    }
+                }
+                p.equipment.DestroyAllEquipment();
+            }
+            finally
+            {
+                iso.weaponModels3D = models;
+            }
+            string path = Path.Combine(outDir, "grip_review.json");
+            File.WriteAllText(path, "[\n" + string.Join(",\n", entries) + "\n]\n");
+            Check("grip sheet written", entries.Count > 0, entries.Count + " entries to " + path);
+            yield return Ticks(1, "gripsheet_done", null);
         }
 
         private static IEnumerator ArmourGripTest()
@@ -6244,7 +6423,8 @@ namespace M3AT
                     float handScale;
                     Note(run + names[k] + ": " + Field<string>(pawns[k], "armsClear") + "; hand scale "
                         + (WalkFigures.AutoHandScale.TryGetValue(pawns[k].thingIDNumber, out handScale) ? handScale.ToString("F3") : "-")
-                        + "; " + (WalkFigures.AutoHandGap.TryGetValue(pawns[k].thingIDNumber, out string gap) ? gap : "-"));
+                        + "; " + (WalkFigures.AutoHandGap.TryGetValue(pawns[k].thingIDNumber, out string gap) ? gap : "-")
+                        + "; arms: " + (WalkFigures.AutoArms.TryGetValue(pawns[k].thingIDNumber, out string arms) ? arms : "-"));
                     lookAt = pawns[k].DrawPos;
                     foreach (float yaw in new[] { 0f, 35f, 90f })
                     {
@@ -7637,7 +7817,14 @@ namespace M3AT
             foreach (AddOns.AddOn a in ContentSources.Packs().Take(2))
             {
                 scopes.Add(new KeyValuePair<string, ItemsScope>("pack_" + a.packageId + "_clothes", new ItemsScope { pack = a, clothing = true }));
-                if (ItemsWindow.PartsIn(new ItemsScope { pack = a }).Count > 0)
+                // Armour and helmets have their own list (2026-12-06), and gene parts the pack's own items with radios.
+                if (ItemsWindow.ClothesIn(figure, new ItemsScope { pack = a, clothing = true, armour = true }).Count > 0)
+                {
+                    scopes.Add(new KeyValuePair<string, ItemsScope>("pack_" + a.packageId + "_armour", new ItemsScope { pack = a, clothing = true, armour = true }));
+                }
+                List<ItemsWindow.PackPart> own = ItemsWindow.PackPartsOf(figure, a);
+                Note("pack " + a.name + " own gene parts: " + string.Join(", ", own.Select(p => p.label + " (" + p.item + ", " + (ContentSources.UsesPackItem(a.packageId, p.item) ? "pack" : "M3AT") + ")")));
+                if (own.Count > 0 || ItemsWindow.PartsIn(new ItemsScope { pack = a }).Count > 0)
                 {
                     scopes.Add(new KeyValuePair<string, ItemsScope>("pack_" + a.packageId + "_parts", new ItemsScope { pack = a }));
                 }
@@ -10454,7 +10641,7 @@ namespace M3AT
         private static IEnumerator EdgeShapeShots(string name)
         {
             string shapes;
-            GenCommandLine.TryGetCommandLineArg("m3atEdgeShapes", out shapes);
+            LaunchEnv.TestArg("m3atEdgeShapes", out shapes);
             if (string.IsNullOrEmpty(shapes))
             {
                 yield break;
@@ -13754,8 +13941,13 @@ namespace M3AT
                 }
                 // (one archer for every bow, so they are compared on the same body and clothes; parka: in a parka, as the
                 // arms are pushed out past a thick garment, ArmsOut)
-                if (pawn == null || !pawn.Spawned)
+                // (or downed: the doomsday rocket's blast at the wall downed its shooter, and every weapon after it failed)
+                if (pawn == null || !pawn.Spawned || pawn.Downed || pawn.Dead)
                 {
+                    if (pawn != null && pawn.Spawned)
+                    {
+                        pawn.Destroy();
+                    }
                     ClearPatch();
                     pawn = NewPawn(middle, null);
                     if (pawn.story != null)
@@ -13812,6 +14004,12 @@ namespace M3AT
                 yield return Unpaused(pawn, () => Field<float>(pawn, "drawAt") < 0f && Field<bool>(pawn, "handHeld"), 4f);
                 float drafted = 0f;
                 string stance = null;
+                // (Combat Extended reloads a weapon given ammo as it is drafted: its hold pictures and notes were of the
+                // reload, the hands at the magazine, until 2026-12-06; waited out, as armourgrip does)
+                for (int i = 0; i < 60 && pawn.CurJobDef?.defName == "ReloadWeapon"; i++)
+                {
+                    yield return Ticks(10, bow + "_reload", pawn);
+                }
                 for (int i = 0; i < 8; i++)
                 {
                     yield return Ticks(15, bow + "_hold", pawn);
@@ -13896,6 +14094,11 @@ namespace M3AT
                             yield return Shot(bow + "_loosed");
                         }
                     }
+                    if (pawn.Dead || pawn.Downed || !pawn.Spawned)
+                    {
+                        Note(bow + ": its shooter " + (pawn.Dead ? "killed" : "downed") + " by its own shot; a new one for the next");
+                        break;   // (the doomsday rocket at the wall: the next weapon gets a new pawn)
+                    }
                     if (!warmShot && pawn.stances.curStance is Stance_Warmup warm && warm.ticksLeft < 20)
                     {
                         warmShot = true;
@@ -13928,9 +14131,12 @@ namespace M3AT
                 }
                 Check(bow + ": aimed", thrown || aim >= 0.99f && aimName != null, "aim " + aim.ToString("F2") + ", aim clips " + (aimName ?? "none"));
                 Check(bow + ": shooting", shots >= (thrown ? 1 : 2), shots + " shots, job " + (pawn.CurJobDef != null ? pawn.CurJobDef.defName : "none")
-                    + ", stance " + pawn.stances.curStance?.GetType().Name + (ammo != null ? ", ammo " + ammo : ""));
-                pawn.drafter.Drafted = false;
-                pawn.jobs.StopAll();
+                    + ", stance " + pawn.stances?.curStance?.GetType().Name + (ammo != null ? ", ammo " + ammo : ""));
+                if (!pawn.Dead && pawn.Spawned && pawn.drafter != null)
+                {
+                    pawn.drafter.Drafted = false;
+                    pawn.jobs.StopAll();
+                }
             }
             if (!bows)
             {
@@ -15955,6 +16161,21 @@ namespace M3AT
             if (AutoSupportShift.TryGetValue(w.thingIDNumber, out shifted))
             {
                 text += ", other hand kept on it by " + shifted;
+            }
+            string contact;
+            if (AutoContact.TryGetValue(pawn.thingIDNumber, out contact))
+            {
+                text += "; hands on the model: " + contact;
+            }
+            string arms;
+            if (AutoArms.TryGetValue(pawn.thingIDNumber, out arms) && arms != null)
+            {
+                text += "; arms: " + arms;
+            }
+            string down;
+            if (AutoElbowsDown.TryGetValue(pawn.thingIDNumber, out down))
+            {
+                text += " (elbows down: " + down + ")";
             }
             Vector2 vMain, vOff;
             if (VirtualGrips(pawn, out vMain, out vOff))

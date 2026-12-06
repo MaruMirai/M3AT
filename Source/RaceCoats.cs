@@ -38,7 +38,7 @@ namespace M3AT
         internal static string RaceTailFile(Pawn pawn)
         {
             PartUsers.CatLike own;
-            return pawn != null && PartUsers.CatLikeRaces.TryGetValue(pawn.def.defName, out own) ? own.tail : null;
+            return pawn != null && PartUsers.CatLikeRaces.TryGetValue(pawn.def.defName, out own) && !OwnRacePartOff(pawn.def, true) ? own.tail : null;
         }
 
         // The colour the pawn's cat ears and tail are drawn in: its race's own (RacePartColours), else its hair's.

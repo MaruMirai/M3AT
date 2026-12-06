@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+  <M3AT_Freecam.label>フリーカメラのオン/オフ</M3AT_Freecam.label>
+  <M3AT_FreecamUp.label>フリーカメラ：上昇</M3AT_FreecamUp.label>
+  <M3AT_FreecamDown.label>フリーカメラ：下降</M3AT_FreecamDown.label>
+  <M3AT_FreecamBoost.label>フリーカメラ：2 倍速</M3AT_FreecamBoost.label>
+  <M3AT_FreecamPointer.label>フリーカメラ：ポインター切り替え</M3AT_FreecamPointer.label>
+</LanguageData>

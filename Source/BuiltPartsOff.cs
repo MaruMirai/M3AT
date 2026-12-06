@@ -227,6 +227,51 @@ namespace M3AT
             return key;
         }
 
+        // By race: the keys of its add-ons drawn as a cat-like race's own ears [0] and tail [1] (PartUsers.CatLikeRaces).
+        private static readonly Dictionary<string, string[][]> ownPartKeys = new Dictionary<string, string[][]>();
+
+        // Whether the player turned off a cat-like race's own ears or tail (its add-on's key, as the Items list shows it).
+        internal static bool OwnRacePartOff(ThingDef race, bool tail)
+        {
+            List<string> off = OffList;
+            if (off == null || off.Count == 0 || race == null)
+            {
+                return false;
+            }
+            string[][] keys;
+            if (!ownPartKeys.TryGetValue(race.defName, out keys))
+            {
+                List<string> ears = new List<string>(), tails = new List<string>();
+                foreach (string file in HairBuilder.PartAddonFiles(race))
+                {
+                    List<string> words = HairBuilder.AddonWords(file);
+                    if ((words.Contains("ear") || words.Contains("ears")) && HairBuilder.CatLikeAddon(race, "ear"))
+                    {
+                        ears.Add(KnowBuiltAddonPart(race, file));
+                    }
+                    else if (file.IndexOf("tail", StringComparison.OrdinalIgnoreCase) >= 0 && HairBuilder.CatLikeAddon(race, "tail"))
+                    {
+                        tails.Add(KnowBuiltAddonPart(race, file));
+                    }
+                }
+                keys = new[] { ears.ToArray(), tails.ToArray() };
+                ownPartKeys[race.defName] = keys;
+            }
+            string[] these = keys[tail ? 1 : 0];
+            if (these.Length == 0)
+            {
+                return false;
+            }
+            foreach (string k in these)
+            {
+                if (!off.Contains(k))
+                {
+                    return false;   // any one left on keeps it (each ear may be an add-on of its own)
+                }
+            }
+            return true;
+        }
+
         // The pawn's parts: its mod genes drawn as M3AT's parts, and those built from pictures as last gathered (turned
         // off or not).
         internal static List<BuiltPart> BuiltPartsOf(Pawn pawn)
@@ -285,11 +330,14 @@ namespace M3AT
                     bool ear = words.Contains("ear") || words.Contains("ears");
                     bool tail = file.IndexOf("tail", StringComparison.OrdinalIgnoreCase) >= 0;
                     bool modelled;
+                    string key = KnowBuiltAddonPart(race, file);
                     if ((ear && HairBuilder.CatLikeAddon(race, "ear")) || (tail && HairBuilder.CatLikeAddon(race, "tail")) || ModelFileFor(race, file, out modelled) != null)
                     {
-                        continue;   // drawn as M3AT's own model, not built
+                        // Drawn as M3AT's own model, not built: listed too (Custom models), so a race whose parts are all
+                        // M3AT's models (a cat-like race, Wolfein) has its Items list, and each can be turned off (2026-12-06).
+                        BuiltPart b = builtPartsKnown[key];
+                        b.model = b.custom = true;
                     }
-                    KnowBuiltAddonPart(race, file);
                 }
             }
             if (OffList != null)

@@ -1,0 +1,677 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+  <M3AT_WeaponType_handgun>拳銃</M3AT_WeaponType_handgun>
+  <M3AT_WeaponType_rifle>ライフル</M3AT_WeaponType_rifle>
+  <M3AT_WeaponType_launcher>ランチャー</M3AT_WeaponType_launcher>
+  <M3AT_WeaponType_heavy>重火器（ミニガン）</M3AT_WeaponType_heavy>
+  <M3AT_WeaponType_bow>弓</M3AT_WeaponType_bow>
+  <M3AT_WeaponType_grenade>手榴弾</M3AT_WeaponType_grenade>
+  <M3AT_WeaponType_melee_1h>片手近接武器</M3AT_WeaponType_melee_1h>
+  <M3AT_WeaponType_melee_2h>両手近接武器</M3AT_WeaponType_melee_2h>
+  <M3AT_Unbound>未割り当て</M3AT_Unbound>
+  <M3AT_MiddleButton>中ボタン</M3AT_MiddleButton>
+  <M3AT_MouseButton4>マウスボタン4</M3AT_MouseButton4>
+  <M3AT_MouseButton5>マウスボタン5</M3AT_MouseButton5>
+  <M3AT_NoButton>なし</M3AT_NoButton>
+  <M3AT_EarsAnyHeadgear>すべての頭装備</M3AT_EarsAnyHeadgear>
+  <M3AT_EarsHelmets>ヘルメットのみ</M3AT_EarsHelmets>
+  <M3AT_EarsNever>隠さない</M3AT_EarsNever>
+  <M3AT_SleepDressed>普段の服</M3AT_SleepDressed>
+  <M3AT_SleepNoEquipment>装備なし</M3AT_SleepNoEquipment>
+  <M3AT_SleepPajamas>パジャマ</M3AT_SleepPajamas>
+  <M3AT_SleepNothing>服なし</M3AT_SleepNothing>
+  <M3AT_BeardsOff>オフ</M3AT_BeardsOff>
+  <M3AT_DefaultsRestored>M3AT の設定を初期値に戻しました。</M3AT_DefaultsRestored>
+  <M3AT_Pawns>ポーン</M3AT_Pawns>
+  <M3AT_PawnSize>ポーンの身長</M3AT_PawnSize>
+  <M3AT_PawnHeightValue>{0} マス（{1}）</M3AT_PawnHeightValue>
+  <M3AT_PawnSizeTip>大人のポーンを描く身長（マップのマス単位）。パーセントはこの MOD の標準の身長（100%、初期値）に対する割合です。子供、性別、身長のばらつきはこの上に加わります。見た目だけが変わり、ポーンが占める空間は変わりません。</M3AT_PawnSizeTip>
+  <M3AT_HeadShrink>頭の縮小</M3AT_HeadShrink>
+  <M3AT_HeadShrinkTip>標準のちびキャラより頭をどれだけ小さく描くか。左：標準、右：小さく。バニラや CE の命中計算には影響しません。</M3AT_HeadShrinkTip>
+  <M3AT_HeightVariety>身長のばらつき</M3AT_HeightVariety>
+  <M3AT_HeightVarietyTip>ポーンの身長がどれだけばらつくか（初期値 {0}）。正規分布を使うので、ほとんどは標準の大きさに近く、少数がそこから離れます。0% では同じ性別の全員が同じ大きさになります。各ポーンの身長はポーンの ID から決まるので、セーブデータは必要ありません。</M3AT_HeightVarietyTip>
+  <M3AT_GenderSizes>男女の体格差</M3AT_GenderSizes>
+  <M3AT_GenderSizesTip>男性と女性を 10% の大きさの差で描きます。差は十代のうちに少しずつ付きます。オフ：同じ大きさ。</M3AT_GenderSizesTip>
+  <M3AT_Skeletons>ちびキャラの骸骨</M3AT_Skeletons>
+  <M3AT_SkeletonsTip>白骨化した死体と、そこから起き上がったシャンブラーを、ちびキャラの体型の漫画風の骸骨として描きます。ちびキャラと同じように動き、残っている服を着たままです。オフ：IsoRim 自身の骸骨。</M3AT_SkeletonsTip>
+  <M3AT_AgingLooks>目に見える老化</M3AT_AgingLooks>
+  <M3AT_AgingLooksTip>年老いたポーンには 40 代後半から段階的にしわが出て、50 代後半から背中が曲がり（腰痛や虚弱があるとさらに）、身長が少し縮みます。白内障は目を曇らせます。年齢は種族ごとの寿命に合わせて判断します。オフ：年寄りも若く見えます。</M3AT_AgingLooksTip>
+  <M3AT_GreyingHair>年齢で白髪になる</M3AT_GreyingHair>
+  <M3AT_GreyingHairTip>ポーンが年を取るにつれ、ゲームが決めた髪色から少しずつ白髪になります。黒髪で作られたポーンは、さらに年を取るまで黒髪のままです。染めた髪などの新しい髪色は選んだとおりに表示され、さらに年を取ってから再び白くなります。白髪にならない遺伝子を持つポーンは白髪になりません。変わるのは描画だけで、ポーン自身の髪色はそのままです。</M3AT_GreyingHairTip>
+  <M3AT_OtherRaces>他の種族も 3D ポーンにする（試験的）</M3AT_OtherRaces>
+  <M3AT_OtherRacesTip>MOD 種族（Ratkin、Milira など）のポーンを、平面の絵ではなく動く 3D ポーンとして描きます。ただし IsoRim のパックがすでにその種族に 3D の見た目を与えている場合を除きます。種族の肌の色、髪、服、顔が使われ、下の設定をオンにすると耳や尻尾なども付きます。IsoRim の「Keep as paper」リストに入っている種族は平面のままです。</M3AT_OtherRacesTip>
+  <M3AT_RaceParts>種族のパーツを絵から作る</M3AT_RaceParts>
+  <M3AT_GeneMatching>遺伝子のパーツを名前でモデルに対応させる</M3AT_GeneMatching>
+  <M3AT_GeneMatchingTip>他の MOD の遺伝子による耳、尻尾、角、羽毛の翼は、名前から何の動物かわかる場合（狐の耳、ヤモリの尻尾、羊の角、天使の翼）、M3AT 自身の 3D モデルで描きます。合うモデルのないパーツは今までどおり絵から作ります。オフにするとすべて絵から作ります。</M3AT_GeneMatchingTip>
+  <M3AT_RacePartsTip>MOD 種族の耳、尻尾、角、翼などを、その種族自身の絵から 3D の形に作るので、3D ポーンでも種族の見た目が保たれます。大まかな代用品なので、本来は薄いパーツが厚くなることもあります。</M3AT_RacePartsTip>
+  <M3AT_RaceMouthInk>くっきりした口</M3AT_RaceMouthInk>
+  <M3AT_RaceMouthInkTip>柔らかく塗られた口（Facial Animation - Experimentals 自身のものと MOD 種族のもの）を、暗い輪郭線付きで、淡い光沢や唇の陰影なしに描き直し、大きな 3D の顔でも読み取れるようにします。Facial Animation - Retexture のようにすでに硬い線で描かれた顔は、その線のままです。</M3AT_RaceMouthInkTip>
+  <M3AT_MouthSizeFit>口の大きさを合わせる</M3AT_MouthSizeFit>
+  <M3AT_MouthSizeFitTip>MOD 種族の口を人間とほぼ同じ大きさで描き、普通よりずっと幅の広い口の形は、広すぎる分に応じて細く描きます。オフにすると、どの口も顔 MOD が描く大きさで描きます。</M3AT_MouthSizeFitTip>
+  <M3AT_SharpFaceArt>顔の絵をくっきりさせる</M3AT_SharpFaceArt>
+  <M3AT_SharpFaceArtTip>Facial Animation の目、眉、口（と他の種族の顔 MOD のもの）を 3D の顔にくっきり描きます。通常のカメラでは少し鮮明になり、クローズアップではぼやけた柔らかい縁をきれいな線で描き直します。オフにすると、顔 MOD が描くとおりの絵が見られます。</M3AT_SharpFaceArtTip>
+  <M3AT_BodyShapeStrength>体型の強さ</M3AT_BodyShapeStrength>
+  <M3AT_BodyShapeStrengthTip>細身、太め、マッチョの体型をどれだけ強く表すか（初期値 100%）。低くすると平均的な体格に近づき、高くすると誇張されます。100% を超えると服が体にめり込むことがあります。「体型の個人差」の体格にも効きます。男性と女性の体型は変わりません。</M3AT_BodyShapeStrengthTip>
+  <M3AT_VariedBodies>体型の個人差</M3AT_VariedBodies>
+  <M3AT_VariedBodiesTip>各ポーンが体型を基に自分なりの体格を持ちます。細めの人、太めの人、筋肉質な人がいて、平均的な体がみな同じには見えなくなります。細身、太め、マッチョのポーンはそれぞれの体型が基になります。オフ：同じ体型のポーンはみな同じ体。</M3AT_VariedBodiesTip>
+  <M3AT_BodyVariety>体型のばらつき</M3AT_BodyVariety>
+  <M3AT_BodyVarietyTip>ポーンの体格が体型からどれだけ離れるか（初期値 {0}）。ほとんどは近いままで、少数が隣の体型の近くまで寄ります。各ポーンの体格はポーンの ID から決まるので、セーブデータは必要ありません。</M3AT_BodyVarietyTip>
+  <M3AT_HairDetail>髪の細かさ</M3AT_HairDetail>
+  <M3AT_HairDetailTip>スプライトから作る髪型の形をどれだけ残すか（初期値 {0}）。高いほど滑らかで絵に忠実になりますが、画面に多くのポーンがいると負荷が増えます。MOD が 3D モデルとして用意した髪は常にすべて描かれます。このウィンドウを閉じたときに反映されます。</M3AT_HairDetailTip>
+  <M3AT_Beards>ひげ</M3AT_Beards>
+  <M3AT_BeardsTip>2D（初期値）：ひげのスプライトを顔に平らに貼ります。軽いですが正面からしか見えず、あごで切れます。\n\n3D：ひげを初めて生やしたときに、スプライトから 3D メッシュとして作るので、どの方向からも見えます。\n\nオフ：ひげを描かず、作りもしません。</M3AT_BeardsTip>
+  <M3AT_EyeMovement>目の動き</M3AT_EyeMovement>
+  <M3AT_EyeMovementTip>Facial Animation でポーンの目がちらっと見たり見回したりする幅を、2D の顔での動きに対する割合で（初期値 {0}）。元の動きは 1 ピクセルほどと小さいので、高くすると大きな 3D の顔でも見やすくなります。0%：目は動きません。眉、まぶた、口はこの値にかかわらず Facial Animation どおりに動きます。</M3AT_EyeMovementTip>
+  <M3AT_TalkingMouths>話すときの口</M3AT_TalkingMouths>
+  <M3AT_TalkingMouthsTip>Facial Animation があると、ポーンが話すとき（誰かとの会話、パーティー、患者の見舞い、演説）に口が開いたり閉じたりします。それぞれの顔の開いた口を使います。オフ：口は Facial Animation が動かすとおりにだけ動きます。</M3AT_TalkingMouthsTip>
+  <M3AT_Clothes>服と装備</M3AT_Clothes>
+  <M3AT_Shoes>服を着ているときの靴</M3AT_Shoes>
+  <M3AT_ShoesTip>服で胴と脚の両方が覆われているポーン（シャツとズボン、またはダスター、ローブ、スーツ）は簡素な靴を履きます。オフ：MOD の靴を履いていなければ裸足。</M3AT_ShoesTip>
+  <M3AT_ArmourHidesTail>鎧で尻尾を隠す</M3AT_ArmourHidesTail>
+  <M3AT_ArmourHidesTailTip>尻尾の遺伝子を持つポーンが全身鎧（パワーアーマー、偵察アーマー、カタフラクトアーマー、プレートアーマー）を着ると、尻尾が鎧を突き抜けないよう隠します。真空スーツは対象外です。オフ：尻尾は常に表示。</M3AT_ArmourHidesTailTip>
+  <M3AT_EarHiding>頭装備で動物の耳を隠す</M3AT_EarHiding>
+  <M3AT_EarHidingTip>猫耳、豚耳、垂れ耳を、頭にかぶったものの下に隠すかどうか（隠さないと突き抜けます）。\n\nすべての頭装備（初期値）：ヘルメットと、頭頂部を覆う帽子。\n\nヘルメットのみ：鎧のヘルメット（簡易、高性能、パワーアーマー、偵察、カタフラクトなど）。他の帽子からは耳が突き出ます。\n\n隠さない：耳は常に表示されます。</M3AT_EarHidingTip>
+  <M3AT_WornGear>身に着けたパック、ベルト、頭装備</M3AT_WornGear>
+  <M3AT_WornGearTip>ジャンプパック、シールドベルト、その他ポーンが身に着けるパック、ベルト、ランスを背中や腰に、ヘッドセット、マスク、冠、目隠し、奴隷の首輪を頭や首に、IsoRim のモデルで表示します。オフ：表示しません。</M3AT_WornGearTip>
+  <M3AT_SpriteClothes>代用の服をその服自身の絵で塗る</M3AT_SpriteClothes>
+  <M3AT_SpriteClothesTip>専用の 3D 衣服がない他の MOD の服は、M3AT にある一番近い衣服（ドレス、スカート、ジャケット）で描かれます。これをオンにすると、その衣服を服自身のスプライト（正面、側面、背面）で塗るので、色、縁取り、模様が保たれます。オフ：衣服の無地のテクスチャを服の色で。</M3AT_SpriteClothesTip>
+  <M3AT_GroundGarments>地面の衣服を M3AT で描く</M3AT_GroundGarments>
+  <M3AT_GroundGarmentsTip>マップ上の服を、ポーンが着るのと同じ 3D 衣服を平たく潰して描きます。オフ（初期値）：IsoRim の 3D モデルを使います。このウィンドウを閉じたときに反映されます。</M3AT_GroundGarmentsTip>
+  <M3AT_BedBlankets>ベッドの毛布</M3AT_BedBlankets>
+  <M3AT_BedBlanketsTip>寝ている人の頭だけが見えるベッドでは、IsoRim の毛布を体の上に掛け、体の形に盛り上げます。寝床や寝袋など他のベッドには毛布がありません。オフ（初期値）：ポーンはどのベッドでも上に横たわります。</M3AT_BedBlanketsTip>
+  <M3AT_HelmetStow>入植者のヘルメット</M3AT_HelmetStow>
+  <M3AT_HelmetStowTip>入植者の鎧のヘルメットをどう表示するか。見た目だけです：ゲーム上ヘルメットは着けたままで、防御も続きます。\n\n常にかぶる（初期値）：常に頭に。\n\n非徴兵時は背中に：徴兵を解くと脱いで少し小さく背中に背負い、徴兵するとかぶり直します。\n\n非徴兵時は隠す：徴兵していない間は描かず、動作もありません。\n\n常に隠す：徴兵の有無にかかわらず描きません。</M3AT_HelmetStowTip>
+  <M3AT_HelmetsWorn>常にかぶる</M3AT_HelmetsWorn>
+  <M3AT_HelmetsOnBack>非徴兵時は背中に</M3AT_HelmetsOnBack>
+  <M3AT_HelmetsHidden>非徴兵時は隠す</M3AT_HelmetsHidden>
+  <M3AT_HelmetsAlwaysHidden>常に隠す</M3AT_HelmetsAlwaysHidden>
+  <M3AT_SleepWear>ベッドでの服</M3AT_SleepWear>
+  <M3AT_SleepWearTip>ベッドで横になっているポーンを、体が見える部分（毛布のないベッド、または毛布オフのとき）で何を着ているように描くか。見た目だけです：ゲーム上は何も脱ぎ着しません。\n\n普段の服：着ているもの。\n\n装備なし（初期値）：鎧、ヘルメットと帽子、コート、ベルト、パック、盾を外します。シャツやズボンなどはそのまま。\n\nパジャマ：パステル色のパジャマ。赤ちゃんはロンパース。\n\n服なし：服なし。赤ちゃんはロンパースのまま。</M3AT_SleepWearTip>
+  <M3AT_VatClothes>ポッド内の服</M3AT_VatClothes>
+  <M3AT_VatClothesTip>成長槽やバイオスカルプターポッドの中のポーンを服を着た姿で描きます。オフ（初期値）：服なしで描きます。槽の中の赤ちゃんはロンパースも着ません。</M3AT_VatClothesTip>
+  <M3AT_Injuries>負傷</M3AT_Injuries>
+  <M3AT_InjuryAnims>負傷に反応するアニメーション</M3AT_InjuryAnims>
+  <M3AT_InjuryAnimsTip>ポーンが傷めた脚で足を引きずったり、負傷箇所を押さえたりします。オフ：無傷のように動きます。オフでも、被弾時のひるみ、脚を失ったときの片足跳び、移動の遅れはなくなりません。</M3AT_InjuryAnimsTip>
+  <M3AT_VisibleWounds>目に見える負傷</M3AT_VisibleWounds>
+  <M3AT_VisibleWoundsTip>傷、血、包帯、傷跡を、ポーンの負傷した場所に描きます。傷と血は一部の服の上からも見え、あざ、包帯、傷跡は肌にだけ付きます。オフ：何も描きません。</M3AT_VisibleWoundsTip>
+  <M3AT_Prosthetics>目に見える義肢</M3AT_Prosthetics>
+  <M3AT_ProstheticsTip>義足（棒）、木製の手足、簡易・バイオニック・アルコテックの腕と脚を、服で隠れていない部分でその素材のとおりに描きます。オフ：置き換えた手足も肌に見えます。</M3AT_ProstheticsTip>
+  <M3AT_ProstheticEyes>  目に見える義眼</M3AT_ProstheticEyes>
+  <M3AT_ProstheticEyesTip>バイオニックとアルコテックの目を機械の虹彩で描きます。オフ：ポーン自身の目のように見えます。</M3AT_ProstheticEyesTip>
+  <M3AT_ArchotechProsthetics>  目に見えるアルコテック義肢</M3AT_ArchotechProsthetics>
+  <M3AT_ArchotechProstheticsTip>アルコテックの手足を、アルコテック機械のようなオリーブ色と黄色い回路の見た目で描きます。オフ：かつてゲームが説明していたように、生身の肉体に見えます。</M3AT_ArchotechProstheticsTip>
+  <M3AT_Drawing>描画</M3AT_Drawing>
+  <M3AT_OutlinesHeader>輪郭線</M3AT_OutlinesHeader>
+  <M3AT_OutlinesHeaderTip>クリックで輪郭線とそのスタイルを表示または非表示にします。</M3AT_OutlinesHeaderTip>
+  <M3AT_Outlines>輪郭線を描く</M3AT_Outlines>
+  <M3AT_OutlinesTip>IsoRim がモデルを描くように、ポーンの体、服、髪の周りに暗い輪郭線を描きます。オフ：輪郭線なし。武器と道具は IsoRim 自身の輪郭線のままです。</M3AT_OutlinesTip>
+  <M3AT_OutlineMode>輪郭線のスタイル</M3AT_OutlineMode>
+  <M3AT_OutlineModeTip>シルエット：輪郭線はポーンの外側だけを囲み、体の上には描きません。体の上にも線：IsoRim が輪郭線を描くように、腕などのパーツが他の部分よりかなり手前にあるところでは体の上にも線を描きます。スクリーンスペース：各パーツの縁から画面上で輪郭線を求めるので、肩当てのような薄く開いたパーツや、体の前で持つ武器の周りにも描かれ、ポーンと武器で別々の太さを持ちます。スクリーンスペースには IsoRim のシーン深度が必要で、IsoRim の写真ではシルエットとして描かれます。</M3AT_OutlineModeTip>
+  <M3AT_OutlineSilhouette>シルエット</M3AT_OutlineSilhouette>
+  <M3AT_OutlineLines>体の上にも線</M3AT_OutlineLines>
+  <M3AT_OutlineScreen>スクリーンスペース</M3AT_OutlineScreen>
+  <M3AT_PawnOutlineWidth>ポーンの輪郭線の太さ</M3AT_PawnOutlineWidth>
+  <M3AT_PawnOutlineWidthTip>ポーンを囲むスクリーンスペース輪郭線の太さ（1/100 マス単位）。ズームアウトすると細くなります。近くでは下の「クローズアップでの太さ上限」で止まります。初期値：{0}。</M3AT_PawnOutlineWidthTip>
+  <M3AT_WeaponOutlineWidth>武器の輪郭線の太さ</M3AT_WeaponOutlineWidth>
+  <M3AT_WeaponOutlineWidthTip>手に持った武器を囲む、また武器とそれを持つ手や体の間のスクリーンスペース輪郭線の太さ（1/100 マス単位）。近くでは下の「クローズアップでの太さ上限」で止まります。初期値：{0}。</M3AT_WeaponOutlineWidthTip>
+  <M3AT_OutlineWidthValue>{0}</M3AT_OutlineWidthValue>
+  <M3AT_SelfOutlines>自己輪郭線</M3AT_SelfOutlines>
+  <M3AT_SelfOutlinesTip>腕や手などのパーツが他の部分よりかなり手前にあるところでは、スクリーンスペース輪郭線をポーン自身の体の上にも描きます。オフ：ポーンの外側と、ポーンと持っている物の間だけ。</M3AT_SelfOutlinesTip>
+  <M3AT_SelfOutlineStep>自己輪郭線の深さ</M3AT_SelfOutlineStep>
+  <M3AT_SelfOutlineStepTip>パーツの上に線を描くには、体の他の部分よりどれだけ手前にある必要があるか（1/100 マス単位）。小さいほど線が増え、しわにまで描かれます。初期値：{0}。</M3AT_SelfOutlineStepTip>
+  <M3AT_ScreenOutlinesUnavailable>このセッションではスクリーンスペース輪郭線を描けないため（IsoRim がシーン深度を読めないか、シェーダーが見つかりません）、シルエットで描きます。</M3AT_ScreenOutlinesUnavailable>
+  <M3AT_FirstPersonEye>ポーンの目から一人称視点</M3AT_FirstPersonEye>
+  <M3AT_FirstPersonEyeTip>IsoRim の一人称視点を、ポーンの目が描かれている位置から見るようにします。子供なら低く、背の高い大人なら高く、座ったり横になったり泳いだりしているときは低くなります。オフ：全員に IsoRim 自身の目の高さ設定を使います。新しい IsoRim が必要です。</M3AT_FirstPersonEyeTip>
+  <M3AT_ClothesOcclusion>服のオクルージョンと影</M3AT_ClothesOcclusion>
+  <M3AT_ClothesOcclusionTip>IsoRim のアンビエントオクルージョンやスクリーンスペースシャドウがオンのとき、服と髪も周りの世界と同じように、しわや影で暗くなります。平らな面が目立つので、滑らかさは少し損なわれます。オフ：ポーンはどちらからも除外されますが、影は落とします。肌と顔は目が台無しになるので常に除外されます。</M3AT_ClothesOcclusionTip>
+  <M3AT_ClothesOcclusionStrength>服への強さ</M3AT_ClothesOcclusionStrength>
+  <M3AT_ClothesOcclusionStrengthTip>服と髪が IsoRim のアンビエントオクルージョンとスクリーンスペースシャドウをどれだけ受けるか。低くすると、しわや平らな面に残る暗い部分が和らぎます。100% で周りの世界と同じになります。</M3AT_ClothesOcclusionStrengthTip>
+  <M3AT_Combat>戦闘</M3AT_Combat>
+  <M3AT_Ragdolls>ラグドール</M3AT_Ragdolls>
+  <M3AT_RagdollsTip>その場で倒れたり殺されたりしたポーンは、自分の重みで力なく倒れ、着地したままの姿で横たわります。オフ：決まった倒れる動作を再生します。</M3AT_RagdollsTip>
+  <M3AT_FlingPower>吹き飛ばしの強さ</M3AT_FlingPower>
+  <M3AT_FlingPowerTip>攻撃で体や武器がどれだけ遠くへ飛ぶか（初期値 100%）。200% ではおよそ 2 倍遠くへ飛びます。「体を吹き飛ばす」がオンなら、最大級の爆発で大人のポーンが 100% で約 6 マス、500% で約 30 マス飛び、手榴弾ではその 4 分の 1 ほどです。オフなら、倒れた場所で体がどれだけ強く揺さぶられるかだけが変わります。</M3AT_FlingPowerTip>
+  <M3AT_FlingBodies>体をマスの間で吹き飛ばす</M3AT_FlingBodies>
+  <M3AT_FlingBodiesTip>十分なダメージで、倒れたり殺されたりしたポーンが吹き飛ぶことがあります。爆発と重い近接攻撃が最もよく動かします。これにより M3AT がゲーム自体の中で物を動かすので、マルチプレイや、物の位置をゲームだけが決めると想定している他の MOD で問題が起きる可能性があります。オフ：体は倒れたマスに留まります。</M3AT_FlingBodiesTip>
+  <M3AT_FlingWeapons>武器をマスの間で吹き飛ばす</M3AT_FlingWeapons>
+  <M3AT_FlingWeaponsTip>倒れるポーンが落とした武器が吹き飛ぶことがあります。これにより M3AT が画面上だけでなくゲーム自体の中で物を動かすので、マルチプレイや、物の位置をゲームだけが決めると想定している他の MOD で問題が起きる可能性があります。オフ：ポーンの足元に落ちます。</M3AT_FlingWeaponsTip>
+  <M3AT_Holsters>体に着けた武器</M3AT_Holsters>
+  <M3AT_HolstersTip>ポーンが持っているが手にしていない武器や、所持品の中の武器を、背中や腰に表示します。オフ：手に持った武器だけを表示します。</M3AT_HolstersTip>
+  <M3AT_MuzzleFlash>マズルフラッシュ</M3AT_MuzzleFlash>
+  <M3AT_MuzzleFlashTip>ポーンが撃った銃の銃口で、ゲーム自身の光に加えて弾道に沿った炎が噴き出します。オフ：ゲームの光だけ。</M3AT_MuzzleFlashTip>
+  <M3AT_HitFlash>被弾時に赤く光る</M3AT_HitFlash>
+  <M3AT_HitFlashTip>ダメージを受けたポーンが、ゲーム自身のポーンや IsoRim の 3D フィギュアのように、一瞬赤く光ります。オフ：光りません。</M3AT_HitFlashTip>
+  <M3AT_AutoGrips>他の MOD の武器のグリップを探す</M3AT_AutoGrips>
+  <M3AT_AutoGripsTip>他の MOD の銃と近接武器を、同じ種類のゲームの武器を持つ位置ではなく、その絵から見つけたグリップや柄で持ちます。絵にはっきりしたグリップが見えない場合は通常の持ち方のままです。オフ：常に通常の持ち方。</M3AT_AutoGripsTip>
+  <M3AT_RetexturedWeaponModels>リテクスチャされた武器を 3D モデルで</M3AT_RetexturedWeaponModels>
+  <M3AT_RetexturedWeaponModelsTip>他の MOD（Combat Extended やテクスチャパックなど）が新しい絵を与えたりモデルを外したりしても、ゲーム自身の武器を IsoRim の 3D モデルで表示します。モデルは新しい絵に位置を合わせますが形はそのままなので、大きく描き直された武器とは合わないことがあります。他の MOD の武器は IsoRim に任せます。オフ：IsoRim の判断で、リテクスチャされた武器はその絵で表示されます。IsoRim の「Weapons as 3D models」設定が必要です。地面の武器にはこのウィンドウを閉じたときに反映されます。</M3AT_RetexturedWeaponModelsTip>
+  <M3AT_WeaponSizes>武器の大きさ</M3AT_WeaponSizes>
+  <M3AT_WeaponSizesTip>クリックで、武器の種類ごとの手と体での大きさを表示または非表示にします。</M3AT_WeaponSizesTip>
+  <M3AT_WeaponSizeTip>この種類の武器のポーンの手や体での大きさ。地面に置いた同じ武器に対する割合で、「ポーンの身長」100% のときの値です（初期値 {0}）。ここでの 100% は IsoRim が地面に描く大きさです。武器は「ポーンの身長」に合わせて大きさが変わるので、身長を変えてもこれを変える必要はありません。</M3AT_WeaponSizeTip>
+  <M3AT_SlabScale>スプライト板の武器</M3AT_SlabScale>
+  <M3AT_SlabScaleTip>3D モデルのない武器（他の MOD の武器のほとんど、または IsoRim の武器モデルがオフのときはすべての武器）は、絵から切り出した平らな板として描かれ、3D モデルより長くなります。これはそれを縮めて合わせるもので、上の武器の種類ごとの大きさに加えてかかります（初期値 {0}）。</M3AT_SlabScaleTip>
+  <M3AT_ResetWeaponSizes>武器の大きさをリセット</M3AT_ResetWeaponSizes>
+  <M3AT_Performance>パフォーマンス</M3AT_Performance>
+  <M3AT_GpuSkinning>グラフィックカードでアニメーション</M3AT_GpuSkinning>
+  <M3AT_GpuSkinningTip>各ポーンの体、服、髪をグラフィックカード上でポーズに動かすので、画面に多くのポーンがいるときにずっと速くなります。ポーンが崩れたり引き伸ばされたりして見える場合はオフにして、従来の方法でアニメーションさせてください。</M3AT_GpuSkinningTip>
+  <M3AT_OutlineDetailHeader>スクリーンスペース輪郭線の精細さ</M3AT_OutlineDetailHeader>
+  <M3AT_OutlineDetailIntro>スクリーンスペースの輪郭線スタイル専用です。各線は、ポーンの近くの各ピクセルの周りに、より手前のパーツがないかを探して求めます。これらはその探し方の細かさを決めます：多いほど近くで線が滑らかになりますが、ポーンが画面いっぱいのときのフレーム時間が増えます。普段のプレイ距離ではほとんど差がありません。</M3AT_OutlineDetailIntro>
+  <M3AT_OutlineReach>クローズアップでの太さ上限（ピクセル）</M3AT_OutlineReach>
+  <M3AT_OutlineReachTip>描ける線の最大の太さ（1080 行の画面でのピクセル数。より高い画面では多くなります）。上の太さがこれに達するところより拡大すると線はこの太さのままなので、そこではそれらのスライダーは何も変えません。低いほど、最大まで拡大したときの線が細くなり、負荷も軽くなります。下の「初期値」と「高速」ボタンもこれを設定します。初期値：{0}。</M3AT_OutlineReachTip>
+  <M3AT_OutlineProbeDirs>簡易チェックの点数</M3AT_OutlineProbeDirs>
+  <M3AT_OutlineProbeDirsTip>完全な探索の前に、各ピクセルの周りのいくつかのピクセルを調べて、そもそも線がありうるかを確かめます。点が多いほど薄いパーツや角での途切れが減りますが、遅くなります。初期値：{0}。</M3AT_OutlineProbeDirsTip>
+  <M3AT_OutlineProbeRings>簡易チェックの輪の数</M3AT_OutlineProbeRings>
+  <M3AT_OutlineProbeRingsTip>その点の輪を、最も太い線からピクセルに向かっていくつ置くか。多いほど小さなパーツをよく捉えますが、遅くなります。初期値：{0}。</M3AT_OutlineProbeRingsTip>
+  <M3AT_OutlineRings>探索の輪の数</M3AT_OutlineRings>
+  <M3AT_OutlineRingsTip>完全な探索がピクセルの周りで調べる輪の最大数。多いほど近くの太い線の縁が段差や角の欠けのない滑らかなものになりますが、最も負荷がかかります。初期値：{0}。</M3AT_OutlineRingsTip>
+  <M3AT_OutlineDetailFast>初期値</M3AT_OutlineDetailFast>
+  <M3AT_OutlineDetailFaster>高速</M3AT_OutlineDetailFaster>
+  <M3AT_FewerPoses>ポーンが多いときは更新を減らす</M3AT_FewerPoses>
+  <M3AT_FewerPosesTip>画面に多くのポーンがいるとき、アニメーションの更新頻度を下げ、ストップモーションのような効果になります。M3AT の負荷を約 6～9% 減らします。オフ：ポーンを通常どおりアニメーションさせます。（初期値）</M3AT_FewerPosesTip>
+  <M3AT_RigDetail>画面上の大きさによる肘と肩の精細さ</M3AT_RigDetail>
+  <M3AT_RigDetailAlways>常に</M3AT_RigDetailAlways>
+  <M3AT_RigDetailTip>画面の高さに対してこの割合より小さく映るポーンは、体の補助ボーン（肘と膝のしわ、上がる肩、回る前腕）を省きます。これは 1 ポーン 1 フレームあたり約 0.045 ms かかり、遠くでは誰にも見えません。0：常に計算します。これらのボーンを持つ体にだけ効きます。（初期値 {0}）</M3AT_RigDetailTip>
+  <M3AT_BenchmarkButton>M3AT の負荷を計測</M3AT_BenchmarkButton>
+  <M3AT_BenchmarkTip>見ているマップで、M3AT のポーンと IsoRim 自身のポーン（この MOD がない場合）でゲームがどれだけ速く動くかを計測します。ゲームの内容は何も変わりません。</M3AT_BenchmarkTip>
+  <M3AT_BenchmarkNeedsGame>フレームレートを計測するには、ゲームをロードして IsoRim の 3D ビューをオンにしてください。</M3AT_BenchmarkNeedsGame>
+  <M3AT_Benchmark>フレームレートテスト</M3AT_Benchmark>
+  <M3AT_BenchIntro>M3AT のポーン、IsoRim 自身のポーン（この MOD がない場合）、人物をまったく描かない場合で、ゲームがどれだけ速く動くかを計測します。それらを交互に切り替えるので、シーンの変化はどれにも同じように影響します。
+
+始める前に、いつも遊ぶようにカメラを入植者に向け、いつもの速度でゲームを動かしたままにしてください。計測中はカメラを動かしたり何かをクリックしたりしないでください。ゲームの内容は何も変わりません。</M3AT_BenchIntro>
+  <M3AT_BenchLength>長さ：</M3AT_BenchLength>
+  <M3AT_BenchQuick>短め</M3AT_BenchQuick>
+  <M3AT_BenchNormal>普通</M3AT_BenchNormal>
+  <M3AT_BenchThorough>じっくり</M3AT_BenchThorough>
+  <M3AT_BenchAbout>約 {0} 秒</M3AT_BenchAbout>
+  <M3AT_BenchTryFewerOn>「{0}」をオンにした場合も試す</M3AT_BenchTryFewerOn>
+  <M3AT_BenchTryFewerOff>「{0}」をオフにした場合も試す</M3AT_BenchTryFewerOff>
+  <M3AT_BenchTryNone>人物を描かない場合も計測する</M3AT_BenchTryNone>
+  <M3AT_BenchTryNoneTip>人物をまったく描かない回を加え、M3AT と IsoRim で人物の描画がフレームのどれだけを占めるかを示します。</M3AT_BenchTryNoneTip>
+  <M3AT_BenchTryAddOns>アドオンを個別に計測する（{0} 個見つかりました）</M3AT_BenchTryAddOns>
+  <M3AT_BenchTryAddOnsTip>M3AT の描画に追加する MOD をオフにした回を加え、その負荷を M3AT 自身のものと分けて示します：\n{0}</M3AT_BenchTryAddOnsTip>
+  <M3AT_BenchAddOnParts>衣服 {0} 着、M3AT のコードへの変更 {1} 件、ポーズ {2} 個</M3AT_BenchAddOnParts>
+  <M3AT_BenchNoAddOns>アドオンなしの M3AT のちびキャラ</M3AT_BenchNoAddOns>
+  <M3AT_BenchWithout>{0} なしの M3AT のちびキャラ</M3AT_BenchWithout>
+  <M3AT_BenchOwnCost>アドオンなしの M3AT 自体は、IsoRim のフィギュアより 1 フレームあたり {0} ms 多くかかります（ノイズ ±{1} ms）。</M3AT_BenchOwnCost>
+  <M3AT_BenchAddOnsCost>アドオン全体で 1 フレームあたり {0} ms かかります（ノイズ ±{1} ms）。</M3AT_BenchAddOnsCost>
+  <M3AT_BenchAddOnsSame>アドオン全体の負荷はノイズ（±{0} ms）と区別できません。</M3AT_BenchAddOnsSame>
+  <M3AT_BenchAddOnCost>{0} は 1 フレームあたり {1} ms かかります（ノイズ ±{2} ms）。</M3AT_BenchAddOnCost>
+  <M3AT_BenchAddOnSame>{0} の負荷はノイズ（±{1} ms）と区別できません。</M3AT_BenchAddOnSame>
+  <M3AT_BenchUnpaused>計測中はゲームを一時停止しないでください。</M3AT_BenchUnpaused>
+  <M3AT_BenchFlicker>計測中はポーンが 1 秒に 1 回ほど切り替わります。テストが交互に計測しているためです。</M3AT_BenchFlicker>
+  <M3AT_BenchStart>開始</M3AT_BenchStart>
+  <M3AT_BenchCancel>停止</M3AT_BenchCancel>
+  <M3AT_BenchAgain>もう一度計測</M3AT_BenchAgain>
+  <M3AT_BenchCopy>結果をコピー</M3AT_BenchCopy>
+  <M3AT_BenchCopied>結果をクリップボードにコピーしました。{0} にも保存されています。</M3AT_BenchCopied>
+  <M3AT_BenchChibi>M3AT のポーン</M3AT_BenchChibi>
+  <M3AT_BenchIsoRim>IsoRim のポーン</M3AT_BenchIsoRim>
+  <M3AT_BenchNone>人物を描かない</M3AT_BenchNone>
+  <M3AT_BenchChibiFewerOn>M3AT のポーン、更新を減らす：オン</M3AT_BenchChibiFewerOn>
+  <M3AT_BenchChibiFewerOff>M3AT のポーン、更新を減らす：オフ</M3AT_BenchChibiFewerOff>
+  <M3AT_BenchWarming>準備中：{0}</M3AT_BenchWarming>
+  <M3AT_BenchWaitHair>先に {0} 個の髪型ができるのを待っています...</M3AT_BenchWaitHair>
+  <M3AT_BenchMeasuring>計測中：{0}（{2} 回中 {1} 回目）</M3AT_BenchMeasuring>
+  <M3AT_BenchLeft>残り約 {0} 秒。カメラを動かさないでください。</M3AT_BenchLeft>
+  <M3AT_BenchRow>{0}：{1} FPS（1% low {2} FPS）、1 フレーム {3} ms</M3AT_BenchRow>
+  <M3AT_BenchCostMore>M3AT のポーンは IsoRim のものより 1 フレームあたり {0} ms 長くかかります：{2} FPS ではなく {1} FPS（{3}% 減）。</M3AT_BenchCostMore>
+  <M3AT_BenchCostLess>M3AT のポーンは IsoRim のものより 1 フレームあたり {0} ms 短く済みました：{1} FPS 対 {2} FPS。</M3AT_BenchCostLess>
+  <M3AT_BenchSame>M3AT のポーンと IsoRim のものはほぼ同じでした（差は {0} ms で、約 {1} ms の計測ノイズの範囲内）。</M3AT_BenchSame>
+  <M3AT_BenchPeople>人物の描画には 1 フレームあたり M3AT で {0} ms、IsoRim で {1} ms かかり、画面には約 {2} 人いました：M3AT のポーン 1 人あたり約 {3} ms です。</M3AT_BenchPeople>
+  <M3AT_BenchOn>オン</M3AT_BenchOn>
+  <M3AT_BenchOff>オフ</M3AT_BenchOff>
+  <M3AT_BenchFewerSaves>「{0}」を{1}にすると 1 フレームあたり {2} ms 節約できました（{3} FPS）。</M3AT_BenchFewerSaves>
+  <M3AT_BenchFewerNoSaving>「{0}」を{1}にしてもはっきりした差はありませんでした（{2} FPS）。</M3AT_BenchFewerNoSaving>
+  <M3AT_BenchNoChibis>M3AT のポーンが一人も描かれませんでした。IsoRim の 3D ビューで人物が画面に入っていましたか？</M3AT_BenchNoChibis>
+  <M3AT_BenchFewPeople>画面に入っている人物が少なすぎました。はっきりした結果を得るには、カメラを入植者の集団に向けてください。</M3AT_BenchFewPeople>
+  <M3AT_BenchCapped>人物の描画でほとんど差が出ませんでした。垂直同期やフレーム制限でフレームレートが抑えられていて差が隠れている可能性があります：計測するにはそれらをオフにしてください。</M3AT_BenchCapped>
+  <M3AT_BenchSpeedChanged>計測中にゲーム速度が変わったため、数値の確かさが下がっています。</M3AT_BenchSpeedChanged>
+  <M3AT_BenchStoppedUser>停止しました。</M3AT_BenchStoppedUser>
+  <M3AT_BenchStoppedMap>停止しました：表示中のマップが変わりました。</M3AT_BenchStoppedMap>
+  <M3AT_BenchStoppedView>停止しました：IsoRim の 3D ビューがオフになりました。</M3AT_BenchStoppedView>
+  <M3AT_BenchStoppedGame>停止しました：ゲームを終了しました。</M3AT_BenchStoppedGame>
+  <M3AT_Problems>問題</M3AT_Problems>
+  <M3AT_CopyBugReport>バグ報告をコピー</M3AT_CopyBugReport>
+  <M3AT_BugReportCopied>バグ報告をクリップボードにコピーしました。</M3AT_BugReportCopied>
+  <M3AT_BugReportCopiedSaved>バグ報告をクリップボードにコピーし、{0} に保存しました。</M3AT_BugReportCopiedSaved>
+  <M3AT_BugReportPaste>MOD のバグ報告スレッドに、何がおかしかったかを一言添えて貼り付けてください。</M3AT_BugReportPaste>
+  <M3AT_BugReportNote>バグ報告用に、この MOD の設定、エラー、MOD リスト、ゲーム内で選択中のポーンの状態をコピーします：先におかしく見えるポーンを選択してください。どこにも何も送信されません。</M3AT_BugReportNote>
+  <M3AT_RestoreDefaults>すべて初期値に戻す</M3AT_RestoreDefaults>
+  <M3AT_RestoreDefaultsConfirm>武器の大きさも含め、M3AT のすべての設定を初期値に戻しますか？</M3AT_RestoreDefaultsConfirm>
+  <M3AT_Freecam>フリーカメラ</M3AT_Freecam>
+  <M3AT_FreecamIntro>移動キーとマウスで視点を動かして飛び回り、スクロールホイールで高さを変えます。選択と命令は照準でそのまま使えます。設定した切り替えボタンを押すか、何かのメニューを開くとポインターに切り替わります。もう一度押すか、開いたメニューを閉じると視点操作に戻ります。</M3AT_FreecamIntro>
+  <M3AT_FreecamKeys>キーボードのキーは RimWorld のキー割り当てで設定します。現在の設定：</M3AT_FreecamKeys>
+  <M3AT_FreecamKeyToggle>フリーカメラのオン/オフ</M3AT_FreecamKeyToggle>
+  <M3AT_FreecamKeyUp>上昇</M3AT_FreecamKeyUp>
+  <M3AT_FreecamKeyDown>下降</M3AT_FreecamKeyDown>
+  <M3AT_FreecamKeyBoost>2 倍速</M3AT_FreecamKeyBoost>
+  <M3AT_FreecamKeyPointer>ポインター / 視点操作の切り替え</M3AT_FreecamKeyPointer>
+  <M3AT_FreecamButton>ポインター切り替え（マウス）</M3AT_FreecamButton>
+  <M3AT_FreecamButtonTip>上の「ポインター切り替え」キーのマウスボタン版：ポインターを解放するか、視点操作に戻ります。初期値：中ボタン</M3AT_FreecamButtonTip>
+  <M3AT_FreecamClickOffLooks>フリーカメラ：何もない所の左クリックでポインターモードを閉じる</M3AT_FreecamClickOffLooks>
+  <M3AT_FreecamClickOffLooksTip>ポインターモードで、何も選択しない左クリックをすると視点操作に戻ります。オフ（初期値）：ゲームと同じく選択を解除するだけです。</M3AT_FreecamClickOffLooksTip>
+  <M3AT_FreecamPointerBack>カーソルの出現位置</M3AT_FreecamPointerBack>
+  <M3AT_FreecamPointerBackTip>カーソルが解放されたとき（ポインターモード、命令メニュー、ダイアログ、タブ）にどこに現れるか。最後の位置：視点操作を始めたときの位置に戻り、命令メニューもそこで開きます。照準：画面の中央（初期値）。</M3AT_FreecamPointerBackTip>
+  <M3AT_FreecamPointerLast>最後の位置</M3AT_FreecamPointerLast>
+  <M3AT_FreecamPointerCross>照準</M3AT_FreecamPointerCross>
+  <M3AT_FreecamPointerDot>最後の位置を表示</M3AT_FreecamPointerDot>
+  <M3AT_FreecamPointerDotTip>視点操作中、カーソルが解放されたときに現れる位置を小さな点で示します（上で「最後の位置」のときのみ）。初期値：オン</M3AT_FreecamPointerDotTip>
+  <M3AT_FreecamMenuFreesPointer>視点操作中の命令メニュー</M3AT_FreecamMenuFreesPointer>
+  <M3AT_FreecamMenuFreesPointerTip>視点操作中に開いた命令メニューの使い方。ポインターで選択：メニューがポインターを解放して選べるようにし、閉じると視点操作に戻ります（初期値）。照準で選択：メニューは開いた場所に固定され、視点を項目に向けて選びます。</M3AT_FreecamMenuFreesPointerTip>
+  <M3AT_FreecamMenuPointer>ポインターで選択</M3AT_FreecamMenuPointer>
+  <M3AT_FreecamMenuCrosshair>照準で選択</M3AT_FreecamMenuCrosshair>
+  <M3AT_FreecamSnapArchitect>建築メニューに合わせる</M3AT_FreecamSnapArchitect>
+  <M3AT_FreecamSnapArchitectTip>建築メニューを開くと、ポインターがメニューのすぐ右のマップ上に移動し、何も選ばずにメニューを閉じると元の位置に戻ります。初期値：オフ</M3AT_FreecamSnapArchitectTip>
+  <M3AT_LookSpeed>視点の速さ</M3AT_LookSpeed>
+  <M3AT_LookSpeedTip>マウスの動きに対して視点がどれだけ回るか（1 ピクセルあたりの角度、初期値 {0}）。</M3AT_LookSpeedTip>
+  <M3AT_InvertMouse>マウスの上下を反転</M3AT_InvertMouse>
+  <M3AT_InvertMouseTip>マウスを上に動かすと下を向きます。</M3AT_InvertMouseTip>
+  <M3AT_FreecamCutaway>IsoRim の壁隠しを使う</M3AT_FreecamCutaway>
+  <M3AT_FreecamCutawayTip>飛行中、IsoRim 自身の設定どおりに壁を低くします：ポインターの周り（視点操作中は画面の中央）、入植者の近く、部屋の手前。オフ（初期値）：IsoRim の一人称視点と同じく、すべての壁が元の高さのままです。</M3AT_FreecamCutawayTip>
+  <M3AT_ScrollFlies>スクロールホイールで上下に飛ぶ</M3AT_ScrollFlies>
+  <M3AT_ScrollFliesTip>上にスクロールするとカメラが上がり、下にスクロールすると下がります。飛行速度が速いほど大きく動きます。オフ：飛行中はスクロールホイールで何もしません。</M3AT_ScrollFliesTip>
+  <M3AT_FlyingSpeed>飛行速度</M3AT_FlyingSpeed>
+  <M3AT_CellsPerSecond>{0} マス/秒</M3AT_CellsPerSecond>
+  <M3AT_FlyingSpeedTip>カメラが飛ぶ速さ（1 秒あたりのマス数、初期値 {0}）。ゲーム速度の影響を受けません。</M3AT_FlyingSpeedTip>
+  <M3AT_ScrollSpeed>スクロールでの上下の速さ</M3AT_ScrollSpeed>
+  <M3AT_ScrollSpeedTip>スクロールホイール 1 目盛りでカメラをどれだけ上げ下げするか。飛行速度に加えてかかります（初期値 {0}）。</M3AT_ScrollSpeedTip>
+  <M3AT_FieldOfView>視野角</M3AT_FieldOfView>
+  <M3AT_FieldOfViewTip>カメラが見る範囲の広さ（画面の上端から下端までの角度、初期値 {0}）。</M3AT_FieldOfViewTip>
+  <M3AT_FreecamOn>フリーカメラ オン：{0} で終了。</M3AT_FreecamOn>
+  <M3AT_FreecamOff>フリーカメラ オフ。</M3AT_FreecamOff>
+  <M3AT_GripToolButton>M3AT ツールボタン</M3AT_GripToolButton>
+  <M3AT_GripToolButtonTip>マップ右下の小さなボタン（美しさや屋根の表示切り替えの隣）に、M3AT ツール（武器のグリップと服）の切り替えを置きます。</M3AT_GripToolButtonTip>
+  <M3AT_GripTool>ポーンに M3AT ツールボタンを表示</M3AT_GripTool>
+  <M3AT_GripToolTip>武器を持った入植者に「グリップを調整」ボタンを付け、手がその武器のどこをどの角度で持つかを設定できるようにします。また、他の MOD の服を着た人に「服を調整」ボタンを付け、M3AT のどの服として描くかを選べるようにします。マップ右下の切り替えと同じです。</M3AT_GripToolTip>
+  <M3AT_GripClearAll>調整したグリップを消去（{0}）</M3AT_GripClearAll>
+  <M3AT_GripClearAllConfirm>{0} 種類の武器に設定したグリップとアニメーションを消去しますか？通常の持ち方に戻ります。</M3AT_GripClearAllConfirm>
+  <M3AT_ToolsToggleTip>M3AT ツール：武器を持った入植者に「グリップを調整」、他の MOD の服を着た人に「服を調整」を表示します。</M3AT_ToolsToggleTip>
+  <M3AT_ClothesAdjust>M3AT の見た目</M3AT_ClothesAdjust>
+  <M3AT_ClothesAdjustDesc>M3AT がこの人をどう描くか：種族や服のためのコンテンツパック、そして他の MOD の服それぞれを、M3AT 自身かコンテンツパックの一番近いもので描きます。どれも別のものに、またはなしに変えられます。設定はその服を着た全員に、どのゲームでも保持されます。</M3AT_ClothesAdjustDesc>
+  <M3AT_ClothesWindowTitle>服の見た目</M3AT_ClothesWindowTitle>
+  <M3AT_ClothesNoPawn>人物を選択してください。</M3AT_ClothesNoPawn>
+  <M3AT_ClothesAllOwn>この人が着ているものはすべて M3AT 自身のモデルで描かれるので、服について選ぶものはありません。</M3AT_ClothesAllOwn>
+  <M3AT_ClothesAuto>描画：{0}</M3AT_ClothesAuto>
+  <M3AT_ClothesAutoNone>描画なし：十分近いものがありません</M3AT_ClothesAutoNone>
+  <M3AT_ClothesChosen>あなたの選択：{0}</M3AT_ClothesChosen>
+  <M3AT_ClothesChosenNone>あなたの選択：描画なし</M3AT_ClothesChosenNone>
+  <M3AT_ClothesChoose>変更</M3AT_ClothesChoose>
+  <M3AT_ClothesAdd>もう 1 つ追加</M3AT_ClothesAdd>
+  <M3AT_ClothesReset>自動</M3AT_ClothesReset>
+  <M3AT_ClothesMenuAuto>自動（{0}）</M3AT_ClothesMenuAuto>
+  <M3AT_ClothesNotDrawn>描画なし</M3AT_ClothesNotDrawn>
+  <M3AT_ClothesMenuNone>描かない</M3AT_ClothesMenuNone>
+  <M3AT_ClothesPaint>その服自身の絵で塗る</M3AT_ClothesPaint>
+  <M3AT_PackPaint>M3AT リテクスチャ</M3AT_PackPaint>
+  <M3AT_ClothesPaintTip>「代用の服をその服自身の絵で塗る」設定と同じく、衣服をこの服自身のスプライトで塗ります。この服で絵がおかしくなる場合はチェックを外してください：衣服の無地のテクスチャを服の色で描きます。</M3AT_ClothesPaintTip>
+  <M3AT_ClothesHelp>変更はすぐに、その服を着ている全員に、どのゲームでも反映されます。「もう 1 つ追加」は、つなぎの服にシャツとズボンを描くように、2 つを一緒に描きます。MOD 設定ですべて消去できます。</M3AT_ClothesHelp>
+  <M3AT_ClothesClearAll>服の選択を消去（{0}）</M3AT_ClothesClearAll>
+  <M3AT_ClothesClearAllConfirm>{0} 着の服に対する選択を消去しますか？自動で対応付けられる状態に戻ります。</M3AT_ClothesClearAllConfirm>
+  <M3AT_FaceWindowTitle>顔を調整</M3AT_FaceWindowTitle>
+  <M3AT_FaceNoPawn>動く顔を持つ人を選択し、3D ビューで画面内に映したままにしてください。その顔の MOD がここに一覧表示されます。</M3AT_FaceNoPawn>
+  <M3AT_FaceMods>現在調整中の、すべての顔の元になる MOD（クリックで選択）：</M3AT_FaceMods>
+  <M3AT_FaceUnknownMod>不明な MOD</M3AT_FaceUnknownMod>
+  <M3AT_FaceTuned>（調整済み）</M3AT_FaceTuned>
+  <M3AT_FaceWhole>顔全体</M3AT_FaceWhole>
+  <M3AT_FaceMouth>口</M3AT_FaceMouth>
+  <M3AT_FaceAcross>左 / 右</M3AT_FaceAcross>
+  <M3AT_FaceUp>下 / 上</M3AT_FaceUp>
+  <M3AT_FaceSize>大きさ</M3AT_FaceSize>
+  <M3AT_FaceReset>自動に戻す</M3AT_FaceReset>
+  <M3AT_FaceCopyOthers>この数値をこの顔の他の MOD にコピー</M3AT_FaceCopyOthers>
+  <M3AT_FaceRestoreDefaults>初期値に戻す（すべての顔 MOD）</M3AT_FaceRestoreDefaults>
+  <M3AT_FaceRestoreDefaultsConfirm>すべての顔 MOD の顔を初期位置に戻しますか？</M3AT_FaceRestoreDefaultsConfirm>
+  <M3AT_Advanced>詳細</M3AT_Advanced>
+  <M3AT_AdvancedTip>クリックで、ほとんどのプレイヤーには必要ないツールを表示または非表示にします。</M3AT_AdvancedTip>
+  <M3AT_FaceTuningHeader>顔の調整</M3AT_FaceTuningHeader>
+  <M3AT_FaceTuningIntro>3D の頭の上の動く顔を移動・拡大縮小します。顔を描く MOD（Facial Animation、そのリテクスチャ、種族自身の顔）ごとに個別に設定され、その MOD の顔を持つ全員に、どのゲームでも保持されます。ポーンを選択してからツールを開いてください：顔が見えるよう、この設定画面は閉じます。</M3AT_FaceTuningIntro>
+  <M3AT_FaceTuningOpen>顔の調整を開く</M3AT_FaceTuningOpen>
+  <M3AT_FaceTuningNeedsGame>顔の調整はマップでプレイ中に開けます。</M3AT_FaceTuningNeedsGame>
+  <M3AT_FaceHelp>変更はすぐに、この MOD の顔を使う全員に反映されます。口は顔全体の上に重ねて動きます。M3AT は他の種族の顔を自動で人間の配置に合わせます。MOD を一度調整すると、アップデートでその自動調整が変わっても、設定した見た目が保たれます。「自動に戻す」でこの MOD の調整を取り消します。</M3AT_FaceHelp>
+  <M3AT_FaceTuneCleared>M3AT が {1} の顔を自動で合わせるようになったため、{0} の顔の調整はリセットされました。まだ必要なら顔ツールで再調整してください。</M3AT_FaceTuneCleared>
+  <M3AT_FacePart_Head>頭</M3AT_FacePart_Head>
+  <M3AT_FacePart_Eyeball>目</M3AT_FacePart_Eyeball>
+  <M3AT_FacePart_Lid>まぶた</M3AT_FacePart_Lid>
+  <M3AT_FacePart_LidOption>目の細部</M3AT_FacePart_LidOption>
+  <M3AT_FacePart_Brow>眉</M3AT_FacePart_Brow>
+  <M3AT_FacePart_Mouth>口</M3AT_FacePart_Mouth>
+  <M3AT_FacePart_Skin>肌</M3AT_FacePart_Skin>
+  <M3AT_FacePart_Emotion>表情</M3AT_FacePart_Emotion>
+  <M3AT_FaceClearAll>顔の調整を消去（{0}）</M3AT_FaceClearAll>
+  <M3AT_FaceClearAllConfirm>{0} 個の MOD に対する顔の調整を消去しますか？顔は初期位置に戻ります。</M3AT_FaceClearAllConfirm>
+  <M3AT_GripAdjust>グリップを調整</M3AT_GripAdjust>
+  <M3AT_GripAdjustDesc>手がこの武器のどこをどの角度で持つかを設定します。この種類のすべての武器に、どのゲームでも保持されます。</M3AT_GripAdjustDesc>
+  <M3AT_GripWindowTitle>武器のグリップ</M3AT_GripWindowTitle>
+  <M3AT_GripNoWeapon>武器を持った入植者を選択してください。</M3AT_GripNoWeapon>
+  <M3AT_GripSeen>現在の手の位置。</M3AT_GripSeen>
+  <M3AT_GripNotSeen>この武器では手を表示できません。</M3AT_GripNotSeen>
+  <M3AT_GripStateOwn>あなたが設定したグリップ。</M3AT_GripStateOwn>
+  <M3AT_GripStateAuto>通常のグリップ。武器をクリックまたはドラッグして自分で設定できます。</M3AT_GripStateAuto>
+  <M3AT_GripTurn>手の中での角度：{0}°</M3AT_GripTurn>
+  <M3AT_GripAuto>グリップをリセット</M3AT_GripAuto>
+  <M3AT_GripResetTurn>角度をリセット</M3AT_GripResetTurn>
+  <M3AT_GripHelp>変更はすぐに入植者に反映されます（徴兵中なので武器を構えます）。この種類のすべての武器に、どのゲームでも保持され、MOD 設定で消去できます。正の角度で武器の先端が上がります。もう一方の手は腕が届く範囲で添えられ、手がふさがっている間（リロード、盾、攻撃）は離れます。</M3AT_GripHelp>
+  <M3AT_GripMainHand>利き手</M3AT_GripMainHand>
+  <M3AT_GripOffHand>もう一方の手</M3AT_GripOffHand>
+  <M3AT_GripOffOwn>あなたが設定したもう一方の手の位置。</M3AT_GripOffOwn>
+  <M3AT_GripOffAuto>もう一方の手：構えで決まる位置。「もう一方の手」を選んでクリックすると設定できます。</M3AT_GripOffAuto>
+  <M3AT_GripOffSeen>現在のもう一方の手の位置。</M3AT_GripOffSeen>
+  <M3AT_GripOffUsual>もう一方の手をリセット</M3AT_GripOffUsual>
+  <M3AT_GripRestoreDefault>この武器を初期値に戻す</M3AT_GripRestoreDefault>
+  <M3AT_GripSeenStance>徴兵時の手の位置。</M3AT_GripSeenStance>
+  <M3AT_GripOffSeenStance>徴兵時のもう一方の手の位置。</M3AT_GripOffSeenStance>
+  <M3AT_LookNow>アニメーション：{0}</M3AT_LookNow>
+  <M3AT_LookTip>この武器がどの武器のアニメーションを使うか：持ち運び方、構え方、撃ち方、振り方、描く大きさ、ホルスターの位置。他の MOD の武器が間違った持ち方をされている場合（たとえば重火器がライフルのように持たれている）に使います。下で設定するグリップはこの武器自身のもののままで、借りた先の武器はそのままです。</M3AT_LookTip>
+  <M3AT_LookChoose>別の武器の種類としてアニメーション...</M3AT_LookChoose>
+  <M3AT_LookAutomatic>自動</M3AT_LookAutomatic>
+  <M3AT_LookOwn>独自</M3AT_LookOwn>
+  <M3AT_LookPistol>拳銃</M3AT_LookPistol>
+  <M3AT_LookRifle>ライフル</M3AT_LookRifle>
+  <M3AT_LookMinigun>重火器の腰だめ撃ち（ミニガン）</M3AT_LookMinigun>
+  <M3AT_LookRocketLauncher>肩撃ちランチャー</M3AT_LookRocketLauncher>
+  <M3AT_LookTubeLauncher>筒型ランチャー</M3AT_LookTubeLauncher>
+  <M3AT_LookBow>弓</M3AT_LookBow>
+  <M3AT_LookMelee1h>片手近接武器</M3AT_LookMelee1h>
+  <M3AT_LookMelee2h>両手剣</M3AT_LookMelee2h>
+  <M3AT_LookSpear>槍または杖</M3AT_LookSpear>
+  <M3AT_LookHammer>重いハンマーまたは斧</M3AT_LookHammer>
+  <M3AT_PowerArmourBulk>パワーアーマーで着用者を大きくする</M3AT_PowerArmourBulk>
+  <M3AT_PowerArmourBulkTip>パワーアーマー（体、腕、脚を覆う宇宙技術の鎧。マリーン、カタフラクト、偵察アーマーなど）を着たポーンを、装甲の巨人らしく、大きく幅広く、体に比べて小さな頭で描きます。ゲーム自身の鎧は普通の人が着るものなので、初期値はオフです。</M3AT_PowerArmourBulkTip>
+  <M3AT_ArmourBulk>装甲時の大きさ</M3AT_ArmourBulk>
+  <M3AT_ArmourBulkTip>GrimWorld 40,000 のスペースマリーンとカストーデスの鎧が着用者をどれだけ大きく描くか。初期値：{0}（普通の人の 1.75 m に対し、スペースマリーンは約 2.2 m）。</M3AT_ArmourBulkTip>
+  <M3AT_Compatibility>MOD の互換性</M3AT_Compatibility>
+  <M3AT_CompatibilityTip>クリックで、他の MOD のものに関する設定を表示または非表示にします。</M3AT_CompatibilityTip>
+  <M3AT_ArmourDrawScale>大きく描かれる鎧で着用者を大きくする</M3AT_ArmourDrawScale>
+  <M3AT_ArmourDrawScaleTip>他の MOD が着用時に拡大して描く体の鎧（GrimWorld 40,000 のカストーデスの鎧の 110% など）は、その分だけ着用者を大きく描きます。</M3AT_ArmourDrawScaleTip>
+  <M3AT_MarineBulk>GrimWorld 40,000：スペースマリーンを巨人にする</M3AT_MarineBulk>
+  <M3AT_MarineBulkTip>GrimWorld 40,000 のスペースマリーンやカストーデスのパワーアーマーを着たポーンを、「ポーン」の装甲時の大きさに従って、大きく幅広く、体に比べて小さな頭で描きます。GrimWorld のマリーンは鎧によってマリーンになった普通のポーンなので、大きくするのは鎧です。スカウトアーマー、沈黙の姉妹、マルカドールのローブはそのままです。</M3AT_MarineBulkTip>
+  <M3AT_SizeLabel>M3AT での大きさ</M3AT_SizeLabel>
+  <M3AT_SizeValue>{0}（{1} マス）</M3AT_SizeValue>
+  <M3AT_SizeDesc>M3AT がこのポーンを、標準サイズの大人のポーンに比べてどれだけの大きさで描くか、また MOD 設定のポーンの身長でそれがマップの何マス分の高さか。ポーンの見た目だけが変わり、ゲーム上の体の大きさは変わりません。</M3AT_SizeDesc>
+  <M3AT_SizeStandard>標準サイズの大人のポーン：{0} マス</M3AT_SizeStandard>
+  <M3AT_SizeGrowth>年齢による成長：×{0}</M3AT_SizeGrowth>
+  <M3AT_SizeGender>性別：×{0}</M3AT_SizeGender>
+  <M3AT_SizeOwnHeight>個人の身長：×{0}</M3AT_SizeOwnHeight>
+  <M3AT_SizeOldAge>老齢：×{0}</M3AT_SizeOldAge>
+  <M3AT_SizeArmour>鎧：×{0}</M3AT_SizeArmour>
+  <M3AT_SizeTotal>最終：{0}（{1} マス）</M3AT_SizeTotal>
+  <M3AT_TabOptions>設定</M3AT_TabOptions>
+  <M3AT_TabContent>コンテンツ</M3AT_TabContent>
+  <M3AT_TabContentCount>コンテンツ（{0}）</M3AT_TabContentCount>
+  <M3AT_ContentTitle>M3AT コンテンツマネージャー</M3AT_ContentTitle>
+  <M3AT_PolyAbout>ポリゴン数について</M3AT_PolyAbout>
+  <M3AT_PolyAboutTip>ここに表示されるポリゴン数がなぜ重要か、何が軽く何が重いか。</M3AT_PolyAboutTip>
+  <M3AT_PolyAboutTitle>ポリゴン数について</M3AT_PolyAboutTitle>
+  <M3AT_PolyAboutText>ポリゴン数の多いモデルは、見た目の利点が少ないわりに M3AT のアニメーションシステムに大きな負荷をかけます。\n\n&lt;b&gt;参考：M3AT のポリゴン数&lt;/b&gt;\n  ポーンの体：{0} ポリゴン\n  シャツ：{1}\n  ダスター：{2}\n  パワーアーマー：{3}\n  猫耳 1 組：{4}{5}\n\nM3AT は極端なポリゴン数を自動でより妥当な水準まで減らします（「自動最適化」で設定）が、最初から最適化して作られたコンテンツが最も良いパフォーマンスと見た目になります。\n\nM3AT 用に何か作りますか？M3AT の衣服ガイド（MOD の Docs フォルダー内）が、あなたや AI が最善の方法で作る助けになります。</M3AT_PolyAboutText>
+  <M3AT_OpenOptions>M3AT の設定</M3AT_OpenOptions>
+  <M3AT_OpenOptionsTip>M3AT の MOD 設定を開きます。</M3AT_OpenOptionsTip>
+  <M3AT_PolyAboutGuides>ガイドフォルダーを開く</M3AT_PolyAboutGuides>
+  <M3AT_PolyAboutBodyChanged>使用中の体は {0} によって変更されています：{1} ポリゴン。</M3AT_PolyAboutBodyChanged>
+  <M3AT_BodyCopy>M3AT は {0} 自身が持つ M3AT のコピーから動いているので、描かれる体と衣服はその MOD のもので、M3AT のものとは異なる場合があります。</M3AT_BodyCopy>
+  <M3AT_BodyCopyChanged>M3AT は {0} 自身が持つ M3AT のコピーから動いており、その体は変更されています：{1} ポリゴン（M3AT のもの：{2}）。</M3AT_BodyCopyChanged>
+  <M3AT_ContentButton>下部バーの M3AT ボタン</M3AT_ContentButton>
+  <M3AT_ContentButtonTip>コンテンツパックが有効なとき、ゲーム中の下部バーに M3AT ボタンを表示します。押すと「コンテンツ」タブのパック一覧がマップの上に開きます。</M3AT_ContentButtonTip>
+  <M3AT_ContentNotLoaded>コンテンツパックは M3AT のフィギュアが読み込まれてから見つかります：まず 3D ビューでゲームを開いてください。</M3AT_ContentNotLoaded>
+  <M3AT_ContentNone>有効なコンテンツパックはありません。コンテンツパックとは、M3AT のフィギュアに独自のパーツや服を与える MOD のことです。MOD 制作者は M3AT のフォルダーにある Docs/RacePacks.md を参照してください。</M3AT_ContentNone>
+  <M3AT_ContentSummary>{0} · 衣服 {1} 着 · 種族：{2}</M3AT_ContentSummary>
+  <M3AT_ContentItems>アイテム（{0}）</M3AT_ContentItems>
+  <M3AT_ContentCompatLine>コンテンツパック（M3AT 用の独自のパーツや服を持つ MOD）：上部の「コンテンツ」タブを参照してください。</M3AT_ContentCompatLine>
+  <M3AT_NoticeTitle>M3AT コンテンツマネージャー</M3AT_NoticeTitle>
+  <M3AT_NoticeText>M3AT には、3D フィギュアにコンテンツを追加する MOD のためのコンテンツマネージャーがあります。そこでは、パーツごとにどのコンテンツを描くかを選べます。\n\nコンテンツマネージャーは、下部バーの M3AT ボタンか、M3AT の設定の「コンテンツ」タブから開けます。</M3AT_NoticeText>
+  <M3AT_NoticeOpen>コンテンツマネージャーを開く</M3AT_NoticeOpen>
+  <M3AT_NoticeClose>閉じる</M3AT_NoticeClose>
+  <M3AT_SourcePack>パックのもの</M3AT_SourcePack>
+  <M3AT_SourceM3AT>M3AT のもの</M3AT_SourceM3AT>
+  <M3AT_ContentDefaultTip>これが初期値です。</M3AT_ContentDefaultTip>
+  <M3AT_ContentCellPackTip>このパーツはパックのものを描きます。</M3AT_ContentCellPackTip>
+  <M3AT_ContentCellM3ATTip>このパーツは M3AT 自身のものを描きます。</M3AT_ContentCellM3ATTip>
+  <M3AT_ContentEveryPart>すべてのパーツ</M3AT_ContentEveryPart>
+  <M3AT_ContentEveryPartTip>このパックのすべてのパーツを一度に設定します。すべてのパーツがその側から描かれているときにオンになり、混在しているときはどちらもオンになりません。</M3AT_ContentEveryPartTip>
+  <M3AT_ContentAllPackTip>このパックのすべてのパーツでパックのものを描きます。</M3AT_ContentAllPackTip>
+  <M3AT_ContentAllM3ATTip>このパックのすべてのパーツで M3AT 自身のものを描きます。</M3AT_ContentAllM3ATTip>
+  <M3AT_Part_Face>顔</M3AT_Part_Face>
+  <M3AT_Part_Hair>髪</M3AT_Part_Hair>
+  <M3AT_Part_HeadwearFit>髪と耳の上の帽子</M3AT_Part_HeadwearFit>
+  <M3AT_Part_BodyShape>体型</M3AT_Part_BodyShape>
+  <M3AT_Part_SkinColour>肌の色</M3AT_Part_SkinColour>
+  <M3AT_Part_Clothing>服</M3AT_Part_Clothing>
+  <M3AT_Part_GeneParts>遺伝子パーツ</M3AT_Part_GeneParts>
+  <M3AT_Part_Poses>ポーズ</M3AT_Part_Poses>
+  <M3AT_Part_Other>その他の変更</M3AT_Part_Other>
+  <M3AT_PartTip_Face>顔。M3AT のものは Facial Animation の顔をフィギュアに合わせたものです。Facial Animation の顔がない種族には顔がありません。</M3AT_PartTip_Face>
+  <M3AT_PartTip_Hair>髪。M3AT は種族の髪の絵から作ります。</M3AT_PartTip_Hair>
+  <M3AT_PartTip_HeadwearFit>帽子やヘルメットが髪と耳の上にどう載るか。</M3AT_PartTip_HeadwearFit>
+  <M3AT_PartTip_BodyShape>種族に合わせたフィギュアの体型の変更。</M3AT_PartTip_BodyShape>
+  <M3AT_PartTip_SkinColour>肌の色。M3AT のものは、ゲームがその種族に表示する色に従います。</M3AT_PartTip_SkinColour>
+  <M3AT_PartTip_Clothing>パックの服に対するパック自身の衣服、または M3AT の一番近い衣服を服の絵で塗ったもの。「アイテム」で一覧を開き、1 着ずつ選べます。</M3AT_PartTip_Clothing>
+  <M3AT_PartTip_GeneParts>種族の耳と尻尾、そして遺伝子のために描くパーツ（耳、尻尾、角、鱗など）。M3AT 自身のものは、モデルがある場合はそのモデル（人気のある少数の種族、猫耳、尻尾、角）、それ以外は種族の絵から作る代用品です。パックのもの：パックの種族ではパックのものだけを描き、それ以外ではその遺伝子パーツが M3AT のものに置き換わります。</M3AT_PartTip_GeneParts>
+  <M3AT_PartTip_Poses>パックが追加するポーズとアニメーション。</M3AT_PartTip_Poses>
+  <M3AT_PartTip_Other>パックが M3AT の描画に加えるその他の変更。</M3AT_PartTip_Other>
+  <M3AT_Part_Humanlikes>人型</M3AT_Part_Humanlikes>
+  <M3AT_PartTip_Humanlikes>この MOD は一部の人物を、M3AT のフィギュアの代わりに独自の方法で丸ごと描きます（たとえばグールやシャンブラーを、IsoRim のフィギュアに独自のパーツを加えて描く）。パックのもの：MOD が担当する人物を MOD が描きます。M3AT のもの：M3AT が描ける人物はすべて M3AT が描き、この MOD は M3AT が IsoRim に任せる人物だけを描きます。</M3AT_PartTip_Humanlikes>
+  <M3AT_HintNoFace>Facial Animation にこの種族の顔がないため、顔なしで描かれます。この種族用の Facial Animation の顔パックを（たとえば Steam ワークショップから）入手すると顔が付きます。</M3AT_HintNoFace>
+  <M3AT_HintBuiltEars>M3AT が種族の絵から作ります。初期の試作段階で、M3AT の他の自動パーツより粗くなります。</M3AT_HintBuiltEars>
+  <M3AT_HintArmour>M3AT 自身の鎧とヘルメット。初期のパックのヘルメットは顔を覆っていました。</M3AT_HintArmour>
+  <M3AT_HintMatchedArmour>このパックの鎧とヘルメットの一部には M3AT 自身のモデルがないため、それぞれ M3AT の衣服の中で一番近いもので描かれます。</M3AT_HintMatchedArmour>
+  <M3AT_NoteMatchedArmour>自動対応</M3AT_NoteMatchedArmour>
+  <M3AT_HintModelEars>この種族の耳と尻尾の M3AT 自身のモデル。</M3AT_HintModelEars>
+  <M3AT_NoteModelEars>専用モデル</M3AT_NoteModelEars>
+  <M3AT_HintMatchedClothes>このパックの服には M3AT 自身のモデルがないため、それぞれ M3AT の衣服の中で一番近いもので描かれます。</M3AT_HintMatchedClothes>
+  <M3AT_NoteMatchedClothes>自動対応</M3AT_NoteMatchedClothes>
+  <M3AT_NoteNoFace>FA の顔が必要</M3AT_NoteNoFace>
+  <M3AT_HintFace>Facial Animation にこの種族の顔があり、フィギュアに合わせられています。</M3AT_HintFace>
+  <M3AT_NoteFace>あり</M3AT_NoteFace>
+  <M3AT_NoteBuiltEars>自動生成（開発中）</M3AT_NoteBuiltEars>
+  <M3AT_HintHair>M3AT が種族の髪の絵から髪を作ります。</M3AT_HintHair>
+  <M3AT_NoteHair>自動生成</M3AT_NoteHair>
+  <M3AT_HintHeadwearFit>髪と耳の上に帽子やヘルメットを載せる M3AT 自身の調整。</M3AT_HintHeadwearFit>
+  <M3AT_NoteHeadwearFit>–</M3AT_NoteHeadwearFit>
+  <M3AT_HintSkinColour>M3AT のものは、ゲームがその種族に表示する色に従います。</M3AT_HintSkinColour>
+  <M3AT_NoteSkinColour>–</M3AT_NoteSkinColour>
+  <M3AT_PartPolysTip>このパーツのパックの {0} 個は平均 {1} ポリゴンです。M3AT のそれらに対する予算は平均 {2}：緑は十分に収まっている、黄色は収まっている、赤は超えています。</M3AT_PartPolysTip>
+  <M3AT_PartPolysCutTip>このパーツのパックの {0} 個は、描画時に平均 {1} ポリゴンです（作成時の {2} から自動最適化）。M3AT のそれらに対する予算は平均 {3}：緑は十分に収まっている、黄色は収まっている、赤は超えています。</M3AT_PartPolysCutTip>
+  <M3AT_ColPack>パック</M3AT_ColPack>
+  <M3AT_ColM3AT>M3AT</M3AT_ColM3AT>
+  <M3AT_ColMade>パック</M3AT_ColMade>
+  <M3AT_ColMade2>平均ポリゴン →</M3AT_ColMade2>
+  <M3AT_ColMade3>自動最適化後</M3AT_ColMade3>
+  <M3AT_ColMadeTip>各パーツのパックのもの、その平均ポリゴン数。M3AT が減らす必要があった場合（自動最適化）、最初の数字がパックの作成時のもの（M3AT の予算を超えていれば赤、そうでなければ灰色）、矢印の後の色付きの数字が M3AT の描画時のものです。緑は M3AT の予算に十分収まっている、黄色は収まっている、赤は超えています。</M3AT_ColMadeTip>
+  <M3AT_ColPolys>M3AT</M3AT_ColPolys>
+  <M3AT_ColPolys2>平均ポリゴン</M3AT_ColPolys2>
+  <M3AT_ColPolysTip>同じパーツの M3AT 自身のもの、その平均ポリゴン数：パックのアイテムに M3AT が描く衣服、または種族の耳と尻尾の M3AT のモデル。</M3AT_ColPolysTip>
+  <M3AT_ColNote>M3AT</M3AT_ColNote>
+  <M3AT_ColNote2>対応状況</M3AT_ColNote2>
+  <M3AT_OursPolysTip>パックの {0} 個のアイテムに、M3AT は自身の衣服か一番近いものを描きます：平均 {1} ポリゴン。</M3AT_OursPolysTip>
+  <M3AT_OursPartsTip>種族の耳と尻尾の M3AT 自身のモデル（{0}）：平均 {1} ポリゴン。</M3AT_OursPartsTip>
+  <M3AT_OursBuiltTip>M3AT は初めて描くときにこれらを種族の絵から作り、それぞれ約 {0} ポリゴン（耳、房毛、角）または {1}（尻尾）まで減らします：表示はその平均です。</M3AT_OursBuiltTip>
+  <M3AT_ContentDetails>詳細</M3AT_ContentDetails>
+  <M3AT_ContentFold>パックの詳細を隠します。</M3AT_ContentFold>
+  <M3AT_ContentUnfold>パックの詳細を表示します：何を変えるか、負荷の全体、「今すぐ計測」。</M3AT_ContentUnfold>
+  <M3AT_CostPackShort>平均 {0} ポリゴン</M3AT_CostPackShort>
+  <M3AT_PackClothesTitle>{0}：服</M3AT_PackClothesTitle>
+  <M3AT_ItemPack>パックの衣服</M3AT_ItemPack>
+  <M3AT_ItemM3AT>M3AT のもの：{0}</M3AT_ItemM3AT>
+  <M3AT_ItemNone>描画なし</M3AT_ItemNone>
+  <M3AT_ItemDefault>{0} として描画</M3AT_ItemDefault>
+  <M3AT_ItemCustom>カスタム…</M3AT_ItemCustom>
+  <M3AT_ItemCellPackTip>このアイテムにはパック自身の衣服を描きます。</M3AT_ItemCellPackTip>
+  <M3AT_ItemCellM3ATTip>このアイテムには M3AT の自動対応を描きます：{0}。</M3AT_ItemCellM3ATTip>
+  <M3AT_ItemCellCustomTip>このアイテムに M3AT の衣服モデルのどれかを選ぶか、なしにします。</M3AT_ItemCellCustomTip>
+  <M3AT_ItemCellCustomOnTip>あなたが選んだ {0} として描画中。クリックで別のものを選びます。</M3AT_ItemCellCustomOnTip>
+  <M3AT_ItemsAllPack>すべてパックのもの</M3AT_ItemsAllPack>
+  <M3AT_ItemsAllM3AT>すべて M3AT のもの</M3AT_ItemsAllM3AT>
+  <M3AT_ItemsAllPackTip>下のすべてのアイテムをパック自身の衣服で描きます（カスタムの選択も含む）。</M3AT_ItemsAllPackTip>
+  <M3AT_ItemsAllM3ATTip>下のすべてのアイテムを M3AT の自動対応で描きます（カスタムの選択も含む）。</M3AT_ItemsAllM3ATTip>
+  <M3AT_ItemsCustomHead>カスタム：アイテムごと</M3AT_ItemsCustomHead>
+  <M3AT_PackPaintTip>パックの衣服を、ゲームが色付けするとおりにこの服自身のスプライトで塗り、衣服の形は保ちます。色がおかしくなる衣服に使います。</M3AT_PackPaintTip>
+  <M3AT_LookTitle>M3AT の見た目</M3AT_LookTitle>
+  <M3AT_GarmentDetail>自動最適化</M3AT_GarmentDetail>
+  <M3AT_GarmentDetail_0>低ポリゴン</M3AT_GarmentDetail_0>
+  <M3AT_GarmentDetail_1>初期値</M3AT_GarmentDetail_1>
+  <M3AT_GarmentDetail_2>なし</M3AT_GarmentDetail_2>
+  <M3AT_GarmentDetail_3>高ポリゴン</M3AT_GarmentDetail_3>
+  <M3AT_GarmentDetailRange>{0}（M3AT の {1} 倍、{2}～{3} ポリゴン）</M3AT_GarmentDetailRange>
+  <M3AT_GarmentDetailUpTo>{0}（最大 {1} ポリゴン）</M3AT_GarmentDetailUpTo>
+  <M3AT_GarmentDetailTip>ポリゴン数の多い MOD のモデルを、似た衣服の M3AT のポリゴン数を基に、より少ないポリゴンで作り直します。また、一辺が {4} ピクセルを超える画像は縮小します。\n\n低ポリゴン：M3AT の最大 {1} 倍。最も多く削り、遅いコンピューター向けです。\n初期値：M3AT の最大 {0} 倍。\n高ポリゴン：M3AT の最大 {2} 倍。作者の細部をより多く残します。\nなし：作者が作ったまま、最大 {5} ポリゴン、画像サイズは 2 倍まで。\n\nこのセッションで最適化したもの：{6}。コンテンツ切り替えとバグ報告に一覧があります。再起動後に反映されます。</M3AT_GarmentDetailTip>
+  <M3AT_ContentPatches>M3AT 自身のメソッドを {0} 個変更します。その一部は毎フレーム実行されます。M3AT の API を使うパックには必要ありません。</M3AT_ContentPatches>
+  <M3AT_HintOther>M3AT が特定できない方法で M3AT のコードを変更します。M3AT のものに切り替えるとそれらの変更が外れます。</M3AT_HintOther>
+  <M3AT_CostTris>{0} ポリゴン</M3AT_CostTris>
+  <M3AT_GarmentDetailBody>&lt;color=#ffcc59&gt;{0} は M3AT の体を変更します：体は {1} ポリゴンから現在 {2}、M3AT 自身の衣服は {3} から現在 {4}。M3AT はどのレベルでもこれらを自動最適化できません：この設定が軽くするのは他の MOD 自身の衣服だけです。元に戻すにはコンテンツ切り替えで M3AT の体を選んでください。&lt;/color&gt;</M3AT_GarmentDetailBody>
+  <M3AT_CostTrisCut>{0} ポリゴン（M3AT が {1} から自動最適化）</M3AT_CostTrisCut>
+  <M3AT_CostItem>{0} · M3AT のもの：{1}</M3AT_CostItem>
+  <M3AT_CostTrisTip>衣服のポリゴンはすべて、それを着ている人ごとに毎フレーム描かれるので、軽い衣服ほど入植者が多くてもゲームが滑らかになります。\n\n目安として M3AT 自身のもの：体全体 {0} ポリゴン、シャツ {1}、パワーアーマー {2}。他の MOD の衣服は、同じものに対する M3AT 自身の衣服の {3} 倍まで持てます：この衣服では {4}。それを超えると、M3AT は読み込み時に衣服を最適化します。\n\n緑：軽い。黄色：予算内。赤：予算超過。</M3AT_CostTrisTip>
+  <M3AT_CostVsOurs>M3AT の同等品（{1} ポリゴン）の約 {0} 倍。</M3AT_CostVsOurs>
+  <M3AT_CostTextureCut>画像は一辺 {0} ピクセルでしたが、{1} に縮小しました（予算は {2}）。</M3AT_CostTextureCut>
+  <M3AT_CostColony>コロニーのポリゴン数：{1} 人で {0} ポリゴン、1 人あたり {2}。</M3AT_CostColony>
+  <M3AT_CostColonyTip>描画時の体と服。M3AT の体に M3AT 自身の衣服を一揃い着せると約 {0} です。1 人あたり {1} を超えると、画面に多くの人がいるときに目に見えて負荷がかかり始めます。</M3AT_CostColonyTip>
+  <M3AT_CostPawn>{0} ポリゴンで描画（体と服）。</M3AT_CostPawn>
+  <M3AT_CostPack>衣服 {0} 着、作成時の平均 {1} ポリゴン。{2} 着を最適化、{3} 枚の画像を縮小</M3AT_CostPack>
+  <M3AT_CostPackOver>。予算超過の {0} 着は作成時のまま（自動最適化：なし）</M3AT_CostPackOver>
+  <M3AT_CostPackTip>各衣服を予算と比べます：同じものに対する M3AT 自身の衣服の {0} 倍（最低 {1} ポリゴン）、画像は一辺 {2} ピクセル。赤は、パックの衣服の一部が予算を超えていたことを示します。</M3AT_CostPackTip>
+  <M3AT_CostMeasured>計測結果：{2} 人を描画して 1 フレームあたり {0} ms（±{1}）、{3}。</M3AT_CostMeasured>
+  <M3AT_CostMeasuredSmall>計測結果：{1} 人を描画して、小さすぎて判別不能（±{0} ms）、{2}。</M3AT_CostMeasuredSmall>
+  <M3AT_CostNotMeasured>まだ計測していません。</M3AT_CostNotMeasured>
+  <M3AT_CostMeasureNow>今すぐ計測</M3AT_CostMeasureNow>
+  <M3AT_CostMeasureNowTip>M3AT のベンチマークを開き、各コンテンツパックの負荷を M3AT のものと分けて計測します。パックのコンテンツを身に着けた人を何人か画面に入れておいてください。</M3AT_CostMeasureNowTip>
+  <M3AT_PackReport>パックのレポート</M3AT_PackReport>
+  <M3AT_PackReportWritten>パックのレポートを {0} に書き出しました</M3AT_PackReportWritten>
+  <M3AT_HintBodyMeshPack>すべての種族のすべての人について、M3AT の体とすべての衣服の形を変えます：ポリゴン数は数倍になります。再起動後に反映されます。</M3AT_HintBodyMeshPack>
+  <M3AT_BodyChoice>体</M3AT_BodyChoice>
+  <M3AT_BodyChoiceTip>一部のコンテンツパックは、読み込み時に M3AT の体とすべての衣服の形を変えます。その体はすべての種族のすべてのポーンに使われるので、選べるのは 1 つだけです。</M3AT_BodyChoiceTip>
+  <M3AT_BodyChoiceNote>現在すべてのポーンに影響します。再起動が必要です。</M3AT_BodyChoiceNote>
+  <M3AT_BodyOverride>このパックは、すべてのポーンについて M3AT の体と、その体に合わせて作られた衣服を置き換えます。ポリゴン数：</M3AT_BodyOverride>
+  <M3AT_BodyOverrideAtRestart>このパックは、すべてのポーンについて M3AT の体と、その体に合わせて作られた衣服を置き換えます。体はゲームの読み込み時に一度だけ読まれるので、ゲームを再起動したときに反映され、そのときにポリゴン数が表示されます。</M3AT_BodyOverrideAtRestart>
+  <M3AT_BodyOverrideBody>体：</M3AT_BodyOverrideBody>
+  <M3AT_BodyOverrideGarments>衣服：</M3AT_BodyOverrideGarments>
+  <M3AT_BodyOverrideOurs>（M3AT のもの：{0}）</M3AT_BodyOverrideOurs>
+  <M3AT_BodyOverrideNoAuto>自動最適化では、置き換えられた体やその体に合わせて作られた衣服のポリゴン数を減らせません。他の MOD 自身の衣服は引き続き最適化されます。パックが体を置き換えずに形を変えられる方法を開発中です。</M3AT_BodyOverrideNoAuto>
+  <M3AT_BodyPendingRestart>パックの体は、ゲームを再起動するまで読み込まれたままです。</M3AT_BodyPendingRestart>
+  <M3AT_BodyChoicePack>{0} のもの</M3AT_BodyChoicePack>
+  <M3AT_BodyChoiceM3ATTip>作られたままの M3AT 自身の体。</M3AT_BodyChoiceM3ATTip>
+  <M3AT_BodyChosenAbove>体：{0}（上部の「体」で選択）。</M3AT_BodyChosenAbove>
+  <M3AT_BodyOneOnly>2 つが重なってしまうため、M3AT の体を変えられるコンテンツパックは一度に 1 つだけです：{0} のものを残し、{1} のものは M3AT のものに戻しました。再起動後に反映されます。</M3AT_BodyOneOnly>
+  <M3AT_CostLoadShort>3D の読み込みに {0} 秒</M3AT_CostLoadShort>
+  <M3AT_CostLoadTip>フィギュアの読み込み時に、このパックの衣服の読み込み、最適化、M3AT の体への合わせ込みにかかった時間（読み込み全体では {0} 秒）。最適化した衣服はディスクに保存されるので、次回の読み込みは速くなります。予算内の衣服が最も速く読み込まれます。</M3AT_CostLoadTip>
+  <M3AT_ContentSlowLoad>コンテンツパックにより、M3AT のフィギュアの読み込みが {0} 秒増えました：{1}。下部バーの M3AT ボタンで、それぞれの負荷がわかります。</M3AT_ContentSlowLoad>
+  <M3AT_ContentLoadFresh>衣服 {0} 着を合わせて保存したので、次回の読み込みは速くなります</M3AT_ContentLoadFresh>
+  <M3AT_ContentLoadSome>衣服 {0} 着を合わせて保存、{1} 着は以前のもの</M3AT_ContentLoadSome>
+  <M3AT_ContentLoadCached>合わせ込み済み、以前の衣服 {0} 着</M3AT_ContentLoadCached>
+  <M3AT_Part_Armour>鎧とヘルメット</M3AT_Part_Armour>
+  <M3AT_PartTip_Armour>鎧とヘルメット（名前に鎧やヘルメットとある衣服、またはゲームの鎧カテゴリーのもの）に対するパックの衣服。M3AT の鎧とヘルメットのほうが初期のパックのもの（ヘルメットが顔を覆っていた）より出来が良かったため、独立した行になっています。「服」の行の一覧から、アイテムを 1 つずつ選ぶこともできます。</M3AT_PartTip_Armour>
+  <M3AT_ItemsTitleParts>{0}：遺伝子パーツ</M3AT_ItemsTitleParts>
+  <M3AT_ItemsIntroPackClothes>パックの服をアイテムごとに、現在何として描かれているかを表示します。衣服をクリックして変更できます：パック自身のもの、M3AT の自動対応、または M3AT の任意の衣服。右端のチェックでアイテム自身の絵で塗ります。</M3AT_ItemsIntroPackClothes>
+  <M3AT_ItemsIntroModClothes>この MOD の服をアイテムごとに、現在 M3AT が何として描いているかを表示します（自動対応：M3AT の衣服の中で一番近いものをアイテムの絵で塗ったもの）。衣服をクリックして M3AT の別のものを選べます。右端のチェックでアイテム自身の絵で塗ります。</M3AT_ItemsIntroModClothes>
+  <M3AT_ItemMenuPack>パックの衣服：{0}</M3AT_ItemMenuPack>
+  <M3AT_ItemMenuAuto>M3AT の自動対応：{0}</M3AT_ItemMenuAuto>
+  <M3AT_ItemButtonTip>クリックで、このアイテムを何として描くかを選びます。</M3AT_ItemButtonTip>
+  <M3AT_ItemsColItem>アイテム</M3AT_ItemsColItem>
+  <M3AT_ItemsColDrawnAs>描画</M3AT_ItemsColDrawnAs>
+  <M3AT_ItemsColGarment>M3AT の衣服（クリックで変更）</M3AT_ItemsColGarment>
+  <M3AT_ItemsColPaint>塗り</M3AT_ItemsColPaint>
+  <M3AT_ItemsColPart>パーツ</M3AT_ItemsColPart>
+  <M3AT_ItemsColModel>M3AT のモデル</M3AT_ItemsColModel>
+  <M3AT_ItemsColModModel>MOD · M3AT のモデル</M3AT_ItemsColModModel>
+  <M3AT_ItemsNone>ここで選ぶものはありません。</M3AT_ItemsNone>
+  <M3AT_ItemsAllAuto>すべて自動</M3AT_ItemsAllAuto>
+  <M3AT_ItemsAllAutoTip>下のすべてのアイテムを M3AT の自動対応で描きます（カスタムの選択も含む）。</M3AT_ItemsAllAutoTip>
+  <M3AT_ItemsEveryDrawn>すべてのアイテムを描画</M3AT_ItemsEveryDrawn>
+  <M3AT_ItemKindPack>パックの衣服</M3AT_ItemKindPack>
+  <M3AT_ItemKindPick>あなたの選択</M3AT_ItemKindPick>
+  <M3AT_ItemPolys>{0} ポリゴン（M3AT の衣服）</M3AT_ItemPolys>
+  <M3AT_RaceItemsPartsTip>{0} の耳、尻尾、角、翼などを 1 つずつ：どれでもオフにできます。</M3AT_RaceItemsPartsTip>
+  <M3AT_RaceItemsClothesTip>{0} の服をアイテムごとに：M3AT がそれぞれを何として描くかと、あなたの選択。</M3AT_RaceItemsClothesTip>
+  <M3AT_BuiltPartsIntro>他の MOD の遺伝子や種族による耳、尻尾、角、翼などを、M3AT が描くとおりに、服と同じ言葉で表示します：専用モデル（その MOD のために作った、または選んだ M3AT 自身のモデル）、自動対応（調整済み）（手動で選んだ M3AT のモデル）、自動対応（パーツの名前で対応付けた M3AT のモデル）、またはその MOD の絵からの自動生成。オフにすると、それを持つすべてのポーンで表示しなくなります。</M3AT_BuiltPartsIntro>
+  <M3AT_BuiltPartsOptionOff>M3AT の「種族のパーツを絵から作る」設定がオフなので、自動生成のものは描かれません。ここのチェックは、設定を再びオンにすると有効になります。</M3AT_BuiltPartsOptionOff>
+  <M3AT_BuiltPartTip>{0}\n{1} から。{2}\nチェックを外すと、それを持つすべてのポーンで表示しなくなります。\n\n（{3}）</M3AT_BuiltPartTip>
+  <M3AT_BuiltPartModelTip>M3AT は手動で選んだ対応先の、M3AT 自身のモデルで描きます。</M3AT_BuiltPartModelTip>
+  <M3AT_BuiltPartCustomTip>M3AT は、この MOD の絵のために作った、または選んだ M3AT 自身のモデルで描きます。</M3AT_BuiltPartCustomTip>
+  <M3AT_BuiltPartBuiltTip>M3AT は MOD の絵から 3D で作ります（初期の試作段階）。</M3AT_BuiltPartBuiltTip>
+  <M3AT_BuiltPartsNotLoaded>オフ、現在は読み込まれていません</M3AT_BuiltPartsNotLoaded>
+  <M3AT_RacesTitle>他の MOD</M3AT_RacesTitle>
+  <M3AT_RaceColRace>種族または MOD</M3AT_RaceColRace>
+  <M3AT_RaceColDrawn>描画</M3AT_RaceColDrawn>
+  <M3AT_RaceColDrawnTip>その種族がそもそも M3AT のフィギュアとして描かれるかどうか。</M3AT_RaceColDrawnTip>
+  <M3AT_RaceColParts>遺伝子パーツ</M3AT_RaceColParts>
+  <M3AT_RaceColPartsTip>種族自身の体のパーツ：M3AT のモデル、または種族の絵から作ったもの。</M3AT_RaceColPartsTip>
+  <M3AT_RaceColFace>顔</M3AT_RaceColFace>
+  <M3AT_RaceColFaceTip>Facial Animation（またはその顔 MOD）にその種族の顔があるかどうか。</M3AT_RaceColFaceTip>
+  <M3AT_RaceColClothes>その MOD の服</M3AT_RaceColClothes>
+  <M3AT_RaceColClothesTip>種族の MOD が追加する服：そのための M3AT 自身の衣服、または M3AT の衣服の中で一番近いものをその絵で塗ったもの。</M3AT_RaceColClothesTip>
+  <M3AT_RaceColStatus>テスト済み</M3AT_RaceColStatus>
+  <M3AT_RaceColStatusTip>種族の MOD がどれだけ対応しているか。M3AT の互換性リスト（M3AT のフォルダー内の Docs/Compatibility.md）によります。</M3AT_RaceColStatusTip>
+  <M3AT_RaceRowTip>{0}（{1} より）</M3AT_RaceRowTip>
+  <M3AT_RacePackedTip>コンテンツパックも対応しています：{0}。ここの注記は、上のパックの行で M3AT のものに設定した各パーツについて、M3AT 自身が描くものです。</M3AT_RacePackedTip>
+  <M3AT_RaceChibi>3D</M3AT_RaceChibi>
+  <M3AT_RaceChibiTip>「他の種族も 3D ポーンにする」設定により、M3AT のフィギュアとして描かれます。</M3AT_RaceChibiTip>
+  <M3AT_RaceChibiIsoPackTip>{0}（IsoRim のパック）がこの種族を 3D にするので、M3AT はそのフィギュアの 1 つとして描きます。</M3AT_RaceChibiIsoPackTip>
+  <M3AT_RaceCard>2D カード</M3AT_RaceCard>
+  <M3AT_RaceCardPaperTip>IsoRim の「Keep as paper」リストにより平面のカードのままです。3D で描くには、そのリストから外してください：MOD 設定 → IsoRim → Creatures and effects → Keep as paper。</M3AT_RaceCardPaperTip>
+  <M3AT_RaceCardIsoPackTip>{0}（IsoRim のパック）がこの種族を平面のカードのままにしています。これは M3AT ではなくパック自身の設定です：パックの説明や設定を確認してください。</M3AT_RaceCardIsoPackTip>
+  <M3AT_RaceCardOptionTip>M3AT の「他の種族も 3D ポーンにする」設定がオフなので、人間以外の種族は平面のカードのままです。オンにするには：MOD 設定 → M3AT: Maru's 3D Animated Toons → MOD の互換性 → 他の種族も 3D ポーンにする。</M3AT_RaceCardOptionTip>
+  <M3AT_RacePartsNoneTip>種族のパーツに耳、尻尾、角、翼が見つかりません：作るものはありません。</M3AT_RacePartsNoneTip>
+  <M3AT_RaceOff>オフ</M3AT_RaceOff>
+  <M3AT_RacePartsOffTip>M3AT の「種族のパーツを絵から作る」設定がオフなので、種族の耳や尻尾などは描かれません。</M3AT_RacePartsOffTip>
+  <M3AT_RaceClothesNoneTip>種族の MOD は服を追加しません。</M3AT_RaceClothesNoneTip>
+  <M3AT_RaceClothesOwnTip>M3AT は、この MOD の服 {1} 着のうち {0} 着に専用の衣服を持っています。</M3AT_RaceClothesOwnTip>
+  <M3AT_RaceClothesMatchedTip>この MOD の服 {1} 着のうち {0} 着には M3AT 専用の衣服がありません：それぞれ M3AT の衣服の中で一番近いものを、その絵で塗って描きます。</M3AT_RaceClothesMatchedTip>
+  <M3AT_RaceUntested>未テスト</M3AT_RaceUntested>
+  <M3AT_RaceUntestedTip>M3AT の互換性リストにありません：どの種族にも使える M3AT の一般的な対応になり、見た目がおかしい場合があります。</M3AT_RaceUntestedTip>
+  <M3AT_NoteMatchedParts>自動対応</M3AT_NoteMatchedParts>
+  <M3AT_BuiltPartNamedTip>M3AT は、パーツの名前で対応付けた M3AT 自身のモデルで描きます（「遺伝子のパーツを名前でモデルに対応させる」設定）。</M3AT_BuiltPartNamedTip>
+  <M3AT_PartFeatherWings>羽毛の翼</M3AT_PartFeatherWings>
+  <M3AT_PartMembraneWings>膜の翼</M3AT_PartMembraneWings>
+  <M3AT_NoteTunedParts>自動対応（調整済み）</M3AT_NoteTunedParts>
+  <M3AT_PartCatEarsPointed>M3AT の小さな尖った猫耳</M3AT_PartCatEarsPointed>
+  <M3AT_PartCatEarsRounded>M3AT の小さな丸い猫耳</M3AT_PartCatEarsRounded>
+  <M3AT_PartFoxEars>M3AT の狐耳</M3AT_PartFoxEars>
+  <M3AT_PartFoxTail>M3AT のふさふさの狐の尻尾</M3AT_PartFoxTail>
+  <M3AT_PartRatEars>M3AT の丸いネズミ耳</M3AT_PartRatEars>
+  <M3AT_PartRatTail>M3AT のネズミの尻尾</M3AT_PartRatTail>
+  <M3AT_PartRabbitEarsShaggy>M3AT のもじゃもじゃのウサギ耳</M3AT_PartRabbitEarsShaggy>
+  <M3AT_PartRabbitEars>M3AT の長いウサギ耳</M3AT_PartRabbitEars>
+  <M3AT_PartRabbitEarsLean>M3AT の細いウサギ耳（絵に合わせて垂れ耳または立ち耳）</M3AT_PartRabbitEarsLean>
+  <M3AT_PartRabbitEarsDwarf>M3AT の短いウサギ耳</M3AT_PartRabbitEarsDwarf>
+  <M3AT_PartDeerEars>M3AT の鹿耳（絵にあれば角付き）</M3AT_PartDeerEars>
+  <M3AT_PartDeerEarsSmall>M3AT の小さな鹿耳（絵にあれば角付き）</M3AT_PartDeerEarsSmall>
+  <M3AT_PartGoblinEars>M3AT のゴブリン耳</M3AT_PartGoblinEars>
+  <M3AT_PartFinEars>M3AT のヒレ耳</M3AT_PartFinEars>
+  <M3AT_PartRabbitTail>M3AT のふわふわのウサギの尻尾</M3AT_PartRabbitTail>
+  <M3AT_PartRabbitTailSmall>M3AT の小さなウサギの尻尾</M3AT_PartRabbitTailSmall>
+  <M3AT_PartDeerTail>M3AT の鹿の尻尾</M3AT_PartDeerTail>
+  <M3AT_PartLionTail>M3AT のライオンの尻尾</M3AT_PartLionTail>
+  <M3AT_PartDevilTail>M3AT の悪魔の尻尾</M3AT_PartDevilTail>
+  <M3AT_PartPigTail>M3AT の巻いた豚の尻尾</M3AT_PartPigTail>
+  <M3AT_PartLizardTail>M3AT のトカゲの尻尾</M3AT_PartLizardTail>
+  <M3AT_PartLizardTailSpiked>M3AT のトゲ付きトカゲの尻尾</M3AT_PartLizardTailSpiked>
+  <M3AT_PartSnakeTail>M3AT の蛇の尻尾</M3AT_PartSnakeTail>
+  <M3AT_PartSpikedHorns>M3AT のトゲ状の角（絵に合わせて片側または両側）</M3AT_PartSpikedHorns>
+  <M3AT_PartDemonHorns>M3AT の悪魔の角（絵に合わせた形）</M3AT_PartDemonHorns>
+  <M3AT_NoteTunedClothes>自動対応（調整済み）</M3AT_NoteTunedClothes>
+  <M3AT_HintTunedClothes>このパックの服には M3AT 自身のモデルがないため、それぞれ M3AT の衣服の中で一番近いものを、その絵で塗って描きます。対応付けは AI が確認・改善しています。</M3AT_HintTunedClothes>
+  <M3AT_HintTunedArmour>このパックの鎧とヘルメットの一部には M3AT 自身のモデルがないため、それぞれ M3AT の衣服の中で一番近いもので描きます。対応付けは AI が確認・改善しています。</M3AT_HintTunedArmour>
+  <M3AT_NoteTunedArmour>自動対応（調整済み）</M3AT_NoteTunedArmour>
+  <M3AT_RaceClothesTunedTip>この MOD の服 {1} 着のうち {0} 着には M3AT 専用の衣服がありません：それぞれ M3AT の衣服の中で一番近いものを、その絵で塗って描きます。対応付けは AI が確認・改善しています。</M3AT_RaceClothesTunedTip>
+  <M3AT_ModRowTip>{0}：独自の種族は追加しません。M3AT はその遺伝子や服に調整済みの対応付けを持っているか、遺伝子のパーツをその絵から作ります。</M3AT_ModRowTip>
+  <M3AT_ModDrawnTip>この MOD の人々は人間（独自のゼノタイプ）で、M3AT のフィギュアとして描かれます。</M3AT_ModDrawnTip>
+  <M3AT_ModNoRaceTip>独自の種族は追加しません。</M3AT_ModNoRaceTip>
+  <M3AT_ModFaceTip>独自の Facial Animation の顔パーツを追加し、M3AT はそれを顔に表示します。</M3AT_ModFaceTip>
+  <M3AT_ModFaceHumanTip>独自の顔は追加しません：この MOD の人々は人間で、Facial Animation の人間の顔を使います。</M3AT_ModFaceHumanTip>
+  <M3AT_ModPartsNoneTip>M3AT が描く耳や尻尾の遺伝子はありません。</M3AT_ModPartsNoneTip>
+  <M3AT_ModUntestedTip>M3AT の互換性リストにありません。</M3AT_ModUntestedTip>
+  <M3AT_RaceListedTip>M3AT の互換性リストに「{0}」として載っています。</M3AT_RaceListedTip>
+  <M3AT_RaceWorks>動作するもの：{0}</M3AT_RaceWorks>
+  <M3AT_RaceGaps>既知の不足：{0}</M3AT_RaceGaps>
+  <M3AT_RaceNeeds>必要なもの：{0}</M3AT_RaceNeeds>
+  <M3AT_RaceStatus_Full>完全</M3AT_RaceStatus_Full>
+  <M3AT_RaceStatus_Partialearly>部分的（初期）</M3AT_RaceStatus_Partialearly>
+  <M3AT_RaceStatus_Partial>部分的</M3AT_RaceStatus_Partial>
+  <M3AT_RaceStatus_Untested>未テスト</M3AT_RaceStatus_Untested>
+  <M3AT_ModelHands>手を3D武器モデルに合わせる</M3AT_ModelHands>
+  <M3AT_ModelHandsTip>武器を3Dモデルで描くとき、武器は構えの位置に留まり、両手がそこへ寄ります。手のひらがモデルに当たり、銃のグリップは親指と人差し指の間に収まり、指は武器の太さに合わせてできるだけ曲がります。オフ：持つ手は構えの位置のままで、武器をその手に合わせて置きます。</M3AT_ModelHandsTip>
+  <M3AT_GripOffHold>3Dモデルでのもう一方の手：</M3AT_GripOffHold>
+  <M3AT_GripOffHoldTip>この銃を3Dモデルで描くときのもう一方の手の持ち方。下から平らに：手のひらを上にして銃の下に添える。フォアグリップ：フォアグリップかマガジンを手を立てて握る。普段は前から、狙うときは横から。構えのまま：徴兵アニメーションの向きのまま。</M3AT_GripOffHoldTip>
+  <M3AT_GripOffHoldFlat>下から平らに</M3AT_GripOffHoldFlat>
+  <M3AT_GripOffHoldUpright>フォアグリップ</M3AT_GripOffHoldUpright>
+  <M3AT_GripOffHoldStance>構えのまま</M3AT_GripOffHoldStance>
+  <M3AT_GripOffHoldNoFore>このモデルにはフォアグリップもマガジンも見つかりません。上でもう一方の手の位置を設定すると、持つ場所を選べます。</M3AT_GripOffHoldNoFore>
+</LanguageData>

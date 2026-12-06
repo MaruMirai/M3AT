@@ -1127,46 +1127,10 @@ namespace M3AT
             return most > least ? most - least : 0f;
         }
 
-        // A weapon that is itself thrown: the vanilla verb's throw log (as IsoRim marks one), or Combat
-        // Extended's grenades and pila, whose verbs CE replaces with its own and marks by tag instead. CE's disposable
-        // launchers (its M72 LAW, other mods' AT4s) share the grenades' verb, Verb_ShootCEOneUse, and in the game that verb
-        // carries the throw log too, so a CE verb's log is not gone by: only its tags or the game's Grenades category,
-        // which CE's grenades are in and its launchers aren't (they were thrown like grenades, the rocket flicked from the hand).
+        // A weapon that is itself thrown (Throwables.Thrown).
         private static bool Thrown(ThingDef weapon)
         {
-            if (weapon == null)
-            {
-                return false;
-            }
-            bool ceVerb = false;
-            for (int i = 0; weapon.IsWeapon && weapon.Verbs != null && i < weapon.Verbs.Count; i++)
-            {
-                VerbProperties verb = weapon.Verbs[i];
-                if (verb.verbClass != null && verb.verbClass.Namespace == "CombatExtended")
-                {
-                    ceVerb = true;
-                    continue;
-                }
-                RulePackDef log = verb.rangedFireRulepack;
-                if (log != null && log.defName == "Combat_RangedFire_Thrown")
-                {
-                    return true;   // the vanilla verb's throw log, as IsoRim tells a thrown weapon
-                }
-            }
-            for (int i = 0; weapon.weaponTags != null && i < weapon.weaponTags.Count; i++)
-            {
-                string tag = weapon.weaponTags[i];
-                if (tag == "CE_AI_Grenade" || tag == "CE_Pila")
-                {
-                    return true;
-                }
-            }
-            if (ceVerb)
-            {
-                ThingCategoryDef grenades = DefDatabase<ThingCategoryDef>.GetNamedSilentFail("Grenades");
-                return grenades != null && weapon.IsWithinCategory(grenades);
-            }
-            return false;
+            return Throwables.Thrown(weapon);
         }
 
         private static readonly Dictionary<ThingDef, string> stanceOf = new Dictionary<ThingDef, string>();
@@ -1227,20 +1191,10 @@ namespace M3AT
             return name;
         }
 
-        // A thrown weapon that is a grenade, not a pilum: in the game's Grenades category (vanilla's and Combat Extended's)
-        // or tagged as one by CE.
+        // A thrown weapon that is a grenade, not a pilum (Throwables.Grenade).
         private static bool Grenade(ThingDef weapon)
         {
-            if (!Thrown(weapon))
-            {
-                return false;
-            }
-            ThingCategoryDef grenades = DefDatabase<ThingCategoryDef>.GetNamedSilentFail("Grenades");
-            if (grenades != null && weapon.IsWithinCategory(grenades))
-            {
-                return true;
-            }
-            return weapon.weaponTags != null && weapon.weaponTags.Contains("CE_AI_Grenade");
+            return Throwables.Grenade(weapon);
         }
 
         // The game's own art for each of its grenades (their defs' texPaths before any mod patches them), by WeaponName.
@@ -1340,6 +1294,11 @@ namespace M3AT
 
         // The weapon's IsoRim model as IsoRim would show it held (Api.ReadThingModel: its "Weapons as 3D models" setting, a
         // model bound, the art and model rules) and our fit of it to its sprite (WeaponFit); false for neither.
+        internal static bool HeldModelOf(Thing weapon, out ThingModelInfo info, out WeaponFit.Hold hold)
+        {
+            return HeldModel(weapon, out info, out hold);
+        }
+
         private static bool HeldModel(Thing weapon, out ThingModelInfo info, out WeaponFit.Hold hold)
         {
             hold = null;
@@ -3365,6 +3324,13 @@ namespace M3AT
             {
                 return "lie";
             }
+            // A corpse on the ground, one of dead's variants (each lies as a die variant ends, dead_falls.txt), the
+            // pawn's own (DeadRoll), so one a map starts with, or one seen again after loading, lies as it fell. In a bed
+            // or on a couch, the plain one, on its back.
+            if (dead)
+            {
+                return held ? clip : skin.Variant(clip, DeadRoll(pawn));
+            }
             // Asleep, one of the sleep clip's variants (sleep~2 and sleep~3: on one side or the other, still), picked per
             // sleep by the job's id so it keeps one all night, in a bed too; on the back while someone tends it there, and
             // on a couch (held but not in a bed: a growth vat or biosculpter pod's glass, a holding platform's chains).
@@ -3373,6 +3339,35 @@ namespace M3AT
                 clip = skin.Variant(clip, Gen.HashCombineInt(pawn.thingIDNumber, pawn.CurJob != null ? pawn.CurJob.loadID : 0));
             }
             return clip;
+        }
+
+        // Which of dead's variants a pawn's corpse lies in, and which die variant it falls by with ragdolls off: the
+        // pawn's own, so it never changes.
+        private static int DeadRoll(Pawn pawn)
+        {
+            return Gen.HashCombineInt(pawn.thingIDNumber, 0x6dead);
+        }
+
+        // The corpse pose a pawn's body lies in on the ground (the autotest's corpses), or null before the models load.
+        internal static string CorpseClipOf(Pawn pawn)
+        {
+            return skin != null && skin.Has("dead") ? skin.Variant("dead", DeadRoll(pawn)) : null;
+        }
+
+        // The death fall that ends as a pawn's corpse lies, or eases into it: the export's dead_falls.txt's (a ragdoll's
+        // rest eases from the fall it was dropped from), else the die variant of the dead variant's number (die~3 for
+        // dead~3), or the plain die if the export has no such one (an export from before the corpses had variants).
+        private static string DieInto(Pawn pawn)
+        {
+            string dead = skin.Variant("dead", DeadRoll(pawn));
+            string named = skin.FallInto(dead);
+            if (named != null)
+            {
+                return named;
+            }
+            int tilde = dead.IndexOf('~');
+            string fall = tilde < 0 ? "die" : "die" + dead.Substring(tilde);
+            return skin.Has(fall) ? fall : "die";
         }
 
         // Whether the pawn is laid on its back to be tended on the ground (Ease.onBack): set by whoever kneels beside it to
@@ -7206,6 +7201,9 @@ namespace M3AT
             // Another mod's weapon held by its kind's hold: slid along its own art so the grip found there is in the fist
             // (GripSlide), in the art's own axes, so it goes with the weapon however it is laid down below.
             Vector2 slide = GripSlide(weapon, holdName, slab, closed, hand, a, top, hold.behind, size);
+            // With a spot for the holding hand (the weapon anchors, the player's grip): the fist closed round the weapon
+            // there, at the middle of its thickness (SpotDepth), not wherever the hold's at left it off the face.
+            hand = SpotDepthPlaced(weapon, slab, closed, hand, a, top, size, handTurn, hold.hand, handScale);
 #if AUTOTEST
             AutoGripSlide[pawn.thingIDNumber] = slide * size;
             AutoHandScale[pawn.thingIDNumber] = handScale;
@@ -7233,7 +7231,9 @@ namespace M3AT
 
         private static void DrawWeapon(Pawn pawn, string stance, bool aiming, SkinnedFigure.Posed fig, Vector3 at, float yaw, float size, GarmentMask mask, Ease drawing)
         {
-            WeaponPlaced placed = PlaceWeapon(pawn, stance, fig, size, drawing);
+            // Where both hands were brought onto it this frame (ContactGrip, HandContact.cs), the weapon stays as placed
+            // there: placed again from the moved holding hand, its spot would be put back in the fist.
+            WeaponPlaced placed = ContactPlaced(pawn) ?? PlaceWeapon(pawn, stance, fig, size, drawing);
             if (placed == null)
             {
                 return;
@@ -7315,6 +7315,7 @@ namespace M3AT
                     * Matrix4x4.Scale(new Vector3(size, size, size))).MultiplyPoint3x4(offAt));
                 AutoOffFist[pawn.thingIDNumber] = new Vector3(l.x + 0.5f, l.y + 0.5f, l.z);   // on the drawn slab, z off its face
             }
+            AutoArms[pawn.thingIDNumber] = ArmsNote(fig);
 #endif
             Ease ease = null;
             if (world != Matrix4x4.zero && eases.TryGetValue(pawn.thingIDNumber, out ease))
@@ -9244,10 +9245,15 @@ namespace M3AT
                 string fall = dead ? "die" : pawn.Downed ? "knockdown" : null;
                 if (fall != null && skin.Has(fall))
                 {
-                    // A variant per fall, any of them for a ragdoll; with none, its own, which ends as the loop it blends into begins.
+                    // A variant per fall, any of them for a ragdoll; with none, one that ends as the loop it blends into
+                    // begins: knockdown's own, or for a death the die variant its corpse's pose ends (DieInto).
                     if (Ragdolls && skin.CanRagdoll)
                     {
                         fall = skin.Variant(fall, Gen.HashCombineInt(pawn.thingIDNumber, Find.TickManager.TicksGame));
+                    }
+                    else if (dead)
+                    {
+                        fall = DieInto(pawn);
                     }
                     ease.fallClip = fall;
                     ease.fallen = 0f;
@@ -9911,6 +9917,7 @@ namespace M3AT
                         WedHands(pawn, ease, fig, whole, size);
                         GripOffHand(pawn, ease, fig, whole, size);
                         HandsClear(ease, fig, whole, size);
+                        ElbowsDown(pawn, ease, fig, whole, size);
                     }
                     skin.Finish(fig);
                 }

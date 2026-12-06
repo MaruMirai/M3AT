@@ -293,6 +293,12 @@ namespace M3AT
                 Vector2 now = FistOnSprite(fist, hand, a, top, behind, def.equippedAngleOffset, drawn);
                 return Vector2.Scale(new Vector2(set.x - 0.5f, set.y - 0.5f), drawn) - now;
             }
+            // The weapon's own spot for the holding hand (WeaponAnchors.cs), the same at any size.
+            Vector2 anchored;
+            if (MainAnchorSlide(weapon, slab, fist, hand, a, top, behind, size, out anchored))
+            {
+                return anchored;
+            }
             if (!AutoGrips || Thrown(def))
             {
                 return Vector2.zero;
@@ -340,6 +346,19 @@ namespace M3AT
             }
             float scale = ScaleOf(weapon), own = TypeSize(type), theirs = TypeSize(TypeOf(refDef));
             Vector2 draw = g.drawSize * scale / WeaponSizeOf(size);
+            // With the reference's own spot for the fist in the weapon anchors (WeaponAnchors.cs): the fist as far from
+            // the grip found here as it is from the one found on the reference's art there, the reference at the size its
+            // spot was taken at; so the grip stays in the fist at any size, as the game's own weapons' do. (Below, the
+            // fist was measured on the reference through the hold at the size both are drawn now, and moved as they grew.)
+            Vector2 refMain;
+            float refScale;
+            if (MainAnchorOf(refDef, slab, out refMain) && AnchorScaleOf(refDef, slab, out refScale) && draw.x > 0f && draw.y > 0f)
+            {
+                Vector2 refDraw0 = refDef.graphicData.drawSize * refScale / WeaponSizeOf(size);
+                Vector2 hand0 = Vector2.Scale(refMain - refGrip, refDraw0);
+                Vector2 spot = grip + new Vector2(hand0.x / draw.x, hand0.y / draw.y);
+                return Vector2.Scale(spot - new Vector2(0.5f, 0.5f), draw) - FistOnSprite(fist, hand, a, top, behind, def.equippedAngleOffset, draw);
+            }
             Vector2 refDraw = refDef.graphicData.drawSize * scale * (own > 0f && theirs > 0f ? theirs / own : 1f) / WeaponSizeOf(size);
             // The fist's place from the slab's middle in each sprite's axes, as DrawSlab lays each out from this hold.
             Vector2 here = FistOnSprite(fist, hand, a, top, behind, def.equippedAngleOffset, draw);

@@ -25,7 +25,7 @@ M3AT is open source under the MIT licence (`LICENSE` in its folder): you are fre
 
    The budget is what M3AT's auto-optimizer allows at its default setting: twice M3AT's own, to give rougher work some leeway. A garment made the ways above (from the body's faces, or cut down from one of M3AT's) comes out close to M3AT's own, so that is the figure to aim for. Over budget, M3AT optimizes the garment or shrinks the image as it loads, so the game stays smooth. Players see it marked red, "M3AT auto-optimized from N", in M3AT's content switcher, and can set Auto Optimization to None if they want it kept as made.
 
-3. **Put the detail in the image, not the mesh.** The figure is small on screen and outlined. Stitching, buttons, folds, trim and logos read better in the texture.
+3. **Put the detail in the image, not the mesh.** The figure is small on screen and outlined. Stitching, buttons, folds, trim and logos read better in the texture. To match the look of M3AT's own garments, use **the tailor** (below): it paints a garment's image from rules on the body, with seams, hems, grain, pockets and buttons in M3AT's inked style.
 
 4. **Prefer M3AT's API to patches on its private code.** Garments go in an `M3ATgarments` folder ([Apparel.md](Apparel.md)). A race's ears, tail, face, hair and skin colour are registered with `ExpansionApi.RegisterPack` ([RacePacks.md](RacePacks.md)). The API is kept stable across updates; private methods are renamed and changed freely, so patches on them tend to break. Players can switch patches off part by part, and the pack report lists each one with the API call that does the same. If the API lacks something you need, ask for it: that is how most of it came about.
 
@@ -60,6 +60,16 @@ blender -b --python "<M3AT>/Docs/Tools/m3at_headless_garment.py" -- \
 - `--bones` says which part of the body it covers: the faces weighted to those bones become the garment.
 - `--layer` sets how far off the skin it sits.
 - `--extra` pushes it further out, for a bulkier garment.
-- `--image` is projected from the front as a start. Paint or bake a better image onto the garment's texture places in Blender if you can.
+- `--image` is projected from the front as a start. Paint or bake a better image onto the garment's texture places in Blender if you can, or have the tailor paint one (next).
 
 A skirt, a hood or a collar is best as a separate mesh when the body has no faces where it goes. Keep it within the budget, and see [Apparel.md](Apparel.md#approach-3-a-separate-mesh).
+
+## Painting the image: the tailor
+
+M3AT's own garment images are painted by a script, the tailor. It draws seams where a real garment's would be (side and shoulder seams, set-in sleeves, inseams), hems and bands at the garment's open edges, a fabric grain laid along each piece, and pockets, collars, buttons and zips on top. It lays each piece out flat first, so the lines follow the cloth across texture seams. It isn't shipped with the mod. Get it from M3AT's GitHub repository (https://github.com/MaruMirai/M3AT), in `anim_scripts/tailor/`. Its script's header says how to run it.
+
+- It paints a `.glb` of a garment made on M3AT's body, and keeps the garment's own texture places. A garment without any can be given them by `blender -b Models/v2body.blend --python anim_scripts/paint_cloth.py -- <garment.glb> --kind wrap --keep <folder for the old copy>` (it rewrites the file in place).
+- A garment of M3AT's own is painted by its design in `patterns.py`. Anything else is painted by its openings (trousers, or a top with or without sleeves), or `--design <M3AT garment>` borrows the design of the closest one.
+- Run everything from the repository's root. Python 3 with numpy and Pillow is all the tailor itself needs (about 8 seconds a garment). It needs the body's data once, made from the repository's own files: `blender -b Models/v2body.blend --python anim_scripts/tailor/dump_rig.py -- Models/unused/tailor/rig.npz`. Make it again after pulling a change to the body.
+- It paints grey tones, which the game multiplies by the apparel's colour. `--colour` keeps the colours of the garment's existing image instead.
+- It is new and still changing, like the rest of the clothing tools. Check what it paints on the figure, and tell the person you're helping if it gets a garment wrong.

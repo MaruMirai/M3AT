@@ -2586,6 +2586,17 @@ if hasattr(walk, 'baby_at') and walk.CRAWL_CLIP is not None:
     pose_worst = max(pose_worst, export_loop('baby', walk.baby_at, walk.loop_frames(walk.BABY_SECONDS), walk.BABY_SECONDS))
 if walk.DIE_CLIP is not None:
     pose_worst = max(pose_worst, export_loop('dead', walk.dead_at, 1, 1.0))
+    # Which die variant ends as each corpse lies (WalkFigures.DieInto, with ragdolls off): the one with the same fall
+    # clip and mirroring (a ragdoll's rest, walk.DEAD_DOLLS, eases from the fall it was dropped from).
+    def fall_key(numbers):
+        return (id(numbers.get('DIE_CLIP', walk.DIE_CLIP)), bool(numbers.get('FALL_MIRROR', False)))
+    dies = {}
+    for i, numbers in enumerate([{}] + walk.variants('die')):
+        dies.setdefault(fall_key(numbers), 'die' if i == 0 else 'die~%d' % (i + 1))
+    with open(os.path.join(out, 'dead_falls.txt'), 'w') as f:
+        f.write('# Each corpse pose (dead and its variants) and the death fall that ends in it or eases into it (export_frames.py).\n')
+        for i, numbers in enumerate([{}] + walk.variants('dead')):
+            f.write('%s %s\n' % ('dead' if i == 0 else 'dead~%d' % (i + 1), dies.get(fall_key(numbers), 'die')))
 # The ragdoll's neutral pose (one frame): what a limp body's joints are pulled toward (Ragdoll.cs), by each bone's turn on
 # its parent's only.
 pose_worst = max(pose_worst, export_loop('ragdoll', lambda t: walk.ragdoll_pose(), 1, 1.0))

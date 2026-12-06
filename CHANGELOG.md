@@ -24,6 +24,7 @@ How to keep it:
 - **Wounds you can see**: injuries drawn bigger, burns that look like burns, wounds on far more clothes, and blood soaking through whatever is worn over them (2026-12-04)
 
 ### Motion
+- Bodies lie in one of eight poses instead of all the same (on the back, curled on the side or face down, each to either side), with the limbs let down onto the ground. Bodies a map starts with get them too, and with ragdolls off a pawn falls in a way that ends in its own pose and goes slack into it (2026-12-06)
 - Men hold their arms closer to the body when standing, walking and running; everyone else's arms are a little less splayed (2026-12-05)
 - Arms stay within what a real arm can do: no sideways elbows, wrung forearms or hunched shoulders (2026-12-04)
 - Kneeling to work at the ground (building, smoothing floors, foraging, tending a Gauranlen tree) sits up straighter instead of folding over the knees (2026-12-05)
@@ -33,11 +34,15 @@ How to keep it:
 - Climbing out of a pool no longer bends the knees backwards (2026-12-04)
 
 ### Weapons
-- Two-handed weapons keep the second hand on the same part of the weapon at any weapon size, pawn size or body, and many guns whose second hand used to drift off them (heavy SMG, chain shotgun, LMG, beam repeater, charge rifle, incinerator, pistols' cupping hand and more) now hold on (2026-12-06)
+- Hands rest on their weapons: the palm against the haft, hilt or grip at the right depth, instead of floating beside it or sinking through. With a weapon drawn as its 3D model it stays where the stance holds it and both hands come to it: a gun's grip sits between the thumb and first finger (the thumbs open a little to make room), the other hand lies flat under the gun, and the fingers curl round as far as the weapon's width allows (option "Hands meet 3D weapon models") (2026-12-06)
+- Weapon grip tool: for a gun drawn as its 3D model, the other hand can lie flat under it, hold a foregrip or magazine (in front of it at rest, from the side when aiming) or keep the stance's hold (2026-12-06)
+- Rifles and similar guns are aimed with the trigger elbow tucked down instead of stuck out at shoulder height (2026-12-06)
+- Weapons, other mods' too, are held by the same part at any weapon size, pawn size or body: the grip stays in the fist and a two-handed weapon's second hand stays on its handguard or hilt, and many guns whose second hand used to drift off them (heavy SMG, chain shotgun, LMG, beam repeater, charge rifle, incinerator, pistols' cupping hand and more) now hold on (2026-12-06)
 - Other mods' rocket launchers and heavy guns are carried on the shoulder or from the hip like the game's own, with their own size sliders; launchers start at 100% (2026-12-05)
 - Weapon grip tool: "Animate as another weapon type..." lets a modded weapon held the wrong way borrow another sort's animations (2026-12-01)
 - Wind-ups and throws no longer bend the wrist back impossibly, and a gun blow down at someone on the ground no longer goes through the chibi's own head (2026-12-04)
 - Hauled guns and long things are held in the hands, not floating in front (2026-12-01)
+- Other mods' grenades kept in a category of their own (Wolfein's frag and gas grenades) are drawn as IsoRim's 3D grenade, or its molotov for fire grenades, and held and thrown like the game's frag grenade, instead of showing as a flat picture (2026-12-06)
 
 ### Apparel
 - Most clothes have new hand-drawn-style textures: seams where real ones run, hems, cuffs and bands at every opening, a weave or knit, and pockets, plackets, buttons, zips, lacing and trims drawn on. Shirts, jackets, coats, robes, dresses, skirts, trousers, underwear, hosiery, footwear, gloves, vests, the vacsuit, the cape and most hats and helmets; the collar shirt and jacket have a shallower V at the neck. Plate armour (its pauldrons, knee cops and riveted skirt kept) and Combat Extended's plate helmet are redrawn the same way; flak pants get bellows pockets, strapped knee pads and creases. The foil helmet and the war mask keep their old look (2026-12-06)
@@ -66,7 +71,11 @@ How to keep it:
 - Children keep a child's proportions and head size for their age, and look more distinct from adults (2026-12-03)
 
 ### Options
+- Japanese translation of the mod options, the content manager, the clothing, grip and face tools, and the freecam keys (2026-12-06)
+- The Other mods list no longer counts a mod's clothing as "Custom models" when M3AT only matches it automatically (Wolfein race), no longer splits "Automatched (tuned)" from "Automatched", and its rows are shorter. 2026-12-06
+- Auto Optimization levels are now Lower poly and Higher poly, and About poly counts sits beside that option in the content window. 2026-12-06
 - Content menu: an Items button lists a mod's gene parts and clothes one by one, to switch parts off or pick what each garment is drawn as. Support is shown as counts by kind, in plainer words (2026-12-04)
+- Content packs, item by item: each clothing item and each of the pack's own ears, tails and gene parts has a Pack / M3AT choice of its own, as the pack's rows do, and armour and helmets have their own Items list. The Items buttons sit in a column of their own at the left of the table. Races whose ears and tails M3AT draws with its own models (cat-like races, Wolfein) now get a gene parts list too, so each can be turned off (2026-12-06)
 - An "M3AT options" button in the content manager, and the M3AT look button on every person when the tools toggle is on (2026-12-03)
 - New performance option: skip the joint folds on pawns that are small on screen (2026-12-03)
 

@@ -1008,7 +1008,844 @@ def draw_weapon(p, kind, drawn=None):
         q = Matrix((a0, top0, a0.cross(top0))).transposed().to_quaternion().slerp(Matrix((a, top, a.cross(top))).transposed().to_quaternion(), drawn[1])
         a, top = q @ Vector((1, 0, 0)), q @ Vector((0, 1, 0))
         hand, behind = at.lerp(hand, drawn[1]), slot_behind * (1.0 - drawn[1]) + behind * drawn[1]
-    place_slab(p, obj, kind, hand, a, top, behind)
+    middle = None
+    if (drawn is None or drawn[1] >= 1.0) and w['line'] == 'hand' and walk.weapon_type(kind) != 'grenade':
+        middle = hold_by_spots(p, kind, w, hand, a, top, behind)
+    place_slab(p, obj, kind, hand, a, top, behind, middle)
+
+# ---- Weapon spots (Source/WeaponAnchors.cs): the game holds each weapon by spots on it: the holding fist closed round
+# the weapon at its spot (a place on the art, and through the model to the middle of its thickness there), the other
+# hand reached to its own. The preview does the same, so what it shows is what the game draws: a spot set by hand
+# (weapon_spots.txt, the grip review page) wins; else the spot is where the hold and the stance put the fist on the art
+# at the type's size the anchors were taken at (their 'type' rows), so editing a hold still moves it. A weapon drawn at
+# another size (its type's size changed) is sized about the fist. Shown only: holds, clips and handles are untouched,
+# so Write writes them as they were.
+
+ANCHOR_FILE = os.path.join(MOD_MODELS, 'weapon_anchors.txt')
+SPOT_FILE = os.path.join(MOD_MODELS, 'weapon_spots.txt')
+ANCHOR_OFF_FACE = 0.10   # model units: an other fist further off the art's face than this doesn't hold it (WeaponAnchors.AnchorOffFace)
+ANCHOR_OVER_ART = 0.05   # a share of the art past its edges (AnchorOverArt)
+SUPPORT_REACH = 0.97     # of the other arm's length it is stretched to at most, so it keeps a bend (SkinnedFigure.SupportReach)
+
+def read_spot_table(path, key):
+    """A spots file: (defName, 'slab'|'model'|'any', spot) -> (u, v), or 'none'; read again when it changes."""
+    try:
+        when = os.path.getmtime(path)
+    except OSError:
+        return {}
+    got = registered.get(key)
+    if got is None or got[0] != when:
+        table = {}
+        with open(path) as f:
+            for line in f:
+                bits = line.split('#')[0].split()
+                if len(bits) >= 4 and bits[3] == 'none':
+                    table[(bits[0], bits[1], bits[2])] = 'none'
+                elif len(bits) == 5:
+                    try:
+                        table[(bits[0], bits[1], bits[2])] = (float(bits[3]), float(bits[4]))
+                    except ValueError:
+                        pass
+        got = registered[key] = (when, table)
+    return got[1]
+
+def anchors():
+    return read_spot_table(ANCHOR_FILE, 'anchors')
+
+def anchor_of(kind, spot, table=None):
+    """A WEAPONS entry's row in the anchors (or the given table): its own defName's, else its kind's look (KIND_LOOK);
+    drawn as the preview draws it (Slab holds), else the other way, else 'any'; None for none."""
+    table = anchors() if table is None else table
+    for name in (kind, KIND_LOOK.get(kind)):
+        for way in (('slab', 'model', 'any') if slab_on() else ('model', 'slab', 'any')):
+            if name and (name, way, spot) in table:
+                return table[(name, way, spot)]
+    return None
+
+def spot_set(kind, spot):
+    """The spot set by hand for this weapon, 'none', or None: one moved here and not yet saved (the Spots box), else
+    weapon_spots.txt's."""
+    edit = spot_edits().get(spot_def(kind), {}).get(spot)
+    if edit is not None:
+        return edit
+    auto = auto_spot(kind, spot)
+    if auto is not None:
+        return auto
+    table = read_spot_table(SPOT_FILE, 'spots')
+    for name in (kind, KIND_LOOK.get(kind)):
+        for way in ('slab' if slab_on() else 'model', 'any'):
+            if name and (name, way, spot) in table:
+                return table[(name, way, spot)]
+    return None
+
+def size_ratio(kind):
+    """How many times bigger the weapon is drawn now than when its anchors were taken: its type's size (TYPE_SCALE, as
+    set here) against the anchors' 'type' row; 1 without one."""
+    then = anchor_of(kind, 'type')
+    if then is None or then == 'none' or then[0] <= 0.0:
+        return 1.0
+    return walk.weapon_scale(kind) / then[0]
+
+def hand_fist(side):
+    """The fist of a hand (world) as a hold on the 'hand' line has it: on from the wrist along the hand bone."""
+    mw, pose = walk.arm.matrix_world, walk.arm.pose.bones
+    hb = pose['hand.' + side]
+    return mw @ hb.head + (mw.to_3x3() @ (hb.tail - hb.head)).normalized() * walk.HAND_GRIP / model_scale()
+
+def spot_depth(p, kind, spot):
+    """WeaponAnchors.SpotDepth: the weapon's middle under a spot on its art (u, v), in the slab's own z (cells at its
+    drawn size): halfway between its model's nearest and furthest faces over the spot, as the preview lays the model in
+    (place_model); 0 drawn as its slab or where no face is over it."""
+    rel = isorim_models().get(KIND_LOOK.get(kind, kind))
+    if rel is None or not p.weapon_models or slab_on():
+        return 0.0
+    img = sprite(getattr(p, 'wp_%s_image' % kind))[0]
+    size, offset = tuple(getattr(p, 'wp_%s_size' % kind)), getattr(p, 'wp_%s_offset' % kind)
+    fits = registered.setdefault('model_fits', {})
+    key = (rel, img.name, size, round(offset, 3))
+    try:
+        if key not in fits:
+            fits[key] = fit_model(isorim_model(rel)[0], sprite_mask(img), size, offset)
+    except Exception:
+        return 0.0
+    if fits[key] is None:
+        return 0.0
+    cache = registered.setdefault('spot_depths', {})
+    ck = (key, round(spot[0], 3), round(spot[1], 3))
+    if ck not in cache:
+        P = np.asarray(isorim_model(rel)[0], dtype=float).reshape(-1, 3)
+        Q = (np.asarray(fits[key][0]) @ np.c_[P, np.ones(len(P))].T).T[:, :3].reshape(-1, 3, 3)
+        x, y = spot[0] - 0.5, spot[1] - 0.5
+        a, b, c = Q[:, 0], Q[:, 1], Q[:, 2]
+        d = (b[:, 1] - c[:, 1]) * (a[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (a[:, 1] - c[:, 1])
+        ok = np.abs(d) > 1e-9
+        d = np.where(ok, d, 1.0)
+        l1 = ((b[:, 1] - c[:, 1]) * (x - c[:, 0]) + (c[:, 0] - b[:, 0]) * (y - c[:, 1])) / d
+        l2 = ((c[:, 1] - a[:, 1]) * (x - c[:, 0]) + (a[:, 0] - c[:, 0]) * (y - c[:, 1])) / d
+        l3 = 1.0 - l1 - l2
+        inside = ok & (l1 >= -0.01) & (l2 >= -0.01) & (l3 >= -0.01)
+        z = (l1 * a[:, 2] + l2 * b[:, 2] + l3 * c[:, 2])[inside]
+        cache[ck] = float((z.min() + z.max()) / 2) if len(z) else 0.0
+        if len(z):
+            registered.setdefault('spot_halves', {})[(round(spot[0], 3), round(spot[1], 3), kind)] = float((z.max() - z.min()) / 2)
+    return cache[ck]
+
+# The palm (WeaponAnchors.PalmPointR, PalmFacingR, in this armature's space): a point on its skin from the fist (the HandGrip
+# point on the hand bone's line) and the way it faces, the right hand at rest, model units; the left mirrored (x).
+# Measured by anim_scripts/palm_point.py; kept in step with WeaponAnchors.cs by hand.
+PALM_POINT = (-0.0015, -0.0005, -0.0181)
+PALM_FACING = (-0.0568, -0.2534, -0.9657)
+# The nook between the thumb (opened as weapon clips open it, walk.THUMB_OPEN) and the index finger, from the fist, the
+# right hand at rest, model units (WeaponAnchors.NookPointR); measured by anim_scripts/nook_point.py. A held model's
+# handle is put with its back against it.
+NOOK_POINT = (-0.0071, -0.0198, 0.0056)
+NOOK_OPENS = (-0.9982, 0.0347, 0.0496)   # the way it opens: halfway between the opened thumb and the fingers
+NOOK_MOST = 0.035   # model units: the most the nook moves a held model (a fist's depth)
+FINGER_HALF = 0.006  # model units: half a finger's thickness, its palm side from its bone line (curl_fingers)
+GRIP_BACK = 0.005   # model units the holding hand goes back along a gun from its nook (toward the stock; Maru, 2026-12-06)
+NOOK_NOT = ('melee_1h', 'melee_2h', 'bow', 'grenade')   # types whose handle goes through the fist (no pistol grip): no nook
+# Whether the hands meet a held model along the palm's facing (and the holding hand's nook) in full, rather than the
+# fist on the spot across the art's face with only the depth from the palm (WeaponAnchors.ContactOn).
+CONTACT = True
+
+def palm_of(side):
+    """The palm's point (from the fist) and facing at rest, armature space, for that hand."""
+    p_, f_ = Vector(PALM_POINT), Vector(PALM_FACING)
+    if side == 'L':
+        p_.x, f_.x = -p_.x, -f_.x
+    return p_, f_.normalized()
+
+def nook_of(side):
+    """The nook's point (from the fist) and the way it opens at rest, armature space, for that hand."""
+    n_, o_ = Vector(NOOK_POINT), Vector(NOOK_OPENS)
+    if side == 'L':
+        n_.x, o_.x = -n_.x, -o_.x
+    return n_, o_.normalized()
+
+def bar_axis(parts, P):
+    """The way along the part the point P is in (or nearest), across the art's face: its corners' long axis (art
+    units), as (x, y); None with no parts."""
+    if not parts:
+        return None
+    inside = [q for q in parts if q.contains(P)]
+    if inside:
+        part = min(inside, key=lambda q: float(np.prod(q.hi - q.lo)))
+    else:
+        part = min(parts, key=lambda q: float(np.linalg.norm(np.clip(P, q.lo, q.hi) - P)))
+    xy = part.pts[:, :2] - part.pts[:, :2].mean(axis=0)
+    _, _, axes = np.linalg.svd(xy, full_matrices=False)
+    return axes[0]
+
+def held_parts(p, kind):
+    """The held model's solid parts in the art's square and the slab's z (grip_detect/model_parts.py: its faces as
+    model_tris lays them, the missing undersides put back), or None drawn as its slab or with no model."""
+    tris = model_tris(p, kind)
+    if tris is None:
+        return None
+    cache = registered.setdefault('held_parts', {})
+    key = (spot_def(kind), tris.shape, round(float(tris.sum()), 5))
+    if key not in cache:
+        here = os.path.join(os.path.dirname(os.path.abspath(walk.__file__)), 'grip_detect')
+        if here not in sys.path:
+            sys.path.insert(0, here)
+        import model_parts
+        cache[key] = model_parts.parts_of({'tris': tris.reshape(-1).tolist(), 'cols': []}) or None
+    return cache[key]
+
+def surface_along(parts, P, f):
+    import model_parts
+    return model_parts.surface_along(parts, P, f)
+
+def spot_half(p, kind, spot):
+    """The weapon's half thickness under a spot, in the slab's own z (cells at its drawn size): its model's (place_model's
+    fit) from its nearest face to its furthest over the spot; the slab's (SLAB_THICK) drawn as its sprite or off the model."""
+    rel = isorim_models().get(KIND_LOOK.get(kind, kind))
+    if rel is None or not p.weapon_models or slab_on():
+        return SLAB_THICK / 2
+    spot_depth(p, kind, spot)
+    return registered.get('spot_halves', {}).get((round(spot[0], 3), round(spot[1], 3), kind), SLAB_THICK / 2)
+
+def hold_by_spots(p, kind, w, hand, a, top, behind):
+    """The slab's middle (world) holding the weapon by its spots (above), and the other arm bent to its own; None if the
+    hold has nothing to place."""
+    r = size_ratio(kind)
+    k = 1.0 / model_scale()
+    o = math.radians(getattr(p, 'wp_%s_offset' % kind))
+    c, sn = math.cos(o), math.sin(o)
+    size = getattr(p, 'wp_%s_size' % kind)
+    img = sprite(getattr(p, 'wp_%s_image' % kind))[0]
+    rel = isorim_models().get(KIND_LOOK.get(kind, kind))
+    scale = walk.weapon_scale(kind) / ground_ratio(kind, rel, img, tuple(size), getattr(p, 'wp_%s_offset' % kind)) / walk.GAME_SCALE
+    cell = scale * k   # Blender units per cell at the held size: the slab's z (place_model)
+    dx, dy = size[0] * cell, size[1] * cell
+    dx0, dy0 = dx / r, dy / r   # as posed
+    xu, yu = (a * c - top * sn).normalized(), (a * sn + top * c).normalized()
+    zn = -xu.cross(yu).normalized()   # the slab's z, the way place_model lays the model in (this space is the game's mirrored)
+    fist = hand_fist(w['hand']) + weapon_shift(w['hand'])
+    middle0 = hand + a * (behind * max(dx0, dy0))
+    def on_art(point):
+        rel_ = point - middle0
+        return (rel_.dot(xu) / dx0 + 0.5, rel_.dot(yu) / dy0 + 0.5, rel_.dot(zn))
+    mw0 = walk.arm.matrix_world.to_quaternion()
+    def palm_world(side_, fist_):
+        """The palm's point (world) and facing for a hand whose fist is at fist_, turned as it is now."""
+        q = mw0 @ hand_turn(side_)
+        pt, fc = palm_of(side_)
+        return fist_ + q @ pt * k, (q @ fc).normalized()
+    main = spot_set(kind, 'main')
+    if not isinstance(main, tuple):
+        main = on_art(fist)[:2]
+    # the fist on the spot across the art's face (as the spots were taken), the weapon's surface there on the palm: its
+    # middle half its thickness out along the palm's facing (WeaponAnchors.SpotDepthPlaced, OnPalm)
+    palm, facing = palm_world(w['hand'], fist)
+    parts = held_parts(p, kind) if CONTACT and getattr(p, 'contact_on', True) else None
+    reach = getattr(p, 'reach_both', True)
+    side = 'L' if w['hand'] == 'R' else 'R'
+    if reach:
+        # The weapon kept where the stance's hold puts it (Maru, 2026-12-06), both hands reaching to their spots (below):
+        # drawn at another size than the stance was posed for, it is sized about the middle of its two spots (the one
+        # holding spot, one-handed), so both hands come in toward it, rather than about the holding fist, which pulled
+        # the other hand in past its place.
+        off0 = spot_set(kind, 'off')
+        ox0, oy0, on0 = on_art(hand_fist(side))
+        edge0 = 0.5 + ANCHOR_OVER_ART
+        held0 = abs(ox0 - 0.5) <= edge0 and abs(oy0 - 0.5) <= edge0 and abs(on0) <= ANCHOR_OFF_FACE / model_scale()
+        if walk.weapon_type(kind) == 'bow' or off0 == 'none' or (not held0 and not isinstance(off0, tuple)):
+            pivot = main
+        else:
+            o_ = off0 if isinstance(off0, tuple) else (ox0, oy0)
+            pivot = ((main[0] + o_[0]) * 0.5, (main[1] + o_[1]) * 0.5)
+        at0 = middle0 + xu * ((pivot[0] - 0.5) * dx0) + yu * ((pivot[1] - 0.5) * dy0)
+        middle = at0 - xu * ((pivot[0] - 0.5) * dx) - yu * ((pivot[1] - 0.5) * dy)
+    else:
+        middle = fist - xu * ((main[0] - 0.5) * dx) - yu * ((main[1] - 0.5) * dy)
+        want = palm.dot(zn) + facing.dot(zn) * spot_half(p, kind, main) * cell - spot_depth(p, kind, main) * cell
+        middle += zn * (want - middle.dot(zn))
+    def to_slab(v, point=True):
+        r = v - middle if point else v
+        return np.array((r.dot(xu) / dx, r.dot(yu) / dy, r.dot(zn) / cell))
+    def pin_of(spot_):
+        return middle + xu * ((spot_[0] - 0.5) * dx) + yu * ((spot_[1] - 0.5) * dy) + zn * (spot_depth(p, kind, spot_) * cell)
+    def curl_held(sides):
+        """The fingers of these hands curled round the model as far as they go (curl_fingers), once the weapon and arms
+        are placed (to_slab reads the weapon's middle as it is then)."""
+        if parts and getattr(p, 'finger_curl', True):
+            state.setdefault('contact_dbg', {})['curl'] = tuple(curl_fingers(s_, parts, to_slab, k) for s_ in sides)
+    dbg = state.setdefault('contact_dbg', {})
+    dbg.clear()
+    if reach:
+        middle = reach_main(p, kind, w, main, middle, fist, facing, parts, xu, yu, zn, dx, dy, cell, k, mw0, palm_world,
+                            to_slab, pin_of, dbg)
+    elif parts:
+        # The palm on the model's surface along the way it faces, from the spot's line through the weapon (WeaponAnchors
+        # .MainContact): its z rule above in full, as a palm turned partly across the art's face met only its depth.
+        pin = pin_of(main)
+        mu = surface_along(parts, to_slab(pin), to_slab(facing, False))
+        if mu is not None:
+            step = facing * (palm - (pin + facing * mu)).dot(facing)
+            dbg['palm'] = (to_slab(step, False), step.length / cell, to_slab(facing, False))
+            middle += step
+        # The handle in the nook between the opened thumb and the index finger (WeaponAnchors.MainContact): across the
+        # handle's own length and across the art's face, the way the nook opens, the weapon moved so the handle's side
+        # toward the nook meets it; at most NOOK_MOST.
+        q = mw0 @ hand_turn(w['hand'])
+        nook_at, opens = nook_of(w['hand'])
+        nook, way = fist + q @ nook_at * k, q @ opens
+        pin = pin_of(main)
+        bar = bar_axis(parts, to_slab(pin)) if walk.weapon_type(kind) not in NOOK_NOT else None
+        if bar is not None:
+            h = (xu * bar[0] + yu * bar[1]).normalized()
+            way = way - zn * way.dot(zn) - h * way.dot(h)
+            if way.length > 0.3:   # (a nook opening along the handle: nothing to move)
+                way.normalize()
+                mu = surface_along(parts, to_slab(pin), to_slab(way, False))
+                if mu is not None:
+                    d = (nook - (pin + way * mu)).dot(way)
+                    d = max(-NOOK_MOST * k, min(NOOK_MOST * k, d))
+                    dbg['nook'] = (to_slab(way * d, False), abs(d) / cell, to_slab(way, False), mu / cell)
+                    middle += way * d
+    frame = dict(kind=kind, xu=xu, yu=yu, zn=zn, dx=dx, dy=dy, cell=cell, main=main, off=None)
+    if walk.weapon_type(kind) == 'bow':
+        if reach:
+            curl_held((w['hand'],))
+        show_spots(p, frame, middle)
+        return middle
+    other = hand_fist(side)
+    ox, oy, on = on_art(other)
+    edge = 0.5 + ANCHOR_OVER_ART
+    held = abs(ox - 0.5) <= edge and abs(oy - 0.5) <= edge and abs(on) <= ANCHOR_OFF_FACE / model_scale()
+    off = spot_set(kind, 'off')
+    if off == 'none' or (not held and not isinstance(off, tuple)):
+        if reach:
+            curl_held((w['hand'],))
+        show_spots(p, frame, middle)
+        return middle
+    if not isinstance(off, tuple):
+        off = (ox, oy)
+    target = middle + xu * ((off[0] - 0.5) * dx) + yu * ((off[1] - 0.5) * dy)
+    gap = other - target
+    palm_o, facing_o = palm_world(side, other)
+    want_o = target.dot(zn) + spot_depth(p, kind, off) * cell - facing_o.dot(zn) * spot_half(p, kind, off) * cell
+    move = -(gap - zn * gap.dot(zn)) + zn * (want_o - palm_o.dot(zn))
+    hold_o = getattr(p, 'off_hold', 'flat')
+    if parts and hold_o != 'stance' and walk.weapon_type(kind) not in NOOK_NOT:   # (guns: a melee weapon's other hand grips its handle as the stance turns it)
+        # On a model, the stance's turn of the hand dropped (Maru, 2026-12-06): 'flat', under the weapon, palm up toward
+        # it, fingers square to its length pointing away from the shoulder (across it); 'upright', on a fore grip or
+        # magazine as the holding hand is on its grip: palm to the weapon's face from the hand's side, fingers along the
+        # weapon, the thumb up. Then brought to the spot as the holding hand is (contact_move: palm on the surface, the
+        # part in the nook), the fingers curled round it as far as they go (curl_fingers).
+        mw_, pose_ = walk.arm.matrix_world, walk.arm.pose.bones
+        pin = pin_of(off)
+        shoulder_o = mw_ @ pose_['upper_arm.' + side].head
+        near = 1.0 if (shoulder_o - pin).dot(zn) > 0 else -1.0   # the side of the weapon the arm comes from, along zn
+        bar_o = bar_axis(parts, to_slab(pin))
+        if hold_o == 'upright' and bar_o is not None and abs(bar_o[1]) > abs(bar_o[0]):   # (only on an upright part)
+            if clip_of(p)[0] == 'drafted':
+                # drafted: in front of it (Maru, 2026-12-06), the palm on its front face (toward the stock), the fingers
+                # round it across the gun, the thumb up
+                set_hand_turn(side, -zn * near, -xu)
+                if thumb_way(side).dot(yu) < 0:
+                    set_hand_turn(side, zn * near, -xu)
+            else:
+                # aiming: come round to its side, the palm on the gun's face, fingers along it, the thumb up
+                set_hand_turn(side, xu, -zn * near)
+                if thumb_way(side).dot(yu) < 0:
+                    set_hand_turn(side, -xu, -zn * near)
+        else:
+            set_hand_turn(side, -zn * near, yu)
+        other = hand_fist(side)
+        dbg_ = state.setdefault('contact_dbg', {})
+        move = contact_move(p, kind, side, off, pin, other, parts, xu, yu, zn, cell, k, to_slab, dbg_, 'off')
+    elif parts:
+        # The weapon resting on the palm (WeaponAnchors.OffShift): the fist to the spot's line through the weapon, then
+        # along the palm's facing until the palm meets the model's surface, which for a palm turned up under a handguard
+        # is its underside (IsoRim leaves that face off; the rebuilt parts have it).
+        pin = pin_of(off)
+        mu = surface_along(parts, to_slab(pin), to_slab(facing_o, False))
+        if mu is not None:
+            move = pin - other
+            step = facing_o * ((pin + facing_o * mu) - (palm_o + move)).dot(facing_o)
+            state.setdefault('contact_dbg', {})['off'] = (to_slab(step, False), step.length / cell, to_slab(facing_o, False))
+            move += step
+    mw, pose = walk.arm.matrix_world, walk.arm.pose.bones
+    wrist = mw @ pose['hand.' + side].head + move
+    shoulder, elbow = mw @ pose['upper_arm.' + side].head, mw @ pose['forearm.' + side].head
+    arm = ((elbow - shoulder).length + (mw @ pose['hand.' + side].head - elbow).length) * SUPPORT_REACH
+    lacks = (wrist - shoulder).length - arm
+    if lacks > 0.0:   # too short: the holding hand, and the weapon with it, brought toward it (HoldSupport)
+        shift = -(wrist - shoulder).normalized() * lacks
+        bend_to(w['hand'], mw @ pose['hand.' + w['hand']].head + shift)
+        wrist += shift
+        middle += shift
+    bend_to(side, wrist)
+    curl_held((w['hand'], side) if reach else (side,))
+    frame['off'] = off
+    show_spots(p, frame, middle)
+    return middle
+
+def contact_move(p, kind, side, spot, pin, fist, parts, xu, yu, zn, cell, k, to_slab, dbg, tag):
+    """How far to move a hand whose fist is at fist so it holds the weapon at spot (pin: the spot's line's middle through
+    the weapon): the fist to the pin, then along its palm's facing until the palm meets the surface (the model's, else
+    the slab's along its face), then, on a gun, across the part under the spot until its side is in the nook between
+    the opened thumb and the index finger (at most NOOK_MOST). The hand's turn as it is now."""
+    q = walk.arm.matrix_world.to_quaternion() @ hand_turn(side)
+    pt, fc = palm_of(side)
+    palm, facing = fist + q @ pt * k, (q @ fc).normalized()
+    move = pin - fist
+    mu = surface_along(parts, to_slab(pin), to_slab(facing, False)) if parts else None
+    if mu is not None:
+        step = facing * ((pin + facing * mu) - (palm + move)).dot(facing)
+    else:
+        # the slab's (or a model with nothing under the spot): the palm on the face along its normal
+        want = pin.dot(zn) - facing.dot(zn) * spot_half(p, kind, spot) * cell
+        step = zn * (want - (palm + move).dot(zn))
+    dbg[tag + ' palm'] = (to_slab(step, False), step.length / cell, to_slab(facing, False))
+    move += step
+    if parts and walk.weapon_type(kind) not in NOOK_NOT:
+        nook_at, opens = nook_of(side)
+        nook, way = fist + move + q @ nook_at * k, q @ opens
+        bar = bar_axis(parts, to_slab(pin))
+        if bar is not None:
+            h = (xu * bar[0] + yu * bar[1]).normalized()
+            way = way - facing * way.dot(facing) - h * way.dot(h)
+            if way.length > 0.3:   # (a nook opening along the part: nothing to move)
+                way.normalize()
+                mu = surface_along(parts, to_slab(pin), to_slab(way, False))
+                if mu is not None:
+                    d = ((pin + way * mu) - nook).dot(way)
+                    d = max(-NOOK_MOST * k, min(NOOK_MOST * k, d))
+                    dbg[tag + ' nook'] = (to_slab(way * d, False), abs(d) / cell, to_slab(way, False), mu / cell)
+                    move += way * d
+    return move
+
+def set_hand_turn(side, fingers, palm):
+    """Turns a hand (about its wrist) so its fingers point fingers and its palm faces palm (world ways; palm made square
+    to fingers); its fingers and thumb go with it, as posed on it."""
+    mw, pose = walk.arm.matrix_world, walk.arm.pose.bones
+    name = 'hand.' + side
+    inv = mw.to_3x3().inverted()
+    F = (inv @ fingers).normalized()
+    U = inv @ palm
+    U = (U - F * U.dot(F)).normalized()
+    d0 = (walk.tail[name] - walk.head[name]).normalized()
+    f0 = palm_of(side)[1]
+    f0 = (f0 - d0 * f0.dot(d0)).normalized()
+    R = Matrix((F, U, F.cross(U))).transposed() @ Matrix((d0, f0, d0.cross(f0))).transposed().inverted()
+    pb = pose[name]
+    head = pb.head.copy()
+    R4 = R.to_4x4()
+    pb.matrix = Matrix.Translation(head - R @ walk.rest[name].translation) @ R4 @ walk.rest[name]
+    bpy.context.view_layer.update()
+
+def thumb_way(side):
+    """The way the thumb points now (world)."""
+    pb = walk.arm.pose.bones['thumb.' + side]
+    return (walk.arm.matrix_world.to_3x3() @ (pb.tail - pb.head)).normalized()
+
+def curl_fingers(side, parts, to_slab, k):
+    """Curls a hand's fingers (not the thumb) round the held model as far as they go before going into it (close_hand's
+    amount, by twentieths): a part narrower than the fingers are long gets them wrapped round it, a wide one leaves them
+    flat (Maru, 2026-12-06). Returns the amount."""
+    if not parts:
+        return 0.0
+    mw, pose = walk.arm.matrix_world, walk.arm.pose.bones
+    names = ['hand.%s.001' % side, 'hand.%s.002' % side]
+    if any(n not in pose for n in names):
+        return 0.0
+    sign = 1 if side == 'L' else -1
+    hn = 'hand.' + side
+    X0 = {n: pose[n].matrix @ walk.rest[n].inverted() for n in [hn] + names + ['thumb.' + side] if n in pose}
+    def pose_curl(c):
+        X = dict(X0)
+        walk.close_hand(X, side, sign, (c, c, 0.0, 0.0))
+        for n in names:
+            pose[n].matrix = X[n] @ walk.rest[n]
+        bpy.context.view_layer.update()
+    def inside():
+        q = mw.to_quaternion() @ hand_turn(side)
+        facing = (q @ palm_of(side)[1]).normalized()
+        for n in names:
+            h, t = mw @ pose[n].head, mw @ pose[n].tail
+            for a in (0.5, 1.0) if n == names[0] else (0.33, 0.66, 1.0):
+                pt = h + (t - h) * a + facing * (FINGER_HALF * k)   # the finger's palm side
+                sp = to_slab(pt)
+                if any(part.contains(sp) for part in parts):
+                    return True
+        return False
+    best = 0.0
+    for i in range(1, 21):
+        pose_curl(i / 20.0)
+        if inside():
+            break
+        best = i / 20.0
+    pose_curl(best)
+    return best
+
+def reach_main(p, kind, w, main, middle, fist, facing, parts, xu, yu, zn, dx, dy, cell, k, mw0, palm_world, to_slab, pin_of, dbg):
+    """The holding hand brought to its spot on the weapon where the hold placed it (Both hands reach), as the other hand
+    is (contact_move), and GRIP_BACK back along a gun. The arm bent there; one that can't reach brings the weapon toward
+    it. Returns the weapon's middle."""
+    side = w['hand']
+    move = contact_move(p, kind, side, main, pin_of(main), fist, parts, xu, yu, zn, cell, k, to_slab, dbg, 'main')
+    if walk.weapon_type(kind) not in NOOK_NOT:
+        move -= xu * (GRIP_BACK * k)   # a little back along the gun (its art's front is +x)
+    mw, pose = walk.arm.matrix_world, walk.arm.pose.bones
+    wrist = mw @ pose['hand.' + side].head + move
+    shoulder, elbow = mw @ pose['upper_arm.' + side].head, mw @ pose['forearm.' + side].head
+    arm = ((elbow - shoulder).length + (mw @ pose['hand.' + side].head - elbow).length) * SUPPORT_REACH
+    lacks = (wrist - shoulder).length - arm
+    if lacks > 0.0:   # too short: the weapon brought toward the hand
+        shift = -(wrist - shoulder).normalized() * lacks
+        wrist += shift
+        middle = middle + shift
+    dbg['main'] = (to_slab(move, False), move.length / cell)
+    bend_to(side, wrist)
+    return middle
+
+def bend_to(side, wrist, rounds=4):
+    """The arm of that side bent so its wrist is at wrist (world), the elbow kept in the plane it bends in now and the
+    hand turned as it is (SkinnedFigure.Reach). The rig's own constraints on the arm leave it a little off each time
+    (0.1 of an arm of 5.6 Blender units at once), so done again rounds times."""
+    for _ in range(rounds):
+        bend_once(side, wrist)
+        if (walk.arm.matrix_world @ walk.arm.pose.bones['hand.' + side].head - wrist).length < 1e-3:
+            break
+
+def bend_once(side, wrist):
+    pose = walk.arm.pose.bones
+    inv = walk.arm.matrix_world.inverted()
+    up, fore, hand = pose['upper_arm.' + side], pose['forearm.' + side], pose['hand.' + side]
+    shoulder, elbow, at = up.head.copy(), fore.head.copy(), hand.head.copy()
+    target = inv @ wrist
+    a, b = (elbow - shoulder).length, (at - elbow).length
+    line = target - shoulder
+    if line.length < 1e-6:
+        return
+    d = min(max(line.length, abs(a - b) * 1.001 + 1e-6), (a + b) * 0.999)
+    along = line.normalized()
+    target = shoulder + along * d
+    bend = (elbow - shoulder) - along * (elbow - shoulder).dot(along)
+    if bend.length < 1e-6:
+        bend = Vector((0, 0, -1)) - along * along.z
+    x = (a * a - b * b + d * d) / (2 * d)
+    bent = shoulder + along * x + bend.normalized() * math.sqrt(max(0.0, a * a - x * x))
+    turned = hand.matrix.copy()
+    def turn_about(bone, pivot, was, now):
+        q = was.rotation_difference(now).to_matrix().to_4x4()
+        # (the v2 rig's upper arm copies its whole turn from its aim bone, walk.aim_bones: that is turned instead)
+        aim = pose.get(walk.aim_bones().get(bone.name, ''))
+        if aim is not None:
+            aim.matrix = Matrix.Translation(aim.head) @ q @ Matrix.Translation(-aim.head) @ aim.matrix
+        else:
+            bone.matrix = Matrix.Translation(pivot) @ q @ Matrix.Translation(-pivot) @ bone.matrix
+        bpy.context.view_layer.update()
+    turn_about(up, shoulder, elbow - shoulder, bent - shoulder)
+    turn_about(fore, bent, hand.head - fore.head, target - bent)
+    turned.translation = hand.head
+    hand.matrix = turned
+    bpy.context.view_layer.update()
+
+# ---- Moving the spots (the Spots box): two pins through the held weapon, M (the holding hand's spot, red) and O (the
+# other hand's, blue), as the grip review page draws them: a spot is a place across the art's face, so a line straight
+# through the weapon there (its face normal), from face to face and a little past; the game puts the palm on whichever
+# face is toward that hand (OnPalm). Each pin has a handle at its middle (in front, to grab). Moving one (G)
+# moves its spot on the art and poses again, so the hands follow as the game would hold it: moving M slides the weapon
+# under the holding fist (the handle springs back to the fist when let go), moving O moves the other hand. Changes are
+# kept here until Save writes them into weapon_spots.txt; Revert drops them. Model detection takes both from
+# anim_scripts/grip_detect/model_detect.py on the model as the preview fits it.
+
+SPOT_M, SPOT_O = 'MaruSpotM', 'MaruSpotO'
+PIN = 'Pin'          # the pin through the weapon: SPOT_M + PIN
+PIN_PAST = 0.025     # how far a pin sticks out past each face, cells (at the weapon's drawn size)
+PIN_THICK = 0.003    # its radius, cells
+
+def spot_def(kind):
+    """The defName a WEAPONS entry's spots are set under (a kind's look's, KIND_LOOK)."""
+    return KIND_LOOK.get(kind, kind)
+
+def spot_edits():
+    return registered.setdefault('spot_edits', {})
+
+def spot_handle(name, colour):
+    obj = bpy.data.objects.get(name)
+    if obj is None:
+        obj = bpy.data.objects.new(name, None)
+        obj.empty_display_type = 'SPHERE'
+        obj.rotation_mode = 'QUATERNION'
+        obj.hide_render = True
+        obj.show_in_front = True
+        obj.color = colour
+        bpy.context.scene.collection.objects.link(obj)
+    return obj
+
+def spot_pin(name, colour):
+    """A thin rod (a unit cylinder along z, -0.5..0.5, placed by its matrix), drawn in front, not selectable."""
+    obj = bpy.data.objects.get(name + PIN)
+    if obj is None:
+        me = bpy.data.meshes.new(name + PIN)
+        n = 8
+        verts = [(math.cos(2 * math.pi * i / n), math.sin(2 * math.pi * i / n), z) for z in (-0.5, 0.5) for i in range(n)]
+        faces = [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)] + [tuple(range(n - 1, -1, -1)), tuple(range(n, 2 * n))]
+        me.from_pydata(verts, [], faces)
+        mat = bpy.data.materials.get(name + PIN) or bpy.data.materials.new(name + PIN)
+        mat.diffuse_color = colour
+        me.materials.append(mat)
+        obj = bpy.data.objects.new(name + PIN, me)
+        obj.hide_render = True
+        obj.hide_select = True
+        obj.show_in_front = True
+        obj.color = colour
+        bpy.context.scene.collection.objects.link(obj)
+    return obj
+
+def hide_spots():
+    for name in (SPOT_M, SPOT_O, SPOT_M + PIN, SPOT_O + PIN):
+        obj = bpy.data.objects.get(name)
+        if obj is not None:
+            bpy.data.objects.remove(obj)
+    state['spots'] = {}
+    state['spot_frame'] = None
+
+def spot_line(p, frame, middle, uv):
+    """A spot's line through the weapon (world): its middle (the model's middle under (u, v) across the art's face) and
+    its half length along the face normal, face to face (the slab's own, drawn as its sprite)."""
+    kind, cell = frame['kind'], frame['cell']
+    at = middle + frame['xu'] * ((uv[0] - 0.5) * frame['dx']) + frame['yu'] * ((uv[1] - 0.5) * frame['dy'])
+    return at + frame['zn'] * (spot_depth(p, kind, uv) * cell), spot_half(p, kind, uv) * cell
+
+def show_spots(p, frame, middle):
+    """Puts the spot handles on the weapon (hold_by_spots, after it has placed it); left where they are while one is
+    being moved (quiet)."""
+    if not getattr(p, 'spot_edit', False):
+        if any(bpy.data.objects.get(n) for n in (SPOT_M, SPOT_O, SPOT_M + PIN, SPOT_O + PIN)):
+            hide_spots()
+        return
+    frame = dict(frame)
+    state['spot_frame'] = frame
+    state['spot_seen'] = True
+    if 'spots' in state['quiet']:
+        return
+    size = walk.LEG * walk.arm.matrix_world.to_scale().y * 0.04
+    stored_ = {}
+    for name, uv, colour in ((SPOT_M, frame['main'], (1.0, 0.3, 0.25, 1.0)), (SPOT_O, frame['off'], (0.3, 0.6, 1.0, 1.0))):
+        if not isinstance(uv, tuple):
+            for n in (name, name + PIN):
+                obj = bpy.data.objects.get(n)
+                if obj is not None:
+                    bpy.data.objects.remove(obj)
+            continue
+        centre, half = spot_line(p, frame, middle, uv)
+        obj = spot_handle(name, colour)
+        obj.empty_display_size = size
+        obj.location = centre
+        stored_[name] = obj.location.copy()
+        pin = spot_pin(name, colour)
+        r = PIN_THICK * frame['cell']
+        turn = Vector((0, 0, 1)).rotation_difference(frame['zn']).to_matrix().to_4x4()
+        pin.matrix_world = Matrix.Translation(centre) @ turn @ Matrix.Diagonal((r, r, 2 * (half + PIN_PAST * frame['cell']), 1.0))
+    state['spots'] = stored_
+
+def spots_moved(p):
+    """A spot handle moved (G): its spot moves on the art by as much across the art's face (depth is the surface's, so
+    moving it toward or away from the weapon does nothing). Whether one was."""
+    frame = state.get('spot_frame')
+    if not getattr(p, 'spot_edit', False) or frame is None or not state.get('spots'):
+        return False
+    moved = False
+    edits = spot_edits().setdefault(spot_def(frame['kind']), {})
+    near = 1e-5 * walk.arm.matrix_world.to_scale().y
+    for name, spot in ((SPOT_M, 'main'), (SPOT_O, 'off')):
+        obj = bpy.data.objects.get(name)
+        loc0 = state['spots'].get(name)
+        if obj is None or loc0 is None or not isinstance(frame[spot], tuple):
+            continue
+        delta = obj.location - loc0
+        if delta.length <= near:
+            continue
+        uv = frame[spot]
+        new = (min(1.0, max(0.0, uv[0] + delta.dot(frame['xu']) / frame['dx'])),
+               min(1.0, max(0.0, uv[1] + delta.dot(frame['yu']) / frame['dy'])))
+        edits[spot] = new
+        frame[spot] = new
+        state['spots'][name] = obj.location.copy()
+        moved = True
+    return moved
+
+def spot_source(kind, spot):
+    """Where a spot shown comes from, for the Spots box."""
+    if spot_edits().get(spot_def(kind), {}).get(spot) is not None:
+        return 'moved here, not saved'
+    if auto_spot(kind, spot) is not None:
+        return 'auto (model detection)'
+    table = read_spot_table(SPOT_FILE, 'spots')
+    for way in ('slab' if slab_on() else 'model', 'any'):
+        if (spot_def(kind), way, spot) in table:
+            return 'weapon_spots.txt (%s)' % way
+    return 'from the stance'
+
+def model_tris(p, kind):
+    """The held model's faces laid into the art's square as the preview fits it (x, y -0.5..0.5, y up; z out of the
+    face), (n, 3, 3), or None drawn as its slab or with no model: grip_review.json's 'tris'."""
+    rel = isorim_models().get(spot_def(kind))
+    if rel is None or not p.weapon_models or slab_on():
+        return None
+    img = sprite(getattr(p, 'wp_%s_image' % kind))[0]
+    size, offset = tuple(getattr(p, 'wp_%s_size' % kind)), getattr(p, 'wp_%s_offset' % kind)
+    fits = registered.setdefault('model_fits', {})
+    key = (rel, img.name, size, round(offset, 3))
+    if key not in fits:
+        fits[key] = fit_model(isorim_model(rel)[0], sprite_mask(img), size, offset)
+    if fits[key] is None:
+        return None
+    P = np.asarray(isorim_model(rel)[0], dtype=float).reshape(-1, 3)
+    return (np.asarray(fits[key][0]) @ np.c_[P, np.ones(len(P))].T).T[:, :3].reshape(-1, 3, 3)
+
+def detect_spots(p, kind):
+    """Both spots found on the model (model_detect.py), as (main, off, how); off 'none' for one hand."""
+    tris = model_tris(p, kind)
+    if tris is None:
+        return None, None, 'drawn as its sprite, or no model'
+    here = os.path.join(os.path.dirname(os.path.abspath(walk.__file__)), 'grip_detect')
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import model_detect
+    typ = walk.weapon_type(kind)
+    size = getattr(p, 'wp_%s_size' % kind)
+    img = sprite(getattr(p, 'wp_%s_image' % kind))[0]
+    rel = isorim_models().get(spot_def(kind))
+    scale = walk.weapon_scale(kind) / ground_ratio(kind, rel, img, tuple(size), getattr(p, 'wp_%s_offset' % kind)) / walk.GAME_SCALE
+    entry = {'tris': tris.reshape(-1).tolist(), 'cols': [], 'drawSize': [size[0], size[1]], 'type': typ,
+             'kind': 'melee' if typ.startswith('melee') else typ if typ in ('bow', 'heavy') else 'rifle',
+             'stance': 'drafted_' + spot_def(kind), 'thrown': False}
+    m, o, how, v = model_detect.detect(entry, scale)
+    if m is None:
+        return None, None, how
+    if getattr(p, 'off_hold', 'flat') == 'upright':
+        if getattr(v, 'fore', None) is not None:
+            return tuple(v.uv(m)), tuple(v.uv(v.fore)), how + ', other hand on a fore grip or magazine'
+        how += ', no fore grip or magazine found: the other hand under it'
+    return tuple(v.uv(m)), tuple(v.uv(o)) if o is not None else 'none', how
+
+def save_spots(p, kind):
+    """Writes this weapon's spots as shown (moved, detected, else as held now) into weapon_spots.txt, for the way it is
+    drawn now (or 'any'), keeping every other line as it was. The file's path, and the way written."""
+    name = spot_def(kind)
+    way = 'any' if p.spot_way == 'any' else ('slab' if slab_on() else 'model')
+    frame = state.get('spot_frame') or {}
+    edits = spot_edits().get(name, {})
+    values = {}
+    for spot in ('main', 'off'):
+        v = edits.get(spot, frame.get(spot) if frame.get('kind') == kind else None)
+        if v is not None:
+            values[spot] = v
+    lines = []
+    if os.path.exists(SPOT_FILE):
+        with open(SPOT_FILE) as f:
+            lines = f.read().splitlines()
+    else:
+        lines = ['# M3AT weapon spots set by hand: <defName> <any|slab|model> <main|off> <u> <v> (or none), places on the weapon\'s art,',
+                 '# 0..1 across and up. Written by the grip review page (anim_scripts/grip_review.py) or the preview\'s Spots box;',
+                 '# read by the game before the posed table (weapon_anchors.txt).']
+    for spot, v in values.items():
+        text = '%s %s %s %s' % (name, way, spot, 'none none' if v == 'none' else '%.4f %.4f' % (v[0], v[1]))
+        for i, line in enumerate(lines):
+            bits = line.split()
+            if len(bits) >= 3 and bits[:3] == [name, way, spot]:
+                lines[i] = text
+                break
+        else:
+            lines.append(text)
+    with open(SPOT_FILE, 'w') as f:
+        f.write('\n'.join(lines) + '\n')
+    spot_edits().pop(name, None)
+    return SPOT_FILE, way
+
+def auto_spot(kind, spot):
+    """With Auto spots ticked, the spot the model detector finds for a weapon drawn as its model (detect_spots, for the
+    other hand's hold picked), worked out once each; None otherwise, or for one it can't read."""
+    p = registered.get('props') and props()
+    if p is None or not getattr(p, 'auto_spots', False) or slab_on() or not p.weapon_models:
+        return None
+    cache = registered.setdefault('auto_spots', {})
+    key = (spot_def(kind), getattr(p, 'off_hold', 'flat'))
+    if key not in cache:
+        try:
+            m, o, how = detect_spots(p, kind)
+        except Exception as e:
+            m, o, how = None, None, 'failed: %s' % e
+        cache[key] = (m, o, how)
+    m, o, _ = cache[key]
+    if m is None:
+        return None
+    return m if spot == 'main' else o
+
+def step_list(p):
+    """The clips the weapon stepper goes through: each weapon's drafted stance, or its aim."""
+    ids = registered.get('clip_ids')
+    if ids is None:
+        ids = registered['clip_ids'] = [i[0] for i in clip_items()]
+    if p.step_clips == 'aim':
+        return [i for i in ids if i.startswith('aim:') and i.endswith('/aim')]
+    return [i for i in ids if i.startswith('drafted:')]
+
+class MARU_OT_weapon_step(bpy.types.Operator):
+    bl_idname = 'maru.weapon_step'
+    bl_label = 'Next weapon'
+    bl_description = 'Show the next (or last) weapon in its drafted stance or its aim, weapon and spots shown'
+    step: bpy.props.IntProperty(default=1)
+
+    def execute(self, context):
+        p = props()
+        ids = step_list(p)
+        if not ids:
+            return {'CANCELLED'}
+        i = ids.index(p.clip) + self.step if p.clip in ids else 0
+        p.weapon, p.spot_edit = True, True
+        p.clip = ids[i % len(ids)]
+        self.report({'INFO'}, '%s (%d of %d)' % (p.clip, i % len(ids) + 1, len(ids)))
+        return {'FINISHED'}
+
+class MARU_OT_spot(bpy.types.Operator):
+    bl_idname = 'maru.spot'
+    bl_label = 'Spots'
+    bl_description = 'Weapon spots'
+    action: bpy.props.StringProperty()
+
+    @classmethod
+    def description(cls, context, properties):
+        return {'detect': 'Both spots from what grip_detect/model_detect.py finds on the 3D model (not saved yet)',
+                'one': 'No other hand on it (not saved yet)',
+                'two': 'Put the other hand on it, a hand span ahead of the holding hand (not saved yet)',
+                'revert': 'Drop the spots moved here: back to weapon_spots.txt, else the stance',
+                'save': 'Write these spots into weapon_spots.txt (the game reads it first), for this way of drawing it or both'}.get(properties.action, '')
+
+    def execute(self, context):
+        p = props()
+        what, kind = clip_of(p)
+        kind = weapon_name(p, what, kind)
+        if not kind:
+            return {'CANCELLED'}
+        edits = spot_edits().setdefault(spot_def(kind), {})
+        frame = state.get('spot_frame') or {}
+        if self.action == 'detect':
+            m, o, how = detect_spots(p, kind)
+            if m is None:
+                self.report({'WARNING'}, 'No model detection: %s' % how)
+                return {'CANCELLED'}
+            edits['main'], edits['off'] = m, o
+            self.report({'INFO'}, 'Found on the model: %s' % how)
+        elif self.action == 'one':
+            edits['off'] = 'none'
+        elif self.action == 'two':
+            m = edits.get('main') or frame.get('main') or (0.4, 0.5)
+            edits['off'] = (min(0.95, m[0] + 0.25), m[1])
+        elif self.action == 'revert':
+            spot_edits().pop(spot_def(kind), None)
+        elif self.action == 'save':
+            path, way = save_spots(p, kind)
+            self.report({'INFO'}, 'Saved %s (%s) to %s' % (spot_def(kind), way, path))
+        repose()
+        return {'FINISHED'}
 
 # The weapon types whose weapons lie in a slot as held (WalkFigures.HolsterAsHeld).
 HOLSTER_AS_HELD = ('grenade',)
@@ -1049,7 +1886,7 @@ def as_held(p, kind, grip, a, top, behind):
     fist = grip + a * (behind * its_long) - hand @ its_middle
     return fist + hand @ own_middle, (hand @ own_a).normalized(), (hand @ own_top).normalized(), 0.0
 
-def place_slab(p, obj, kind, hand, a, top, behind):
+def place_slab(p, obj, kind, hand, a, top, behind, middle=None):
     """Puts a slab on the line a from hand (world), its top toward top, its middle behind (a share of its length) on
     along it, sized and textured as the WEAPONS entry kind's sprite settings have it (WalkFigures.DrawSlab). With IsoRim
     models ticked and an IsoRim model for the weapon, that model is shown laid into the slab instead (WalkFigures.DrawModel)
@@ -1064,7 +1901,8 @@ def place_slab(p, obj, kind, hand, a, top, behind):
     scale = walk.weapon_scale(kind) / ground_ratio(kind, rel, img, tuple(size), getattr(p, 'wp_%s_offset' % kind)) / walk.GAME_SCALE
     dx, dy = size[0] * scale * k, size[1] * scale * k
     x, y = (a * c - top * sn) * dx, (a * sn + top * c) * dy
-    middle = hand + a * (behind * max(dx, dy))
+    if middle is None:   # (else given: sized about the fist, held_about_fist)
+        middle = hand + a * (behind * max(dx, dy))
     z = x.cross(y).normalized() * (SLAB_THICK / walk.GAME_SCALE * k / 2)
     corners = [(0, 0), (1, 0), (1, 1), (0, 1)]
     me = obj.data
@@ -2770,7 +3608,7 @@ def stored(obj):
     return obj.location.copy(), obj.rotation_quaternion.normalized()
 
 def clear_handles():
-    for name in (HANDLE + 'L', HANDLE + 'R', GRIP, HOLSTER_GRIP, GEAR_GRIP, HELMET_GRIP, TOOL_FIST):
+    for name in (HANDLE + 'L', HANDLE + 'R', GRIP, HOLSTER_GRIP, GEAR_GRIP, HELMET_GRIP, TOOL_FIST, SPOT_M, SPOT_O, SPOT_M + PIN, SPOT_O + PIN):
         obj = bpy.data.objects.get(name)
         if obj is not None:
             bpy.data.objects.remove(obj)
@@ -2780,6 +3618,8 @@ def clear_handles():
     state['holster'] = None
     state['gear'] = None
     state['helmet'] = None
+    state['spots'] = {}
+    state['spot_frame'] = None
 
 def grip_moved(p):
     """The grip handle moved (G) sets the weapon's place in the hand ('at'), and turned (R) its aim and roll; whether
@@ -2900,7 +3740,7 @@ def handles_moved(*_):
         finally:
             state['busy'] = False
         return
-    if not state.get('holster') and not state.get('gear') and not state.get('helmet') and not state.get('fist') and (not (state['handles'] or state['grip']) or state['chest'] is None):
+    if not state.get('spots') and not state.get('holster') and not state.get('gear') and not state.get('helmet') and not state.get('fist') and (not (state['handles'] or state['grip']) or state['chest'] is None):
         return
     state['busy'] = True   # the re-pose updates the scene itself (draw_weapon): don't look again from inside it
     try:
@@ -2910,6 +3750,13 @@ def handles_moved(*_):
 
 def moved_handles():
     p = props()
+    if spots_moved(p):
+        state['quiet'] = {'spots'}   # leave the spot handle where it was put
+        try:
+            repose()
+        finally:
+            state['quiet'] = set()
+        return
     if tool_fist_moved(p):
         state['quiet'] = {'fist'}   # leave the fist handle where it was put
         try:
@@ -3022,7 +3869,7 @@ def pet_moved(p, loc, q, shifted, turned):
 
 def game_clip(what, kind):
     """The game's name for the clip shown (walk.VARIANTS is keyed by it), or None for one without variants."""
-    if what in ('bend', 'land', 'jump', 'getup', 'eat_sit', 'talk', 'sleep', 'reel', 'sit'):
+    if what in ('bend', 'land', 'jump', 'getup', 'eat_sit', 'talk', 'sleep', 'reel', 'sit', 'dead'):
         return what
     if what == 'flinch':
         return 'flinch_' + kind
@@ -3178,10 +4025,13 @@ def repose(_self=None, _context=None):
             state['clamp'], state['error'] = clamp, ''
             state['chest'] = X[walk.CHEST_BONE].copy() if X is not None else None
             place_handles(p, what, kind, X, write='hands' not in state['quiet'])
+            state['spot_seen'] = False   # hold_by_spots sets it when it shows the spot handles
             draw_weapon(p, weapon_name(p, what, kind) if what in ('drafted', 'cover') else kind.partition('/')[0] if what == 'aim'
                         else walk.strike_names()[kind][2] if what == 'strike' else 'rifle' if what == 'reload'
                         else walk.draw_keys(kind)['guard'] if what in ('draw', 'holster') else None,
                         drawn=drawn_from(what, kind, p.time % 1.0))
+            if not state.get('spot_seen') and any(bpy.data.objects.get(n) for n in (SPOT_M, SPOT_O, SPOT_M + PIN, SPOT_O + PIN)):
+                hide_spots()   # no weapon held by its spots in this clip
             draw_tool(what if what in ('read', 'smoke', 'chalk', 'stir', 'stir_crouch', 'stir_campfire', 'stir_campfire_sit') else kind if what == 'work' else None, p.time % 1.0, X)
             place_tool_fist(p, what, kind, X, write='fist' not in state['quiet'])
             draw_instrument(what)
@@ -3528,7 +4378,7 @@ def clip_items():
                       ('spoon:little_L', 'Spooning: little spoon, partner on the left', 'Facing away from the partner, its upper hand on the big spoon\'s (spoon_little_L)'),
                       ('spoon:little_R', 'Spooning: little spoon, partner on the right', 'The same facing away to the left (spoon_little_R)')]
     if getattr(walk, 'DIE_CLIP', None) is not None:
-        items += [('dead', 'Dead', 'A corpse: the death fall\'s end, upright (walk.dead_at)'),
+        items += [('dead', 'Dead', 'A corpse: the death fall\'s end with its limbs let down, upright (walk.dead_at; a variant per die variant)'),
                   ('fall:die', 'Falling: dead', 'From standing to dead, once through, by Time, upright as the lie is (walk.fall_at, die_clip.json)')]
     if hasattr(walk, 'ragdoll_pose'):
         items.append(('ragdoll', 'Ragdoll: neutral', 'The pose a limp ragdoll\'s joints are pulled toward, standing (walk.ragdoll_pose)'))
@@ -3659,6 +4509,35 @@ def build_props():
     for g in garment_names():
         ann[worn_prop(g)] = bpy.props.BoolProperty(name=g, default=False, update=repose, description='Wear %s (garment_%s.txt)' % (g, g))
     ann.update({
+        'spot_edit': bpy.props.BoolProperty(name='Move spots', default=False, update=repose,
+                                            description="Show the weapon's spots as handles on its surface (red: the holding hand's, "
+                                                        "blue: the other's) and move them with G; the hands follow as the game "
+                                                        "holds it. Save writes them into weapon_spots.txt"),
+        'contact_on': bpy.props.BoolProperty(name='Hands meet the model', default=True, update=repose,
+                                             description="Each palm put on the held model's surface along the way it faces (the "
+                                                         "other hand resting it on its palm), and a gun's handle in the holding hand's "
+                                                         "nook; off: the old way (fist on the spot, only the depth from the palm). "
+                                                         "Preview only so far: the game doesn't do it yet"),
+        'reach_both': bpy.props.BoolProperty(name='Both hands reach', default=True, update=repose,
+                                             description="The weapon kept where the stance's hold puts it (sized about the middle "
+                                                         "of its spots) and both hands brought to their spots; off: the holding hand "
+                                                         "kept as the stance has it and the weapon slid under it. Preview only so far"),
+        'auto_spots': bpy.props.BoolProperty(name='Auto spots', default=False, update=repose,
+                                             description="Hold every weapon drawn as its model by the spots the model detector finds "
+                                                         "(grip_detect/model_detect.py), as the game would if it used them: over "
+                                                         "weapon_spots.txt and the stances, under spots moved here. Nothing saved"),
+        'step_clips': bpy.props.EnumProperty(name='Step through', items=(
+            ('drafted', 'Drafted', "Each weapon's drafted stance"), ('aim', 'Aiming', "Each weapon's aim")), default='drafted'),
+        'off_hold': bpy.props.EnumProperty(name='Other hand', items=(
+            ('flat', 'Flat under it', "On a model: the stance's turn of the hand dropped, the hand flat under the weapon, palm up, fingers square to its length; then into the thumb's nook"),
+            ('upright', 'Upright on a fore grip', "On a model: the hand upright on a fore grip or magazine as the holding hand is on its grip (Model detection looks for one)"),
+            ('stance', "As the stance turns it", "The stance's turn of the hand kept, only the palm put on the surface")),
+            default='flat', update=repose, description='How the other hand holds a 3D model'),
+        'finger_curl': bpy.props.BoolProperty(name='Curl fingers', default=True, update=repose,
+                                              description="Curl each hand's fingers round the held model as far as they go before going into it: round a narrow part, flat on a wide one"),
+        'spot_way': bpy.props.EnumProperty(name='Save for', items=(('this', 'This way only', 'Save for the way it is drawn now (model, or slab with Slab holds)'),
+                                                                   ('any', 'Both ways', "Save as 'any': the model and the sprite's slab")),
+                                           default='this'),
         'tool_fist_edit': bpy.props.BoolProperty(name='Adjust the fist on the handle', default=False, update=tool_fist_edit,
                                                  description="Hold the hands still and move the tool in the right fist with "
                                                              "the MaruToolFist handle (G: where the handle runs through the fist, "
@@ -4823,6 +5702,49 @@ class MARU_PT_gait(bpy.types.Panel):
         elif held is not None and not held.hide_viewport and held.get('model') == rel:
             row.label(text='%s, fit %.2f' % (os.path.basename(rel), held.get('fit', 0.0)))
         box.label(text='Textured in Material Preview, or Solid with Texture colour', icon='INFO')
+        if p.weapon and walk.weapon_type(kind) != 'grenade':
+            self.draw_spots(p, kind)
+
+    def draw_spots(self, p, kind):
+        box = self.layout.box()
+        row = box.row(align=True)
+        row.prop(p, 'step_clips', text='')
+        row.operator('maru.weapon_step', text='', icon='TRIA_LEFT').step = -1
+        row.operator('maru.weapon_step', text='', icon='TRIA_RIGHT').step = 1
+        row.prop(p, 'auto_spots', toggle=True)
+        row = box.row()
+        row.label(text='SPOTS %s (%s)' % (spot_def(kind), 'slab' if slab_on() else 'model'))
+        row.prop(p, 'spot_edit', text='', icon='HIDE_OFF' if p.spot_edit else 'HIDE_ON', emboss=False)
+        if not p.spot_edit:
+            box.label(text='Tick to move the spots the hands hold it by')
+            return
+        frame = state.get('spot_frame') or {}
+        col = box.column(align=True)
+        for spot, label, handle in (('main', 'M', SPOT_M), ('off', 'O', SPOT_O)):
+            v = spot_set(kind, spot)
+            if v is None and frame.get('kind') == kind:
+                v = frame.get(spot)
+            text = 'none' if v == 'none' else '(%.3f, %.3f)' % v if isinstance(v, tuple) else '-'
+            row = col.row(align=True)
+            row.label(text='%s %s  %s' % (label, text, spot_source(kind, spot)))
+            if bpy.data.objects.get(handle) is not None:
+                row.operator('maru.gait_grab', text='', icon='RESTRICT_SELECT_OFF').target = handle
+        row = box.row()
+        row.prop(p, 'contact_on')
+        row.prop(p, 'reach_both')
+        row = box.row()
+        row.prop(p, 'off_hold', text='')
+        row.prop(p, 'finger_curl')
+        box.label(text='Pins through the weapon; G moves one (its handle) across the face', icon='INFO')
+        box.label(text='M and O move their hands' if p.reach_both else 'M slides the weapon under the fist; O moves the other hand')
+        row = box.row(align=True)
+        row.operator('maru.spot', text='Model detection').action = 'detect'
+        row.operator('maru.spot', text='One hand').action = 'one'
+        row.operator('maru.spot', text='Two hands').action = 'two'
+        row = box.row(align=True)
+        row.prop(p, 'spot_way', text='')
+        row.operator('maru.spot', text='Save', icon='FILE_TICK').action = 'save'
+        row.operator('maru.spot', text='Revert', icon='LOOP_BACK').action = 'revert'
 
     def draw_hold(self, p, kind, box):
         pre = 'wp_%s_' % kind
@@ -4895,7 +5817,7 @@ class MARU_PT_gait(bpy.types.Panel):
             sub.enabled = getattr(p, sp(table, kind, 'b_' + k + '_on'))
             sub.prop(p, sp(table, kind, 'b_' + k), text='')
 
-CLASSES = (MARU_OT_copy, MARU_OT_aim_turn_reset, MARU_OT_aim_numbers_reset, MARU_OT_holster_mirror, MARU_OT_write, MARU_OT_reload, MARU_OT_rest, MARU_OT_grab, MARU_OT_view, MARU_PT_gait)
+CLASSES = (MARU_OT_spot, MARU_OT_weapon_step, MARU_OT_copy, MARU_OT_aim_turn_reset, MARU_OT_aim_numbers_reset, MARU_OT_holster_mirror, MARU_OT_write, MARU_OT_reload, MARU_OT_rest, MARU_OT_grab, MARU_OT_view, MARU_PT_gait)
 
 def slab_viewports(on):
     """The sprite on a slab is an image texture, which a Solid view shows only with its Color set to Texture (with

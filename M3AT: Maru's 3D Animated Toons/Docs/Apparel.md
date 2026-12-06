@@ -42,7 +42,7 @@ Gene parts (spikes, scales, crests and so on drawn for a gene) are made the same
   Because of this, your garment keeps fitting when a M3AT update changes the body.
 - Garments over garments: an outer layer hides what is under it in the same way. A shell coat hides the shirt under it.
 - Colour: an untextured garment is drawn in the apparel's colour. A textured garment's image is multiplied by the apparel's colour if the apparel is made from stuff or dyed. Paint it light grey for that, or turn tint off.
-- The look: flat-shaded, toon-like, with a dark outline round the figure. Plain colours and simple painted detail suit it better than photo-real textures.
+- The look: flat-shaded, toon-like, with a dark outline round the figure. Plain colours and simple painted detail suit it better than photo-real textures. M3AT's own garments are painted in an inked style by a script, the tailor, which you can run on yours too: see [AGENTS.md](AGENTS.md#painting-the-image-the-tailor).
 
 ## Where the files go
 
@@ -148,7 +148,7 @@ tint no
 Notes:
 
 - The image must use the base garment's UV layout. Start from its own image (`Models/chibi/garment_<Name>.png`) to see where things go.
-- Many of M3AT's garments are untextured: drawn in one colour. Those have no texture places, so they can't take an image. Use Approach 2 or 3 instead, or **Import garment**, unwrap it, untick **Retexture only** and export it as a mesh of its own.
+- A few of M3AT's garments (mostly armour) are untextured: drawn in one colour. Those have no texture places, so they can't take an image. Use Approach 2 or 3 instead, or **Import garment**, unwrap it, untick **Retexture only** and export it as a mesh of its own.
 - If a later M3AT update remakes the base garment's mesh, its UV layout may change and your painting would no longer line up. A garment exported as a mesh of its own (untick **Retexture only**) doesn't depend on M3AT's, but it doesn't get M3AT's fixes to that garment either.
 
 ### Cut down a similar garment

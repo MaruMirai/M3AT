@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 import common
 
 out = sys.argv[sys.argv.index('--') + 1]
+os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)   # Models/unused is not in git, so a fresh clone has no folder
 body = common.Body()
 rig = body.rig
 rig.data.pose_position = 'REST'

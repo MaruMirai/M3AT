@@ -628,11 +628,11 @@ for side in ('L', 'R'):
     pts = [[p + off - half, p + off, p + off + half] for p in spine_pts]
     uvs = [[in_panel('hand', u * 0.75, v) for u in (0.0, 0.5, 1.0)] for v in HAND_ROWS]
     sheet(pts, uvs, [hand, hand, f1, f2])
-    t0, t1 = 'thumb.' + side, 'thumb.' + side + '.001'
-    t_pts = [wrist + along * 0.15, bone_head[t0], bone_tail[t0], bone_tail[t1] + (bone_tail[t1] - bone_head[t1]).normalized() * 0.12]
+    t0 = 'thumb.' + side   # the v2 rig has one thumb bone
+    t_pts = [wrist + along * 0.15, bone_head[t0], bone_tail[t0], bone_tail[t0] + (bone_tail[t0] - bone_head[t0]).normalized() * 0.12]
     t_half = across * width * 0.16
     sheet([[p - t_half, p + t_half] for p in t_pts],
-          [[in_panel('hand', u, v) for u in (0.78, 0.98)] for v in (0.0, 0.3, 0.65, 1.0)], [hand, hand, t0, t1])
+          [[in_panel('hand', u, v) for u in (0.78, 0.98)] for v in (0.0, 0.3, 0.65, 1.0)], [hand, hand, t0, t0])
     THUMB_ROWS = [0.0, 0.3, 0.65, 1.0]
 
 # The feet: a card along each foot near the floor from behind the heel to past the toes, its rows on the foot but the

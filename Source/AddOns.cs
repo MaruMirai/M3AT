@@ -241,7 +241,14 @@ namespace M3AT
                 return false;
             }
             ContentPart part = ContentSources.PartOf(original, patch.PatchMethod);
-            return part == ContentPart.Shared ? !ContentSources.UsesPackForAny(mod.PackageId) : !ContentSources.UsesPack(mod.PackageId, part);
+            if (part == ContentPart.Shared)
+            {
+                return !ContentSources.UsesPackForAny(mod.PackageId);
+            }
+            // A gene parts patch on the ears' or the tail's methods goes with that item, which the player may set apart
+            // from the row (the pack's gene parts items); any other with the row.
+            string item = part == ContentPart.GeneParts ? ContentSources.ItemOfMethod(original) : null;
+            return item != null ? !ContentSources.UsesPackItem(mod.PackageId, item) : !ContentSources.UsesPack(mod.PackageId, part);
         }
 
         // Each patch another mod has on one of M3AT's methods (those on now).

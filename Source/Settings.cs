@@ -147,6 +147,9 @@ namespace M3AT
         public Dictionary<string, Vector3> gripOverrides = new Dictionary<string, Vector3>();
         // Where the other hand holds a weapon on its art (0..1, y up), by weapon defName (GripTool.cs, GripOffHand).
         public Dictionary<string, Vector2> offHandGrips = new Dictionary<string, Vector2>();
+        // How the other hand holds a gun drawn as its 3D model, by weapon defName (GripTool.cs, WalkFigures.OffHoldOf):
+        // "flat" (under it, the default, so left out), "upright" (on a fore grip or magazine) or "stance".
+        public Dictionary<string, string> offHolds = new Dictionary<string, string>();
         // Whose animations a weapon borrows, by weapon defName (GripTool.cs, WalkFigures.LookOf): "kind:<kind>" for a
         // generic drafted kind (pistol, rifle, bow, melee), else another weapon's name in the export. Set in the grip tool.
         public Dictionary<string, string> weaponLooks = new Dictionary<string, string>();
@@ -162,6 +165,7 @@ namespace M3AT
         public Dictionary<string, Vector2> faceFitRows = new Dictionary<string, Vector2>();
         public Dictionary<string, float> faceFitMouths = new Dictionary<string, float>();   // and the mouth's size (none: 1, pinned before it was fitted)
         public bool autoGrips = true;   // another mod's weapon held by its grip as found in its art (WalkFigures.AutoGrips, GripFinder)
+        public bool modelHands = true;  // both hands brought onto a held 3D model, palms on it, fingers curled round it (HandContact.cs)
         public bool retexturedWeaponModels = true;   // the game's own weapons keep IsoRim's model though another mod redraws their art (WalkFigures.RetexturedWeaponModels)
         public bool vatClothes = false;    // a pawn in a growth vat or biosculpter pod drawn in its clothes (WalkFigures.VatClothes); off: without them
         public bool bedBlankets = false;   // IsoRim's blanket over the body in a bed that shows only the head (WalkFigures.BedBlankets); off: lying on top
@@ -297,6 +301,7 @@ namespace M3AT
             Scribe_Values.Look(ref armourDrawScale, "armourDrawScale", true);
             Scribe_Values.Look(ref retexturedWeaponModels, "retexturedWeaponModels", true);
             Scribe_Values.Look(ref autoGrips, "autoGrips", true);
+            Scribe_Values.Look(ref modelHands, "modelHands", true);
             Scribe_Values.Look(ref spriteClothes, "spriteClothes", true);
             Scribe_Values.Look(ref groundGarments, "groundGarments", false);
             Scribe_Values.Look(ref bedBlankets, "bedBlankets", false);
@@ -407,6 +412,11 @@ namespace M3AT
             if (weaponLooks == null)
             {
                 weaponLooks = new Dictionary<string, string>();
+            }
+            Scribe_Collections.Look(ref offHolds, "offHolds", LookMode.Value, LookMode.Value);
+            if (offHolds == null)
+            {
+                offHolds = new Dictionary<string, string>();
             }
             Scribe_Collections.Look(ref faceTunes, "faceTunes", LookMode.Value, LookMode.Value);
             if (faceTunes == null)
@@ -551,6 +561,7 @@ namespace M3AT
             HairDetail = Settings.hairDetail;
             groundGarmentsBaked = Settings.groundGarments;
             RestoredModels.Register();   // a model rule, before IsoRim's startup builds its model table
+            Throwables.Register();       // and one for other mods' grenades
             weaponModelsBaked = Settings.retexturedWeaponModels;
         }
 
@@ -657,6 +668,14 @@ namespace M3AT
                 clicked = Widgets.ButtonText(button, value);
                 Widgets.DrawHighlightIfMouseover(new Rect(row.x, row.y, button.xMax - row.x, row.height));
                 TooltipHandler.TipRegion(new Rect(row.x, row.y, button.xMax - row.x, row.height), tip);
+                // About poly counts, beside the option it explains.
+                string about = "M3AT_PolyAbout".Translate();
+                Rect aboutRect = new Rect(button.xMax + 8f, row.y + 1f, Mathf.Min(Text.CalcSize(about).x + 28f, Mathf.Max(0f, row.xMax - button.xMax - 8f)), 26f);
+                if (Widgets.ButtonText(aboutRect, about))
+                {
+                    Costs.ShowAbout();
+                }
+                TooltipHandler.TipRegion(aboutRect, "M3AT_PolyAboutTip".Translate());
             }
             else
             {
@@ -700,7 +719,7 @@ namespace M3AT
             {
                 if (field.IsInitOnly || field.Name == nameof(Settings.freecamOn) || field.Name == nameof(Settings.freecam3D)
                     || field.Name == nameof(Settings.gripOverrides) || field.Name == nameof(Settings.offHandGrips) || field.Name == nameof(Settings.weaponLooks)
-                    || field.Name == nameof(Settings.clothingChoices) || field.Name == nameof(Settings.plainClothes)
+                    || field.Name == nameof(Settings.offHolds) || field.Name == nameof(Settings.clothingChoices) || field.Name == nameof(Settings.plainClothes)
                     || field.Name == nameof(Settings.paintedPackClothes) || field.Name == nameof(Settings.contentNoticeShown) || field.Name == nameof(Settings.packCosts)
                     || field.Name == nameof(Settings.faceTunes) || field.Name == nameof(Settings.mouthTunes)
                     || field.Name == nameof(Settings.faceFits) || field.Name == nameof(Settings.faceFitRows) || field.Name == nameof(Settings.faceFitMouths))   // the player's own work, not an option: cleared by its own button
@@ -1015,7 +1034,9 @@ namespace M3AT
                 "M3AT_HitFlashTip".Translate());
             list.CheckboxLabeled("M3AT_AutoGrips".Translate(), ref Settings.autoGrips,
                 "M3AT_AutoGripsTip".Translate());
-            int adjusted = Settings.gripOverrides.Keys.Union(Settings.offHandGrips.Keys).Union(Settings.weaponLooks.Keys).Count();
+            list.CheckboxLabeled("M3AT_ModelHands".Translate(), ref Settings.modelHands,
+                "M3AT_ModelHandsTip".Translate());
+            int adjusted = Settings.gripOverrides.Keys.Union(Settings.offHandGrips.Keys).Union(Settings.weaponLooks.Keys).Union(Settings.offHolds.Keys).Count();
             if (adjusted > 0 && list.ButtonText("M3AT_GripClearAll".Translate(adjusted)))
             {
                 Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation("M3AT_GripClearAllConfirm".Translate(adjusted), () =>
@@ -1023,6 +1044,7 @@ namespace M3AT
                     Settings.gripOverrides.Clear();
                     Settings.offHandGrips.Clear();
                     Settings.weaponLooks.Clear();
+                    Settings.offHolds.Clear();
                     WalkFigures.ForgetWeaponLooks();
                 }, true));
             }

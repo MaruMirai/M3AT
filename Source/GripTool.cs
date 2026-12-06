@@ -144,28 +144,14 @@ namespace M3AT
         {
             ThingWithComps weapon;
             Vector2 off;
-            if (ease.stance == null || size <= 0f || (weapon = HeldWeapon(pawn)) == null
-                || (pawn.carryTracker != null && pawn.carryTracker.CarriedThing != null) || Reloaded(pawn) != null)
-            {
-                return;
-            }
-            bool shown = ease.drawAt >= 0f ? DrawnShare(ease) > 0f : ease.drafted >= WeaponShown && WeaponShows(pawn);
-            if (!shown)
-            {
-                return;
-            }
-            float w = Mathf.Clamp01(ease.drafted) * DrawnShare(ease) * (1f - Mathf.Clamp01(ease.shield)) * (1f - Mathf.Clamp01(ease.hipOut))
-                * (1f - Mathf.Clamp01(ease.cast)) * (1f - Mathf.Clamp01(ease.reel)) * (1f - Mathf.Clamp01(ease.daze)) * (1f - Mathf.Clamp01(ease.duck));
-            if (ease.strikeClip != null)
-            {
-                // Let go as far as the blow is laid on (DrawSkinned's struck), so it takes hold again through the recovery.
-                // Swing(phase, 1) let go a little more every tick to the end of the clip and then took hold all at once
-                // as the strike ended: the weapon snapped back on the last tick of every blow (2026-12-05).
-                w *= 1f - Swing(ease.strikePhase, ease.strikeClip == "throw_pack" ? PackTake : StrikeRaised) * CatchWeight(pawn);
-            }
+            float w = HeldWeight(pawn, ease, size, out weapon);
             if (w <= 0.001f)
             {
                 return;
+            }
+            if (ContactGrip(pawn, ease, fig, whole, size, w))
+            {
+                return;   // both hands onto the 3D model (HandContact.cs), the player's other-hand point among the spots
             }
             if (OffHandOf(weapon.def, out off))
             {
@@ -177,19 +163,46 @@ namespace M3AT
             }
         }
 
+        // How far the weapon is in both hands in its stance (0 .. 1): as far as it is drawn, and the hands aren't wanted for
+        // anything else (a load, a reload, a shield, the hip gear, a cast, a blow, a stagger or daze, the dive); 0 without one.
+        private static float HeldWeight(Pawn pawn, Ease ease, float size, out ThingWithComps weapon)
+        {
+            weapon = null;
+            if (ease.stance == null || size <= 0f || (weapon = HeldWeapon(pawn)) == null
+                || (pawn.carryTracker != null && pawn.carryTracker.CarriedThing != null) || Reloaded(pawn) != null)
+            {
+                return 0f;
+            }
+            bool shown = ease.drawAt >= 0f ? DrawnShare(ease) > 0f : ease.drafted >= WeaponShown && WeaponShows(pawn);
+            if (!shown)
+            {
+                return 0f;
+            }
+            float w = Mathf.Clamp01(ease.drafted) * DrawnShare(ease) * (1f - Mathf.Clamp01(ease.shield)) * (1f - Mathf.Clamp01(ease.hipOut))
+                * (1f - Mathf.Clamp01(ease.cast)) * (1f - Mathf.Clamp01(ease.reel)) * (1f - Mathf.Clamp01(ease.daze)) * (1f - Mathf.Clamp01(ease.duck));
+            if (ease.strikeClip != null)
+            {
+                // Let go as far as the blow is laid on (DrawSkinned's struck), so it takes hold again through the recovery.
+                // Swing(phase, 1) let go a little more every tick to the end of the clip and then took hold all at once
+                // as the strike ended: the weapon snapped back on the last tick of every blow (2026-12-05).
+                w *= 1f - Swing(ease.strikePhase, ease.strikeClip == "throw_pack" ? PackTake : StrikeRaised) * CatchWeight(pawn);
+            }
+            return w;
+        }
+
         // No point set: the other hand kept where the stance has it against the holding hand on the base body
         // (SkinnedFigure.SupportOf), so on a shape with moved joints (a Hulk's wide shoulders) it stays on the weapon; then
         // moved to the weapon's anchor (WeaponAnchors.cs), else by SupportShift, so it holds the same part of it at any size.
         private static void HoldSupport(Pawn pawn, string stance, SkinnedFigure.Posed fig, Matrix4x4 whole, float size, Ease ease, float w)
         {
             WeaponPlaced placed;
-            Vector3 wrist, fist;
+            Vector3 wrist, fist, palmOff, facing;
             Quaternion turn;
-            if (!StanceSupport(pawn, stance, fig, whole, size, ease, out placed, out wrist, out turn, out fist))
+            if (!StanceSupport(pawn, stance, fig, whole, size, ease, out placed, out wrist, out turn, out fist, out palmOff, out facing))
             {
                 return;
             }
-            Vector3 shift = OffShift(placed, stance, fist, size);
+            Vector3 shift = OffShift(placed, stance, fist, size, palmOff, facing);
             wrist += shift;
 #if AUTOTEST
             string how;
@@ -210,15 +223,16 @@ namespace M3AT
         // and its fist (PlaceWeapon's space), with the weapon as placed. False if the stance doesn't hold the weapon in both
         // hands, or it can't be placed.
         // evenOff: as SupportOf's (for the anchors autotest, which tells for itself); else given for a weapon with an anchor.
+        // palmOff: from that fist to its palm (PalmPoint), and facing the way the palm faces, as the hand will be turned.
         private static bool StanceSupport(Pawn pawn, string stance, SkinnedFigure.Posed fig, Matrix4x4 whole, float size, Ease ease,
-            out WeaponPlaced placed, out Vector3 wrist, out Quaternion turn, out Vector3 fist, bool evenOff = false)
+            out WeaponPlaced placed, out Vector3 wrist, out Quaternion turn, out Vector3 fist, out Vector3 palmOff, out Vector3 facing, bool evenOff = false)
         {
-            wrist = fist = Vector3.zero;
+            wrist = fist = palmOff = facing = Vector3.zero;
             turn = Quaternion.identity;
             placed = PlaceWeapon(pawn, stance, fig, size, ease);
-            if (placed == null || placed.hold.line != "hand")
+            if (placed == null || placed.hold.line != "hand" || SpotSetNone(placed.weapon.def, AsSlab(placed.weapon), "off"))
             {
-                return false;
+                return false;   // (or set as held in one hand, weapon_spots.txt)
             }
             string side = placed.left ? "R" : "L";
             Vector3 aim = (placed.hold.aim.normalized + Vector3.down * placed.hold.drop).normalized;   // PlaceWeapon's rest
@@ -231,7 +245,14 @@ namespace M3AT
             }
             // The fist where the stance has it, from the hand's fist now turned as it will be.
             Quaternion wr = whole.rotation;
-            fist = wrist + wr * skin.TurnFromNow(fig, side, turn) * Quaternion.Inverse(wr) * (fistNow - wristNow);
+            Quaternion from = wr * skin.TurnFromNow(fig, side, turn) * Quaternion.Inverse(wr);
+            fist = wrist + from * (fistNow - wristNow);
+            Matrix4x4 bone;
+            if (skin.BoneOf(fig, "hand." + side, out bone))
+            {
+                palmOff = from * bone.MultiplyVector(PalmPoint(side) * skin.HandScaleOf(fig, side));
+                facing = (from * bone.MultiplyVector(PalmFacing(side))).normalized;
+            }
             return true;
         }
 
@@ -271,6 +292,10 @@ namespace M3AT
                 return Vector3.zero;
             }
             Vector3 shift;
+            if (design.def != weapon.def && AnchoredForeShift(placed, design, fist, draw, size, out shift))
+            {
+                return shift;
+            }
             if (design.def != weapon.def && ForeShift(placed, design, draw, designDraw, out shift))
             {
                 return shift;
@@ -315,6 +340,42 @@ namespace M3AT
 #if AUTOTEST
             AutoSupportShift[weapon.thingIDNumber] = "fore grip at (" + fore.x.ToString("F2") + ", " + fore.y.ToString("F2") + "), "
                 + design.def.defName + "'s at (" + refFore.x.ToString("F2") + ", " + refFore.y.ToString("F2") + ")";
+#endif
+            return true;
+        }
+
+        // Another mod's gun held by its kind's stance, whose design weapon has its spots in the weapon anchors: the other
+        // hand as far along the weapon from the fore grip found on this art (GripFinder.FindFore) as the design weapon's
+        // spot is from the one found on its own art, at the size its spot was taken at; so at any size it stays by the fore
+        // grip. Along the weapon only, as ForeShift: how far under the line the hand closes is the stance's. False without
+        // either spot or fore grip.
+        private static bool AnchoredForeShift(WeaponPlaced placed, Thing design, Vector3 fist, Vector2 draw, float size, out Vector3 shift)
+        {
+            shift = Vector3.zero;
+            ThingWithComps weapon = placed.weapon;
+            bool slab = AsSlab(weapon);
+            Vector2 refOff;
+            float refScale;
+            if (!AutoGrips || !GunKind(KindOf(weapon.def)) || Thrown(weapon.def) || design.def.graphicData == null
+                || !OffAnchorOf(design.def, slab, out refOff) || !AnchorScaleOf(design.def, slab, out refScale))
+            {
+                return false;
+            }
+            Graphic g = weapon.Graphic;
+            Material mat = g != null ? g.MatSingleFor(weapon) : null;
+            Texture art = mat != null ? mat.mainTexture : null, refArt = OwnArt(design.def.graphicData.texPath);
+            Vector2 fore, refFore;
+            if (!GripFinder.FindFore(art, weapon.def.equippedAngleOffset, out fore) || !GripFinder.FindFore(refArt, design.def.equippedAngleOffset, out refFore))
+            {
+                return false;
+            }
+            Vector2 refDraw0 = design.def.graphicData.drawSize * refScale / WeaponSizeOf(size);
+            Vector2 hand0 = Vector2.Scale(refOff - refFore, refDraw0);
+            Vector2 spot = fore + new Vector2(hand0.x / draw.x, hand0.y / draw.y);
+            shift = placed.a * Vector3.Dot(ArtPoint(placed, draw, spot) - fist, placed.a);
+#if AUTOTEST
+            AutoSupportShift[weapon.thingIDNumber] = "fore grip at (" + fore.x.ToString("F2") + ", " + fore.y.ToString("F2") + "), spot ("
+                + spot.x.ToString("F3") + ", " + spot.y.ToString("F3") + ") from " + design.def.defName + "'s anchor";
 #endif
             return true;
         }
@@ -377,8 +438,16 @@ namespace M3AT
             {
                 return false;
             }
+            // The scale it was drawn at when the weapon anchors were made (WeaponAnchors.cs): the sizes the stances were
+            // posed at, which later export sizes (walk.TYPE_SCALE) don't change.
+            float scale;
+            if (AnchorScaleOf(design.def, slab, out scale))
+            {
+                draw = g.drawSize * scale / size;
+                return draw.x > 0f && draw.y > 0f;
+            }
             string type = TypeOf(design.def);
-            float scale = skin != null ? skin.TypeScale(type) : FileTypeScale(type);
+            scale = skin != null ? skin.TypeScale(type) : FileTypeScale(type);
             scale = scale < 0f ? (skin != null && skin.WeaponScale >= 0f ? skin.WeaponScale : WeaponScale) : scale / GroundRatio(design);
             if (slab && !Thrown(design.def))
             {
@@ -573,7 +642,7 @@ namespace M3AT
         private const float ArtBox = 320f;
         private const float TurnMost = 90f;   // degrees either way
 
-        public override Vector2 InitialSize => new Vector2(380f, 770f);
+        public override Vector2 InitialSize => new Vector2(380f, 820f);
 
         public static void Open(Pawn pawn)
         {
@@ -692,6 +761,41 @@ namespace M3AT
             if (Widgets.ButtonText(hands.RightHalf().ContractedBy(2f), (offHand ? "> " : "") + "M3AT_GripOffHand".Translate()))
             {
                 offHand = true;
+            }
+            // How the other hand holds a gun drawn as its 3D model (HandContact.cs): flat under it, upright on a fore grip or
+            // magazine, or as the stance turns it.
+            if (WalkFigures.ModelGunHeld(weapon))
+            {
+                string hold = WalkFigures.OffHoldOf(weapon.def);
+                list.Label("M3AT_GripOffHold".Translate(), -1f, "M3AT_GripOffHoldTip".Translate());
+                Rect holds = list.GetRect(28f);
+                float third = holds.width / 3f;
+                string[] names = { WalkFigures.OffFlat, WalkFigures.OffUpright, WalkFigures.OffStance };
+                string[] labels = { "M3AT_GripOffHoldFlat", "M3AT_GripOffHoldUpright", "M3AT_GripOffHoldStance" };
+                for (int i = 0; i < 3; i++)
+                {
+                    Rect r = new Rect(holds.x + third * i, holds.y, third, holds.height).ContractedBy(2f);
+                    if (Widgets.ButtonText(r, (hold == names[i] ? "> " : "") + labels[i].Translate()) && hold != names[i])
+                    {
+                        if (names[i] == WalkFigures.OffFlat)
+                        {
+                            SettingsMod.Settings.offHolds.Remove(key);
+                        }
+                        else
+                        {
+                            SettingsMod.Settings.offHolds[key] = names[i];
+                        }
+                        changed = true;
+                    }
+                }
+                if (hold == WalkFigures.OffUpright && !WalkFigures.ForeSpotOf(weapon.def, out Vector2 fore) && !hasOff)
+                {
+                    GUI.color = Color.gray;
+                    Text.Font = GameFont.Tiny;
+                    list.Label("M3AT_GripOffHoldNoFore".Translate());
+                    Text.Font = GameFont.Small;
+                    GUI.color = Color.white;
+                }
             }
 
             // The art, as wide as it is drawn (its drawSize), in a box; each fist where it was last drawn and the places set.
@@ -819,7 +923,7 @@ namespace M3AT
             }
             if (list.ButtonText("M3AT_GripRestoreDefault".Translate()))
             {
-                changed |= grips.Remove(key) | offs.Remove(key);
+                changed |= grips.Remove(key) | offs.Remove(key) | SettingsMod.Settings.offHolds.Remove(key);
                 if (SettingsMod.Settings.weaponLooks.ContainsKey(key))
                 {
                     WalkFigures.SetLook(weapon.def, null);

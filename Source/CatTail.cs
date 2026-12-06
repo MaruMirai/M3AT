@@ -603,7 +603,7 @@ namespace M3AT
             {
                 return true;   // a content pack's tail for its race
             }
-            if (ContentSources.PackOwnsGeneParts(pawn))
+            if (ContentSources.PackOwnsGeneParts(pawn, ContentSources.TailItem))
             {
                 return false;   // the pack's race, and it has no tail for it here (its patches fill in theirs)
             }
@@ -627,7 +627,7 @@ namespace M3AT
                 return true;   // another mod's tail gene drawn as a race's tail (TunedGenes.cs)
             }
             // A cat-like race with a Humanoid Alien Races tail add-on (Kiiro's slender one) gets the smooth tail.
-            return HairBuilder.CatLikeAddon(pawn.def, "tail");
+            return HairBuilder.CatLikeAddon(pawn.def, "tail") && !OwnRacePartOff(pawn.def, true);
         }
 
         // How the pawn's state holds its tail: how much it sways (0 still, 1 a pawn at ease) and the turn of the root

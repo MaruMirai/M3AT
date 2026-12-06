@@ -506,13 +506,13 @@ Before you start, point the camera at your colonists the way you usually play an
   <M3AT_PackPaintTip>Paint the pack's garment with this clothing's own sprites, as the game colours them, keeping the garment's shape. For a garment whose colours come out wrong.</M3AT_PackPaintTip>
   <M3AT_LookTitle>M3AT look</M3AT_LookTitle>
   <M3AT_GarmentDetail>Auto Optimization</M3AT_GarmentDetail>
-  <M3AT_GarmentDetail_0>High</M3AT_GarmentDetail_0>
+  <M3AT_GarmentDetail_0>Lower poly</M3AT_GarmentDetail_0>
   <M3AT_GarmentDetail_1>Default</M3AT_GarmentDetail_1>
   <M3AT_GarmentDetail_2>None</M3AT_GarmentDetail_2>
-  <M3AT_GarmentDetail_3>Low</M3AT_GarmentDetail_3>
+  <M3AT_GarmentDetail_3>Higher poly</M3AT_GarmentDetail_3>
   <M3AT_GarmentDetailRange>{0} ({1}× M3AT's, {2}-{3} polys)</M3AT_GarmentDetailRange>
   <M3AT_GarmentDetailUpTo>{0} (up to {1} polys)</M3AT_GarmentDetailUpTo>
-  <M3AT_GarmentDetailTip>Each garment from another mod is held to a budget based on M3AT's own garment for the same thing (or the one M3AT would draw for it: a one-piece suit is M3AT's shirt and trousers), and optimized as it loads if it is over. Images larger than {4} pixels a side are shrunk. Every poly is drawn for every pawn wearing it each frame.\n\nHigh: up to {1} times M3AT's, cutting the most, for slower computers.\nDefault: up to {0} times M3AT's.\nLow: up to {2} times M3AT's, keeping more of their makers' detail.\nNone: kept as their makers made them, up to {5} polys and twice the image size.\n\nAt Default, no garment is held under {3} polys. Optimized this session: {6}; the content switcher and the bug report name them. Takes effect after a restart.</M3AT_GarmentDetailTip>
+  <M3AT_GarmentDetailTip>Rebuilds higher poly modded models with lower polys based on M3AT's counts for similar garments, and images larger than {4} pixels a side are shrunk.\n\nLower poly: up to {1} times M3AT's, cutting the most, for slower computers.\nDefault: up to {0} times M3AT's.\nHigher poly: up to {2} times M3AT's, keeping more of their makers' detail.\nNone: kept as their makers made them, up to {5} polys and twice the image size.\n\nOptimized this session: {6}; the content switcher and the bug report list them. Takes effect after a restart.</M3AT_GarmentDetailTip>
   <M3AT_ContentPatches>Changes {0} of M3AT's own methods, some of which run every frame. A pack using M3AT's API needs none.</M3AT_ContentPatches>
   <M3AT_HintOther>Changes M3AT's code in ways M3AT can't name; switching to M3AT's takes those changes off.</M3AT_HintOther>
   <M3AT_CostTris>{0} polys</M3AT_CostTris>
@@ -557,9 +557,9 @@ Before you start, point the camera at your colonists the way you usually play an
   <M3AT_ContentLoadSome>{0} garments fitted and kept, {1} from before</M3AT_ContentLoadSome>
   <M3AT_ContentLoadCached>already fitted, {0} garments from before</M3AT_ContentLoadCached>
   <M3AT_Part_Armour>Armour and helmets</M3AT_Part_Armour>
-  <M3AT_PartTip_Armour>The pack's garments for armour and helmets (apparel named armour or a helmet, or in the game's armour categories). They have a row of their own because M3AT's armour and helmets came out better than the first packs' (their helmets covered the face). Items in the Clothing row's list can still be chosen one by one.</M3AT_PartTip_Armour>
+  <M3AT_PartTip_Armour>The pack's garments for armour and helmets (apparel named armour or a helmet, or in the game's armour categories). They have a row of their own because M3AT's armour and helmets came out better than the first packs' (their helmets covered the face). Its Items list chooses them one by one.</M3AT_PartTip_Armour>
   <M3AT_ItemsTitleParts>{0}: gene parts</M3AT_ItemsTitleParts>
-  <M3AT_ItemsIntroPackClothes>The pack's clothing, item by item: what each is drawn as now. Click the garment to change it: the pack's own, M3AT's automatic match, or any of M3AT's garments. The tick at the right paints it with the item's own art.</M3AT_ItemsIntroPackClothes>
+  <M3AT_ItemsIntroPackClothes>The pack's clothing, item by item: the pack's own garment or M3AT's for each. M3AT's is its automatic match, or click the garment to pick any of M3AT's garments. The tick at the right paints it with the item's own art.</M3AT_ItemsIntroPackClothes>
   <M3AT_ItemsIntroModClothes>This mod's clothing, item by item: what M3AT draws each as now (Automatched: the closest of M3AT's garments, painted with the item's art). Click the garment to pick another of M3AT's. The tick at the right paints it with the item's own art.</M3AT_ItemsIntroModClothes>
   <M3AT_ItemMenuPack>The pack's garment: {0}</M3AT_ItemMenuPack>
   <M3AT_ItemMenuAuto>M3AT's automatic match: {0}</M3AT_ItemMenuAuto>
@@ -666,4 +666,28 @@ Before you start, point the camera at your colonists the way you usually play an
   <M3AT_RaceStatus_Partialearly>Partial (early)</M3AT_RaceStatus_Partialearly>
   <M3AT_RaceStatus_Partial>Partial</M3AT_RaceStatus_Partial>
   <M3AT_RaceStatus_Untested>Untested</M3AT_RaceStatus_Untested>
+  <M3AT_PackArmourTitle>{0}: armour and helmets</M3AT_PackArmourTitle>
+  <M3AT_ItemsEveryItem>Every item</M3AT_ItemsEveryItem>
+  <M3AT_ItemsIntroPackParts>The pack's own gene parts, item by item: the pack's or M3AT's for each. Under them, the parts M3AT draws for the pack's races itself, each to turn off.</M3AT_ItemsIntroPackParts>
+  <M3AT_ItemsColM3ATDraws>M3AT's in its place</M3AT_ItemsColM3ATDraws>
+  <M3AT_PackPartEars>ears</M3AT_PackPartEars>
+  <M3AT_PackPartTail>tail</M3AT_PackPartTail>
+  <M3AT_PackPartEarsTip>The pack's ears for {0}. M3AT's: its own models of them where it has them, else built from the race's pictures.</M3AT_PackPartEarsTip>
+  <M3AT_PackPartTailTip>The pack's tail for {0}. M3AT's: its own model of it where it has one, else built from the race's pictures.</M3AT_PackPartTailTip>
+  <M3AT_PackPartGeneTip>The pack's model for the genes {0}.
+
+({1})</M3AT_PackPartGeneTip>
+  <M3AT_PackPartPackTip>Draw the pack's own model for this part.</M3AT_PackPartPackTip>
+  <M3AT_PackPartM3ATTip>Draw M3AT's for this part: {0}.</M3AT_PackPartM3ATTip>
+  <M3AT_PackPartsAllPackTip>Every part below drawn as the pack's own.</M3AT_PackPartsAllPackTip>
+  <M3AT_PackPartsAllM3ATTip>Every part below drawn as M3AT's.</M3AT_PackPartsAllM3ATTip>
+  <M3AT_PackPartsBuiltHead>M3AT's own parts for the pack's races (untick to leave one off)</M3AT_PackPartsBuiltHead>
+  <M3AT_ModelHands>Hands meet 3D weapon models</M3AT_ModelHands>
+  <M3AT_ModelHandsTip>With a weapon drawn as its 3D model, it stays where the stance holds it and both hands come to it: each palm rests on the model, a gun's grip sits in the hand between the thumb and the first finger, and the fingers curl round as far as the weapon's width lets them. Off: the holding hand stays where the stance has it and the weapon is put under it.</M3AT_ModelHandsTip>
+  <M3AT_GripOffHold>Other hand on the 3D model:</M3AT_GripOffHold>
+  <M3AT_GripOffHoldTip>How the other hand holds this gun when it is drawn as its 3D model. Flat under: the hand flat beneath the gun, palm up. On a foregrip: the hand upright on a foregrip or magazine, in front of it at rest and round to its side when aiming. As the stance: the hand turned as the drafted animation has it.</M3AT_GripOffHoldTip>
+  <M3AT_GripOffHoldFlat>Flat under</M3AT_GripOffHoldFlat>
+  <M3AT_GripOffHoldUpright>On a foregrip</M3AT_GripOffHoldUpright>
+  <M3AT_GripOffHoldStance>As the stance</M3AT_GripOffHoldStance>
+  <M3AT_GripOffHoldNoFore>No foregrip or magazine found on this model: set the other hand's place above to choose what it holds.</M3AT_GripOffHoldNoFore>
 </LanguageData>

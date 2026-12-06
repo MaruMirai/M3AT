@@ -330,6 +330,12 @@ namespace M3AT
             return grips.TryGetValue(side, out along);
         }
 
+        // Every hold the export gives (its slab ones named with the slab's suffix), for the grip hollow (WeaponAnchors.cs).
+        public IEnumerable<KeyValuePair<string, Hold>> AllHolds
+        {
+            get { return holds; }
+        }
+
         // How the export says the stance kind holds its weapon; null for an older export without weapon lines.
         public Hold HoldOf(string kind)
         {
@@ -517,6 +523,34 @@ namespace M3AT
         // Where the blow falls in work_pickaxe, 0 .. 1 through it (anim.txt's pick_hit line, walk.TOOL_TAKES' pickaxe); -1
         // for an export without it.
         public float PickHitShare { get; private set; } = -1f;
+
+        // Each corpse pose's death fall (dead_falls.txt, written by the export): the die variant that ends in it, or for a
+        // ragdoll's rest (walk.DEAD_DOLLS) the one it was dropped from, which eases into it. Empty for an export without
+        // the file (WalkFigures.DieInto then goes by the variants' numbers).
+        private readonly Dictionary<string, string> deadFalls = new Dictionary<string, string>();
+
+        private void ReadDeadFalls(string path)
+        {
+            if (!File.Exists(path))
+            {
+                return;
+            }
+            foreach (string line in File.ReadAllLines(path))
+            {
+                string[] parts = line.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length == 2 && !line.StartsWith("#") && clips.ContainsKey(parts[0]) && clips.ContainsKey(parts[1]))
+                {
+                    deadFalls[parts[0]] = parts[1];
+                }
+            }
+        }
+
+        // The death fall that ends in (or eases into) the corpse pose dead; null if dead_falls.txt doesn't say.
+        public string FallInto(string dead)
+        {
+            string fall;
+            return dead != null && deadFalls.TryGetValue(dead, out fall) ? fall : null;
+        }
 
         public int FramesOf(string clip)
         {
@@ -735,7 +769,50 @@ namespace M3AT
                 return false;
             }
             string owner = pieces[g].owner;
-            return AddOns.IsOff(owner) || !ContentSources.UsesPack(owner, PartOfPiece(g));
+            if (AddOns.IsOff(owner))
+            {
+                return true;
+            }
+            // A gene part is an item the player can set apart from its pack's row (ContentSources.UsesPackItem).
+            if (pieces[g].genes == null)
+            {
+                return !ContentSources.UsesPack(owner, PartOfPiece(g));
+            }
+            // Kept by piece until the choices change, as it is asked every frame (GenePartsOf) and the item's name is
+            // put together.
+            if (geneItemVersion != AddOns.Version || geneItemPack == null || geneItemPack.Length != pieces.Length)
+            {
+                geneItemPack = new sbyte[pieces.Length];
+                geneItemVersion = AddOns.Version;
+            }
+            if (geneItemPack[g] == 0)
+            {
+                geneItemPack[g] = (sbyte)(ContentSources.UsesPackItem(owner, ContentSources.PieceItem(pieces[g].name)) ? 1 : 2);
+            }
+            return geneItemPack[g] == 2;
+        }
+
+        private sbyte[] geneItemPack;   // by piece: 0 not asked yet, 1 the pack's, 2 M3AT's
+        private int geneItemVersion = -1;
+
+        // A content pack's gene parts (genes lines), by piece, for its gene parts items.
+        internal List<int> PackGeneParts(string packageId)
+        {
+            List<int> found = new List<int>();
+            for (int g = 1; g < pieces.Length; g++)
+            {
+                if (pieces[g].genes != null && string.Equals(pieces[g].owner, packageId, StringComparison.OrdinalIgnoreCase))
+                {
+                    found.Add(g);
+                }
+            }
+            return found;
+        }
+
+        // A gene part's genes line.
+        internal string[] GenesOf(int g)
+        {
+            return g > 0 && g < pieces.Length ? pieces[g].genes : null;
         }
 
         // Whether a garment is another mod's (a content pack's), for the clothing tool.
@@ -1151,6 +1228,7 @@ namespace M3AT
                 s.ReadCoat();
                 s.FindHeadHiders();
                 s.ReadAnim(animPath);
+                s.ReadDeadFalls(Path.Combine(folder, "dead_falls.txt"));
                 s.BuildFrames();   // garments' frames as body keys, once the bones are known (Frames.cs)
                 s.GrainFur();
                 s.FindPins();   // hem points pinned to the body's edges (PinnedHems.cs)

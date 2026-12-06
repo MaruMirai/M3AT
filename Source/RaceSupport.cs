@@ -270,7 +270,8 @@ namespace M3AT
             {
                 lines.Add(new Note { text = Counted("M3AT_NoteModelEars", own), colour = ContentView.StrongGreen, tip = "M3AT_HintModelEars".Translate() });
             }
-            lines.AddRange(PartLines(ItemsWindow.PartsIn(new ItemsScope { race = race })));
+            // (Its add-ons drawn as M3AT's models are in the Items list too, but counted above already.)
+            lines.AddRange(PartLines(ItemsWindow.PartsIn(new ItemsScope { race = race }).Where(p => !(p.race != null && p.model)).ToList()));
             if (lines.Count > 0)
             {
                 return Lines(lines);
@@ -332,19 +333,14 @@ namespace M3AT
             {
                 return Make("M3AT_NoteHeadwearFit", Color.white, "M3AT_RaceClothesNoneTip".Translate());
             }
-            // A line a status with how many: Custom models (M3AT's own garment), Automatched (tuned) (garments picked by
-            // hand, a stands_for line), Automatched (the closest garment).
-            int own = apparel.Count(d => figure.GarmentOf(d) > 0);
-            int tuned = apparel.Count(d => figure.GarmentOf(d) <= 0 && figure.StandsFor(d).Length > 0);
-            int matched = apparel.Count - own - tuned;
+            // A line a status with how many: Custom models (M3AT's own garment, not one a content pack made), Automatched
+            // (the closest garment; hand-picked matches are not told apart, as that only says the pack was checked over).
+            int own = apparel.Count(d => figure.OwnGarmentOf(d) > 0 || (figure.GarmentOf(d) > 0 && !figure.IsPackGarment(figure.GarmentOf(d))));
+            int matched = apparel.Count - own;
             List<Note> lines = new List<Note>();
             if (own > 0)
             {
                 lines.Add(new Note { text = Counted("M3AT_NoteModelEars", own), colour = ContentView.StrongGreen, tip = "M3AT_RaceClothesOwnTip".Translate(own, apparel.Count) });
-            }
-            if (tuned > 0)
-            {
-                lines.Add(new Note { text = Counted("M3AT_NoteTunedClothes", tuned), colour = ContentView.TunedAmber, tip = "M3AT_RaceClothesTunedTip".Translate(tuned, apparel.Count) });
             }
             if (matched > 0)
             {

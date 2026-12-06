@@ -50,7 +50,8 @@ done
 # Videos by default, to watch the animations at their own pace (stepped a tick a frame they stutter); not for the save
 # runs, which take pictures of their own.
 [ -z "$stills" ] && [ "$which" != shots ] && [ "$which" != perf ] && args+=(-m3atTestVideo)
-[ "$seed" != none ] && args+=("-isorimseed=$seed")
+# (IsoRim reads its seed from the real command line, so it stays a launch argument: -isorimseed=1 every run by default)
+seed_arg=(); [ "$seed" != none ] && seed_arg=("-isorimseed=$seed")
 # M3AT_* settings the game reads (LaunchEnv.cs) passed on as -M3AT_NAME=value: the game launched through Steam doesn't get
 # this shell's environment. Not the ones this script reads itself.
 while IFS='=' read -r name value; do
@@ -109,15 +110,21 @@ start=(-quicktest); [ -n "$load" ] && start=("-m3atTestLoad=$load")
 # so started any other way NVIDIA's driver calls through a null pointer in Vulkan's start-up. Straight otherwise.
 steam_bin=$(command -v steam || true)
 launch=(./RimWorld); [ -n "$steam_bin" ] && pgrep -x steam >/dev/null && launch=("$steam_bin" -applaunch 294100)
+# The run's own arguments go in a file the game reads (LaunchEnv.cs, -m3atTestArgs), so the arguments Steam sees are the
+# same every run: Steam asks the player to allow launch arguments it hasn't seen before, and unanswered it started the game
+# without them (or with the last allowed), so each new scenario list or M3AT_ setting stalled the run.
+args_file="$HOME/.config/unity3d/Ludeon Studios/RimWorld by Ludeon Studios/Config/M3AT/autotest_args.txt"
+mkdir -p "$(dirname "$args_file")"
+printf '%s\n' "-m3atTest=$which" "${args[@]}" -m3atTestQuit > "$args_file"
 launched=$(date +%s)
-(cd ~/.local/share/Steam/steamapps/common/RimWorld && timeout 1800 "${launch[@]}" "${start[@]}" "-m3atTest=$which" "${args[@]}" -m3atTestQuit >/dev/null 2>&1) || true
+(cd ~/.local/share/Steam/steamapps/common/RimWorld && timeout 1800 "${launch[@]}" "${start[@]}" "${seed_arg[@]}" -m3atTestArgs >/dev/null 2>&1) || true
 # The launcher can hand the game on to another process and return at once (Waylith's Vulkan fallback relaunch), which
 # would put the normal build back while the game still loads mods, so the test never runs: wait for the game itself.
 # Since the 2026-11-19 update the game's process shows no arguments, so it is known by the pid its Player.log names, once a
 # log of this run's (written since the launch, its command line with -m3atTest=) is there; a relaunch writes a new one.
 gamepid() {
     [ "$(stat -c %Y "$log" 2>/dev/null || echo 0)" -ge "$launched" ] || return 1
-    head -12 "$log" | grep -aq -- "-m3atTest=" || return 1
+    head -12 "$log" | grep -aq -- "-m3atTest" || return 1
     head -12 "$log" | sed -n 's/^Process: *pid \([0-9]*\).*/\1/p'
 }
 # Pictures of the game window the game asks for (AutoTest.SnapWindow: <config>/M3AT/snap/<name>.req holding the picture's
@@ -140,7 +147,7 @@ for _ in $(seq 1 1800); do
         # (Over only once the pid the log names has stayed gone a while: a process can write it and hand on to another,
         # whose own log comes after.)
         if kill -0 "$pid" 2>/dev/null; then gone=0; else gone=$((gone + 1)); [ "$gone" -ge 15 ] && break; fi
-    elif ! pgrep -f -- "^[^ ]*RimWorld[^ ]* .*-m3atTest=" >/dev/null && [ $(( $(date +%s) - launched )) -gt 60 ]; then
+    elif ! pgrep -f -- "^[^ ]*RimWorld[^ ]* .*-m3atTest" >/dev/null && [ $(( $(date +%s) - launched )) -gt 60 ]; then
         break   # no log of this run's within a minute, and no game: it never started
     fi
     sleep 1

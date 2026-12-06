@@ -138,6 +138,13 @@ namespace M3AT
             }
         }
 
+        // Whether a pack registered ears (or a tail) for any race: an item of its gene parts (ItemsWindow).
+        internal static bool GivesEars(string packageId, bool tail)
+        {
+            ContentPack p;
+            return packageId != null && packs.TryGetValue(packageId, out p) && (tail ? p.tails : p.ears).Count > 0;
+        }
+
         internal static IEnumerable<string> RacesOf(string packageId)
         {
             ContentPack p;
@@ -157,7 +164,7 @@ namespace M3AT
         }
 
         // The first answer for this pawn's race from a pack the player has draw that part, else default.
-        private static T Ask<T>(Pawn pawn, ContentPart part, Func<ContentPack, Dictionary<string, T>> table) where T : class
+        private static T Ask<T>(Pawn pawn, ContentPart part, Func<ContentPack, Dictionary<string, T>> table, string item = null) where T : class
         {
             if (pawn == null || pawn.def == null || packs.Count == 0)
             {
@@ -166,7 +173,8 @@ namespace M3AT
             foreach (ContentPack p in packs.Values)
             {
                 T found;
-                if (table(p).TryGetValue(pawn.def.defName, out found) && !AddOns.IsOff(p.packageId) && ContentSources.UsesPack(p.packageId, part))
+                if (table(p).TryGetValue(pawn.def.defName, out found) && !AddOns.IsOff(p.packageId)
+                    && (item != null ? ContentSources.UsesPackItem(p.packageId, item) : ContentSources.UsesPack(p.packageId, part)))
                 {
                     return found;
                 }
@@ -176,13 +184,13 @@ namespace M3AT
 
         internal static string EarFileFor(Pawn pawn)
         {
-            Func<Pawn, string> f = Ask(pawn, ContentPart.GeneParts, p => p.ears);
+            Func<Pawn, string> f = Ask(pawn, ContentPart.GeneParts, p => p.ears, ContentSources.EarsItem);
             return Safe(f, pawn, "ears");
         }
 
         internal static string TailFileFor(Pawn pawn)
         {
-            Func<Pawn, string> f = Ask(pawn, ContentPart.GeneParts, p => p.tails);
+            Func<Pawn, string> f = Ask(pawn, ContentPart.GeneParts, p => p.tails, ContentSources.TailItem);
             return Safe(f, pawn, "tail");
         }
 

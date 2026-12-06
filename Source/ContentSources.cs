@@ -33,7 +33,7 @@ namespace M3AT
         private const string PackWord = "pack", M3atWord = "m3at";
 
         // Our methods by the part a patch on them changes. A method renamed or added for a part goes in here in the same
-        // change. FaceLayers' methods are all the face's.
+        // change (and, for the ears or the tail, in ItemOfMethod). FaceLayers' methods are all the face's.
         private static readonly Dictionary<string, ContentPart> PartByMethod = new Dictionary<string, ContentPart>
         {
             { "EarFileOf", ContentPart.GeneParts }, { "RaceEars", ContentPart.GeneParts }, { "HasCatTail", ContentPart.GeneParts },
@@ -134,7 +134,10 @@ namespace M3AT
                     return true;
                 }
             }
-            return false;
+            // A gene parts item set to the pack's while the row is M3AT's.
+            Settings s = SettingsMod.Settings;
+            string prefix = Key(packageId, ContentPart.GeneParts) + "|";
+            return s != null && s.contentChoices != null && s.contentChoices.Any(c => c.Value == PackWord && c.Key.StartsWith(prefix, StringComparison.Ordinal));
         }
 
         private static bool migrated;
@@ -187,6 +190,7 @@ namespace M3AT
                 return;
             }
             NoteBody(packageId, part, pack);
+            ClearItems(s, packageId, part);
             string key = Key(packageId, part);
             if (pack == null || pack.Value == Default(packageId, part))
             {
@@ -212,6 +216,7 @@ namespace M3AT
             foreach (KeyValuePair<ContentPart, bool?> c in choices)
             {
                 NoteBody(packageId, c.Key, c.Value);
+                ClearItems(s, packageId, c.Key);
                 string key = Key(packageId, c.Key);
                 if (c.Value == null || c.Value.Value == Default(packageId, c.Key))
                 {
@@ -302,6 +307,7 @@ namespace M3AT
             OneBody();
             answers.Clear();
             packRaces.Clear();
+            itemAnswers.Clear();
             AddOns.Gate();
             packs = null;
         }
@@ -492,7 +498,7 @@ namespace M3AT
 
         // ---- gene parts, race by race
 
-        private static readonly Dictionary<string, bool> packRaces = new Dictionary<string, bool>();
+        private static readonly Dictionary<string, bool[]> packRaces = new Dictionary<string, bool[]>();
         private static int packRacesVersion = -1;
 
         // True if a content pack the player has draw its gene parts names this pawn's race: then the pack's ears, tails,
@@ -500,7 +506,10 @@ namespace M3AT
         // models of a race's parts, the stand-ins built from the race's pictures), even for a part the pack has none of.
         // The packs' patches (EarFileOf, HasCatTail) fill in an empty result, so they still draw theirs. Races no such pack
         // names keep M3AT's, part by part; a pack's gene parts alone (no race) replace M3AT's gene by gene (GenePartCovers).
-        internal static bool PackOwnsGeneParts(Pawn pawn)
+        // item: EarsItem or TailItem for the race's ears or tail alone, which the player can set apart from the row
+        // (UsesPackItem, the pack's gene parts items); null for the rest (horns, wings, parts built from pictures), which
+        // go with the row.
+        internal static bool PackOwnsGeneParts(Pawn pawn, string item = null)
         {
             if (pawn == null || pawn.def == null)
             {
@@ -511,15 +520,147 @@ namespace M3AT
                 packRaces.Clear();
                 packRacesVersion = AddOns.Version;
             }
-            bool owns;
+            bool[] owns;
             if (!packRaces.TryGetValue(pawn.def.defName, out owns))
             {
                 string race = pawn.def.defName;
-                owns = Packs().Any(a => a.parts.Contains(ContentPart.GeneParts) && a.races.Contains(race)
-                    && !AddOns.IsOff(a.packageId) && UsesPack(a.packageId, ContentPart.GeneParts));
+                List<AddOns.AddOn> mine = Packs().Where(a => a.parts.Contains(ContentPart.GeneParts) && a.races.Contains(race) && !AddOns.IsOff(a.packageId)).ToList();
+                owns = new[]
+                {
+                    mine.Any(a => UsesPack(a.packageId, ContentPart.GeneParts)),
+                    mine.Any(a => UsesPackItem(a.packageId, EarsItem)),
+                    mine.Any(a => UsesPackItem(a.packageId, TailItem)),
+                };
                 packRaces[race] = owns;
             }
-            return owns;
+            return owns[item == EarsItem ? 1 : item == TailItem ? 2 : 0];
+        }
+
+        // ---- gene parts, item by item
+
+        // A pack's gene parts row holds items the player can set apart from it (ItemsWindow, a pack's gene parts): its
+        // races' ears and tail (by its patches or ExpansionApi files) and each gene part garment it has. Kept in
+        // contentChoices as "<packageId>|GeneParts|<item>" → pack/m3at, only where it differs from the row; setting the row
+        // clears them (Set, SetMany), as the row's radios set every item.
+        internal const string EarsItem = "ears", TailItem = "tail";
+
+        internal static string PieceItem(string piece)
+        {
+            return "piece:" + piece;
+        }
+
+        private static string ItemKey(string packageId, string item)
+        {
+            return Key(packageId, ContentPart.GeneParts) + "|" + item;
+        }
+
+        // By pack, then item: no string is put together on a lookup, as it runs every frame.
+        private static readonly Dictionary<string, Dictionary<string, bool>> itemAnswers =
+            new Dictionary<string, Dictionary<string, bool>>(StringComparer.OrdinalIgnoreCase);
+        private static int itemAnswersVersion = -1;
+
+        // The player's choice for one item, null for none (it goes with the row).
+        internal static bool? ItemChosen(string packageId, string item)
+        {
+            Settings s = SettingsMod.Settings;
+            string v;
+            if (packageId == null || s == null || s.contentChoices == null || !s.contentChoices.TryGetValue(ItemKey(packageId, item), out v))
+            {
+                return null;
+            }
+            return v == PackWord ? true : v == M3atWord ? false : (bool?)null;
+        }
+
+        // True if the pack draws this gene parts item: its own choice, else the row's. Cached until the choices change
+        // (AddOns.Version, bumped by Apply), as it is asked for each gene part a pawn could have, every frame.
+        internal static bool UsesPackItem(string packageId, string item)
+        {
+            if (packageId == null)
+            {
+                return false;
+            }
+            if (itemAnswersVersion != AddOns.Version)
+            {
+                itemAnswers.Clear();
+                itemAnswersVersion = AddOns.Version;
+            }
+            Dictionary<string, bool> ofPack;
+            if (!itemAnswers.TryGetValue(packageId, out ofPack))
+            {
+                ofPack = new Dictionary<string, bool>();
+                itemAnswers[packageId] = ofPack;
+            }
+            bool found;
+            if (!ofPack.TryGetValue(item, out found))
+            {
+                found = ItemChosen(packageId, item) ?? UsesPack(packageId, ContentPart.GeneParts);
+                ofPack[item] = found;
+            }
+            return found;
+        }
+
+        // Sets items to the pack's or M3AT's, kept only where that differs from the row; saved and applied once.
+        internal static void SetItems(string packageId, IEnumerable<string> items, bool pack)
+        {
+            Settings s = SettingsMod.Settings;
+            if (s == null || packageId == null)
+            {
+                return;
+            }
+            bool row = UsesPack(packageId, ContentPart.GeneParts);
+            foreach (string item in items)
+            {
+                string key = ItemKey(packageId, item);
+                if (pack == row)
+                {
+                    s.contentChoices.Remove(key);
+                }
+                else
+                {
+                    s.contentChoices[key] = pack ? PackWord : M3atWord;
+                }
+            }
+            s.Write();
+            Apply();
+        }
+
+        // The row set: its items go with it again.
+        private static void ClearItems(Settings s, string packageId, ContentPart part)
+        {
+            if (part != ContentPart.GeneParts)
+            {
+                return;
+            }
+            string prefix = Key(packageId, ContentPart.GeneParts) + "|";
+            foreach (string key in s.contentChoices.Keys.Where(k => k.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).ToList())
+            {
+                s.contentChoices.Remove(key);
+            }
+        }
+
+        // Which item a patch on one of our gene part methods belongs to: the ears' or the tail's; null for neither (it goes
+        // with the row). For AddOns' gate, so a pack's ears patch comes off while its ears are set to M3AT's.
+        internal static string ItemOfMethod(MethodBase target)
+        {
+            if (target == null)
+            {
+                return null;
+            }
+            switch (target.Name)
+            {
+                case "EarFileOf":
+                case "RaceEars":
+                case "DrawGeneEars":
+                    return EarsItem;
+                case "HasCatTail":
+                case "StepTail":
+                case "DrawCatTail":
+                case "TailOf":
+                case "LoadTail":
+                    return TailItem;
+                default:
+                    return null;
+            }
         }
 
         // ---- races

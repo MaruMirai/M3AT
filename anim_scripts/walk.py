@@ -746,13 +746,20 @@ MELEE_SAME = 15.0    # degrees a melee weapon's hold may point from the generic 
 MELEE = {
     # (The keyed weapon blows, smash, slash and stab, gave way to the tracker takes on 2026-12-05: MOCAP_TAKES.)
     # The spear's thrust (MELEE_OWN_BLOW; 2026-12-06, Maru: the spear keeps its guard, the right hand at the butt and the
-    # left up the shaft, and stabs rather than swinging the two-handed take): drawn back by the hip, the point level at the
-    # target, then driven straight out along the shaft onto the front foot. 'pinned': the other hand kept where the guard
-    # has it on the weapon (in the weapon hand's frame), so it slides out with the shaft.
+    # left up the shaft, and stabs rather than swinging the two-handed take): the head brought down from the guard's 65
+    # degrees to 38 (in the chest's frame) with the hands kept out in front, then driven out 0.18 leg lengths along the
+    # shaft onto the front foot, landing about 30 degrees up and straight at the target. 'pinned': the other hand kept
+    # where the guard has it on the weapon (in the weapon hand's frame), so it slides out with the shaft.
+    # (Redone 2026-12-06, Maru: "very unnatural and the hand clips into the body". The first stab drew the right fist back
+    # 0.08 leg lengths behind the hips, into the side, and levelled the point; at its hit the fist was still nearer the
+    # body than in the guard, and the left wrist bent 84 degrees. Pointing the blade straight ahead in the chest's frame
+    # puts the left hand 0.06 out of reach, so the blade stays across the chest as the guard has it (x 0.15) and the
+    # body's twist aims it: turned 20 right wound up, 10 at the hit. Now no overreach, wrists within 47, the right fist
+    # 0.25 to 0.42 leg lengths ahead of the hips all through.)
     'stab': dict(pinned=True,
-                 raised=dict(hand=(-0.2, 0.08, 0.36), blade=(0.26, -0.96, 0.1), roll=110.0, lean=-2.0, twist=-15.0, lunge=-0.05, drop=0.0),
-                 hit=dict(hand=(-0.12, -0.12, 0.38), blade=(-0.26, -0.96, 0.12), roll=110.0, lean=10.0, twist=15.0, lunge=0.16, drop=0.06),
-                 through=dict(hand=(-0.12, -0.1, 0.37), blade=(-0.26, -0.96, 0.12), roll=110.0, lean=10.0, twist=14.0, lunge=0.15, drop=0.06)),
+                 raised=dict(hand=(-0.12, -0.26, 0.27), blade=(0.146, -0.729, 0.669), roll=40.0, lean=0.0, twist=-20.0, lunge=-0.03, drop=0.02),
+                 hit=dict(hand=(-0.094, -0.391, 0.39), blade=(0.146, -0.729, 0.669), roll=40.0, lean=8.0, twist=-10.0, lunge=0.16, drop=0.06),
+                 through=dict(hand=(-0.097, -0.377, 0.377), blade=(0.146, -0.729, 0.669), roll=40.0, lean=8.0, twist=-11.0, lunge=0.15, drop=0.06)),
     # Bare-handed, a straight punch from the guard, the shoulder turned into it (fist_R; fist_L is it mirrored).
     'fist': dict(raised=dict(hand=(-0.2, -0.2, 0.5), fingers=(0.0, -1.0, 0.3), palm=(0.3, 0.0, -1.0), other=(0.19, -0.3, 0.5),
                              lean=2.0, twist=-12.0, lunge=-0.02, drop=0.0),
@@ -1281,6 +1288,44 @@ for clip in (ELECTROCUTED_CLIP, SHOT_FALL_CLIP, FALLING_DOWN_CLIP):
     if clip is not None:
         clip.pop('rest_ways', None)   # turned from the glTF's rest ways its feet point like a dancer's, 27 degrees off the shin
 FALL_CLIPS = [clip for clip in (KNOCKDOWN_CLIP, DIE_CLIP, ELECTROCUTED_CLIP, SHOT_FALL_CLIP, FALLING_DOWN_CLIP) if clip is not None]
+# A fall mirrored left for right (mirror_pose), so each way of falling has a twin falling to the other side: set by the
+# falls' VARIANTS, and the corpses' (dead), which each lie as the fall of the same variant ends.
+FALL_MIRROR = False
+DEAD_LEFT_OUT = FALLING_DOWN_CLIP   # a fall whose end no corpse lies in (see VARIANTS' dead)
+# shot_fall's end lies with the trunk tilted up toward the big head, the elbows bent up and the knees raised: let down
+# harder (Maru 2026-12-06: "get the limbs a little more on the floor"), in its dead variants only (VARIANTS' dead), as
+# the same on a body lying on its side would push the upper leg through the lower.
+SHOT_FALL_SETTLE = dict(DEAD_SETTLE_ROOM=0.02, DEAD_SETTLE_UNBEND=0.85, DEAD_SETTLE_ARMS_AT_ROOT=True, DEAD_SETTLE_TOE=0.1)
+# Corpses as a ragdoll left them (DEAD_DOLL: an index into DEAD_DOLLS, or None for the fall's end): the chibi's own
+# ragdoll (Source/Ragdoll.cs) dropped outside the game from each death fall, pushed every way, and stepped until it came
+# to rest (anim_scripts/deaddolls/run.sh writes every rest; pick_dolls.py keeps the most different as dead_dolls.json
+# beside this file). Each is every bone's turn from rest in the game's model space, stood back up from lying; posed down
+# the rig from the hips (doll_pose). With ragdolls off, the game plays the fall a doll started from (its 'fall', the die
+# variant it was dropped from), which eases into the doll's pose.
+def _dolls():
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'dead_dolls.json')) as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return []
+DEAD_DOLLS = _dolls()
+DEAD_DOLL = None
+DOLL_MIRROR = False   # the doll mirrored (and the fall it eases from with it, by FALL_MIRROR)
+
+def doll_variants():
+    """dead's variants for DEAD_DOLLS: each doll and its mirror, each with the fall it was dropped from (DIE_CLIP and
+    FALL_MIRROR as the die variant it names has them: the harness's export numbered die's variants as VARIANTS does), so
+    the export's dead_falls.txt can name the die variant to play into it with ragdolls off."""
+    falls = [dict(DIE_CLIP=DIE_CLIP)] + [dict(DIE_CLIP=clip) for clip in FALL_CLIPS if clip is not DIE_CLIP] \
+        + [dict(DIE_CLIP=clip, FALL_MIRROR=True) for clip in [DIE_CLIP] + [c for c in FALL_CLIPS if c is not DIE_CLIP]]
+    out = []
+    for k, doll in enumerate(DEAD_DOLLS):
+        name = doll.get('into', doll['fall'])   # the fall whose end it is nearest (the harness turned it to fit)
+        fall = falls[int(name.split('~')[1]) - 1 if '~' in name else 0]
+        for mirror in (False, True):
+            out.append(dict(DEAD_DOLL=k, DOLL_MIRROR=mirror, DIE_CLIP=fall['DIE_CLIP'],
+                            FALL_MIRROR=fall.get('FALL_MIRROR', False) != mirror))
+    return out
 # Mocap work strokes, standing on the floor in place of a WORK kind's stroke (WORK_MOCAPS, by kind), or as one of its
 # VARIANTS (WORK_MOCAP, set by the variant): chop (Meshy's Right_Hand_Sword_Slash, a level swing across, for felling a
 # tree with the axe; the only axe stroke) and gather (Female_Crouch_Pick_Fruit_Basket_Stand, crouched and picking at the
@@ -2877,8 +2922,22 @@ VARIANTS = {
     # Asleep on the side, still (see SLEEP_HOLD), on one side and the other (SLEEP_MIRROR).
     'sleep': [dict(SLEEP_CLIP=DOWNED_SIDE_CLIP, SLEEP_HOLD=True),
               dict(SLEEP_CLIP=DOWNED_SIDE_CLIP, SLEEP_HOLD=True, SLEEP_MIRROR=True)] if DOWNED_SIDE_CLIP is not None else [],
-    'knockdown': [dict(KNOCKDOWN_CLIP=clip) for clip in FALL_CLIPS if clip is not KNOCKDOWN_CLIP],
-    'die': [dict(DIE_CLIP=clip) for clip in FALL_CLIPS if clip is not DIE_CLIP],
+    # Every way of falling, then each mirrored (FALL_MIRROR). A ragdoll starts from any of them; with ragdolls off a
+    # death plays the die variant of the number its corpse lies in (dead, below), so it eases into its own end.
+    'knockdown': [dict(KNOCKDOWN_CLIP=clip) for clip in FALL_CLIPS if clip is not KNOCKDOWN_CLIP]
+                 + [dict(KNOCKDOWN_CLIP=clip, FALL_MIRROR=True) for clip in FALL_CLIPS],
+    'die': [dict(DIE_CLIP=clip) for clip in FALL_CLIPS if clip is not DIE_CLIP]
+           + [dict(DIE_CLIP=clip, FALL_MIRROR=True) for clip in [DIE_CLIP] + [c for c in FALL_CLIPS if c is not DIE_CLIP]],
+    # Corpses: each lies as a die variant ends (its limbs let down), so a body never drawn falling (one a map starts with,
+    # or after loading) lies in one of them too, picked by the pawn (WalkFigures.LieClip); the export's dead_falls.txt
+    # names the fall for each. Not falling_down's end (DEAD_LEFT_OUT: its head propped up off the ground, Maru 2026-12-06).
+    # The ragdoll rests (doll_variants) were tried and left out (Maru: "can look a bit weird"); their file is kept as
+    # Models/unused/dead_dolls_2026-12-06.json, and without anim_scripts/dead_dolls.json there are none.
+    'dead': [dict(DIE_CLIP=clip, **(SHOT_FALL_SETTLE if clip is SHOT_FALL_CLIP else {}))
+             for clip in FALL_CLIPS if clip is not DIE_CLIP and clip is not DEAD_LEFT_OUT]
+            + [dict(DIE_CLIP=clip, FALL_MIRROR=True, **(SHOT_FALL_SETTLE if clip is SHOT_FALL_CLIP else {}))
+               for clip in [DIE_CLIP] + [c for c in FALL_CLIPS if c is not DIE_CLIP] if clip is not DEAD_LEFT_OUT]
+            + doll_variants(),
     'flinch': [
         # The forearms thrown up to shield the face, the trunk turned away less.
         dict(FLINCH_LEAN=12.0, FLINCH_SHRUG=18.0, FLINCH_ARMS=40.0, FLINCH_FOREARMS=70.0),
@@ -3313,6 +3372,34 @@ def close_hand(X, side, sign, amount=1.0):
             axis = along.cross(n0)   # turns the bone toward the palm
         X[name] = X[parent] @ about(head[name], axis, deg)
 
+def thumb_open_turn(side, angle):
+    """The turn (rest space, about the thumb's root) that opens a side's thumb in the palm's plane (about the palm's
+    normal) until it is angle degrees from the fingers' line, seen square to the palm (THUMB_OPEN)."""
+    name, hn = 'thumb.' + side, 'hand.' + side
+    sign = 1 if side == 'L' else -1
+    d0 = (tail[hn] - head[hn]).normalized()
+    n0 = Vector((sign * HAND_PALM[0], HAND_PALM[1], HAND_PALM[2]))
+    n0 = (n0 - n0.dot(d0) * d0).normalized()
+    root = head[name]
+    t = tail[name] - root
+    t = (t - t.dot(n0) * n0).normalized()
+    now = math.degrees(math.acos(max(-1.0, min(1.0, t.dot(d0)))))
+    # the way about n0 that takes the thumb away from the fingers' line
+    a = n0 if (rot(n0, 1.0).to_3x3() @ t).dot(d0) < t.dot(d0) else -n0
+    return about(root, a, angle - now)
+
+def open_thumbs(X):
+    """Both thumbs in X opened to THUMB_OPEN from the fingers, at their roots, over whatever turn the pose gave them."""
+    if THUMB_OPEN is None:
+        return
+    for side in ('L', 'R'):
+        name = 'thumb.' + side
+        if name not in bones or name not in X:
+            continue
+        hn = 'hand.' + side
+        local = X[hn].inverted() @ X[name]   # the pose's own turn of the thumb on the hand
+        X[name] = X[hn] @ thumb_open_turn(side, THUMB_OPEN) @ local
+
 arm_twist = {}   # by side, a turned hand's twist about the forearm from FOREARM_TWIST_MID (degrees) as arm_to last left
                  # it; 0 for a hand left in line
 
@@ -3530,6 +3617,14 @@ def twist_about(M, axis):
 # holding nothing (crouch, tame_kneel's petting hand, read, eat_sit). HANDS_HELD is set while bake_loop bakes one.
 HELD_CLIPS = ('drafted_', 'aim_', 'fire_', 'nock_', 'melee_', 'draw_', 'throw_', 'reload', 'hip_', 'shield_draw_')
 HANDS_HELD = False
+# Both thumbs opened away from the fingers in every clip that holds a weapon (HANDS_HELD), the same for every weapon, so a
+# handle has room in the hand and sits in the nook between the thumb and the index finger rather than against the thumb
+# (Maru, 2026-12-06: the weapons clipped into the thumb; "a uniform open, around 90 degrees to the fingers"). Degrees
+# between the thumb bone and the fingers' line (the hand bone), seen square to the palm; None leaves the thumb as posed.
+# The thumb's mesh doesn't lie along its bone (at rest the bone is 26 degrees from the fingers, the mesh's long axis 58),
+# so 76 is what puts the mesh square to the fingers (75: 89.4, 90: 101, too wide for Maru), measured on the v2 body;
+# at 76 the thumb still pulled away from a gun's side, so closed in a little, twice (Maru, 2026-12-06): 66, then 56.
+THUMB_OPEN = 56.0
 
 def hands_held(name):
     """Whether the clip name's hands hold a weapon whose way the hand's turn sets (HELD_CLIPS)."""
@@ -3658,6 +3753,8 @@ def apply_pose(X, frame=None):
     for name in FINGERS:
         if name not in X and bones[name].parent.name in X:
             X[name] = posed_parent(bones[name], X)
+    if HANDS_HELD:
+        open_thumbs(X)
     clip = clip_bones()
     for pb in arm.pose.bones:
         if pb.name not in clip:
@@ -4401,13 +4498,108 @@ def fall_pose(clip, t):
     low = min((X[b] @ head[b]).z for b in X)
     X = moved_all(T(Vector((0, 0, min(head['toe.L'].z, head['toe.R'].z) - low))), X)
     pivot = head[HIPS]
-    return moved_all(T(pivot) @ Quaternion((1, 0, 0), math.radians(90)).to_matrix().to_4x4() @ T(-pivot), X)
+    X = moved_all(T(pivot) @ Quaternion((1, 0, 0), math.radians(90)).to_matrix().to_4x4() @ T(-pivot), X)
+    return mirror_pose(X) if FALL_MIRROR else X
+
+# A corpse's limbs let down onto the ground (dead_settle): a fall's last frame is a moment, not a rest, and some end with
+# the legs or an arm held up in the air (shot_fall's knees drawn up, falling_down's hand), which a body that stays there
+# doesn't do. A knee or elbow held higher than DEAD_SETTLE_ROOM (leg lengths) over the trunk's joint the limb hangs from
+# (the hips for a leg, the chest for an arm) is straightened by DEAD_SETTLE_UNBEND of its bend, then a limb whose end is
+# still higher is swung down about its root until it isn't, at most DEAD_SETTLE_MOST degrees. The game eases the fall into it over the
+# fall's end (WalkFigures.FallOut), so the dying is followed by the body going slack.
+DEAD_SETTLE = True
+DEAD_SETTLE_ROOM = 0.06
+DEAD_SETTLE_MOST = 70.0
+DEAD_SETTLE_UNBEND = 0.6
+DEAD_SETTLE_ARMS_AT_ROOT = False   # True: an arm let down to its own shoulder's height, not the chest's
+DEAD_SETTLE_TOE = None   # leg lengths: a toe held higher than this over its ankle is let flop over to it (None: left)
+DEAD_LIMBS = [('thigh.L', 'shin.L', 'foot.L', HIPS), ('thigh.R', 'shin.R', 'foot.R', HIPS),
+              ('upper_arm.L', 'forearm.L', 'hand.L', 'spine.003'), ('upper_arm.R', 'forearm.R', 'hand.R', 'spine.003')]
+
+def dead_settle(X):
+    """The limbs of a corpse X (upright, as dead_at has it) let down onto the ground, in place (see DEAD_SETTLE). Laid
+    down, up is -y of the upright figure (the back to +y)."""
+    def high(b):
+        return -(X[b] @ head[b]).y
+    for root, mid, end, trunk in DEAD_LIMBS:
+        if not all(b in X for b in (root, mid, end, trunk)):
+            continue
+        if DEAD_SETTLE_ARMS_AT_ROOT and root.startswith('upper_arm'):
+            trunk = root
+        want = high(trunk) + DEAD_SETTLE_ROOM * LEG
+        # first a joint held up straightened toward the line from the root to the end (a drawn-up knee let go)...
+        knee = X[mid] @ head[mid]
+        if -knee.y > want:
+            u, v = knee - X[root] @ head[root], X[end] @ head[end] - knee
+            axis = u.cross(v)
+            if u.length > 1e-6 and v.length > 1e-6 and axis.length > 1e-6:
+                turn_branch(X, mid, about(knee, axis, -math.degrees(u.angle(v)) * DEAD_SETTLE_UNBEND))
+        # ...then the whole limb swung down about its root until its end is down to want
+        pivot = X[root] @ head[root]
+        if high(end) > want:
+            way = X[end] @ head[end] - pivot
+            axis = way.cross(Vector((0, 1, 0)))   # turns the limb's way toward +y, down
+            if axis.length > 1e-6:
+                lo, hi = 0.0, DEAD_SETTLE_MOST
+                for _ in range(24):   # the least turn that brings the end down to want (or the most)
+                    m = (lo + hi) / 2
+                    if -(about(pivot, axis, m) @ X[end] @ head[end]).y > want:
+                        lo = m
+                    else:
+                        hi = m
+                turn_branch(X, root, about(pivot, axis, hi))
+        # a foot pointing up let flop over toward the ground (about the ankle, the least turn)
+        toe = 'toe' + end[4:] if end.startswith('foot') else None
+        if DEAD_SETTLE_TOE is not None and toe in X:
+            ankle = X[end] @ head[end]
+            room = DEAD_SETTLE_TOE * LEG
+            if high(toe) - (-ankle.y) > room:
+                axis = (X[toe] @ head[toe] - ankle).cross(Vector((0, 1, 0)))
+                if axis.length > 1e-6:
+                    lo, hi = 0.0, 80.0
+                    for _ in range(24):
+                        m = (lo + hi) / 2
+                        if -(about(ankle, axis, m) @ X[toe] @ head[toe]).y - (-ankle.y) > room:
+                            lo = m
+                        else:
+                            hi = m
+                    turn_branch(X, end, about(ankle, axis, hi))
+    return X
+
+GAME_AXES = Matrix(((-1, 0, 0), (0, 0, 1), (0, -1, 0)))   # Blender's (x, y, z) to the game's model space (export_frames.GAME)
+
+def doll_pose(k):
+    """DEAD_DOLLS[k] as a pose (upright, hips at their rest place): each bone turned as the doll has it, placed down the
+    rig from its parent's place; a bone the doll doesn't have turns with its parent."""
+    turns = DEAD_DOLLS[k]['turns']
+    back = GAME_AXES.inverted()
+    want = set(stand_pose()) | set(FINGERS)
+    X = {}
+    for b in sorted(bones, key=lambda b: len(b.parent_recursive)):
+        if b.parent is None or b.parent.name not in X:
+            if b.name != HIPS:
+                continue
+            pivot = head[HIPS]
+        else:
+            pivot = X[b.parent.name] @ head[b.name]
+        if b.name in turns:
+            w, x, y, z = turns[b.name]
+            R = (back @ Quaternion((w, x, y, z)).to_matrix() @ GAME_AXES).to_4x4()
+        else:
+            R = X[b.parent.name].to_3x3().to_4x4()
+        X[b.name] = place(pivot, R, head[b.name])
+    return {n: M for n, M in X.items() if n in want}
 
 def dead_at(t):
-    """A corpse: the death fall's last frame, made upright with its hips at their rest place. Returns the pose and the
-    worst overreach."""
+    """A corpse: the death fall's last frame, made upright with its hips at their rest place (a variant's: another
+    fall's, or mirrored, as the die variant of the same number ends), its limbs let down (DEAD_SETTLE). Returns the pose
+    and the worst overreach."""
+    if DEAD_DOLL is not None:
+        X = doll_pose(DEAD_DOLL)
+        return (mirror_pose(X) if DOLL_MIRROR else X), 0.0
     X = fall_pose(DIE_CLIP, 1.0)
-    return moved_all(T(head[HIPS] - X[HIPS] @ head[HIPS]), X), 0.0
+    X = moved_all(T(head[HIPS] - X[HIPS] @ head[HIPS]), X)
+    return (dead_settle(X) if DEAD_SETTLE else X), 0.0
 
 def fall_clip(name):
     """The mocap clip of the fall name ('knockdown', 'die'), or None without it; a variant's, while one is being posed."""
@@ -4418,7 +4610,7 @@ def fall_at(t, name):
     loop it falls into (FALL_INTO) has them at its first. Returns the pose and the worst overreach."""
     clip = fall_clip(name)
     into = downed_side_at if FALL_INTO[name] == 'downed_side' else dead_at
-    place = (name, clip['source'], clip['action'], clip['first'], clip['last'])   # a variant's clip ends somewhere else
+    place = (name, clip['source'], clip['action'], clip['first'], clip['last'], FALL_MIRROR)   # a variant's clip ends somewhere else
     if place not in fall_places:
         end = fall_pose(clip, 1.0)
         start, _ = into(0.0)
