@@ -13,10 +13,11 @@ Charts used here beside patterns.py's:
 - each hand's frame (along the hand, across it, the back of it) for gloves.
 """
 import math
+import os
 
 import numpy as np
 
-from cloth import (rounded_rect, polygon_sd, line, smooth, bump, angle_gap, ink, crease, near_polyline, noise2, noise3,
+from cloth import (rounded_rect, polygon_sd, line, smooth, bump, angle_gap, ink, crease, near_polyline, noise2, noise3, stroke,
                    INK, INK_WIDTH, BASE)
 from tailor import Sleeves, Opening, front_back, centre_line, level, field_seam, grain, opening_distance
 import fabric
@@ -184,7 +185,7 @@ def gathers(c, f, z_line, depth=0.9, n=26, amount=1.0, seed=8, mask=None):
 
 
 def princess_seams(c, f, z_waist, front=True, back=True, top=1, mask=None):
-    """Princess seams over the bust from the armhole's front down to the waist, and straight back darts from the
+    """Unused since 2026-12-06 (Maru had them taken off the dresses and leotard). Princess seams over the bust from the armhole's front down to the waist, and straight back darts from the
     shoulder blades to the waist, shaping a fitted bodice."""
     x, y, z = f.p.T
     zs = np.array([z_waist - 0.3, z_waist + 0.6, 16.6, 17.4, 18.1, 18.4])
@@ -275,8 +276,8 @@ def skirt(f, c, ops):
 
 # ------------------------------------------------------------------------------------------------------------ dresses
 def dress(f, c, ops, sleeved):
-    """A dress joined at the waist (the skirt masters' waist ring, skirt_waist): a fitted bodice with princess seams
-    and back darts, a faced V neck, set-in short sleeves with hems (or bound armholes), a concealed zip down the
+    """A dress joined at the waist (the skirt masters' waist ring, skirt_waist): a plain bodice (no princess seams
+    or back darts, Maru, 2026-12-06), a faced V neck, set-in short sleeves with hems (or bound armholes), a concealed zip down the
     centre back, the skirt gathered into the waist seam, its gores, hem and folds."""
     ops = by_place(ops)
     x, y, z = f.p.T
@@ -293,7 +294,6 @@ def dress(f, c, ops, sleeved):
         c.seam(np.abs(sd2), sl.along, signed=-sd2, mask=(np.abs(x) > 1.5).astype(float))
         d, t = sl.underarm()
         c.seam(np.abs(d), t, signed=d, mask=sl.on.astype(float))
-    princess_seams(c, f, float(np.median(zw)), mask=above * trunk)
     ring_seam(c, f, zw, top=1)
     gathers(c, f, zw, mask=(z < zw).astype(float), amount=0.8)
     hem = [o for o in ops if o.kind == 'hem']
@@ -707,13 +707,13 @@ def chestwrap(f, c, ops):
 
 @design('Leotard')
 def leotard(f, c, ops):
-    """A leotard: bound neck, armholes and leg openings, side seams and princess seams, a crotch seam."""
+    """A leotard: bound neck, armholes and leg openings, side seams (no princess seams, Maru, 2026-12-06), a crotch
+    seam."""
     ops = by_place(ops)
     grain(f, c, 'jersey')
     x, y, z = f.p.T
     sd, along = front_back(f)
     c.seam(np.abs(sd), along, signed=-sd)
-    princess_seams(c, f, 14.6, top=0)
     d, a = opening_distance(f, ops, kind('neck', 'armhole', 'leg'))
     bound_edge(c, d, a, width=0.15)
     trunk_wrinkles(f, c, ops, amount=0.35)
@@ -1291,49 +1291,208 @@ def royal_vest(f, c, ops):
     buckle(c, xs, zs - zb, bk * (np.abs(xs) < 0.5), w=0.34, h=0.3)
 
 
+def seigaiha(u, v, p):
+    """A brocade of overlapping waves (the psyfocus vest's): rows of concentric arcs, each row half a step over from
+    the last, tone on tone, a soft mottle."""
+    pu, pv = 0.52, 0.26
+    row = np.floor(v / pv)
+    uu = u + (np.mod(row, 2) * 0.5) * pu
+    a = np.mod(uu, pu) - pu / 2
+    b = np.mod(v, pv)
+    r = np.hypot(a, b) / (pu / 2)
+    rings = (np.abs(np.mod(r * 3.0, 1.0) - 0.5) > 0.36) & (r < 1.0)
+    return 1 - 0.06 * rings + 0.025 * (noise2(u, v, 0.7, 0.3, 26) - 0.5)
+
+
+fabric.FABRICS.update(seigaiha=seigaiha)
+
+
+def wave_motif(c, d, a, d0, d1, mask=None, period=0.6):
+    """An embroidered running wave with a dot in each curl (the psyfocus vest's trim): bordered by thin ink lines, a
+    touch lighter, a sine of thread between them and a bead at each crest and trough."""
+    m = (np.ones(len(d)) if mask is None else mask) * np.isfinite(d)
+    dd = np.where(np.isfinite(d), d, 99)
+    inside = (dd > d0) & (dd < d1)
+    h = d1 - d0
+    mid = (d0 + d1) / 2
+    c.light(m * 0.16 * inside)
+    ink(c, dd - d0, m * (dd < d1 + 0.2), width=0.013, tone=0.35)
+    ink(c, dd - d1, m * (dd < d1 + 0.2), width=0.013, tone=0.35)
+    w = mid + h * 0.26 * np.sin(a / period * 2 * math.pi)
+    ink(c, dd - w, m * inside, width=0.014, tone=0.3)
+    ph = np.mod(a / period + 0.25, 0.5) * period - period / 4       # crests and troughs, alternately up and down
+    up = np.mod(np.floor(a / period * 2 + 0.5), 2) * 2 - 1
+    dot = np.hypot(ph, dd - (mid - up * h * 0.2)) - h * 0.09
+    c.shade(m * inside * 0.45 * (dot < 0))
+
+
+def cord(c, sd, m, half=0.035):
+    """A raised braided cord along sd == 0 (frogging, soutache): a light core, inked edges, a shadow cast below it,
+    the braid's twist as faint slants along it."""
+    k = np.abs(sd)
+    cast_shadow(c, k - half, m * (k < half + 0.1), 0.04, 0.12)
+    c.g = np.where((k < half) & (m > 0.5), c.g + (1 - c.g) * 0.45, c.g)
+    ink(c, k - half, m * (k < half + 0.04), width=0.011, tone=0.25)
+
+
+def frog(c, x, z, bz, m, half_w=0.92):
+    """A frog closure across the front at height bz: a long loop of cord with three small rings (a trefoil) at each
+    end, and a toggle on the lapped edge holding it."""
+    mm = m * (np.abs(x) < half_w + 0.6) * (np.abs(z - bz) < 0.5)
+    bar = rounded_rect(x, z, -half_w, half_w, bz - 0.13, bz + 0.13, 0.13)
+    cord(c, bar, mm)
+    for sx in (1, -1):
+        cx = sx * (half_w + 0.1)
+        for ox, oz in ((0.0, 0.16), (0.0, -0.16), (sx * 0.16, 0.0)):
+            cord(c, np.hypot(x - cx - ox, z - bz - oz) - 0.08, mm, half=0.028)
+    tg = rounded_rect(x, z, -0.2, 0.16, bz - 0.065, bz + 0.065, 0.065)
+    cast_shadow(c, tg, mm, 0.05, 0.3)
+    c.g = np.where((tg < 0) & (mm > 0.5), BASE * (0.55 + 0.3 * smooth((z - bz) / 0.05 + 0.5)), c.g)
+    ink(c, tg, mm, width=0.014)
+
+
+def eye_emblem(c, u, v, m, r=0.55):
+    """An embroidered psychic eye: an almond eye with its iris and pupil, inside a ring, rays between ring and a
+    pointed outer star, all in thread, a touch lighter than the cloth."""
+    rr = np.hypot(u, v)
+    ang = np.arctan2(v, u)
+    disc = rr - r
+    c.light(m * 0.12 * (disc < 0))
+    ink(c, disc, m, width=0.016, tone=0.3)
+    ink(c, rr - r * 0.86, m, width=0.01, tone=0.45)
+    # Twelve rays beyond the ring, long and short in turn.
+    k = np.mod(ang / (2 * math.pi) * 12 + 0.5, 1.0) - 0.5
+    long_ = np.mod(np.floor(ang / (2 * math.pi) * 12 + 0.5), 2) == 0
+    reach = np.where(long_, r * 1.55, r * 1.3)
+    ray = (np.abs(k) * rr * 2 * math.pi / 12 < 0.03 * (1 - (rr - r) / (reach - r))) & (rr > r + 0.05) & (rr < reach)
+    c.shade(m * 0.5 * ray)
+    # The eye.
+    lid = np.abs(v) - r * 0.42 * np.clip(1 - (u / (r * 0.78)) ** 2, 0, 1)
+    ink(c, np.maximum(lid, np.abs(u) - r * 0.78), m * (disc < 0), width=0.015, tone=0.3)
+    iris = np.hypot(u, v) - r * 0.27
+    ink(c, iris, m * (disc < 0), width=0.012, tone=0.35)
+    c.shade(m * 0.65 * (np.hypot(u, v) < r * 0.12))
+    c.light(m * 0.6 * (np.hypot(u + r * 0.06, v - r * 0.07) < r * 0.04))
+
+
+def watch_chain(c, x, z, p0, p1, sag, m, link=0.15):
+    """A fob chain hung between two points on the front (a button to a pocket): a sagging curve of small oval links,
+    lit, each inked."""
+    x0, z0 = p0
+    x1, z1 = p1
+    t = np.clip((x - x0) / (x1 - x0), 0, 1)
+    zc = z0 + (z1 - z0) * t - sag * 4 * t * (1 - t)
+    on = (t > 0) & (t < 1) & (np.abs(z - zc) < 0.14)
+    s = t * np.hypot(x1 - x0, z1 - z0) / link
+    ph = np.mod(s, 1.0) - 0.5
+    flat = np.mod(np.floor(s), 2) == 0                     # links alternate seen flat and edge on
+    du = ph * link
+    dv = z - zc
+    oval = np.where(flat, np.hypot(du / 0.62, dv / 0.5) - link * 0.5, np.hypot(du / 0.66, dv / 0.24) - link * 0.45)
+    mm = m * on
+    cast_shadow(c, oval, mm, 0.03, 0.25)
+    c.g = np.where((oval < 0) & (mm > 0.5), c.g + (1 - c.g) * 0.55, c.g)
+    ink(c, oval, mm, width=0.01, tone=0.3)
+    c.shade(mm * 0.6 * (oval < -0.022) * flat)
+
+
 @design('PsyfocusVest')
 def psyfocus_vest(f, c, ops):
-    """A psyfocus vest: zipped up the front, a quilted yoke over the shoulders, an embroidered eye badge on the chest,
-    two flap pockets low on the front, bound edges."""
+    """A psyfocus vest, made a waistcoat as the royal vest is (Maru, 2026-12-05: closer to the royal vest, with
+    different decoration): a wave brocade front, closed by four corded frogs with toggles rather than buttons, an
+    embroidered running-wave trim round the V, down the lapped edge and round the hem, two welt pockets with a fob
+    chain between them, bound armholes; a satin back with a half belt and buckle and a large embroidered psychic eye
+    across the shoulders."""
     ops = by_place(ops)
-    grain(f, c, 'twill')
     x, y, z = f.p.T
+    bk = back_mask(f, 0.2)
+    front = fabric.FABRICS['seigaiha'](z, x, f.p)
+    back = fabric.FABRICS['satin'](z, x, f.p)
+    c.g *= front * (1 - bk) + back * bk
     cz = chest_z(f)
     sd, along = front_back(f)
     c.seam(np.abs(sd), along, signed=-sd, top=1)
-    d, a = opening_distance(f, ops, lambda o: True)
-    bound_edge(c, d, a, width=0.18)
     nz, hz = neck_front_z(ops), hem_front_z(ops)
-    zip_front(f, c, nz, hz)
-    # The quilted yoke: diamonds over the shoulders, its lower edge inked.
-    u, _, _ = arc(f)
-    yk = z - (cz + 1.1)
-    m = (yk > 0) * (d > 0.2)
-    q1, q2 = np.mod(u + z, 0.5), np.mod(u - z, 0.5)
-    c.stitches(q1 - 0.25, z, 0.0, mask=m * 1.0, dash=0.1)
-    c.stitches(q2 - 0.25, z, 0.0, mask=m * 1.0, dash=0.1)
-    c.shade(m * 0.07 * (np.minimum(np.abs(q1 - 0.25), np.abs(q2 - 0.25)) > 0.15))
-    cast_shadow(c, -yk, (np.abs(yk) < 0.3) * (d > 0.2) * 1.0, 0.07, 0.15)
-    ink(c, yk, (np.abs(yk) < 0.3) * (d > 0.2) * 1.0)
-    # The eye badge on the left chest.
     fr = front_mask(f, 0.3)
+    # Edges: armholes bound, the neck and hem turned.
+    d_arm, a_arm = opening_distance(f, ops, kind('armhole'))
+    bound_edge(c, d_arm, a_arm, width=0.16, tone=0.1)
+    d_nh, a_nh = opening_distance(f, ops, kind('neck', 'hem'))
+    c.hem(d_nh, a_nh, depth=0.12, rows=0)
+    # The lapped front edge, the figure's left over its right, as on the royal vest.
+    span = fr * (z < nz + 0.05)
+    cast_shadow(c, -(x + 0.02), span * (x < 0), 0.06, 0.2)
+    ink(c, x + 0.02, span)
+    # The trim: round the neck and hem from their edges, and down the lapped edge on the overlapping front.
+    lap = np.where(x > -0.02, x + 0.02, np.inf)
+    band = np.where((z < nz) & (fr > 0.5), np.minimum(lap, d_nh), d_nh)
+    aa = np.where((z < nz) & (lap < d_nh), z, a_nh)
+    wave_motif(c, band, aa, 0.08, 0.36, mask=(band < 0.6) * 1.0)
+    # Frogs across the chest, between the V's bottom and the pockets.
     xs, zs = surf(f)
-    bx, bzz = 1.2, cz + 0.35
-    badge = rounded_rect(xs, zs, bx - 0.5, bx + 0.5, bzz - 0.38, bzz + 0.38, 0.12)
-    m = fr * (np.abs(xs - bx) < 0.9) * (np.abs(zs - bzz) < 0.8)
-    panel(c, badge, m, light=0.15, inner=0.06)
-    du, dv = xs - bx, zs - bzz
-    lid = np.abs(dv) - 0.2 * np.clip(1 - (du / 0.36) ** 2, 0, 1)
-    ink(c, np.maximum(lid, np.abs(du) - 0.36), m * (badge < 0), width=0.014)
-    c.shade(m * 0.6 * (np.hypot(du, dv) < 0.09))
+    for k in range(4):
+        frog(c, x, z, nz - 0.5 - k * 0.68, fr * (z < nz - 0.1))
+    # Welt pockets, a fob chain from the lowest frog's toggle down to the left one.
     for sx in (1, -1):
-        flap_pocket(f, c, sx * 1.4, cz - 1.6, 1.2, 1.1, flap=0.4, mask=fr * (x * sx > 0.3) * (d > 0.15))
+        welt_pocket(f, c, sx * 1.45, cz - 1.9, length=1.0, lean=84, half=0.1, mask=fr * (x * sx > 0.4))
+    low = nz - 0.5 - 3 * 0.68
+    watch_chain(c, x, z, (0.22, low - 0.02), (1.0, cz - 1.86), 0.3, fr)
+    # The back: a centre seam, the half belt and buckle, the eye across the shoulders.
+    sdp, alp = centre_line(f)
+    c.seam(np.abs(sdp), alp, signed=sdp, mask=bk * (z < cz + 0.2))
+    zb = cz - 2.0
+    for sx in (1, -1):
+        belt = rounded_rect(xs * sx, zs, 0.05, 1.9, zb - 0.16, zb + 0.16, 0.08)
+        panel(c, belt, bk * (x * sx > -0.1), light=0.05, inner=0.05)
+    buckle(c, xs, zs - zb, bk * (np.abs(xs) < 0.5), w=0.34, h=0.3)
+    ez = cz + 0.75
+    eye_emblem(c, xs, zs - ez, bk * (np.abs(xs) < 1.4) * (np.abs(zs - ez) < 1.2), r=0.55)
+    # A ring of the wave trim round the eye.
+    rr = np.hypot(xs, zs - ez)
+    wave_motif(c, rr - 0.98, np.arctan2(zs - ez, xs) * 1.1, 0.0, 0.26, mask=bk * (np.abs(rr - 1.1) < 0.4),
+               period=1.1 * 2 * math.pi / 14)
+
+
+def hard_plate(c, f, sd, m, v, v_mid, v_half, rivets=(), wear_seed=0, tone=0.97):
+    """A rigid armour plate over the cloth (sd < 0 inside, v the chart's up, v_mid/v_half its middle and half
+    height): its own smooth tone with little grain, a bevelled rim lit along the top and shaded along the bottom, a
+    soft sheen band across it, a deep cast shadow, the Meshy jacket's double line, scuffs on the rim and rivets."""
+    inside = (sd < 0) & (m > 0.5)
+    cast_shadow(c, sd, m, 0.11, 0.32)
+    c.g = np.where(inside, BASE * tone * 0.88 + c.g * 0.12, c.g)
+    rim = m * (sd < 0) * smooth((sd + 0.15) / 0.03 + 0.5)
+    up = np.clip((v - v_mid) / max(v_half, 1e-3), -1, 1)
+    c.light(rim * 0.5 * np.clip(up + 0.2, 0, 1))
+    c.shade(rim * 0.35 * np.clip(-up + 0.1, 0, 1))
+    # The sheen: a soft lit band across the plate a little above its middle.
+    c.light(m * (sd < -0.13) * 0.14 * np.exp(-((v - v_mid - v_half * 0.25) / (v_half * 0.25 + 0.05)) ** 2))
+    # Scuffs: light nicks where noise peaks on the rim.
+    nick = np.clip(noise3(f.p * np.array([1, 1, 1.0]) + wear_seed, 0.07) - 0.72, 0, 1) / 0.28
+    c.light(m * (sd < 0) * (sd > -0.1) * 0.6 * nick)
+    double_line(c, sd, m, inner=0.13)
+    for du, dv in rivets:
+        r = np.hypot(du, dv)
+        c.shade(m * 0.3 * bump(np.hypot(du, dv + 0.025) - 0.06, 0.025) * (r > 0.06))
+        c.g = np.where((r < 0.06) & (m > 0.5), BASE * (0.62 + 0.3 * smooth(dv / 0.04 + 0.3)), c.g)
+        ink(c, r - 0.06, m, width=0.011)
+
+
+def lames(c, f, u, v, u0, u1, tops, depth, m, r=0.12, seed=0, rivet_at=None):
+    """Overlapping armour bands (lames) stacked down a chart, the lowest drawn first so each overlaps the one below:
+    tops the top of each band from the highest, depth each band's height."""
+    for k in reversed(range(len(tops))):
+        t = tops[k]
+        sd = rounded_rect(u, v, u0, u1, t - depth, t, r)
+        rv = [] if rivet_at is None else [(u - ru, v - (t - depth / 2)) for ru in rivet_at]
+        hard_plate(c, f, sd, m, v, t - depth / 2, depth / 2, rivets=rv, wear_seed=seed + k)
 
 
 @design('FlakJacket')
 def flak_jacket(f, c, ops):
-    """A flak jacket: quilted ballistic panels on the chest and back, a zip under a storm flap, pads on the shoulders
-    and elbows, a collar stand, rib cuffs and hem band."""
+    """A flak jacket with an armoured look (Maru, 2026-12-05: more armoured): a rigid trauma plate on each side of
+    the chest, overlapping lames down the belly, one broad plate and lames on the back, each plate bevelled, scuffed
+    and riveted; quilted ballistic cloth between them; a zip under a storm flap; layered pauldrons over the shoulders
+    and a riveted cop at each elbow; a padded collar stand, rib cuffs and hem band."""
     sl = Sleeves(f)
     grain(f, c, 'twill', sleeves=sl)
     top_seams(f, c, sl, top=1)
@@ -1343,45 +1502,144 @@ def flak_jacket(f, c, ops):
     xs, zs = surf(f)
     fr, bk = front_mask(f, 0.3), back_mask(f, 0.3)
     trunk = (~sl.on).astype(float)
-    for msk in (fr, bk):
-        for sx in (1, -1):
-            pnl = rounded_rect(xs * sx, zs, 0.45, 2.3, cz - 2.4, cz + 1.0, 0.3)
-            m = msk * trunk * (xs * sx > 0.1)
-            panel(c, pnl, m)
-            q1, q2 = np.mod(xs + zs, 0.6), np.mod(xs - zs, 0.6)
-            inside = m * (pnl < -0.08)
-            c.stitches(q1 - 0.3, zs, 0.0, mask=inside, dash=0.1)
-            c.stitches(q2 - 0.3, zs, 0.0, mask=inside, dash=0.1)
+    d_hem, _ = opening_distance(f, ops, kind('hem'))
+    clear = trunk * (np.where(np.isfinite(d_hem), d_hem, 9) > 0.6)
+    # The quilted ballistic cloth beneath: diamond quilting over the trunk.
+    q1, q2 = np.mod(xs + zs, 0.6), np.mod(xs - zs, 0.6)
+    c.stitches(q1 - 0.3, zs, 0.0, mask=clear, dash=0.1)
+    c.stitches(q2 - 0.3, zs, 0.0, mask=clear, dash=0.1)
+    c.shade(clear * 0.06 * (np.minimum(np.abs(q1 - 0.3), np.abs(q2 - 0.3)) > 0.18))
+    # Front: a trauma plate each side of the zip, lames below.
+    top_p, low_p = cz + 1.05, cz - 0.75
+    lame_tops = [low_p - 0.05, low_p - 0.8, low_p - 1.55]
+    for sx in (1, -1):
+        m = fr * trunk * (xs * sx > 0.1)
+        sd = rounded_rect(xs * sx, zs, 0.5, 2.25, low_p, top_p, 0.28)
+        mid = (top_p + low_p) / 2
+        hard_plate(c, f, sd, m, zs, mid, (top_p - low_p) / 2, wear_seed=sx * 3,
+                   rivets=[(xs * sx - 0.72, zs - (top_p - 0.22)), (xs * sx - 2.03, zs - (top_p - 0.22)),
+                           (xs * sx - 0.72, zs - (low_p + 0.22)), (xs * sx - 2.03, zs - (low_p + 0.22))])
+        lames(c, f, xs * sx, zs, 0.5, 2.2, lame_tops, 0.86, m * (zs < low_p + 0.2), seed=10 + sx * 5,
+              rivet_at=(0.72, 1.98))
+    # Back: one broad plate across the shoulder blades, lames below.
+    top_b, low_b = cz + 1.15, cz - 0.85
+    m = bk * trunk
+    sd = rounded_rect(xs, zs, -1.75, 1.75, low_b, top_b, 0.32)
+    hard_plate(c, f, sd, m, zs, (top_b + low_b) / 2, (top_b - low_b) / 2, wear_seed=30,
+               rivets=[(xs - ex, zs - ez) for ex in (-1.5, 1.5) for ez in (top_b - 0.24, low_b + 0.24)])
+    lames(c, f, xs, zs, -1.7, 1.7, [low_b - 0.05, low_b - 0.8, low_b - 1.55], 0.86, m * (zs < low_b + 0.2), seed=40,
+          rivet_at=(-1.45, 1.45))
+    # The zip under a storm flap.
     zip_front(f, c, nz, hz)
     flap = (x + 0.02) - 0.34
     m = fr * (np.abs(x) < 0.7) * (z < nz)
-    cast_shadow(c, flap, m * (x > 0), 0.06, 0.18)
-    c.g = np.where((flap < 0) & (x > -0.02) & (m > 0.5), BASE * 0.92, c.g)
+    cast_shadow(c, flap, m * (x > 0), 0.06, 0.2)
+    c.g = np.where((flap < 0) & (x > -0.02) & (m > 0.5), BASE * 0.9, c.g)
     ink(c, flap, m)
     c.stitches(flap, z, -0.1, mask=m * (flap < 0))
-    for k in range(4):
-        c.button(x - 0.17, z - (nz - 0.5 - k * (nz - hz - 1.2) / 3), radius=0.07, mask=fr, holes=0)
-    collar_band(f, c, ops, depth=0.5)
-    # Pads on the shoulders and elbows, in each arm's chart.
+    for k in range(5):
+        c.button(x - 0.17, z - (nz - 0.4 - k * (nz - hz - 1.0) / 4), radius=0.075, mask=fr, holes=0)
+    collar_band(f, c, ops, depth=0.55)
+    d_n, a_n = opening_distance(f, ops, kind('neck'))
+    channels(c, a_n, (d_n < 0.5) * 1.0, step=0.22, amount=0.7, stitched=False)
+    # Pauldrons: three lames down each shoulder, the top one overlapping the next; a cop at each elbow.
     t, phi, r = f.arm()
     ua = np.linalg.norm(f.rig.tail('upper_arm.L') - f.rig.head('upper_arm.L'))
     b = np.radians(angle_gap(phi, 90.0)) * np.maximum(r, 0.4)
-    pad = rounded_rect(t, b, -0.2, 1.1, -0.8, 0.8, 0.35)
-    panel(c, pad, sl.on * (np.abs(b) < 1.3) * (t < 1.6))
-    channels(c, t, sl.on * (pad < -0.08), step=0.35, amount=0.8, along=b)
+    sh = sl.on * (np.abs(b) < 1.8) * (t < 2.3)
+    lames(c, f, b, -t, -1.3, 1.3, [0.45, -0.2, -0.85], 0.82, sh, r=0.26, seed=60, rivet_at=(-1.08, 1.08))
     be = np.radians(angle_gap(phi, 180.0)) * np.maximum(r, 0.4)
-    pad = rounded_rect(t, be, ua - 0.5, ua + 0.55, -0.55, 0.55, 0.3)
-    panel(c, pad, sl.on * (np.abs(t - ua) < 1.0))
+    el = sl.on * (np.abs(t - ua) < 1.0)
+    sd = np.hypot((t - ua) / 1.0, be / 1.05) - 0.5
+    hard_plate(c, f, sd, el, t - ua, 0.0, 0.5, wear_seed=70,
+               rivets=[(be - 0.38, t - ua), (be + 0.38, t - ua)])
+    channels(c, t, sl.on * (t > 1.9) * (np.abs(t - ua) > 0.6), step=0.4, amount=0.6, along=b)
     cuffs(f, c, ops, depth=0.5, rib=True)
     d, a = opening_distance(f, ops, kind('hem'))
     c.rib_band(d, a, 0.55)
-    sleeve_wrinkles(f, c, sl, amount=0.6)
+    sleeve_wrinkles(f, c, sl, amount=0.5)
+
+
+R_SHADE = 1.5
+
+
+def inner_leg_shadows(f, c, t, phi, rr, knee, keep=1.0, amount=1.0, seed=11, strip=None):
+    """The Meshy flak pants' painted shading down the legs (2026-12-06, Maru: more of its creases and inside-leg
+    shadow, then "lots of small detailed streaks coming off a central shadow", not big lobes): a ragged toon shadow
+    strip down the front-inner side of each leg, and many short streaks feathering off both its sides, each tapering
+    to a point and sloping a little down, a thin ink whisker beside some of their tips; under it a faint shade along
+    the inseam. Crisp-edged shapes, all one tone (overlaps don't darken further), as the image's are. keep: 0 where
+    nothing is drawn (a knee cap); amount, how strong (the FlakPants' 1, lighter on thin cloth). In units round the
+    leg from the inseam (+ toward the front; at a fixed radius R_SHADE, as the trouser legs stand 1.1-2.3 out from
+    the bone, so the front is about 2.1 all the way down) and t down it."""
+    if os.environ.get('TAILOR_INNER') == '0':     # TAILOR_INNER=0: painted without it, for before/after sheets
+        return
+    if strip is None:    # strip: the central strip drawn (TAILOR_STRIP=1), or the streaks alone (Maru's trial, 2026-12-06)
+        strip = os.environ.get('TAILOR_STRIP') == '1'
+    a = np.radians(angle_gap(phi, -90.0)) * R_SHADE
+    # Only on the legs (a one-piece suit's arms are on the same sides, with t running on past the hip too).
+    m = keep * smooth((t - 0.6) / 0.3 + 0.5) * amount * np.clip(f.leg_weight() * 2 - 0.5, 0, 1)
+    c.shade(m * 0.10 * smooth((0.6 - np.abs(a)) / 0.3 + 0.5))           # the inseam's own soft shade
+    # The central strip: its middle wanders from the crotch out over the front of the thigh, back in at the knee and
+    # out a little down the shin; ragged in width.
+    tk = [0.6, 1.4, 2.6, 4.0, knee, knee + 1.5, knee + 3.0, knee + 5.0]
+    ak = [0.35, 0.8, 1.05, 0.8, 0.55, 0.7, 0.9, 0.8]
+    mid = np.interp(t, tk, ak)
+    hw = (0.28 * (0.45 + 1.1 * noise2(t, t * 0.0, 0.8, 1.0, seed=seed))
+          + 0.08 * (noise2(t, a, 0.22, 0.3, seed=seed + 1) - 0.5))       # blotchy, its edge ragged
+    # Narrower over the front of the thigh above the knee, its streaks shorter there (Maru: it bulged out there).
+    def slim(tv):
+        return 1 - 0.55 * np.exp(-((tv - 3.7) / 1.0) ** 2)
+    hw = hw * slim(t)
+    dark = smooth((hw - np.abs(a - mid)) / 0.03 + 0.5) if strip else np.zeros(len(t))
+    inks = np.zeros(len(t))
+    near = (m > 0) & (np.abs(a - mid) < 1.8)
+    idx = np.nonzero(near)[0]
+    aa, ta = a[idx], t[idx]
+    dk, ik = np.zeros(len(idx)), np.zeros(len(idx))
+    k = 0
+    t0 = 0.9
+    while t0 < knee + 4.6:
+        k += 1
+        h = [_hash(k, seed + j) for j in range(7)]
+        t0 += 0.18 + 0.45 * h[0]                     # uneven spacing, some in clusters
+        side = 1 if h[1] < 0.72 else -1              # mostly out over the front
+        tr = t0
+        c0 = float(np.interp(tr, tk, ak))
+        root = (c0 if strip else c0 + side * 0.1 + (h[6] - 0.5) * 0.5, tr)   # no strip: starts scattered
+        length = (0.45 + 0.95 * h[2] ** 1.5) * (1.0 if side > 0 else 0.6) * (float(slim(tr)) if strip else 1.0)
+        ang = np.radians(-12 + 45 * h[3])            # mostly sloping down, a few up
+        tip = (root[0] + side * length * np.cos(ang), root[1] + length * np.sin(ang))
+        box = (np.abs(ta - (root[1] + tip[1]) / 2) < length) & (np.abs(aa - (root[0] + tip[0]) / 2) < length)
+        if not box.any():
+            continue
+        tt, across, _ = stroke(aa[box], ta[box], root, tip, side * (0.12 if strip else 0.2) * (h[4] - 0.5))
+        width = (0.09 + 0.13 * h[4]) * (1 - np.clip(tt, 0, 1)) ** 1.1 * ((tt > -0.3) & (tt < 1))
+        if not strip:    # no strip to grow from: a slash, tapered at both ends, widest a third along
+            width = (0.08 + 0.1 * h[4]) * np.sin(np.pi * np.clip(tt, 0, 1)) ** 0.8 \
+                * (1 - 0.35 * np.clip(tt, 0, 1)) * ((tt > 0) & (tt < 1))
+        dk[box] = np.maximum(dk[box], smooth((width - np.abs(across)) / 0.025 + 0.5))
+        if h[5] > 0.55:     # a whisker out in the open cloth past the tip, roughly along it
+            off = (h[6] - 0.5) * 0.3
+            p0 = (tip[0] + side * (0.08 + 0.1 * h[6]), tip[1] + off)
+            p1 = (p0[0] + side * (0.25 + 0.35 * h[2]), p0[1] + 0.05 + 0.1 * (h[3] - 0.3))
+            box2 = (np.abs(aa - (p0[0] + p1[0]) / 2) < 0.6) & (np.abs(ta - p0[1]) < 0.4)
+            if box2.any():
+                tt, across, taper = stroke(aa[box2], ta[box2], p0, p1, 0.02)
+                ik[box2] = np.maximum(ik[box2], line(across, 0.018 * taper + 1e-4) * taper)
+    dark[idx] = np.maximum(dark[idx], dk)
+    inks[idx] = ik
+    c.shade(m * 0.30 * dark)
+    c.shade(m * 0.5 * inks)
 
 
 @design('FlakPants')
 def flak_pants(f, c, ops):
-    """Armoured cargo trousers: belt loops and a fly, bellows cargo pockets with snapped flaps on the thighs, padded
-    knees, flap pockets at the back, stacked folds at the hems."""
+    """Armoured cargo trousers, after the Meshy image they replace (2026-12-06, Maru: carry more of its detail over):
+    belt loops and a fly; on each thigh's front-outer side a hip pocket under a wide flap (a pen pocket's flap beside
+    it) above a long bellows cargo pocket with a box pleat, down to just over the knee; hard knee caps (a sewn-on rim
+    round a darker shell, lit along its lower curve) held by a strap round the leg, buckled at the outseam; flap
+    pockets at the back, stacked folds at the hems, creases behind the knees."""
     grain(f, c, 'twill', legs=True)
     x, y, z = f.p.T
     crotch_z = trouser_seams(f, c, top=2)
@@ -1399,36 +1657,278 @@ def flak_pants(f, c, ops):
     rr = np.maximum(r, 0.4)
     out = np.radians(angle_gap(phi, 90.0)) * rr          # round from the outseam, + toward the back
     knee = np.linalg.norm(f.rig.tail('thigh.L') - f.rig.head('thigh.L'))
-    # The cargo pockets on the thighs' outsides.
-    top = knee * 0.38
-    pk = rounded_rect(out, -t, -0.75, 0.75, -top - 1.9, -top, 0.12)
-    m = (np.abs(out) < 1.3) * (t > top - 0.8) * (t < top + 2.5)
-    panel(c, pk, m, light=0.06)
-    ink(c, pk + 0.12, m * (pk < 0) * (np.abs(out) > 0.55), width=0.01, tone=0.45)      # the bellows' fold
-    flap = rounded_rect(out, -t, -0.8, 0.8, -top - 0.6, -top + 0.08, 0.1)
-    panel(c, flap, m, light=0.1)
+    below_band = smooth((w_d - 0.62) / 0.03 + 0.5)       # nothing drawn over the waistband
+    # The cargo pockets, wrapped round the thigh's front-outer side (centred 40 degrees round from the front, as the
+    # Meshy image's are, so they show from the front and the side alike). q round the leg (+ toward the back), v up.
+    q = np.radians(angle_gap(phi, 40.0)) * rr
+    v = -t
+    hw = 1.05
+    near = (np.abs(q) < hw + 0.5) * below_band
+    # The hip pocket: a patch from just under the waistband to the crotch's height, its flap across the top, and a
+    # narrower pen pocket's flap stitched over the front edge of it.
+    h_top, h_low = 0.75, -1.05
+    m = near * (v > h_low - 0.5) * (v < h_top + 0.5)
+    hp = rounded_rect(q, v, -hw, hw, h_low, h_top + 0.4, 0.14)
+    hp = np.maximum(hp, v - h_top)
+    cast_shadow(c, hp, m, 0.06, 0.12)
+    double_line(c, hp, m)
+    hf = rounded_rect(q, v, -hw - 0.05, hw + 0.05, h_top - 0.62, h_top + 0.06, 0.1)
+    cast_shadow(c, hf, m * (hp < 0), 0.09, 0.16)
+    c.g = np.where((hf < 0) & (m > 0.5), c.g + (1 - c.g) * 0.14, c.g)
+    double_line(c, hf, m)
+    pen = rounded_rect(q, v, -hw + 0.12, -hw + 0.58, h_top - 0.95, h_top - 0.5, 0.06)
+    pen = np.maximum(pen, -hf - 0.04)                    # tucked under the big flap's edge
+    cast_shadow(c, pen, m * (hf > 0), 0.05, 0.12)
+    double_line(c, pen, m * (hf > 0))
     for e in (-1, 1):
-        c.button(out - e * 0.45, -t + top + 0.4, radius=0.07, mask=m, holes=0)
-    # Knee pads.
+        c.button(q - e * 0.55 - 0.15, v - (h_top - 0.3), radius=0.07, mask=m, holes=0)
+    # The long bellows pocket below it, to a hand over the knee pad: its gusset folds down the sides, a box pleat
+    # down the middle, a flap with two snaps.
+    l_top, l_low = -1.25, -3.65
+    m = near * (v > l_low - 0.5) * (v < l_top + 0.5)
+    pk = rounded_rect(q, v, -hw + 0.05, hw - 0.05, l_low, l_top + 0.3, 0.16)
+    pk = np.maximum(pk, v - l_top)
+    panel(c, pk, m, light=0.05)
+    ink(c, pk + 0.13, m * (pk < 0) * (np.abs(q) > hw - 0.3), width=0.01, tone=0.45)    # the gussets' folds
+    lf = rounded_rect(q, v, -hw, hw, l_top - 0.62, l_top + 0.06, 0.1)
+    pleat = m * (pk < 0) * (lf > 0)
+    for e in (-1, 1):
+        ink(c, q - e * 0.28, pleat, width=0.011, tone=0.4)
+    c.shade(pleat * 0.10 * smooth((0.28 - np.abs(q)) / 0.05 + 0.5) * (np.abs(q) > 0.2))
+    cast_shadow(c, lf, m * (pk < 0), 0.09, 0.16)
+    c.g = np.where((lf < 0) & (m > 0.5), c.g + (1 - c.g) * 0.12, c.g)
+    double_line(c, lf, m)
+    for e in (-1, 1):
+        c.button(q - e * 0.6, v - (l_top - 0.3), radius=0.07, mask=m, holes=0)
+    c.button(q + hw + 0.18, v - (l_low + 0.15), radius=0.06, mask=near, holes=0)       # a rivet by its front corner
+    # The knee caps: a rim sewn on round a darker hard shell, the shell lit along its lower curve (it rounds forward
+    # over the knee), cast shadows under both. fk round from the front, + to the outer side.
     fk = np.radians(angle_gap(phi, 0.0)) * rr
-    kp = rounded_rect(fk, t, -0.7, 0.7, knee - 0.75, knee + 0.75, 0.4)
-    m = (np.abs(fk) < 1.2) * (np.abs(t - knee) < 1.3)
-    panel(c, kp, m)
-    channels(c, t, m * (kp < -0.08), step=0.35, along=fk)
+    pad_top, pad_low = knee - 1.6, knee + 0.85
+    km = (np.abs(fk) < 1.6) * (t > pad_top - 0.6) * (t < pad_low + 0.6)
+    kp = rounded_rect(fk, -t, -1.05, 1.05, -pad_low, -pad_top, 0.85)
+    # The strap round the leg first, under the cap: dark webbing with inked edges, a buckle at the outseam.
+    st, sh = knee - 0.82, 0.13
+    sm = (np.abs(t - st) < 0.6) * (t > 1.0) * smooth((kp - 0.02) / 0.02 + 0.5)
+    ssd = np.abs(t - st) - sh
+    cast_shadow(c, ssd, sm * (t > st), 0.05, 0.18)
+    c.g = np.where((ssd < 0) & (sm > 0.5), c.g * 0.62, c.g)
+    ink(c, ssd, sm, width=0.016)
+    c.stitches(np.abs(t - st) - sh + 0.05, out, 0.0, mask=sm * (ssd < 0), dash=0.1)
+    buckle(c, out + 0.05, -(t - st), sm * (np.abs(out) < 0.4), w=0.34, h=0.34)
+    panel(c, kp, km, light=0.05, shadow=0.22)
+    shell = kp + 0.2
+    c.g = np.where((shell < 0) & (km > 0.5), c.g * 0.74, c.g)
+    c.light(km * (shell < 0) * 0.35 * smooth((t - (knee - 0.2)) / 0.35) * smooth(-shell / 0.1) * smooth((shell + 0.5) / 0.15))
+    c.shade(km * (shell < 0) * 0.12 * smooth((knee - 0.95 - t) / 0.3) * smooth(-shell / 0.1))
+    ink(c, shell, km, width=0.016)
+    c.stitches(kp + 0.09, fk - t, 0.0, mask=km * (shell > 0) * (kp < 0), dash=0.1)
     # Back flap pockets.
-    xs, zs = surf(f)
     for sx in (1, -1):
         cx = sx * 1.4
         flap_pocket(f, c, cx, front_z - 1.2, 1.3, 1.3, flap=0.42, mask=bk * (np.abs(x - cx) < 1.1), anchored=False)
     d, a = opening_distance(f, ops, kind('leg', 'hem'))
     c.hem(d, a, depth=0.36, rows=2)
-    trouser_wrinkles(f, c, ops)
+    trouser_wrinkles(f, c, ops, amount=1.3)
+    inner_leg_shadows(f, c, t, phi, rr, knee, keep=smooth((kp - 0.05) / 0.03 + 0.5))
+    # The Meshy image's extra folds: toon shadow bands where the cloth gathers under the knee cap and stacks above
+    # the hem, each tapered across the front of the leg, an ink crease along some.
+    hd = np.where(np.isfinite(d), d, 99)
+    folds = [((-1.6, knee + 1.05), (1.4, knee + 1.0), 0.1, 0.14, t), ((-1.4, knee + 1.5), (1.0, knee + 1.6), -0.08, 0.09, t),
+             ((-1.8, 0.62), (1.6, 0.55), 0.09, 0.12, -hd), ((-1.3, 1.05), (1.4, 1.1), -0.08, 0.09, -hd)]
+    for p0, p1, bend, wd, along in folds:
+        tt, across, taper = stroke(fk, along if along is t else hd, p0, p1, bend)
+        c.shade(fr * 0.32 * smooth((wd * 1.4 * taper - np.abs(across)) / 0.04 + 0.5) * (taper > 0) * (kp > 0.05))
+    for k in range(2):
+        crease(c, t, fk, (knee + 1.0 + 0.5 * k, -1.2), (knee + 1.1 + 0.5 * k, 1.0), 0.1 * (-1) ** k,
+               mask=fr * (np.abs(fk) < 1.6) * (kp > 0.05), dark=0.45)
+
+
+class _On:
+    """Stands in for a Sleeves where only .on is read (grain())."""
+    def __init__(self, on):
+        self.on = on
+
+
+def _hash(k, seed):
+    """A repeatable random number in [0, 1) for each integer k."""
+    return np.mod(np.sin(k * 12.9898 + seed * 78.233) * 43758.5453, 1.0)
+
+
+def quilt_at(c, s, seams, m, along, seed=0, rise=None, crease_mask=1.0):
+    """Quilting at the places `seams` (rising) along s, drawn as the Meshy parka's are: each seam a solid ink line in
+    a pinch of the mesh, a little wobbly and uneven in weight, with short tapered creases branching off it on either
+    side where the padding is gathered into the seam (PUCKER_*), and the padding between shaded as channels() shades
+    it. `along` is distance along the seams (units), for the wobble and the creases' spacing. Lines only where m.
+    rise: how steeply s climbs across the surface (1 straight up it, 0 level), so a distance in s becomes one across the
+    cloth: where a band's puff turns nearly level (by the armpit), a whole patch was within a little height of a seam
+    and the creases smeared into rows of dashes; where it is under RISE_MIN the creases are left out. crease_mask
+    leaves the creases out (not the seam) where other creases would cross them. Gives the distance to the nearest
+    seam across the cloth."""
+    seams = np.asarray(seams, float)
+    k = np.clip(np.searchsorted(seams, s) - 1, 0, len(seams) - 2)
+    lo, hi = seams[k], seams[k + 1]
+    span = hi - lo
+    fr = np.clip((s - lo) / span, 0.0, 1.0)
+    c.shade(m * 0.16 * (1 - np.sin(np.pi * fr)) ** 3)
+    c.light(m * 0.07 * np.sin(np.pi * fr) ** 6)
+    near = np.where(fr < 0.5, s - lo, s - hi)   # signed distance to the nearest seam, in units
+    if rise is not None:
+        near = near / np.maximum(rise, RISE_MIN)
+    which = np.where(fr < 0.5, k, k + 1) + seed * 31   # which seam, so each has its own creases
+    close = m * (np.abs(near) < 0.5)
+    wob = ((noise2(along, which * 1.0, 0.7, 1.0, seed=3) - 0.5) * 2 * SEAM_WOBBLE
+           + (noise2(along, which * 1.0, 0.18, 1.0, seed=5) - 0.5) * SEAM_WOBBLE)
+    weight = 0.75 + 0.5 * noise2(along, which * 1.0, 0.5, 1.0, seed=4)
+    ink(c, near - wob, close * (np.abs(near) < 0.2), width=SEAM_INK, tone=SEAM_TONE)
+    c.shade(close * 0.5 * line(near - wob, SEAM_INK * 1.8 * weight) * np.clip(weight - 0.9, 0, 1))   # heavier in places
+    c.shade(close * 0.16 * bump(near - wob, 0.09))   # the pinch's soft shadow
+    puckers(c, near, along, close * crease_mask, which, wob, rise)
+    return np.abs(near)
+
+
+def puckers(c, near, along, m, which, wob=0.0, rise=None, side=None, length_by=1.0, dark_by=1.0, soft_by=1.0):
+    """Creases off an edge or seam (near == 0, signed): one to a cell PUCKER_STEP long `along` it, at a place, length,
+    side and slant of its own (hashed by cell and `which`), tapered and a little curved, as the Meshy parka draws where
+    the padding is gathered in. side +1 puts them all on the near > 0 side (off an edge, into the padding); None picks
+    per crease (either side, now and then both). length_by, dark_by and soft_by scale the creases' lengths, their
+    darkness, and how far their edges blur (wider and fainter, the same ink)."""
+    cell0 = np.floor(along / PUCKER_STEP)
+    # At least a texel across, lighter by as much (as ink() does): thinner, a slanted crease broke up into dots.
+    unit = getattr(getattr(c.f, 'tx', None), 'unit', 0.0)
+    width = max(PUCKER_WIDTH, 0.8 * unit) * soft_by
+    dark = PUCKER_DARK * PUCKER_WIDTH / width * dark_by
+    for dk in (-1, 0, 1):
+        cell = cell0 + dk
+        key = cell * 7.0 + which * 1013.0
+        h1, h2, h3, h4 = (_hash(key, sd) for sd in (1, 2, 3, 4))
+        a0 = (cell + 0.15 + 0.7 * h1) * PUCKER_STEP
+        length = (PUCKER_SHORT + (PUCKER_LONG - PUCKER_SHORT) * h2 ** 1.5) * length_by
+        if side is None:
+            sides = np.where(h3 < 0.45, -1.0, np.where(h3 < 0.9, 1.0, 0.0))   # 0: both sides
+            out = np.where(sides == 0, np.abs(near), near * sides)
+        else:
+            out = near * side
+        tilt = (h4 - 0.5) * PUCKER_SLANT
+        bend = (h1 - 0.5) * PUCKER_BEND   # each a little curved, as a fold is
+        u = along - a0 - out * tilt - bend * out * out / length - wob
+        taper = np.clip(1 - out / length, 0, 1) * (out > 0)
+        mark = m * (np.abs(u) < 0.16) * (out < length)
+        if rise is not None:
+            mark = mark * smooth((rise - RISE_MIN) / 0.15)
+        c.shade(mark * dark * line(u, width * (0.4 + 0.6 * taper)) * np.sqrt(taper))
+        c.shade(mark * 0.12 * bump(u + 0.04, 0.06 * soft_by) * taper)
+
+
+SEAM_INK = 0.014         # a seam's ink half width (units), and how far it wanders either way
+SEAM_WOBBLE = 0.035
+SEAM_TONE = 0.3         # the seam's ink, lighter than the outlines' (0 black)
+PUCKER_STEP = 0.22       # units along a seam to each crease, and their lengths off it, half width and darkness
+PUCKER_SHORT = 0.12
+PUCKER_LONG = 0.6
+PUCKER_WIDTH = 0.02
+PUCKER_DARK = 0.5
+PUCKER_SLANT = 1.1       # how far a crease leans along the seam per unit off it, either way
+PUCKER_BEND = 0.5        # and how much it curves
+STRIP_LEFT = -0.13       # the front strip's edges (x): the zip tape's edge on the left, the storm flap's edge on the right
+STRIP_RIGHT = 0.34
+STRIP_CREASE_LENGTH = 0.75   # the strip's creases against the seams': shorter, fainter and softer (Maru: they looked
+STRIP_CREASE_DARK = 0.7      # sharper than the others)
+STRIP_CREASE_SOFT = 1.5
+FLAP_LEFT = -0.09        # the Parka's storm flap's left edge (x), over the zip's teeth (half width 0.07)
+CREASE_CLEAR = 0.2       # creases off one line fade out from this far from another (units), over 0.2 more
+RISE_MIN = 0.3           # quilt_at's least rise counted (and no creases below it)
+
+
+def parka_quilt(f, c, ops, q):
+    """The Parka on make_parka.py's mesh, which carries where its quilting is (its 'quilt' property): the lines drawn
+    in the pinches between its baffles, round the trunk at its seam heights and round each sleeve at its seam rings, so
+    paint and shape agree. A texel is on a sleeve if it is within that sleeve's radius of its axis and faces out from
+    it (the barrel inside a sleeve's root is hidden by it; the barrel's side showing beside the root faces along the
+    arm, and painted as sleeve it took the creases as rows of dashes). No set-in seam: the sleeves come out of the barrel."""
+    x, y, z = f.p.T
+    on = np.zeros(len(x), bool)
+    sleeve_t = np.zeros(len(x))
+    sleeve_end = np.zeros(len(x))
+    sleeve_phi = np.zeros(len(x))
+    sleeve_rise = np.ones(len(x))
+    seams_of = []
+    for sv in q['sleeves']:
+        start, axis = np.array(sv['start']), np.array(sv['axis'])
+        rings = np.array(sv['rings'], float)
+        d = f.p - start
+        t = d @ axis
+        r = np.linalg.norm(d - np.outer(t, axis), axis=1)
+        here = (t > rings[0, 0]) & (t <= rings[-1, 0] + 0.1) & (r < np.interp(t, rings[:, 0], rings[:, 1]) + 0.25)
+        here &= np.sign(x) == np.sign(start[0])
+        here &= np.abs(f.n @ axis) < 0.6   # a sleeve faces out from the arm; the barrel's side by its root faces along it
+        up = np.array([0.0, 0.0, 1.0]) - axis * axis[2]
+        up /= np.linalg.norm(up)
+        across = np.cross(axis, up)
+        phi = np.arctan2(d @ across, d @ up)
+        on |= here
+        sleeve_t = np.where(here, t, sleeve_t)
+        sleeve_end = np.where(here, rings[-1, 0], sleeve_end)
+        sleeve_phi = np.where(here, phi, sleeve_phi)
+        sleeve_rise = np.where(here, np.sqrt(np.clip(1 - (f.n @ axis) ** 2, 0, 1)), sleeve_rise)
+        seams_of.append((here, rings[rings[:, 2] > 0, 0][:-2] if (rings[:, 2] > 0).sum() > 3 else rings[rings[:, 2] > 0, 0]))
+    grain(f, c, 'nylon', sleeves=_On(on))
+    trunk = (~on).astype(float)
+    top = q['collar_z']
+    seams = list(q['trunk_seams'])
+    around = np.arctan2(x, -(y - f.centre_y(z))) * 2.6   # roughly distance round the barrel
+    rise_z = np.sqrt(np.clip(1 - f.n[:, 2] ** 2, 0, 1))   # how steeply height climbs across the cloth
+    hem = [o for o in ops if o.kind == 'hem']
+    hz = hem[0].centre[2] if hem else z.min()
+    fr = front_mask(f, 0.3)
+    # The front strip (the zip's tape and the storm flap over it): the band seams stop at it, as the Meshy parka's stop
+    # at its zip, and its long edges pucker into the padding either side.
+    span = fr * (z < z.max() - 0.15) * (z > hz)
+    strip = span * (x > STRIP_LEFT) * (x < STRIP_RIGHT)
+    rise_x = np.sqrt(np.clip(1 - f.n[:, 0] ** 2, 0, 1))
+    edge_d = np.minimum(np.abs(x - STRIP_LEFT), np.abs(x - STRIP_RIGHT)) / np.maximum(rise_x, RISE_MIN)
+    # Each set of creases fades out where it nears the other's line: a seam's run up and down, the strip's across, and
+    # crossing they muddled which way the surface turns.
+    near_strip = span * (1 - smooth((edge_d - CREASE_CLEAR) / 0.2)) * (x > STRIP_LEFT - 0.6) * (x < STRIP_RIGHT + 0.6)
+    seam_d = quilt_at(c, z, seams, trunk * (z < top) * (1 - strip), around, rise=rise_z, crease_mask=1 - near_strip)
+    off_seams = smooth((seam_d - CREASE_CLEAR) / 0.2)
+    for k, (edge, side) in enumerate(((STRIP_LEFT, -1.0), (STRIP_RIGHT, 1.0))):
+        near = (x - edge) / np.maximum(rise_x, RISE_MIN)
+        m = span * trunk * (z < top) * (np.abs(near) < 0.7)
+        c.shade(m * 0.16 * bump(near, 0.09) * (near * side > 0))   # the soft shadow the band seams have
+        puckers(c, near, z, m * off_seams, 900 + k, rise=rise_x, side=side,
+                length_by=STRIP_CREASE_LENGTH, dark_by=STRIP_CREASE_DARK, soft_by=STRIP_CREASE_SOFT)
+    for n, (here, ts) in enumerate(seams_of):   # the sleeve's seams up to the cuff (its last two rings are the cuff's)
+        quilt_at(c, sleeve_t, list(ts), here * (sleeve_t < ts[-1]) * 1.0, sleeve_phi * 1.4, seed=n + 1,
+                 rise=sleeve_rise)
+    # Cuffs: a rib band from each sleeve's end to its last seam.
+    c.rib_band(np.where(on, sleeve_end - sleeve_t, 99), sleeve_phi * 0.5, 0.55)
+    h_d, h_a = opening_distance(f, hem, lambda o: True)
+    c.rib_band(h_d, h_a, 0.55)
+    # The collar above the barrel's last seam, its seam inked.
+    cl = z - top
+    c.shade((cl > 0) * 0.04 * trunk)
+    ink(c, cl, (np.abs(cl) < 0.3) * trunk)
+    zip_front(f, c, z.max() - 0.15, hz, stitched=False)
+    flap = (x + 0.02) - 0.34
+    m = fr * (np.abs(x) < 0.7) * trunk
+    cast_shadow(c, flap, m * (x > 0), 0.06, 0.18)
+    # The flap reaches over the zip's teeth (from -0.02 they showed beside it as a dotted line), a sliver of tape left.
+    c.g = np.where((flap < 0) & (x > FLAP_LEFT) & (m > 0.5), BASE * 0.92, c.g)
+    ink(c, flap, m)
+    ink(c, x - FLAP_LEFT, m * (flap < 0), width=0.01, tone=0.4)
+    for k in range(5):
+        c.button(x - 0.17, z - (z.max() - 0.6 - k * (z.max() - hz - 1.4) / 4), radius=0.07, mask=fr * trunk, holes=0)
 
 
 @design('Parka')
 def parka(f, c, ops):
     """A puffer parka: ripstop nylon quilted in level baffles round the trunk and rings round the sleeves, a zip under
-    a storm flap, a high collar, rib cuffs and a rib hem."""
+    a storm flap, a high collar, rib cuffs and a rib hem. On make_parka.py's mesh (its 'quilt' property) the quilting
+    follows the mesh's own baffles (parka_quilt); otherwise it is drawn at its own spacing."""
+    if f.extras.get('quilt'):
+        import json
+        return parka_quilt(f, c, ops, json.loads(f.extras['quilt']))
     sl = Sleeves(f)
     grain(f, c, 'nylon', sleeves=sl)
     x, y, z = f.p.T
@@ -1456,8 +1956,10 @@ def parka(f, c, ops):
     flap = (x + 0.02) - 0.34
     m = fr * (np.abs(x) < 0.7)
     cast_shadow(c, flap, m * (x > 0), 0.06, 0.18)
-    c.g = np.where((flap < 0) & (x > -0.02) & (m > 0.5), BASE * 0.92, c.g)
+    # The flap reaches over the zip's teeth (from -0.02 they showed beside it as a dotted line), a sliver of tape left.
+    c.g = np.where((flap < 0) & (x > FLAP_LEFT) & (m > 0.5), BASE * 0.92, c.g)
     ink(c, flap, m)
+    ink(c, x - FLAP_LEFT, m * (flap < 0), width=0.01, tone=0.4)
     for k in range(5):
         c.button(x - 0.17, z - (z.max() - 0.6 - k * (z.max() - hz - 1.4) / 4), radius=0.07, mask=fr, holes=0)
 

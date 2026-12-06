@@ -2,7 +2,7 @@
 # clips import_pluck.py takes out of glTFs.
 #   blender -b Models/v2body.blend --python anim_scripts/mocap/import_take.py -- <take.csv> [from to] [--as name]
 #       [--once] [--loop shortest longest] [--fps n] [--wrist share] [--tool [--calibrate from to] [--hands right left]
-#       [--swap]] [--out file.json]
+#       [--swap]] [--stick] [--barrel] [--out file.json]
 # from .. to (seconds into the take) is the stretch taken; without them, from just after the rest pose to where the stop
 # gesture began. --loop finds the cycle in that stretch that closes best, shortest .. longest seconds long; without it the
 # stretch is taken whole, and unless --once the turn left between its last frame and its first is spread over it so it
@@ -26,6 +26,15 @@
 # A tracker lost for a stretch (the hips tracker folded into the belly in a squat) is carried along with its anchor
 # (ANCHOR: the hips with the chest, the head with the chest ...), how it sits on it blended from just before the gap to
 # just after, so it moves as the body did rather than freezing or sliding straight across.
+#
+# --stick: the two wands are held against one stick, the right hand on top, to stand in for a two-handed weapon. The
+# clip gets a 'stick' line: the way along it, from the left wand to the right, in the right hand's rest frame (the mean
+# over the stretch taken), for walk.py to point the weapon along it.
+#
+# --barrel: the two wands held as a rifle is (the right hand on the grip, the left on the fore-end), free to slide and turn
+# on it, so not one fixed line in the right hand as --stick takes. The clip gets a 'barrel' line per frame: the way from
+# the right wand to the left (the muzzle's way), in the chest's frame (so whole-figure moves leave it on the body), for
+# walk.py to lay the gun along it frame by frame.
 #
 # --tool: the two wands are taped along the handle of a tool held in both hands (the pick of the mining takes), not held.
 # tool_head is the wand nearer the tool's head, tool_grip the other; the handle runs along the line through them.
@@ -116,6 +125,8 @@ swap = option('--swap', 0) is not None
 # calibrating, across the ground, rather than from the hips tracker to the chest's (for a take with the hips tracker
 # worn at the front, under the chest).
 forward_tool = option('--forward-tool', 0) is not None
+stick = option('--stick', 0) is not None
+barrel = option('--barrel', 0) is not None
 out_path = option('--out', 1)   # --out file.json: written there instead of beside walk.py (a viewer's cache)
 path = args[0]
 span = (float(args[1]), float(args[2])) if len(args) >= 3 else None
@@ -617,6 +628,23 @@ out = {'source': os.path.relpath(path), 'action': 'mocap', 'first': int(round(fi
        'hips': [[round(c, 6) for c in h] for h in hips]}
 if tool:
     out['tool'] = [{k: [round(c, 6) for c in v] for k, v in e.items()} for e in tools]
+if stick:
+    ways = []
+    for f, X in enumerate(poses):
+        i = sample_at(first_t + f / FPS)
+        way = Vector(P['hand_R'][i] - P['hand_L'][i]).normalized()
+        ways.append(X['hand.R'].to_3x3().normalized().inverted() @ way)
+    mean = sum(ways, Vector()).normalized()
+    out['stick'] = [round(c, 6) for c in mean]
+    print('IMPORT the stick in the right hand: %.0f degrees about its mean at most' % max(math.degrees(w.angle(mean)) for w in ways))
+if barrel:
+    ways = []
+    for f, X in enumerate(poses):
+        i = sample_at(first_t + f / FPS)
+        way = Vector(P['hand_L'][i] - P['hand_R'][i]).normalized()
+        ways.append([round(c, 6) for c in X[walk.CHEST_BONE].to_3x3().normalized().inverted() @ way])
+    out['barrel'] = ways
+    print('IMPORT the barrel per frame, %d frames' % len(ways))
 target = out_path[0] if out_path else os.path.join(os.path.dirname(HERE), name + '_clip.json')
 with open(target, 'w') as f:
     json.dump(out, f)

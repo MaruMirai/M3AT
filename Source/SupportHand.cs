@@ -16,6 +16,7 @@ namespace M3AT
         private sealed class SupportHold
         {
             public bool on;           // the other fist is on the weapon's line in the base pose: a two-handed hold
+            public bool posed;        // the clip moves the other hand, so wrist and turn are its
             public Vector3 wrist;
             public Quaternion turn;
         }
@@ -29,8 +30,10 @@ namespace M3AT
         // (after Chain: its wrist, model units with the whole move in, as JointOf gives, and its turn in model space,
         // before the whole move); false if the stance doesn't hold the weapon in both hands or there are no such bones.
         // aim: the hold's line in the holding hand's rest frame (WalkFigures.PlaceWeapon's rest), to tell a two-handed
-        // hold from a free hand.
-        public bool SupportOf(Posed p, string clip, string side, Vector3 aim, out Vector3 wrist, out Quaternion turn)
+        // hold from a free hand. evenOff: given even where the fist is off that line (a weapon with an anchor for the other
+        // hand, WalkFigures.OffAnchorOf, which says itself that it is held in both hands: the line is through the fist, not
+        // the weapon's own line moved off it by the hold's at, so some two-handed guns failed it).
+        public bool SupportOf(Posed p, string clip, string side, Vector3 aim, out Vector3 wrist, out Quaternion turn, bool evenOff = false)
         {
             wrist = Vector3.zero;
             turn = Quaternion.identity;
@@ -62,6 +65,7 @@ namespace M3AT
                     Matrix4x4 back = b.whole[hand].inverse;
                     s.wrist = back.MultiplyPoint3x4(b.pos[other]) - boneHead[hand];
                     s.turn = Quaternion.Inverse(b.turn[hand]) * b.turn[other];
+                    s.posed = true;
                     // Its fist against the weapon's line through the holding fist, both in the holding hand's rest frame.
                     Vector3 grip, otherGrip;
                     float along = HandGrip >= 0f ? HandGrip : 0.03f;
@@ -74,7 +78,7 @@ namespace M3AT
                     }
                 }
             }
-            if (!s.on)
+            if (!s.on && !(evenOff && s.posed))
             {
                 return false;
             }

@@ -5,7 +5,7 @@ crotch seam), hems and bands at the garment's own open edges (each named by the 
 laid along each piece, and details (pockets, plackets, buttons, zips) drawn on top in a chart of the body.
 
     python3 anim_scripts/tailor/tailor.py <garment.glb> [...] [--out folder] [--size 1024] [--into folder]
-        [--design name]
+        [--design name] [--colour]
 
 Writes <out>/<name>.png (default Models/unused/tailor/out). --into writes the garment's .glb with the new image into
 that folder (swap_image's way: nothing else in the file changes). Each garment's design is its entry in patterns.py; a garment with none (another mod's,
@@ -23,7 +23,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(HERE))
 
 from texels import Garment, Rig, ROOT
-from cloth import Frame, Canvas, near_polyline, angle_gap, smooth, line, bump
+from cloth import Frame, Canvas, near_polyline, angle_gap, smooth, line, bump, BASE
 import fabric
 
 
@@ -219,7 +219,21 @@ def grain(f, c, kind, sleeves=None, legs=False, scale=1.0):
 
 # -------------------------------------------------------------------------------------------------------- painting
 DESIGN = None   # --design <name>: paint every garment given with that entry of patterns.py
-def paint(path, size=1024, rig=None):
+def own_image(path, size):
+    """The garment's own image as size square RGB 0..1 (unwrap_gear.py's starting colours), rows down."""
+    import io
+    from PIL import Image
+    import glb_edit as G
+    j, binary = G.read_glb(path)
+    prim = j['meshes'][[nd for nd in j['nodes'] if 'mesh' in nd][0]['mesh']]['primitives'][0]
+    im = j['images'][G.image_of(j, prim)]
+    data = G.view_bytes(j, binary, im['bufferView'])
+    return np.asarray(Image.open(io.BytesIO(data)).convert('RGB').resize((size, size), Image.NEAREST), float) / 255.0
+
+
+def paint(path, size=1024, rig=None, colour=False):
+    """The garment's image: grey tones, or with colour (--colour) those tones multiplied into its own image's colours,
+    plain cloth (BASE) leaving a colour as it is; a design's glints (c.hi) are added on top, to show on dark parts."""
     import patterns
     rig = rig or Rig()
     g = Garment(path)
@@ -230,10 +244,24 @@ def paint(path, size=1024, rig=None):
     t0 = time.time()
     tx = g.texels(size)
     f = Frame(tx, rig)
+    f.extras = g.extras
+    fabric.TEXEL = tx.unit
+    fabric.NORMALS = f.n
+    fabric.GARMENT = g.name
     c = Canvas(f)
+    if colour:
+        own = own_image(path, size)
+        f.base = own[tx.rows, tx.cols]
     ops = openings(g, rig)
     design(f, c, ops)
     img = c.image(size)
+    if colour:
+        img = own * (img / BASE)[:, :, None]
+        if c.hi is not None:
+            tones = c.g
+            c.g = c.hi
+            img = img + c.image(size, fill=0.0)[:, :, None]
+            c.g = tones
     print('TAILOR %s: %d texels (%.3f units each), openings %s, %.1f s' % (g.name, len(tx), tx.unit, ops, time.time() - t0))
     return img
 
@@ -241,7 +269,7 @@ def paint(path, size=1024, rig=None):
 def main():
     a = sys.argv[1:]
     out = os.path.join(ROOT, 'Models', 'unused', 'tailor', 'out')
-    size, into, files = 1024, None, []
+    size, into, files, colour = 1024, None, [], False
     i = 0
     while i < len(a):
         if a[i] == '--out':
@@ -251,6 +279,8 @@ def main():
         elif a[i] == '--design':
             global DESIGN
             DESIGN = a[i + 1]; i += 2
+        elif a[i] == '--colour':
+            colour = True; i += 1
         elif a[i] == '--into':
             into = a[i + 1]; i += 2
         else:
@@ -259,12 +289,13 @@ def main():
     from PIL import Image
     rig = Rig()
     for path in files:
-        img = paint(path, size, rig)
+        img = paint(path, size, rig, colour)
         if img is None:
             continue
         name = os.path.splitext(os.path.basename(path))[0]
         png = os.path.join(out, name + '.png')
-        Image.fromarray((np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8), 'L').convert('RGB').save(png)
+        Image.fromarray((np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8), 'L' if img.ndim == 2 else 'RGB') \
+            .convert('RGB').save(png)
         if into:
             import subprocess
             os.makedirs(into, exist_ok=True)

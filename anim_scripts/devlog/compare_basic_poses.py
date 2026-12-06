@@ -34,7 +34,7 @@ for wire in (False, True):
         im = Image.new('RGB', (2 * W + GAP, H), (24, 18, 15)); d = ImageDraw.Draw(im)
         for i, (tag, l) in enumerate(zip(('old', 'v2'), os.environ.get('LABELS', 'Old body,V2 body').split(','))):
             im.paste(cell(os.path.join(tmp, '%s_%s%s.png' % (tag, n, s)), W, H), (i * (W + GAP), 0)); text(d, (i * (W + GAP) + 18, 14), l, 34)
-        if lab: text(d, (18, H - 54), lab, 30, (255, 236, 150))
+        if lab: n_ = 30 if len(lab) > 2 else 56; text(d, (18, H - 24 - n_), lab, n_, (255, 236, 150))   # a short tag (M, F) bigger
         im.save(os.path.join(out, 'pair_%s%s.png' % (n, s))); ims.append(im)
     pw, ph = ims[0].size; rows = (len(ims) + 1) // 2; sheet = Image.new('RGB', (2 * pw + 2 * GAP, rows * ph + (rows - 1) * 2 * GAP), (24, 18, 15))
     for i, im in enumerate(ims): sheet.paste(im, ((i % 2) * (pw + 2 * GAP), (i // 2) * (ph + 2 * GAP)))

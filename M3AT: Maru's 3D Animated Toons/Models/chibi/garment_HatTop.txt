@@ -6,7 +6,7 @@ defs Apparel_HatTop
 texture garment_HatTop.png
 hide_hair tuck
 # hide k ...: body triangles (skin.txt's f lines, from 0) left out while it is worn.
-hide 1090 1113 1137 1264 1286 1308
+hide 1102 1125 1149 1276 1298 1320
 v -0.00000 1.15957 0.23124
 v -0.09194 1.16321 0.21129
 v -0.08170 1.16307 0.18671

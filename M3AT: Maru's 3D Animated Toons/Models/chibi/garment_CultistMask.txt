@@ -3,13 +3,13 @@
 # its own worn on that layer and covering one of those body part groups.
 defs Apparel_CultistMask
 # texture: its image (t lines, a place on it per vertex); tint: whether the apparel's colour tints it.
-texture garment_CeremonialCultistMask.png
+texture garment_CultistMask.png
 hide_hair no
 hide_face no
 # hide k ...: body triangles (skin.txt's f lines, from 0) left out while it is worn.
-hide 1078 1079 1107 1108 1118 1131 1140 1141 1147 1150 1166 1177 1251 1252 1281 1282 1302 1305 1311 1313 1320 1324 1329 1345 1351 1358 1367 1370 1379 1381 1387 1389
+hide 1090 1091 1119 1120 1130 1143 1152 1153 1159 1162 1178 1189 1263 1264 1293 1294 1314 1317 1323 1325 1332 1336 1341 1357 1363 1370 1379 1382 1391 1393 1399 1401
 # opens k ...: body triangles it covers at rest that a pose brings out from under its edge (hide_edges.py), drawn though it is worn.
-opens 1383 1391
+opens 1395 1403
 v -0.00000 1.08664 0.18726
 v 0.00005 0.80010 0.10809
 v 0.01822 0.74808 0.11009

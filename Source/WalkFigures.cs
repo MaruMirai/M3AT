@@ -661,6 +661,8 @@ namespace M3AT
             public float daze;   // 0 .. 1: how dazed it is (the game's stun)
             public string strikeClip;   // the blow or throw it is in (StrikeOf: melee_<kind> or throw_<side>); null: none
             public float strikePhase;   // how far through it, 0 .. 1 (the guard at both ends)
+            public float meleeHold;   // a gun in a melee fight: how far its blow's guard is held between blows (MeleeHoldOf), eased
+            public string meleeHoldClip;   // which blow's
             public float? strikeFace;   // which way its target is (degrees clockwise from north); null: none
             public float aimFace;   // which way it last aimed (degrees clockwise from north)
             public int aimTick = -99999;   // and the game tick it last did
@@ -1516,6 +1518,13 @@ namespace M3AT
                 if (melee != null)
                 {
                     harmony.Patch(melee, postfix: new HarmonyMethod(typeof(WalkFigures), nameof(MeleePostfix)));
+                }
+                // The game's jolt toward the target on each melee blow (MeleeJitterPrefix): none for a figure we draw,
+                // whose blow lunges itself.
+                MethodInfo jolt = AccessTools.Method(typeof(Pawn_DrawTracker), nameof(Pawn_DrawTracker.Notify_MeleeAttackOn));
+                if (jolt != null)
+                {
+                    harmony.Patch(jolt, prefix: new HarmonyMethod(typeof(WalkFigures), nameof(MeleeJitterPrefix)));
                 }
                 // Whether a melee blow is at a target already down, seen before it is dealt (LowBlows).
                 MethodInfo burst = AccessTools.Method(typeof(Verb), "TryCastNextBurstShot");
@@ -2414,7 +2423,7 @@ namespace M3AT
             float aimGame, aimDrawn;
             // (Not while it uses its hip gear: IsoRim aims the weapon for any verb the stance is busy with.)
             // (Nor in a social fight, which IsoRim takes for aiming as the stance is busy with a punch: SocialFighting.)
-            bool aiming = carryClip == null && !HipVerb(pawn) && !SocialFighting(pawn) && AimOf(pawn, out aimGame, out aimDrawn);
+            bool aiming = carryClip == null && !HipVerb(pawn) && !SocialFighting(pawn) && !MeleeBusy(pawn) && AimOf(pawn, out aimGame, out aimDrawn);
             string aimName = skin != null && aiming ? AimName(pawn) : null;
             float aim = aimName != null ? 1f : 0f;
             int now = Find.TickManager.TicksGame;
@@ -2524,6 +2533,8 @@ namespace M3AT
                 e.strikeClip = strikeClip;
                 e.strikePhase = strikePhase;
                 e.strikeFace = strikeFace;
+                e.meleeHoldClip = skin != null ? MeleeHoldOf(pawn, strikeClip) : null;
+                e.meleeHold = e.meleeHoldClip != null ? 1f : 0f;
                 e.work = working;
                 e.workKind = workKind;
                 e.workRoll = Gen.HashCombineInt(pawn.thingIDNumber, now);
@@ -2685,6 +2696,9 @@ namespace M3AT
                 e.strikeClip = strikeClip;
                 e.strikePhase = strikePhase;
                 e.strikeFace = strikeFace;
+                string meleeHold = skin != null ? MeleeHoldOf(pawn, strikeClip) : null;
+                e.meleeHoldClip = meleeHold ?? e.meleeHoldClip;
+                e.meleeHold = recent ? Mathf.MoveTowards(e.meleeHold, meleeHold != null ? 1f : 0f, MeleeHoldEase * Time.deltaTime) : (meleeHold != null ? 1f : 0f);
                 // Going straight from one kind of work to another swaps at once (one work clip is blended at a time).
                 if (workKind != null)
                 {
@@ -4851,6 +4865,15 @@ namespace M3AT
             }
         }
 
+        // Pawn_DrawTracker.Notify_MeleeAttackOn pushes the drawn pawn half a cell toward its target (a quarter toward a
+        // pawn's drawn place) and lets it settle back over the next ticks: the 2D game's whole melee animation. Skipped for
+        // a figure this mod draws in the 3D view, whose blow (walk.py's strike clips) steps into it instead: the jolt
+        // threw the whole figure, feet and all, at the target on the hit (2026-12-05, Maru). The 2D view keeps it.
+        private static bool MeleeJitterPrefix(Pawn ___pawn)
+        {
+            return skin == null || !IsoRim.Api.View3DActive || !Handles(___pawn);
+        }
+
         // A melee attack that missed or was dodged still staggers the pawn attacked, so it flinches from the attacker.
         private static void MeleePostfix(Verb_MeleeAttack __instance)
         {
@@ -6561,7 +6584,8 @@ namespace M3AT
         }
 
         // A melee blow has no warm-up: the game deals it on the tick it decides to, and picks which blow (a slash or a
-        // stab, the left fist or the right) only then. Played from that tick, every swing came after its hit (WindTicks
+        // stab, the left fist or the right) only then. The clip doesn't hang on that pick (BlowClipOf: a weapon has one
+        // blow, its type's), only which hand a bare-handed blow comes from. Played from that tick, every swing came after its hit (WindTicks
         // late). So the next blow is foreseen instead: a pawn in a melee attack (JobDriver_AttackMelee, a social fight's
         // too) next to its target strikes again as its cool-down runs out, on the first tick after that its job looks
         // (BlowLands), and the blow is wound up over the WindTicks before then, landing on that tick as drawn.
@@ -6569,14 +6593,19 @@ namespace M3AT
         //   the game's pick early and change fights): the job's own verb if it gives one, else the game's current pick if
         //   it will still stand when the blow lands (it is kept 60 ticks), else a pick of ours weighted as the game weighs
         //   them (GuessVerb). Once wound up, the swing is played through as it was wound up even if the game deals
-        //   another, as switching at the hit showed more than a slash for a stab.
+        //   another (a punch wound up with the other fist).
         //   A blow with no wind-up shown (the first of a fight, a pawn just come into view, a cool-down too short) is
-        //   caught up from where the pose was over CatchTicks from the hit. A wind-up for a blow that never comes (the
+        //   caught up over CatchTicks from the hit: only the swing, from wound up (StrikeRaised) to the hit, eased in
+        //   from the stance over CatchIn of it (CatchWeight), so the blade comes straight from the guard onto the
+        //   target (the most a tick: the longsword 0.11 leg lengths and 22 degrees, the one-handed cut 27 degrees). Caught up from the guard through the whole wind-up, the swing got about one tick of the six
+        //   and the blade turned 52 to 100 degrees in it (2026-12-05, Maru: the jump at the start of the two-handed
+        //   swing, whose wind-up goes well out from the drafted guard). A wind-up for a blow that never comes (the
         //   target fell, moved off or the job ended) eases back to the guard over BackTicks.
         //   Through and back to the guard over RecoverTicks, shortened when the cool-down leaves no room for the next
         //   wind-up; held at the guard for the rest of the cool-down. A blow at a target already down (LowBlows, or seen as
         //   it is wound up) takes the same clip's melee_down_ one.
         private const int CatchTicks = 6;   // game ticks a blow seen only as it landed takes from the guard to the hit
+        private const float CatchIn = 1f;   // share of the catch-up the blow is eased in from the stance over (from nothing, so whole at the hit: over half, the first tick still jumped 0.23 leg lengths)
         private const int BackTicks = 10;   // game ticks a wound-up blow that never came takes back to the guard
         private const int LateTicks = 8;   // game ticks a blow may land after the wind-up was last drawn and still follow on from it (at top speed several ticks pass a frame)
         private const int RecoverLeast = 12;   // game ticks the follow-through is kept to at least, however short the cool-down
@@ -6588,6 +6617,7 @@ namespace M3AT
             public int dealt = -1;   // the cool-down (its startedTick) of the blow being followed through
             public string dealtClip;   // the clip it is played in
             public float dealtFrom;   // the phase it was at as it landed (StrikeHit when wound up whole, 0 when unforeseen)
+            public float catchIn = 1f;   // how much of the blow is laid on as it is caught up (CatchWeight)
             public int windLand = -1;   // the tick the blow being wound up should land on; -1 none
             public string windClip;   // the clip it is wound up in, picked once a blow
             public int shownTick = -9999;   // when a wind-up (or the ease back from one) was last drawn,
@@ -6639,10 +6669,21 @@ namespace M3AT
                 int since = now - cooldown.startedTick;
                 int catchUp = Mathf.RoundToInt(CatchTicks * (1f - b.dealtFrom / StrikeHit));
                 int recover = Mathf.Clamp(since + cooldown.ticksLeft - WindTicks - catchUp, RecoverLeast, RecoverTicks);
+                b.catchIn = 1f;
                 if (since >= 0 && since < catchUp)
                 {
                     clip = b.dealtClip;
-                    phase = Mathf.Lerp(b.dealtFrom, StrikeHit, (float)since / catchUp);
+                    float s = (float)since / catchUp;
+                    if (b.dealtFrom < StrikeRaised)
+                    {
+                        // Unforeseen (or wound up only a little): the swing alone, eased in from the stance.
+                        phase = Mathf.Lerp(StrikeRaised, StrikeHit, s);
+                        b.catchIn = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(s / CatchIn));
+                    }
+                    else
+                    {
+                        phase = Mathf.Lerp(b.dealtFrom, StrikeHit, s);
+                    }
                 }
                 else if (since >= catchUp && since < catchUp + recover)
                 {
@@ -6866,11 +6907,13 @@ namespace M3AT
             }
         }
 
-        // The clip for a melee blow with verb, a variant per blow (picked by the tick it lands on): by its maneuver,
-        // melee_smash, melee_slash or melee_stab (the weapon's own, if it has them), or a fist (melee_fist_L, melee_fist_R)
-        // for one dealt with the body. A ranged weapon's by its kind (the weapon's own first): melee_jab_<kind> for a poke,
-        // else melee_butt_<kind>. At a target already down (low), the same clip's melee_down_ one. Null for a thrown
-        // weapon's (left to the aim) or no verb.
+        // The clip a melee blow with verb is played in (a variant per blow, picked by the tick it lands on), whichever of
+        // the weapon's tools the game deals it with (2026-12-05, Maru: since blows are foreseen and wound up before the
+        // game picks one, the pick can't choose the clip): a melee weapon's type's (melee_1h, melee_2h: a tracker take,
+        // walk.MOCAP_TYPES), the weapon's own first (melee_<type>_<weapon>, for one with a stance of its own); a fist (melee_fist_L, melee_fist_R) for one dealt with the body; a ranged
+        // weapon's butt stroke (melee_butt_<weapon>, else its kind's, else the rifle's). At a target already down (low),
+        // the same clip's melee_down_ one. An export from before then has melee_smash/slash/stab and melee_jab_, played
+        // by the game's maneuver as they were. Null for a thrown weapon's (left to the aim) or no verb.
         private static string BlowClipOf(Pawn pawn, Verb verb, int tick, bool low)
         {
             if (verb == null)
@@ -6879,21 +6922,33 @@ namespace M3AT
             }
             string clip;
             ThingWithComps source = verb.EquipmentSource;
-            if (source == null)
+            string m = verb.maneuver != null ? verb.maneuver.defName : null;
+            if (source == null || source is Pawn)
             {
+                // (A blow dealt with the body names the pawn itself as its source: taken for a gun, every bare-handed blow
+                // played the rifle's butt stroke until 2026-12-05.)
                 BodyPartGroupDef group = verb.tool != null ? verb.tool.linkedBodyPartsGroup : null;
                 clip = group != null && group.defName.Contains("Left") ? "melee_fist_L" : "melee_fist_R";
             }
             else if (source.def.IsMeleeWeapon)
             {
-                string m = verb.maneuver != null ? verb.maneuver.defName : null;
-                string kind = m == "Slash" ? "slash" : m == "Stab" || m == "Poke" ? "stab" : "smash";
-                string own = "melee_" + kind + "_" + WeaponName(source.def);
-                clip = skin.Has(own) ? own : "melee_" + kind;
+                string type = TypeOf(source.def);
+                type = type == "melee_2h" ? type : "melee_1h";
+                string own = type + "_" + WeaponName(source.def);
+                if (skin.Has(own) || skin.Has(type))
+                {
+                    clip = skin.Has(own) ? own : type;
+                }
+                else
+                {
+                    string kind = m == "Slash" ? "slash" : m == "Stab" || m == "Poke" ? "stab" : "smash";   // (an older export)
+                    string old = "melee_" + kind + "_" + WeaponName(source.def);
+                    clip = skin.Has(old) ? old : "melee_" + kind;
+                }
             }
             else if (!Thrown(source.def))
             {
-                string blow = verb.maneuver != null && verb.maneuver.defName == "Poke" ? "jab" : "butt";
+                string blow = !skin.Has("melee_1h") && m == "Poke" ? "jab" : "butt";   // (jab: an older export's poke)
                 string own = "melee_" + blow + "_" + WeaponName(source.def);
                 string kind = "melee_" + blow + "_" + KindOf(source.def);
                 clip = skin.Has(own) ? own : skin.Has(kind) ? kind : "melee_" + blow + "_rifle";   // a launcher is clubbed as a rifle (walk.GUN_STRIKE_KIND)
@@ -6908,6 +6963,13 @@ namespace M3AT
                 clip = skin.Has(down) ? down : clip;
             }
             return skin.Variant(clip, Gen.HashCombineInt(pawn.thingIDNumber, tick));
+        }
+
+        // How much of a blow being caught up is laid on (MeleeOf's catchIn): 1 but while an unforeseen one eases in.
+        private static float CatchWeight(Pawn pawn)
+        {
+            MeleeBlow b;
+            return meleeBlows.TryGetValue(pawn.thingIDNumber, out b) ? b.catchIn : 1f;
         }
 
         // How much of a blow or throw clip is laid on at phase (StrikeOf's): none at the guard, eased in over the wind-up
@@ -8713,6 +8775,42 @@ namespace M3AT
             return false;
         }
 
+        // Whether the pawn's stance is busy with a melee blow (its cool-down between blows too). IsoRim aims a figure whose
+        // stance is busy with any verb, so a gun swung in melee was aimed at the target between blows, in the aim's braced
+        // stance, and every blow (melee_butt_, posed from the drafted stance) slid the feet from it to side by side and
+        // back (2026-12-05, Maru). Not aimed then: the drafted stance shows between blows, as for a melee weapon.
+        private static bool MeleeBusy(Pawn pawn)
+        {
+            Stance_Busy busy = pawn.stances != null ? pawn.stances.curStance as Stance_Busy : null;
+            return busy != null && busy.verb != null && busy.verb.IsMeleeAttack;
+        }
+
+        private const float MeleeHoldEase = 3f;   // the share of a gun's melee stance (meleeHold) eased in or out per second
+
+        // A gun held in a melee fight (a blow under way, or the melee attack job between blows; not a social fight's
+        // punches): the clip of the blow it swings (the one under way, else BlowClipOf's for a gun), whose guard is held
+        // between blows (DrawSkinned's struck) so it stands in the blows' combat stance, feet staggered (walk.GUN_STANCE),
+        // the whole fight, not its drafted stance's side by side (2026-12-05, Maru). Null otherwise, and on an export
+        // from before then (its gun blows stood on the drafted stance). A melee weapon's drafted stance is that stance.
+        private static string MeleeHoldOf(Pawn pawn, string strikeClip)
+        {
+            if (!skin.Has("melee_1h") || SocialFighting(pawn) || !(MeleeBusy(pawn) || pawn.CurJobDef == JobDefOf.AttackMelee))
+            {
+                return null;
+            }
+            if (strikeClip != null)
+            {
+                return strikeClip.StartsWith("melee_butt_") || strikeClip.StartsWith("melee_down_butt_") ? strikeClip : null;
+            }
+            ThingWithComps weapon = pawn.equipment != null ? pawn.equipment.Primary : null;
+            if (weapon == null || weapon.def.IsMeleeWeapon || Thrown(weapon.def))
+            {
+                return null;
+            }
+            string own = "melee_butt_" + WeaponName(weapon.def), kind = "melee_butt_" + KindOf(weapon.def);
+            return skin.Has(own) ? own : skin.Has(kind) ? kind : skin.Has("melee_butt_rifle") ? "melee_butt_rifle" : null;
+        }
+
         private static void SawAim(Pawn pawn, FigurePlacement p)
         {
             aimsSeen[pawn.thingIDNumber] = new AimSeen { frame = Time.frameCount, aiming = p.Aiming, game = p.AimGame, drawn = p.AimDrawn };
@@ -9197,7 +9295,7 @@ namespace M3AT
                     PoolStroke(pawn, ease, ground * size, out yaw, out phase, out gait);   // (IsoRim steps no stride for an attached figure)
                 }
                 float aimDrawn = placed.AimDrawn;
-                aiming = !lying && !ease.hipUsing && placed.Aiming;
+                aiming = !lying && !ease.hipUsing && placed.Aiming && !MeleeBusy(pawn);
                 if (aiming)
                 {
                     ease.aimFace = aimDrawn;
@@ -9507,7 +9605,12 @@ namespace M3AT
                     float aimed = ease.aimName != null ? ease.aim * (1f - ease.carry) * (1f - bend) * land * (ease.drawAt >= 0f ? ease.drafted : 1f) : 0f;
                     // A melee blow or a throw: in the same way, by how far from the guard it is (Swing), so between blows
                     // the stance shows.
-                    float struck = ease.strikeClip != null ? Swing(ease.strikePhase, ease.strikeClip == "throw_pack" ? PackTake : StrikeRaised) * (1f - ease.carry) * (1f - bend) * land : 0f;
+                    // A gun in a melee fight holds its blow's guard between blows (meleeHold), so the clip is laid on at
+                    // least that much, blow or none.
+                    string strikeShown = ease.strikeClip ?? (ease.meleeHold > 0f ? ease.meleeHoldClip : null);
+                    float strikeAt = ease.strikeClip != null ? ease.strikePhase : 0f;
+                    float guardHeld = strikeShown != null && strikeShown == (ease.strikeClip == null ? ease.meleeHoldClip : MeleeHoldOf(pawn, ease.strikeClip)) ? ease.meleeHold : 0f;
+                    float struck = strikeShown != null ? Mathf.Max(ease.strikeClip != null ? Swing(ease.strikePhase, ease.strikeClip == "throw_pack" ? PackTake : StrikeRaised) * CatchWeight(pawn) : 0f, guardHeld) * (1f - ease.carry) * (1f - bend) * land : 0f;
                     float stanceShown = (1f - aimed) * (1f - struck);
                     if (swap < 1f)
                     {
@@ -9520,7 +9623,7 @@ namespace M3AT
                     }
                     if (struck > 0f)
                     {
-                        skin.Add(fig, ease.strikeClip, ease.strikePhase, (1f - moving) * drafted * (1f - sat) * up * struck);
+                        skin.Add(fig, strikeShown, strikeAt, (1f - moving) * drafted * (1f - sat) * up * struck);
                     }
                     skin.Add(fig, gaits[below], cycle, stride * (1f - (level - below)) * (1f - limp) * (1f - wade));
                     skin.Add(fig, gaits[above], cycle, stride * (level - below) * (1f - limp) * (1f - wade));
@@ -9562,7 +9665,7 @@ namespace M3AT
                     }
                     if (struck > 0f)
                     {
-                        skin.Over(fig, ease.strikeClip, ease.strikePhase, struck);
+                        skin.Over(fig, strikeShown, strikeAt, struck);
                     }
                     // Eating, still: the hand to the mouth and back from the waist up over the sit or the idle, in place of
                     // the carrying arms (what it eats is on the table, or in the other hand: DrawLoad).

@@ -9,7 +9,7 @@ texture garment_AirwireHeadset.png
 hide_hair no
 hide_face no
 # hide k ...: body triangles (skin.txt's f lines, from 0) left out while it is worn.
-hide 1036 1038
+hide 1048 1050
 v 0.14052 0.92880 0.00366
 v 0.17714 0.93097 0.00655
 v 0.16772 1.04540 0.00640

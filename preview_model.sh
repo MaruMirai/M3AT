@@ -8,4 +8,7 @@ set -euo pipefail
 BLENDER=/home/t/Programs/blender-5.2.3-linux-x64/blender
 cd "$(dirname "$0")"
 
-"$BLENDER" Models/v2body.blend --python anim_scripts/preview.py -- "$@"
+# Blender's output also goes to previews/preview_model.log (the last session's, overwritten on each start), so errors
+# can be read after the terminal's scrollback has lost them.
+mkdir -p previews
+"$BLENDER" Models/v2body.blend --python anim_scripts/preview.py -- "$@" 2>&1 | tee previews/preview_model.log

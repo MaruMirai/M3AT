@@ -14,7 +14,7 @@ shows), with qa.py's numbers for each.
 --with: garments worn under it in posed.png (default none; Pants,BasicShirt for a coat or a vest).
 --poses: pose names, or their starts (qa_dump.py's: rest, bend:stride, bend:sit 90, bend:kneel, bend:crouch,
   bend:legs apart, bend:arms out, bend:arms up, bend:arms forward, bend:elbows 120, bend:waist forward 60, bend:waist
-  back 30, bend:waist side 35, bend:waist twist 45, walk@1, run6@14, sit@0, work_crouch@10, crawl@8, melee_slash@14,
+  back 30, bend:waist side 35, bend:waist twist 45, walk@1, run6@14, sit@0, work_crouch@10, crawl@8, melee_1h@14,
   lie@24, hunker@0, ...). Default: a stride, sitting, arms up, elbows bent, crouching and running.
 --against: a folder of garments built on the same body (default Models/unused/v2_loop_garments_2026-12-04, the newest full build)
   to put beside them in rest.png and qa.txt, to see what a change did.

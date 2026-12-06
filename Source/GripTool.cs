@@ -158,7 +158,10 @@ namespace M3AT
                 * (1f - Mathf.Clamp01(ease.cast)) * (1f - Mathf.Clamp01(ease.reel)) * (1f - Mathf.Clamp01(ease.daze)) * (1f - Mathf.Clamp01(ease.duck));
             if (ease.strikeClip != null)
             {
-                w *= 1f - Swing(ease.strikePhase, 1f);
+                // Let go as far as the blow is laid on (DrawSkinned's struck), so it takes hold again through the recovery.
+                // Swing(phase, 1) let go a little more every tick to the end of the clip and then took hold all at once
+                // as the strike ended: the weapon snapped back on the last tick of every blow (2026-12-05).
+                w *= 1f - Swing(ease.strikePhase, ease.strikeClip == "throw_pack" ? PackTake : StrikeRaised) * CatchWeight(pawn);
             }
             if (w <= 0.001f)
             {
@@ -175,43 +178,61 @@ namespace M3AT
         }
 
         // No point set: the other hand kept where the stance has it against the holding hand on the base body
-        // (SkinnedFigure.SupportOf), so on a shape with moved joints (a Hulk's wide shoulders) it stays on the weapon.
+        // (SkinnedFigure.SupportOf), so on a shape with moved joints (a Hulk's wide shoulders) it stays on the weapon; then
+        // moved to the weapon's anchor (WeaponAnchors.cs), else by SupportShift, so it holds the same part of it at any size.
         private static void HoldSupport(Pawn pawn, string stance, SkinnedFigure.Posed fig, Matrix4x4 whole, float size, Ease ease, float w)
         {
-            WeaponPlaced placed = PlaceWeapon(pawn, stance, fig, size, ease);
-            if (placed == null || placed.hold.line != "hand")
+            WeaponPlaced placed;
+            Vector3 wrist, fist;
+            Quaternion turn;
+            if (!StanceSupport(pawn, stance, fig, whole, size, ease, out placed, out wrist, out turn, out fist))
             {
                 return;
             }
+            Vector3 shift = OffShift(placed, stance, fist, size);
+            wrist += shift;
+#if AUTOTEST
+            string how;
+            if (AutoSupportShift.TryGetValue(placed.weapon.thingIDNumber, out how))
+            {
+                int cut = how.IndexOf(" |");
+                Vector2 from = FistOnArt(placed.weapon, fist, placed.hand, placed.a, placed.top, placed.hold.behind, size, placed.slide);
+                Vector2 to = FistOnArt(placed.weapon, fist + shift, placed.hand, placed.a, placed.top, placed.hold.behind, size, placed.slide);
+                AutoSupportShift[placed.weapon.thingIDNumber] = (cut >= 0 ? how.Substring(0, cut) : how) + " | from (" + from.x.ToString("F3") + ", "
+                    + from.y.ToString("F3") + ") to (" + to.x.ToString("F3") + ", " + to.y.ToString("F3") + ") on the art, weight " + w.ToString("F2");
+            }
+#endif
+            skin.HoldSupport(fig, whole, placed.left ? "R" : "L", wrist, turn, w);
+            skin.Reached(fig, whole);
+        }
+
+        // The other hand where the stance has it against the holding hand on the base body (SupportOf): its wrist and turn
+        // and its fist (PlaceWeapon's space), with the weapon as placed. False if the stance doesn't hold the weapon in both
+        // hands, or it can't be placed.
+        // evenOff: as SupportOf's (for the anchors autotest, which tells for itself); else given for a weapon with an anchor.
+        private static bool StanceSupport(Pawn pawn, string stance, SkinnedFigure.Posed fig, Matrix4x4 whole, float size, Ease ease,
+            out WeaponPlaced placed, out Vector3 wrist, out Quaternion turn, out Vector3 fist, bool evenOff = false)
+        {
+            wrist = fist = Vector3.zero;
+            turn = Quaternion.identity;
+            placed = PlaceWeapon(pawn, stance, fig, size, ease);
+            if (placed == null || placed.hold.line != "hand")
+            {
+                return false;
+            }
             string side = placed.left ? "R" : "L";
             Vector3 aim = (placed.hold.aim.normalized + Vector3.down * placed.hold.drop).normalized;   // PlaceWeapon's rest
-            Vector3 wrist;
-            Quaternion turn;
-            if (skin.SupportOf(fig, stance, side, aim, out wrist, out turn))
+            Vector3 fistNow, wristNow;
+            Vector2 spot;
+            evenOff = evenOff || OffAnchorOf(placed.weapon.def, AsSlab(placed.weapon), out spot);
+            if (!skin.SupportOf(fig, stance, side, aim, out wrist, out turn, evenOff) || !FistOf(fig, side, out fistNow) || !skin.JointOf(fig, "hand." + side, out wristNow))
             {
-                // The fist where the stance has it, from the hand's fist now turned as it will be.
-                Vector3 fistNow, wristNow;
-                if (FistOf(fig, side, out fistNow) && skin.JointOf(fig, "hand." + side, out wristNow))
-                {
-                    Quaternion wr = whole.rotation;
-                    Vector3 fist = wrist + wr * skin.TurnFromNow(fig, side, turn) * Quaternion.Inverse(wr) * (fistNow - wristNow);
-                    Vector3 shift = SupportShift(placed, stance, fist, size);
-                    wrist += shift;
-#if AUTOTEST
-                    string how;
-                    if (AutoSupportShift.TryGetValue(placed.weapon.thingIDNumber, out how))
-                    {
-                        int cut = how.IndexOf(" |");
-                        Vector2 from = FistOnArt(placed.weapon, fist, placed.hand, placed.a, placed.top, placed.hold.behind, size, placed.slide);
-                        Vector2 to = FistOnArt(placed.weapon, fist + shift, placed.hand, placed.a, placed.top, placed.hold.behind, size, placed.slide);
-                        AutoSupportShift[placed.weapon.thingIDNumber] = (cut >= 0 ? how.Substring(0, cut) : how) + " | from (" + from.x.ToString("F3") + ", "
-                            + from.y.ToString("F3") + ") to (" + to.x.ToString("F3") + ", " + to.y.ToString("F3") + ") on the art, weight " + w.ToString("F2");
-                    }
-#endif
-                }
-                skin.HoldSupport(fig, whole, side, wrist, turn, w);
-                skin.Reached(fig, whole);
+                return false;
             }
+            // The fist where the stance has it, from the hand's fist now turned as it will be.
+            Quaternion wr = whole.rotation;
+            fist = wrist + wr * skin.TurnFromNow(fig, side, turn) * Quaternion.Inverse(wr) * (fistNow - wristNow);
+            return true;
         }
 
         // The weapon each drafted kind's stance was set on (preview.py's KIND_LOOK), for a weapon that plays its kind's.
@@ -376,10 +397,7 @@ namespace M3AT
             {
                 return;
             }
-            Vector3 sx, sy;
-            SpriteAxes(placed.a, placed.top, weapon.def.equippedAngleOffset, out sx, out sy);
-            Vector3 middle = placed.hand + placed.a * (placed.hold.behind * Mathf.Max(draw.x, draw.y)) - (sx * placed.slide.x + sy * placed.slide.y);
-            Vector3 point = middle + sx * ((off.x - 0.5f) * draw.x) + sy * ((off.y - 0.5f) * draw.y);
+            Vector3 point = ArtPoint(placed, draw, off);
             string side = placed.left ? "R" : "L";
             Vector3 wrist, fist;
             if (!skin.JointOf(fig, "hand." + side, out wrist) || !FistOf(fig, side, out fist))

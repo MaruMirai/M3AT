@@ -7,7 +7,7 @@ texture garment_TortureCrown.png
 hide_hair no
 hide_face no
 # hide k ...: body triangles (skin.txt's f lines, from 0) left out while it is worn.
-hide 1014 1186
+hide 1026 1198
 v -0.00000 1.11720 0.19272
 v -0.00000 1.11720 0.19272
 v -0.00000 1.08248 -0.22089

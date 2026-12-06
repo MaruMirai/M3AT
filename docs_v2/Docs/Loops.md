@@ -101,16 +101,16 @@ One garment a line. Its name is the garment's name (as for any garment file: unl
 A `skirt` block hangs a skirt from the garment's lowest loop. The top is cut by its loops as usual; the skirt drops in rings from the bottom edge to the hem, clear of both legs, and is weighted from the hips to the thighs and, below the knee, the shins, so it moves with the legs without tearing between them. M3AT's duster:
 
 ```
-"Duster": {"layer": "Shell", "loops": ["neck_jacket", "coat_hip", "sleeve_long"], "seeds": ["spine.002"],
-           "skirt": {"opening": "open", "open_width": 0.063, "open_low": 0.018, "hem": 0.739, "vents": {"back": 0.285},
+"Duster": {"layer": "Shell", "loops": ["neck_collar", "coat_hip", "sleeve_long"], "seeds": ["spine.002"],
+           "skirt": {"opening": "open", "open_top": 0.038, "open_width": 0.071, "open_low": 0.018, "hem": 0.739, "vents": {"back": 0.285},
                      "ease": 0.5, "flare": 0.7, "rings": 5}}
 ```
 
 **Heights follow the body.** A number is a share down the leg: 0 the hip joint, 0.5 the knee, 1 the ankle (below 0 goes on up at the thigh's rate, past 1 on down). `{"bone": "spine.003", "at": 0.35}` is the height that share along a bone. The keys:
 
 - `hem` (needed): the hem's height.
-- `opening`: `open` (open down the front, widening from the neck's V to `open_width` at `open_low`), `v` (a V at the neck down to `open_low`, closed below), or `closed`.
-- `open_width` (cells) and `open_low` (a height).
+- `opening`: `open` (open down the front, widening from `open_top` at the neck to `open_width` at `open_low`), `v` (a V at the neck down to `open_low`, closed below), or `closed`.
+- `open_width` (cells) and `open_low` (a height); `open_top` (cells, `open` only): the opening's half width at the neck, 0 by default (closed at the throat); M3AT's duster and lab coat hang fully open with 0.038.
 - `vents`: `{"back": h, "front": h}`, slits up from the hem to that height, so two legs can part a closed skirt.
 - `ease` and `flare`: room at the hem.
 - `rings`: rings of vertices down the skirt; `every`: 2 for half the columns (lighter).

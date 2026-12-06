@@ -926,7 +926,9 @@ namespace M3AT
                 case "rolljoint": return RollJointTest();
                 case "drunk": return DrunkTest();
                 case "handholster": return HandHolsterTest();
+                case "drawholster": return DrawHolsterTest();
                 case "weaponpawnheight": return WeaponPawnHeightTest();
+                case "weaponlineup": return WeaponLineupTest();
                 case "socialfight": return SocialFightTest();
                 case "meleetiming": return MeleeTimingTest();
                 case "dress": return DressTest();
@@ -943,6 +945,7 @@ namespace M3AT
                 case "tail": return TailTest();
                 case "romance": return RomanceTest(null);
                 case "readroom": return ReadRoomTest();
+                case "preview": return PreviewTest();
                 case "bedcompare": return BedCompareTest();
                 case "sharedbed": return SharedBedTest();
                 case "sleepwear": return SleepWearTest();
@@ -969,6 +972,9 @@ namespace M3AT
                 case "slicecap": return SlicecapTest();
                 case "hats": return HatsTest();
                 case "hatshrink": return HatsShrunkTest();
+                case "masks": return MasksTest();
+                case "tailorgear": return TailorGearTest();
+                case "wrapaim": return WrapAimTest();
                 case "keptheight": return KeptHeightTest();
                 case "childheads": return ChildHeadsTest();
                 case "garmenttex": return GarmentTexTest();
@@ -988,7 +994,8 @@ namespace M3AT
                 case "cuffseam": return CuffSeamTest();
                 case "hempins": return HemPinsTest();
                 case "footwear": return FootwearTest();
-                case "wardrobe": return WardrobeTest();
+                case "clothingpack": return ClothingPackTest();
+                case "clothingpreview": return ClothingPreviewTest();
                 case "openfront": return OpenFrontTest();
                 case "dmsvest": return DmsVestTest();
                 case "sleeve": return SleeveTest();
@@ -1014,6 +1021,7 @@ namespace M3AT
                 case "builds": return BuildsTest(null, null);
                 case "hulkarms": return HulkArmsTest();
                 case "armourgrip": return ArmourGripTest();
+                case "anchors": return AnchorsTest();
                 case "faceab": return FaceAbTest();
                 case "beard": return BeardTest();
                 case "stubble": return StubbleTest();
@@ -2912,7 +2920,7 @@ namespace M3AT
             lookDistance = 2.6f;
             lookHeight = 0.6f;
             yield return WaitReal(3f);
-            string list = LaunchEnv.Get("M3AT_CLIPS") ?? "work_pickaxe,work_axe,read,eat_sit,dress_coat,melee_slash,melee_stab,throw_R,draw_hip_L_handgun";
+            string list = LaunchEnv.Get("M3AT_CLIPS") ?? "work_pickaxe,work_axe,read,eat_sit,dress_coat,melee_1h,melee_2h_MeleeWeapon_LongSword,throw_R,draw_hip_L_handgun";
             int played = 0;
             foreach (string raw in list.Split(','))
             {
@@ -3039,6 +3047,103 @@ namespace M3AT
             Note("Look: hips_*: neither hand through the pistol on the hip or the knife or grenades; the hands hanging naturally just clear of them.");
         }
 
+        // Drawing from the holster and putting away (StepDraw, DrawWeapon): a rifle, a pistol, a longsword and a knife,
+        // drafted and undrafted at normal speed. Each tick notes where each weapon is drawn (Ease.heldAt) and how far into
+        // its draw it is, and the run notes each weapon's path against the straight line from slot to hand, and its biggest
+        // jump in a tick, so a weapon swinging about on the way shows as a long path.
+        private static IEnumerator DrawHolsterTest()
+        {
+            ClearPatch();
+            string[] guns = { "Gun_AssaultRifle", "Gun_Autopistol", "MeleeWeapon_LongSword", "MeleeWeapon_Knife" };
+            Pawn[] pawns = new Pawn[guns.Length];
+            Rand.PushState(20261205);
+            try
+            {
+                for (int k = 0; k < pawns.Length; k++)
+                {
+                    pawns[k] = NewPawn(middle + IntVec3.East * (2 * k - pawns.Length + 1), guns[k]);
+                    Hold(pawns[k]);
+                }
+            }
+            finally
+            {
+                Rand.PopState();
+            }
+            HoldOthersAway(pawns);
+            lookAt = Centre(pawns);
+            lookDistance = 6f;
+            lookHeight = 0.6f;
+            lookPitch = 15f;
+            try
+            {
+                // (M3AT_DRAWHOLSTER_MODES: also with the arm corrections off, "noout,noclear,none", to tell which shakes it)
+                string modes = "all," + (LaunchEnv.Get("M3AT_DRAWHOLSTER_MODES") ?? "");
+                foreach (string mode in modes.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    float yaw = 0f;
+                    lookYaw = yaw;
+                    WalkFigures.ArmsOutOn = mode != "noout" && mode != "none";
+                    WalkFigures.ArmsClearOn = mode != "noclear" && mode != "none";
+                    yield return Ticks(30, "drawholster", pawns[0]);
+                    foreach (bool draft in new[] { true, false })
+                    {
+                        string run = (draft ? "draw_" : "holster_") + mode;
+                        List<Vector3>[] paths = new List<Vector3>[pawns.Length];
+                        List<string>[] lines = new List<string>[pawns.Length];
+                        for (int k = 0; k < pawns.Length; k++)
+                        {
+                            paths[k] = new List<Vector3>();
+                            lines[k] = new List<string>();
+                            pawns[k].drafter.Drafted = draft;
+                            pawns[k].Rotation = Rot4.South;
+                            if (!draft)
+                            {
+                                Hold(pawns[k]);
+                            }
+                        }
+                        yield return Unpaused(pawns[0], () =>
+                        {
+                            for (int k = 0; k < pawns.Length; k++)
+                            {
+                                float at = Field<float>(pawns[k], "drawAt");
+                                if (at >= 0f)
+                                {
+                                    Vector3 held = Field<Vector3>(pawns[k], "heldAt");
+                                    paths[k].Add(held);
+                                    lines[k].Add(at.ToString("F2") + " " + held.ToString("F3"));
+                                }
+                            }
+                            return false;
+                        }, 2.5f);
+                        for (int k = 0; k < pawns.Length; k++)
+                        {
+                            List<Vector3> p = paths[k];
+                            float length = 0f, jump = 0f;
+                            for (int i = 1; i < p.Count; i++)
+                            {
+                                length += (p[i] - p[i - 1]).magnitude;
+                                jump = Mathf.Max(jump, (p[i] - p[i - 1]).magnitude);
+                            }
+                            float straight = p.Count > 1 ? (p[p.Count - 1] - p[0]).magnitude : 0f;
+                            Note("drawholster " + run + " " + guns[k] + ": " + p.Count + " ticks drawing, path " + length.ToString("F3")
+                                + " cells against " + straight.ToString("F3") + " straight, biggest jump " + jump.ToString("F3"));
+                            Note("drawholster " + run + " " + guns[k] + " path: " + string.Join(" | ", lines[k]));
+                        }
+                        yield return Shot("drawholster_" + run);
+                    }
+                }
+            }
+            finally
+            {
+                lookPitch = LookPitch;
+                lookDistance = LookDistance;
+                lookHeight = LookHeight;
+                WalkFigures.ArmsOutOn = true;
+                WalkFigures.ArmsClearOn = true;
+            }
+            Note("Look: each weapon goes smoothly from its holster to the hands and back, without swinging about on the way.");
+        }
+
         // Weapons following the pawn height option (WalkFigures.WeaponSizeOf): two drafted rifle holders, one drawn at 0.7
         // of its size, each with a knife and a pistol holstered, pictured at the standard pawn height and at 1.4 times it.
         private static IEnumerator WeaponPawnHeightTest()
@@ -3082,6 +3187,66 @@ namespace M3AT
                 WalkFigures.AutoSizes.Remove(pawns[1].thingIDNumber);
             }
             Note("Look: in each picture both pawns' rifles, knives and pistols are the same size as each other. tall: the weapons 1.4 times standard's, in the same proportion to the pawns as in standard.");
+        }
+
+        // The dev menu's Weapon size lineup (WalkFigures.WeaponLineupAt): a row of drafted pawns per weapon type, pictured
+        // from the front and from each side.
+        private static IEnumerator WeaponLineupTest()
+        {
+            ClearPatch();
+            List<Pawn> pawns = new List<Pawn>(WalkFigures.WeaponLineupAt(map, middle + new IntVec3(0, 0, -6)));
+            spawned.AddRange(pawns.Cast<Thing>());
+            Check("weaponlineup_pawns", pawns.Count >= 30, pawns.Count + " pawns");
+            int ceGuns = 0, loaded = 0;
+            foreach (Pawn pawn in pawns)
+            {
+                ThingWithComps gun = pawn.equipment.Primary;
+                ThingComp ammo = gun?.AllComps.FirstOrDefault(c => c.GetType().Name == "CompAmmoUser");
+                string mag = "";
+                if (ammo != null && (bool)AccessTools.Property(ammo.GetType(), "UseAmmo").GetValue(ammo))
+                {
+                    int count = (int)AccessTools.Property(ammo.GetType(), "CurMagCount").GetValue(ammo);
+                    int size = (int)AccessTools.Property(ammo.GetType(), "MagSize").GetValue(ammo);
+                    ceGuns++;
+                    loaded += count > 0 || size <= 0 ? 1 : 0;
+                    mag = ", magazine " + count + "/" + size;
+                }
+                Note("weaponlineup: " + gun?.def.defName + " at " + (pawn.Position - middle) + mag + ", carrying "
+                    + string.Join(", ", pawn.inventory.innerContainer.Select(t => t.def.defName + " x" + t.stackCount)));
+            }
+            if (ceGuns > 0)
+            {
+                Check("weaponlineup_ammo", loaded == ceGuns, loaded + " of " + ceGuns + " Combat Extended guns loaded");
+            }
+            try
+            {
+                // The whole lineup, then each row side on (the pawns face east), close enough to judge, from high enough
+                // to see over the row in front.
+                lookAt = middle.ToVector3Shifted() + new Vector3(0f, 0f, 8f);
+                lookYaw = 0f;
+                lookPitch = 40f;
+                lookDistance = 24f;
+                lookHeight = 0.6f;
+                yield return Ticks(60, "weaponlineup", pawns[0]);
+                yield return Shot("weaponlineup_all");
+                lookPitch = 30f;
+                lookDistance = 10f;
+                foreach (IGrouping<int, Pawn> row in pawns.GroupBy(p => p.Position.z).OrderBy(g => g.Key))
+                {
+                    List<Pawn> across = row.OrderBy(p => p.Position.x).ToList();
+                    Pawn mid = across[across.Count / 2];   // the camera follows the pawn it is given
+                    yield return Ticks(20, "weaponlineup", mid);
+                    yield return Shot("weaponlineup_" + WalkFigures.TypeOfForTest(mid.equipment.Primary.def));
+                }
+            }
+            finally
+            {
+                lookPitch = LookPitch;
+                lookDistance = LookDistance;
+                lookHeight = LookHeight;
+                WalkFigures.ClearWeaponLineup();
+            }
+            Note("Look: every row's weapons in proportion to the pawns and to each other; handguns in front, then the options' order.");
         }
 
         private static IEnumerator DrunkTest()
@@ -3225,7 +3390,10 @@ namespace M3AT
                 string name = weapons[run] ?? "fists";
                 Pawn pawn = NewPawn(middle + new IntVec3(-1, 0, 0), weapons[run]);
                 pawn.skills.GetSkill(SkillDefOf.Melee).Level = 10;
-                Thing wall = ThingMaker.MakeThing(ThingDefOf.Wall, ThingDefOf.BlocksGranite);
+                // Something low to hit, so the swing shows over it (a granite wall hid most of it): sandbags, which like
+                // the wall never fall, flee or hit back; M3AT_MELEE_TARGET names another building (Wall for the old one).
+                ThingDef targetDef = DefDatabase<ThingDef>.GetNamedSilentFail(LaunchEnv.Get("M3AT_MELEE_TARGET") ?? "Sandbags") ?? ThingDefOf.Wall;
+                Thing wall = ThingMaker.MakeThing(targetDef, targetDef.MadeFromStuff ? (targetDef == ThingDefOf.Wall ? ThingDefOf.BlocksGranite : GenStuff.DefaultStuffFor(targetDef)) : null);
                 wall.SetFaction(Faction.OfPlayer);
                 wall = Spawn(wall, middle + new IntVec3(0, 0, 0));
                 Hold(pawn);
@@ -4159,7 +4327,7 @@ namespace M3AT
                             pawn.apparel.Wear(a, false);
                         }
                     }
-                    Spawn(pawn, middle + new IntVec3(3 * i - 6, 0, 0));
+                    Spawn(pawn, middle + new IntVec3(3 * i, 0, 0));   // (where modgenes puts its first row: no trees in view)
                     pawn.Rotation = Rot4.South;
                     pawn.Drawer.renderer.SetAllGraphicsDirty();
                     Hold(pawn);
@@ -4192,25 +4360,31 @@ namespace M3AT
                 Check("maruparts_" + names[i] + "_no_addon_ears_tail", !parts.Contains("Ear") && !parts.Contains("MRTail") && !parts.Contains("Spacehead"), parts.Length > 0 ? parts.Substring(0, Math.Min(200, parts.Length)) : "none built");
             }
             Check("maruparts_hug", WalkFigures.TailHugging(pawns[1]), "the hug pawn holds its tail");
+            // Framed as the modgenes test frames its pawns (same distances, angles and head close), so the stills of the two
+            // sit side by side in one sheet (anim_scripts/afu_contact_sheet.py --rows).
             oneView = true;
-            lookPitch = 10f;
-            float[] yaws = { 0f, 45f, 90f, 180f };
+            float[] yaws = { 0f, 35f, 90f, 180f };
             string[] views = { "front", "three_quarter", "side", "back" };
             for (int i = 0; i < pawns.Count; i++)
             {
                 bool child = names[i] == "child";
-                lookDistance = child ? 1.5f : 1.9f;
-                lookHeight = child ? 0.5f : 0.7f;
+                lookDistance = child ? 1.6f : 2.2f;
+                lookHeight = child ? 0.55f : 0.8f;
+                lookPitch = 12f;
                 for (int k = 0; k < yaws.Length; k++)
                 {
-                    if (names[i] == "glow" && k > 0)
-                    {
-                        break;
-                    }
                     Look(pawns[i], yaws[k]);
                     yield return Ticks(2, "maruparts", pawns[i]);
+                    ClearMotes();
                     yield return Shot(names[i] + "_" + views[k]);
                 }
+                lookDistance = child ? 0.95f : 1.25f;
+                lookHeight = child ? 0.9f : 1.3f;
+                lookPitch = 8f;
+                Look(pawns[i], 30f);
+                yield return Ticks(2, "maruparts", pawns[i]);
+                ClearMotes();
+                yield return Shot(names[i] + "_head");
             }
             // The face close for the glow, and the hugging one's face.
             lookDistance = 0.8f;
@@ -5225,7 +5399,9 @@ namespace M3AT
                 pawn.story.hairDef = DefDatabase<HairDef>.GetNamedSilentFail("Bob") ?? pawn.story.hairDef;
                 foreach (Apparel worn in pawn.apparel.WornApparel.ToList())
                 {
-                    if (worn.def.apparel.layers.Any(l => l == ApparelLayerDefOf.Overhead || l == ApparelLayerDefOf.EyeCover))
+                    // Anything over the head (hats, and hoods and masks on other layers) would hide the ears and horns.
+                    if (worn.def.apparel.layers.Any(l => l == ApparelLayerDefOf.Overhead || l == ApparelLayerDefOf.EyeCover)
+                        || worn.def.apparel.bodyPartGroups.Any(g => g == BodyPartGroupDefOf.FullHead || g == BodyPartGroupDefOf.UpperHead || g == BodyPartGroupDefOf.Eyes))
                     {
                         pawn.apparel.Remove(worn);
                         worn.Destroy();
@@ -5883,6 +6059,105 @@ namespace M3AT
         // moved for the upper arm too, out from the chest's line), without the upper arm, moved only forward too, and ArmsOut
         // alone, close from the front, three quarters, the side and
         // at the game's pitch, noting the chest's clearance ArmsOut found and what ArmsClear moved.
+        // anchors: writes Models/weapon_anchors.txt (WalkFigures.AnchorsProbe, Source/WeaponAnchors.cs): every weapon of the
+        // game's (Core and DLCs) held by a bare man, drawn as its model and as its sprite's slab, at the defaults (the
+        // options' weapon sizes, grips and pawn height left out for the run), where its drafted stance puts the other hand on
+        // its art. No pictures.
+        private static IEnumerator AnchorsTest()
+        {
+            ClearPatch();
+            Pawn p;
+            Rand.PushState(20261206);
+            try
+            {
+                PawnGenerationRequest request = new PawnGenerationRequest(PawnKindDefOf.Colonist, Faction.OfPlayer,
+                    fixedBiologicalAge: 30f, fixedChronologicalAge: 30f, fixedGender: Gender.Male,
+                    developmentalStages: DevelopmentalStage.Adult, forcedXenotype: XenotypeDefOf.Baseliner);
+                p = PawnGenerator.GeneratePawn(request);
+            }
+            finally
+            {
+                Rand.PopState();
+            }
+            p.story.bodyType = BodyTypeDefOf.Male;
+            p.story.traits.allTraits.RemoveAll(t => t.def.disabledWorkTags.HasFlag(WorkTags.Violent));
+            p.equipment.DestroyAllEquipment();
+            p.apparel.DestroyAll();
+            p.inventory.innerContainer.ClearAndDestroyContents();
+            Spawn(p, middle);
+            Hold(p);
+            yield return Ticks(5, "anchors_spawn", null);
+            Settings set = SettingsMod.Settings;
+            Dictionary<string, float> scales = set.weaponScales;
+            Dictionary<string, Vector3> grips = set.gripOverrides;
+            Dictionary<string, Vector2> offs = set.offHandGrips;
+            float height = set.pawnHeight, slabScale = set.slabScale;
+            IsoRim.IsoRimSettings iso = IsoRim.IsoRimMod.Settings;
+            bool models = iso.weaponModels3D;
+            List<KeyValuePair<string, Vector2>> found = new List<KeyValuePair<string, Vector2>>();
+            int one = 0;
+            try
+            {
+                set.weaponScales = new Dictionary<string, float>();
+                set.gripOverrides = new Dictionary<string, Vector3>();
+                set.offHandGrips = new Dictionary<string, Vector2>();
+                set.pawnHeight = -1f;
+                set.slabScale = Settings.DefaultSlabScale;
+                List<ThingDef> weapons = DefDatabase<ThingDef>.AllDefs.Where(d => d.IsWeapon && d.equipmentType == EquipmentType.Primary
+                    && d.graphicData != null && d.modContentPack != null && d.modContentPack.IsOfficialMod).OrderBy(d => d.defName).ToList();
+                foreach (ThingDef def in weapons)
+                {
+                    ThingWithComps w;
+                    try
+                    {
+                        w = (ThingWithComps)ThingMaker.MakeThing(def, def.MadeFromStuff ? GenStuff.DefaultStuffFor(def) : null);
+                    }
+                    catch (Exception e)
+                    {
+                        Note(def.defName + ": couldn't be made (" + e.Message + ")");
+                        continue;
+                    }
+                    p.equipment.DestroyAllEquipment();
+                    p.equipment.AddEquipment(w);
+                    Vector2 last = new Vector2(-1f, -1f);
+                    foreach (bool asModel in new[] { true, false })
+                    {
+                        iso.weaponModels3D = asModel;
+                        bool slab = WalkFigures.AutoAsSlab(w);
+                        if (asModel && slab)
+                        {
+                            continue;   // no model: only its slab, the next round
+                        }
+                        Vector2 spot;
+                        string why;
+                        if (WalkFigures.AnchorsProbe(p, WalkFigures.AutoSizeOf(p), out spot, out why))
+                        {
+                            found.Add(new KeyValuePair<string, Vector2>(WalkFigures.AnchorKeyOf(def, slab, "off"), spot));
+                            Note(def.defName + (slab ? " (slab)" : " (model)") + ": other hand at (" + spot.x.ToString("F3") + ", " + spot.y.ToString("F3") + "), " + why);
+                            one++;
+                        }
+                        else
+                        {
+                            Note(def.defName + (slab ? " (slab)" : " (model)") + ": none, " + why);
+                        }
+                    }
+                }
+                p.equipment.DestroyAllEquipment();
+            }
+            finally
+            {
+                set.weaponScales = scales;
+                set.gripOverrides = grips;
+                set.offHandGrips = offs;
+                set.pawnHeight = height;
+                set.slabScale = slabScale;
+                iso.weaponModels3D = models;
+            }
+            string path = WalkFigures.WriteAnchors(found);
+            Check("anchors written", one > 0, one + " spots to " + path + ", at size " + WalkFigures.AutoSizeOf(p).ToString("F3"));
+            yield return Ticks(1, "anchors_done", null);
+        }
+
         private static IEnumerator ArmourGripTest()
         {
             string[] armours = { null, null, null, "Apparel_PowerArmor", "Apparel_ArmorCataphract", "Apparel_ArmorRecon" };
@@ -6350,10 +6625,153 @@ namespace M3AT
             Note("Look: the shoes in the apparel's colour, the boots up over the trousers' cuffs, the sandals' straps on bare feet, the gloves' cuff past the wrist, no skin poking through.");
         }
 
-        // M3AT Wardrobe (marumirai.M3ATWardrobe, the "M3AT Wardrobe" folder, anim_scripts/wardrobe_mod.py): its apparel worn in
+        // A picture for M3AT Clothing Pack's alternative Workshop preview: four pawns side by side facing the camera, in
+        // outfits of the pack's apparel dyed in cloth colours, each pawn's hair, skin and age set, from two distances at three
+        // moments (python3 anim_scripts/clothing_pack.py
+        // --shot <picture> crops one to 1280 by 720 with the title).
+        private static IEnumerator ClothingPreviewTest()
+        {
+            if (DefDatabase<ThingDef>.GetNamedSilentFail("Apparel_SkirtMini") == null)
+            {
+                Check("clothing pack loaded", false, "run with M3AT_ADD_MODS=\"marumirai.m3atclothingpack\"");
+                yield break;
+            }
+            string[][] outfits =
+            {
+                new[] { "Dress", "Tights", "Shoes", "MaidHeaddress" },
+                new[] { "CropTop", "SkirtMini", "Stockings", "Boots", "Hairband", "Glasses" },
+                new[] { "SleevelessDressLong", "Sandals", "Ribbon", "Sunglasses" },
+                new[] { "BasicShirt", "ShortShorts", "Socks", "Boots", "Gloves", "Scarf", "Goggles" },
+            };
+            // Cloth colours per outfit, a colour a piece in turn (the preview's sample colours).
+            Color[][] colours =
+            {
+                new[] { new Color(0.22f, 0.24f, 0.32f), new Color(0.95f, 0.93f, 0.90f), new Color(0.25f, 0.20f, 0.18f), new Color(0.97f, 0.97f, 0.97f) },
+                new[] { new Color(0.86f, 0.36f, 0.38f), new Color(0.30f, 0.30f, 0.34f), new Color(0.95f, 0.93f, 0.90f), new Color(0.45f, 0.30f, 0.20f), new Color(0.86f, 0.36f, 0.38f), Color.white },
+                new[] { new Color(0.36f, 0.52f, 0.80f), new Color(0.78f, 0.62f, 0.42f), new Color(0.95f, 0.90f, 0.78f), Color.white },
+                new[] { new Color(0.42f, 0.62f, 0.44f), new Color(0.40f, 0.45f, 0.60f), new Color(0.95f, 0.93f, 0.90f), new Color(0.40f, 0.28f, 0.18f), new Color(0.40f, 0.28f, 0.18f), new Color(0.93f, 0.70f, 0.40f), Color.white },
+            };
+            Gender[] genders = { Gender.Female, Gender.Female, Gender.Female, Gender.Male };
+            // Each pawn's look set, so the picture doesn't hang on what the generator gave (scars, grey hair, a beard).
+            string[] hairs = { "Bob", "Ponytails", "Long", "Mop" };
+            Color[] hairColours = { new Color(0.32f, 0.20f, 0.13f), new Color(0.75f, 0.30f, 0.16f), new Color(0.90f, 0.78f, 0.52f), new Color(0.12f, 0.10f, 0.10f) };
+            Color[] skins = { new Color(0.98f, 0.86f, 0.74f), new Color(0.95f, 0.80f, 0.66f), new Color(0.86f, 0.68f, 0.52f), new Color(0.62f, 0.45f, 0.33f) };
+            List<Pawn> pawns = new List<Pawn>();
+            Rand.PushState(20261206);
+            try
+            {
+                for (int k = 0; k < outfits.Length; k++)
+                {
+                    Pawn pawn = NewPawn(middle + new IntVec3(k - 1, 0, 0), null);
+                    pawn.gender = genders[k];
+                    pawn.story.bodyType = genders[k] == Gender.Male ? BodyTypeDefOf.Male : BodyTypeDefOf.Female;
+                    pawn.ageTracker.AgeBiologicalTicks = (22L + 2 * k) * GenDate.TicksPerYear;
+                    pawn.health.RemoveAllHediffs();
+                    pawn.story.hairDef = DefDatabase<HairDef>.GetNamedSilentFail(hairs[k]) ?? pawn.story.hairDef;
+                    pawn.story.HairColor = hairColours[k];
+                    pawn.story.skinColorOverride = skins[k];
+                    if (pawn.style != null)
+                    {
+                        pawn.style.beardDef = BeardDefOf.NoBeard;
+                        pawn.style.FaceTattoo = TattooDefOf.NoTattoo_Face;
+                        pawn.style.BodyTattoo = TattooDefOf.NoTattoo_Body;
+                    }
+                    pawn.apparel.DestroyAll();
+                    for (int n = 0; n < outfits[k].Length; n++)
+                    {
+                        ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail("Apparel_" + outfits[k][n]);
+                        if (def == null)
+                        {
+                            continue;
+                        }
+                        Apparel a = (Apparel)ThingMaker.MakeThing(def, GenStuff.DefaultStuffFor(def));
+                        CompColorable dye = a.TryGetComp<CompColorable>();
+                        if (dye != null && def.MadeFromStuff)
+                        {
+                            dye.SetColor(colours[k][n]);
+                        }
+                        pawn.apparel.Wear(a, false);
+                    }
+                    pawn.Drawer.renderer.SetAllGraphicsDirty();
+                    pawn.Rotation = Rot4.South;
+                    pawns.Add(pawn);
+                }
+            }
+            finally
+            {
+                Rand.PopState();
+            }
+            HoldOthersAway(pawns.ToArray());
+            foreach (Pawn p in pawns)
+            {
+                Hold(p);
+                p.Rotation = Rot4.South;
+            }
+            // Long enough for every pawn's hair and garments to be built before the pictures.
+            yield return Ticks(30, "clothingpreview", pawns[0]);
+            for (int wait = 0; wait < 60 && WalkFigures.HairBuilding > 0; wait++)
+            {
+                yield return Ticks(5, "clothingpreview", pawns[0]);
+            }
+            yield return Ticks(60, "clothingpreview", pawns[0]);
+            oneView = true;
+            lookAt = (pawns[1].DrawPos + pawns[2].DrawPos) / 2f;
+            lookYaw = 0f;
+            lookPitch = 6f;
+            lookHeight = 0.6f;
+            // Two distances, three moments each (the idle fidgets: a hand to the hair, a look round), to pick from.
+            for (int moment = 0; moment < 3; moment++)
+            {
+                foreach (float distance in new[] { 2.8f, 3.3f })
+                {
+                    ClearMotes();
+                    lookDistance = distance;
+                    yield return Ticks(2, "clothingpreview", pawns[0]);
+                    yield return Shot("four_" + Mathf.RoundToInt(distance * 10) + "_" + moment);
+                }
+                yield return Ticks(90, "clothingpreview", pawns[0]);
+            }
+            // The left three alone, closer (the Workshop's thumbnails are small): the fourth sent away, the camera on
+            // the middle one, straight on and turned a little away from the sun.
+            pawns[3].DeSpawn();
+            Hold(pawns[0]);
+            Hold(pawns[1]);
+            Hold(pawns[2]);
+            yield return Ticks(5, "clothingpreview", pawns[0]);
+            for (int moment = 0; moment < 2; moment++)
+            {
+                foreach (float yaw in new[] { 0f, -12f })
+                {
+                    foreach (float distance in new[] { 2.1f, 2.4f })
+                    {
+                        ClearMotes();
+                        foreach (Pawn p in pawns.Take(3))
+                        {
+                            p.Rotation = Rot4.South;
+                        }
+                        lookAt = pawns[1].DrawPos;
+                        lookYaw = yaw;
+                        lookDistance = distance;
+                        yield return Ticks(2, "clothingpreview", pawns[0]);
+                        yield return Shot("three_" + Mathf.RoundToInt(distance * 10) + "_yaw" + Mathf.RoundToInt(-yaw) + "_" + moment);
+                    }
+                }
+                yield return Ticks(90, "clothingpreview", pawns[0]);
+            }
+            oneView = false;
+            lookDistance = LookDistance;
+            lookHeight = LookHeight;
+            lookPitch = LookPitch;
+            foreach (Pawn p in pawns.Take(3))
+            {
+                Note(p.gender + ": " + string.Join(", ", p.apparel.WornApparel.Select(a => a.def.defName + " " + WalkFigures.AutoStandIns(a.def))));
+            }
+        }
+
+        // M3AT Clothing Pack (marumirai.M3ATClothingPack, the "M3AT Clothing Pack" folder, anim_scripts/clothing_pack.py): its apparel worn in
         // outfits, checking every piece of each outfit stays on (the layers and body part groups let them be worn together)
         // and each is drawn as its own garment, then every skirt and dress alone over tights; front and side pictures.
-        private static IEnumerator WardrobeTest()
+        private static IEnumerator ClothingPackTest()
         {
             Rand.PushState(20261205);
             Pawn pawn;
@@ -6369,7 +6787,7 @@ namespace M3AT
             pawn.story.bodyType = BodyTypeDefOf.Female;
             if (DefDatabase<ThingDef>.GetNamedSilentFail("Apparel_SkirtMini") == null)
             {
-                Check("wardrobe loaded", false, "no Apparel_SkirtMini: run with M3AT_ADD_MODS=\"marumirai.M3ATWardrobe=<folder>\"");
+                Check("clothing pack loaded", false, "no Apparel_SkirtMini: run with M3AT_ADD_MODS=\"marumirai.m3atclothingpack\"");
                 yield break;
             }
             List<string[]> outfits = new List<string[]>
@@ -6383,7 +6801,7 @@ namespace M3AT
                 new[] { "BasicShirt", "Pants", "Gorget", "Boots" },
             };
             // With Combat Extended: a dress under its tactical vest and backpack (its Webbing and Backpack layers), and the
-            // CE patch's armour (M3AT Wardrobe's CE folder) checked on a few items.
+            // CE patch's armour (M3AT Clothing Pack's CE folder) checked on a few items.
             bool ce = ModsConfig.IsActive("CETeam.CombatExtended");
             if (ce)
             {
@@ -6392,11 +6810,11 @@ namespace M3AT
                 {
                     ThingDef d = DefDatabase<ThingDef>.GetNamedSilentFail(want.Key);
                     float got = d == null ? -1f : d.GetStatValueAbstract(StatDefOf.StuffEffectMultiplierArmor);
-                    Check("wardrobe_ce_" + want.Key, Mathf.Approximately(got, want.Value), "armour multiplier " + got + ", want " + want.Value);
+                    Check("clothingpack_ce_" + want.Key, Mathf.Approximately(got, want.Value), "armour multiplier " + got + ", want " + want.Value);
                 }
                 ThingDef gorget = DefDatabase<ThingDef>.GetNamedSilentFail("Apparel_Gorget");
                 float sharp = gorget == null ? -1f : gorget.GetStatValueAbstract(StatDefOf.ArmorRating_Sharp);
-                Check("wardrobe_ce_gorget", Mathf.Approximately(sharp, 4f), "sharp " + sharp);
+                Check("clothingpack_ce_gorget", Mathf.Approximately(sharp, 4f), "sharp " + sharp);
             }
             Note("Combat Extended " + (ce ? "active" : "not active"));
             foreach (string length in new[] { "SkirtMini", "Skirt", "SkirtMedium", "SkirtMidi", "SkirtLong", "DressMini", "DressShort",
@@ -6417,7 +6835,7 @@ namespace M3AT
                     ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(defName);
                     if (def == null)
                     {
-                        Check("wardrobe_" + name + "_loaded", false, "no " + defName);
+                        Check("clothingpack_" + name + "_loaded", false, "no " + defName);
                         continue;
                     }
                     defs.Add(def);
@@ -6425,7 +6843,7 @@ namespace M3AT
                 }
                 string tag = string.Join("_", outfit).Replace("CE:CE_Apparel_", "");
                 List<string> off = defs.FindAll(d => !pawn.apparel.WornApparel.Any(a => a.def == d)).ConvertAll(d => d.defName);
-                Check("wardrobe_worn_" + tag, off.Count == 0, off.Count == 0 ? "all worn" : "taken off: " + string.Join(", ", off));
+                Check("clothingpack_worn_" + tag, off.Count == 0, off.Count == 0 ? "all worn" : "taken off: " + string.Join(", ", off));
                 List<string> drawnAs = new List<string>();
                 foreach (ThingDef def in defs)
                 {
@@ -6435,16 +6853,16 @@ namespace M3AT
                     drawnAs.Add(name + " as " + drawn);
                     if (ours && System.Array.IndexOf(vanilla, name) < 0)
                     {
-                        Check("wardrobe_own_" + name, drawn == "own " + name, drawn);
+                        Check("clothingpack_own_" + name, drawn == "own " + name, drawn);
                     }
                 }
                 Hold(pawn);
-                yield return Ticks(5, "wardrobe", pawn);
+                yield return Ticks(5, "clothingpack", pawn);
                 Note(tag + ": " + string.Join("; ", drawnAs) + "; drawn: " + WalkFigures.AutoHidingReport(pawn));
                 foreach (float yaw in new[] { 0f, 60f })
                 {
                     Look(pawn, yaw);
-                    yield return Ticks(5, "wardrobe", pawn);
+                    yield return Ticks(5, "clothingpack", pawn);
                     yield return Shot(tag + "_" + Mathf.RoundToInt(yaw));
                 }
             }
@@ -10367,6 +10785,200 @@ namespace M3AT
             {
                 SettingsMod.Settings.headShrink = was;
             }
+        }
+
+        // Every face garment in turn on a bald man (fixed seed), close up from the front, three-quarters and the side, the
+        // face's layers on: masks, veils, glasses and blindfolds sit just off the face, so a change of head (the no-neck
+        // head, 2026-12-05) shows here first. Run once with M3AT_MODELS at the old export to compare.
+        private static IEnumerator MasksTest()
+        {
+            Rand.PushState(20261111);
+            Pawn pawn;
+            try
+            {
+                pawn = NewPawn(middle, null);
+            }
+            finally
+            {
+                Rand.PopState();
+            }
+            pawn.apparel.DestroyAll();
+            if (pawn.story != null)
+            {
+                pawn.story.bodyType = BodyTypeDefOf.Male;
+                pawn.story.hairDef = DefDatabase<HairDef>.GetNamedSilentFail("Bald") ?? pawn.story.hairDef;
+            }
+            pawn.Drawer.renderer.SetAllGraphicsDirty();
+            Hold(pawn);
+            Look(pawn, 0f);
+            lookDistance = 0.9f;
+            lookHeight = 1.0f;
+            lookPitch = 10f;
+            yield return WaitReal(3f);
+            string[] masks = { "Apparel_WarVeil", "Apparel_Blindfold", "Apparel_Glasses", "Apparel_Goggles", "Apparel_Sunglasses",
+                "Apparel_VisageMask", "Apparel_GasMask", "Apparel_ClothMask", "Apparel_WarMask", "Apparel_CultistMask",
+                "Apparel_CeremonialCultistMask" };
+            foreach (string mask in masks)
+            {
+                ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(mask);
+                if (def == null)
+                {
+                    Note(mask + ": not loaded, skipped.");
+                    continue;
+                }
+                pawn.apparel.DestroyAll();
+                pawn.apparel.Wear((Apparel)ThingMaker.MakeThing(def, GenStuff.DefaultStuffFor(def)));
+                pawn.Drawer.renderer.SetAllGraphicsDirty();
+                yield return Ticks(5, "masks", pawn);
+                lookYaw = 0f;
+                yield return Shot(mask + "_front");
+                lookYaw = 40f;
+                yield return Shot(mask + "_three");
+                lookYaw = 90f;
+                yield return Shot(mask + "_side");
+            }
+            lookDistance = LookDistance;
+            lookHeight = LookHeight;
+            lookPitch = LookPitch;
+            lookYaw = 0f;
+        }
+
+        // The headwear and gear the tailor painted (2026-12-05) in turn on a bald man (fixed seed): close from the front
+        // and from behind, then from further off, to see which details last at a playing distance.
+        private static IEnumerator TailorGearTest()
+        {
+            Rand.PushState(20261111);
+            Pawn pawn;
+            try
+            {
+                pawn = NewPawn(middle, null);
+            }
+            finally
+            {
+                Rand.PopState();
+            }
+            pawn.apparel.DestroyAll();
+            if (pawn.story != null)
+            {
+                pawn.story.bodyType = BodyTypeDefOf.Male;
+                pawn.story.hairDef = DefDatabase<HairDef>.GetNamedSilentFail("Bald") ?? pawn.story.hairDef;
+            }
+            pawn.Drawer.renderer.SetAllGraphicsDirty();
+            Hold(pawn);
+            Look(pawn, 0f);
+            lookPitch = 15f;
+            yield return WaitReal(3f);
+            string[] head = { "Headwrap", "Broadwrap", "HatHood", "CeremonialCultistMask", "ClothMask", "Blindfold", "Flophat",
+                "Slicecap", "Hairband", "Ribbon", "MaidHeaddress", "EltexSkullcap", "Crown", "CrownStellic", "Coronet",
+                "VisageMask", "PsyfocusHelmet", "Shadecone", "Tailcap", "AuthorityCap", "Collar", "Scarf" };
+            string[] body = { "ShoulderBag", "Bandolier", "BodyStrap" };
+            // M3AT_TAILOR_ITEMS (comma separated def names without "Apparel_") pictures those instead, e.g. a garment
+            // whose tailor image was just installed; any not in the head list is framed as body wear.
+            IEnumerable<string> items = head.Concat(body);
+            string only = LaunchEnv.Get("M3AT_TAILOR_ITEMS");
+            if (!string.IsNullOrEmpty(only))
+            {
+                items = only.Split(',').Select(n => n.Trim()).Where(n => n.Length > 0).ToArray();
+                body = items.Where(n => !head.Contains(n)).ToArray();
+            }
+            foreach (string name in items)
+            {
+                ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail("Apparel_" + name);
+                if (def == null)
+                {
+                    Note(name + ": not loaded, skipped.");
+                    continue;
+                }
+                bool onBody = body.Contains(name);
+                pawn.apparel.DestroyAll();
+                pawn.apparel.Wear((Apparel)ThingMaker.MakeThing(def, GenStuff.DefaultStuffFor(def)));
+                pawn.Drawer.renderer.SetAllGraphicsDirty();
+                lookDistance = onBody ? 1.5f : 0.9f;
+                lookHeight = onBody ? 0.65f : 1.0f;
+                yield return Ticks(5, "tailorgear", pawn);
+                lookYaw = 30f;
+                yield return Shot(name + "_front");
+                lookYaw = 150f;
+                yield return Shot(name + "_back");
+                lookDistance = 3f;
+                lookYaw = 30f;
+                yield return Shot(name + "_far");
+            }
+            lookDistance = LookDistance;
+            lookHeight = LookHeight;
+            lookPitch = LookPitch;
+            lookYaw = 0f;
+        }
+
+        // The broadwrap over a shirt on a man, a woman, a hulk and a thin pawn, aiming an assault rifle at a wall to the
+        // south, close up from round about: its hem lies on the shoulders, which the aim lifts and draws forward
+        // (2026-12-05, the shirt's shoulder showed through the hem).
+        private static IEnumerator WrapAimTest()
+        {
+            Rand.PushState(20261111);
+            Pawn pawn;
+            try
+            {
+                pawn = NewPawn(middle, null);
+            }
+            finally
+            {
+                Rand.PopState();
+            }
+            pawn.apparel.DestroyAll();
+            foreach (string name in new[] { "Apparel_BasicShirt", "Apparel_Pants", "Apparel_Broadwrap" })
+            {
+                ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(name);
+                if (def != null)
+                {
+                    pawn.apparel.Wear((Apparel)ThingMaker.MakeThing(def, GenStuff.DefaultStuffFor(def)));
+                }
+            }
+            pawn.equipment.AddEquipment((ThingWithComps)ThingMaker.MakeThing(ThingDef.Named("Gun_AssaultRifle")));
+            GiveAmmo(pawn);
+            Thing wall = ThingMaker.MakeThing(ThingDefOf.Wall, ThingDefOf.BlocksGranite);
+            wall.SetFaction(Faction.OfPlayer);
+            Spawn(wall, new IntVec3(middle.x, 0, middle.z - 5));
+            pawn.drafter.Drafted = true;
+            pawn.Rotation = Rot4.South;
+            yield return Unpaused(null, () => false, 3f);
+            for (int i = 0; i < 60 && pawn.CurJobDef?.defName == "ReloadWeapon"; i++)
+            {
+                yield return Ticks(10, "wrapaim_reload", pawn);
+            }
+            lookDistance = 1.1f;
+            lookHeight = 0.85f;
+            lookPitch = 15f;
+            foreach (BodyTypeDef body in new[] { BodyTypeDefOf.Male, BodyTypeDefOf.Female, BodyTypeDefOf.Hulk, BodyTypeDefOf.Thin })
+            {
+                if (pawn.story != null)
+                {
+                    pawn.story.bodyType = body;
+                }
+                pawn.Drawer.renderer.SetAllGraphicsDirty();
+                float aim = 0f;
+                for (int i = 0; i < 80 && aim < 0.99f; i++)
+                {
+                    if (pawn.CurJobDef != JobDefOf.AttackStatic && pawn.CurJobDef?.defName != "ReloadWeapon")
+                    {
+                        Job job = JobMaker.MakeJob(JobDefOf.AttackStatic, wall);
+                        job.playerForced = true;
+                        pawn.jobs.StartJob(job, JobCondition.InterruptForced);
+                    }
+                    yield return Ticks(3, "wrapaim_aim", pawn);
+                    aim = Field<float>(pawn, "aim");
+                }
+                Check("wrapaim_" + body.defName + "_aiming", aim >= 0.99f, "aim " + aim.ToString("F2"));
+                foreach (float yaw in new[] { 0f, 45f, 180f })
+                {
+                    Look(pawn, yaw);
+                    yield return Shot(body.defName + "_" + (int)yaw);
+                }
+            }
+            lookDistance = LookDistance;
+            lookHeight = LookHeight;
+            lookPitch = LookPitch;
+            lookYaw = 0f;
         }
 
         private static IEnumerator HatsTest()
@@ -14368,6 +14980,16 @@ namespace M3AT
         }
 
         // Kept standing where it is, doing nothing, until another job is given.
+        // Motes taken off the map (the pawns' social interaction bubbles, which would cover a still).
+        private static void ClearMotes()
+        {
+            // (Motes aren't in the map's thing lists; every spawned one is in its dynamic drawer's.)
+            foreach (Thing t in map.dynamicDrawManager.DrawThings.Where(t => t.def.category == ThingCategory.Mote && t.Spawned).ToList())
+            {
+                t.Destroy();
+            }
+        }
+
         private static void Hold(Pawn pawn)
         {
             Job wait = JobMaker.MakeJob(JobDefOf.Wait);
@@ -15400,6 +16022,11 @@ namespace M3AT
                 + " eatClip=" + (e.eatClip ?? "-") + " eat=" + e.eat.ToString("F2") + " look=" + e.look.ToString("F1")
                 + " share=" + e.share.ToString("F2") + " readShow=" + e.readShow.ToString("F2") + " rot=" + pawn.Rotation.AsInt
                 + " at=" + pawn.Position + " toil=" + (pawn.jobs != null && pawn.jobs.curDriver != null ? pawn.jobs.curDriver.CurToilString : "-")
+                + " strike=" + (e.strikeClip ?? "-") + "@" + e.strikePhase.ToString("F2") + " catch=" + CatchWeight(pawn).ToString("F2")
+                + " strikeFace=" + (e.strikeFace.HasValue ? e.strikeFace.Value.ToString("F0") : "-")
+                + " jitter=" + (pawn.DrawPos - pawn.Position.ToVector3Shifted()).ToString("F2")
+                + " busy=" + (pawn.stances != null && pawn.stances.curStance != null ? pawn.stances.curStance.GetType().Name : "-")
+                + " game=" + Find.TickManager.TicksGame
                 + PetProbe(pawn) + BowProbe(pawn, e);
         }
 

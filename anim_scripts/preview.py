@@ -2890,6 +2890,7 @@ def aim_number_changed(key):
 def handles_moved(*_):
     """After any change in the scene: a hand's handle moved (G) sets its wrist place, and one turned (R) its hand's
     turn; the grip handle sets the weapon's place and turn in the hand."""
+    rebind_rig()
     if state['busy'] or registered.get('props') is None:
         return
     if body_mix() != state.get('mix'):   # the body's keys were moved: what is on it goes with them
@@ -3071,10 +3072,15 @@ def male_changed(self, context):
 
 def repose(_self=None, _context=None):
     """Copies the sliders into walk and poses the rig with the picked clip at the chosen gait, phase and time."""
+    rebind_rig()
     p = props()
     push_settings(p)
     what, kind = clip_of(p)
     state['others'] = None
+    # A hand holding a weapon keeps the clip's turn, as the export bakes it (walk.HANDS_HELD, HELD_CLIPS). (Only the
+    # export takes each arm angle on from the frame before, so scrubbing a clip here can still show one wrap round.)
+    walk.HANDS_HELD = what in ('drafted', 'aim', 'strike', 'draw', 'holster', 'reload', 'gear') or bool(
+        game_clip(what, kind) and walk.hands_held(game_clip(what, kind)))
     if what == 'aim':
         entry = walk.aimed_entry(kind.partition('/')[0]) or {}
         for key, _, _ in AIM_NUMBERS:
@@ -3549,15 +3555,17 @@ def clip_items():
         items += [('aim:%s/%s' % (k, s), '%s: %s' % (what[s], k), 'The %s %s, by Time from the lowest aim to the highest (walk.aim_at)' % (k, s))
                   for k in walk.aimed_names() for s in walk.aim_stages(k)]
     if hasattr(walk, 'strike_at'):
-        names = {'smash': 'smash', 'slash': 'slash', 'stab': 'stab', 'fist': 'punch', 'butt': 'butt', 'jab': 'jab'}
+        # Clips: melee_1h / melee_2h (a tracker take) and melee_<type>_<weapon>, melee_fist_<side>, melee_butt_<gun>, each
+        # with a melee_down_ one, and throw_<side> (walk.strike_names).
+        names = {'1h': 'one-handed swing', '2h': 'two-handed swing', 'fist': 'punch', 'butt': 'butt stroke'}
         for k, (_, guard, hold, side) in walk.strike_names().items():
             if k.startswith('throw_'):
                 label = 'Throwing: %s hand (%s)' % ('left' if side == 'L' else 'right', guard)
             else:
                 low = k.startswith('melee_down_')
                 kind = k.split('_')[2 if low else 1]
-                label = 'Melee%s: %s%s' % (' at the downed' if low else '', names[kind], ' (%s)' % guard if guard not in ('melee', 'unarmed') else
-                                         ' (%s)' % ('left' if side == 'L' else 'right') if kind == 'fist' else '')
+                label = 'Melee%s: %s%s' % (' at the downed' if low else '', names[kind], ' (%s)' % ('left' if side == 'L' else 'right') if kind == 'fist'
+                                         else ' (%s)' % guard if guard not in ('melee', 'unarmed') else '')
             items.append(('strike:' + k, label, 'One %s from the guard and back, by Time; the hit half way (walk.strike_at)'
                           % ('throw' if k.startswith('throw_') else 'blow')))
     if hasattr(walk, 'draw_at'):
@@ -3981,15 +3989,42 @@ def write_slab(src, changed):
             changed += ['%s %s (new)' % (name, k) for k in added]
     return src
 
+def depths(text):
+    """For each character of an entry's text ({...}), how many brackets it is inside, comments skipped: the entry's
+    own keys are at 1. Keys nested deeper (CARRY's 'palms': {'R': ((...), (...)), ...}) are not the entry's hands, and
+    writing a hand's numbers over them broke walk.py."""
+    out, depth, comment = [], 0, False
+    for c in text:
+        if comment:
+            comment = c != '\n'
+        elif c == '#':
+            comment = True
+        elif c in '({[':
+            depth += 1
+        elif c in ')}]':
+            depth -= 1
+        out.append(depth)
+    return out
+
+def top_matches(pattern, text):
+    """pattern's matches among the entry's own keys (depths: 1), not in a dict or tuple nested inside it."""
+    depth = depths(text)
+    return [m for m in pattern.finditer(text) if depth[m.start()] == 1]
+
+def top_sub(pattern, fn, text):
+    """pattern.sub over the entry's own keys only (top_matches), deeper matches left as they are."""
+    depth = depths(text)
+    return pattern.sub(lambda m: fn(m) if depth[m.start()] == 1 else m.group(0), text)
+
 def write_entry(table, kind, text, changed):
     """One stance entry's text ({...}) with the walk module's values written in: numbers changed in place, comments
     kept, or the whole entry rewritten on one line when a hand or the body is added or taken away (or a weapon's hand
     or turn starts or stops following its kind's, None)."""
     new = getattr(walk, table)[kind]
     body_new = new.get('body', {})
-    sides_file = ({(m.group(2), False) for m in SIDE_IN.finditer(text)} | {(m.group(1), True) for m in SIDE_NONE.finditer(text)}
-                  | {(m.group(2), False) for m in ELBOW_IN.finditer(text)})
-    body_file = BODY_IN.search(text)
+    sides_file = ({(m.group(2), False) for m in top_matches(SIDE_IN, text)} | {(m.group(1), True) for m in top_matches(SIDE_NONE, text)}
+                  | {(m.group(2), False) for m in top_matches(ELBOW_IN, text)})
+    body_file = top_matches(BODY_IN, text)
     sides_new = {(s, new[s] is None) for s in SIDE_KEYS if s in new}
     if sides_file != sides_new or bool(body_file) != bool(body_new):
         changed.append('%s %s' % (table, kind))
@@ -4005,14 +4040,14 @@ def write_entry(table, kind, text, changed):
         if m.group(6):   # keep the comment where it was
             spaces = ' ' * max(1, len(spaces) + len(was) - len(now))
         return m.group(1) + now + m.group(4) + spaces + m.group(6)
-    text = SIDE_IN.sub(side, text)
+    text = top_sub(SIDE_IN, side, text)
 
     def lift(m):
         if same([float(m.group(3))], [new[m.group(2)]]):
             return m.group(0)
         changed.append('%s %s %s' % (table, kind, m.group(2)))
         return m.group(1) + fmt(new[m.group(2)])
-    text = ELBOW_IN.sub(lift, text)
+    text = top_sub(ELBOW_IN, lift, text)
 
     def body(m):
         old = dict((k, float(v)) for k, v in re.findall(r'(\w+)\s*=\s*(-?\d+\.?\d*)', m.group(2)))
@@ -4021,7 +4056,7 @@ def write_entry(table, kind, text, changed):
         changed.append('%s %s body' % (table, kind))
         order = [k for k in old if k in body_new] + [k for k in body_new if k not in old]
         return m.group(1) + ', '.join('%s=%s' % (k, fmt(body_new[k])) for k in order) + m.group(3)
-    return BODY_IN.sub(body, text), []
+    return top_sub(BODY_IN, body, text), []
 
 WEAPON_IN = re.compile(r"'(\w+)'\s*:\s*dict\(")
 
@@ -4408,6 +4443,7 @@ class MARU_PT_gait(bpy.types.Panel):
     bl_label = "Maru's pose preview"
 
     def draw(self, context):
+        rebind_rig()
         p = props()
         names, run, sections = tuned()
         what, kind = clip_of(p)
@@ -4975,6 +5011,24 @@ def object_mode():
             bpy.context.view_layer.objects.active = o
             bpy.ops.object.mode_set(mode='OBJECT')
 
+@bpy.app.handlers.persistent
+def rebind_rig(*_args):
+    """Undo, redo and reopening the file make Blender rebuild its objects, so walk's rig (walk.arm, walk.bones, read
+    once when walk was imported) points at one that was removed: every redraw then failed ("StructRNA of type Object
+    has been removed", and body_parts finding no skinned mesh) until Blender was restarted. Picks the rig up again."""
+    try:
+        walk.arm.name
+        return
+    except ReferenceError:
+        pass
+    rig = bpy.data.objects.get('metarig')
+    if rig is None:
+        return
+    walk.arm = rig
+    walk.bones = rig.data.bones
+
+RIG_HANDLERS = (bpy.app.handlers.undo_post, bpy.app.handlers.redo_post, bpy.app.handlers.load_post)
+
 def register():
     object_mode()
     model_scale()
@@ -4984,11 +5038,14 @@ def register():
     bpy.app.handlers.save_pre.append(clear_slab)
     bpy.app.handlers.save_post.append(restore_slab)
     bpy.app.handlers.depsgraph_update_post.append(handles_moved)
+    for handlers in RIG_HANDLERS:
+        handlers.append(rebind_rig)
     repose()
 
 def unregister():
     for handlers, fn in ((bpy.app.handlers.save_pre, clear_slab), (bpy.app.handlers.save_post, restore_slab),
-                         (bpy.app.handlers.depsgraph_update_post, handles_moved)):
+                         (bpy.app.handlers.depsgraph_update_post, handles_moved),
+                         *((handlers, rebind_rig) for handlers in RIG_HANDLERS)):
         for h in [h for h in handlers if getattr(h, '__name__', '') == fn.__name__ and getattr(h, '__module__', '') == fn.__module__]:
             handlers.remove(h)
     clear_slab()

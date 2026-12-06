@@ -13,7 +13,7 @@ BL = '/home/t/Programs/blender-5.2.3-linux-x64/blender'; HERE = os.path.dirname(
 POSES = [
     ('wave', 'wave', 13, -30, 'Waving'),
     ('hat', 'dress_head', 20, 30, 'Putting on a hat'),
-    ('smash', 'melee_smash', 10, 40, 'Swinging overhead'),
+    ('smash', 'melee_1h', 10, 40, 'Swinging overhead'),
     ('read', 'read', 75, 65, 'Reading'),
     ('crouch', 'work_crouch', 26, 70, 'Crouching'),
     ('floor', 'work_research_floor', 44, 35, 'Sitting on the floor'),
@@ -23,7 +23,9 @@ POSES = [
 out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'previews/devlog_v2_articulation'); os.makedirs(out, exist_ok=True)
 if os.environ.get('POSES'): POSES = [tuple(p) for p in json.load(open(os.environ['POSES']))]
 want = sys.argv[2:]; poses = [p for p in POSES if not want or p[0] in want]
-tmp = tempfile.mkdtemp(); shots = [dict(name=n, clip=c, frame=f, az=az, el=8) for n, c, f, az, _ in poses]
+tmp = tempfile.mkdtemp(); shots = [dict(dict(name=p[0], clip=p[1], frame=p[2], az=p[3], el=8), **(p[5] if len(p) > 5 else {})) for p in poses]
+# A pose's sixth field (a dict) adds to its shot: keys ({body shape key: value}) and clip_v2 (the clip the v2 body plays in
+# its place, as the men's idle_m for the idle).
 def render(blend, tag, shots, clips=None):
     j = os.path.join(tmp, tag + '.json'); json.dump(shots, open(j, 'w'))
     o = subprocess.run([BL, '-b', os.path.join(ROOT, blend), '--python', os.path.join(HERE, 'render_pose_compare.py'), '--', j, tmp, tag] + ([clips] if clips else []), capture_output=True, text=True)
@@ -37,7 +39,7 @@ else:
     V2C = os.path.join(tmp, 'clips_v2.npz') if 'V2_ANIM' in os.environ else os.path.join(ROOT, 'Models/unused/chibi_v2/clips_v2.npz')
     if not os.path.exists(V2C) or os.path.getmtime(V2C) < os.path.getmtime(V2A):
         subprocess.run([sys.executable, os.path.join(HERE, 'cache_anim.py'), V2A, V2C], check=True)
-render(os.environ.get('V2_BLEND', 'Models/v2body.blend'), 'v2', [dict(s, **fit[s['name']]) for s in shots], V2C)
+render(os.environ.get('V2_BLEND', 'Models/v2body.blend'), 'v2', [dict(s, **fit[s['name']], clip=s.get('clip_v2', s['clip'])) for s in shots], V2C)
 
 FB = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
 def font(n): return ImageFont.truetype(FB, n)
@@ -58,10 +60,10 @@ def pair(name, label, wire):
     for i, (tag, lab) in enumerate(zip(('old', 'v2'), os.environ.get('LABELS', 'Old body,V2 body').split(','))):
         im.paste(cell(os.path.join(tmp, '%s_%s%s.png' % (tag, name, s)), W, H), (i * (W + GAP), 0))
         text(d, (i * (W + GAP) + 18, 14), lab, 34)
-    if label: text(d, (18, H - 54), label, 30, (255, 236, 150))
+    if label: n_ = 30 if len(label) > 2 else 56; text(d, (18, H - 24 - n_), label, n_, (255, 236, 150))   # a short tag (M, F) bigger
     return im
 for wire in (False, True):
-    ims = [pair(n, lab, wire) for n, _, _, _, lab in poses]; s = '_wire' if wire else ''
+    ims = [pair(p[0], p[4], wire) for p in poses]; s = '_wire' if wire else ''
     for (n, *_), im in zip(poses, ims): im.save(os.path.join(out, 'pair_%s%s.png' % (n, s)))
     cols = 2; rows = (len(ims) + cols - 1) // cols; pw, ph = ims[0].size
     sheet = Image.new('RGB', (cols * pw + (cols - 1) * GAP * 2, rows * ph + (rows - 1) * GAP * 2), (24, 18, 15))

@@ -6,7 +6,7 @@ defs Apparel_Beret
 texture garment_Beret.png
 hide_hair tuck
 # hide k ...: body triangles (skin.txt's f lines, from 0) left out while it is worn.
-hide 1013 1019 1028 1029 1034 1091 1109 1110 1112 1121 1152 1170 1171 1378 1384
+hide 1025 1031 1040 1041 1046 1103 1121 1122 1124 1133 1164 1182 1183 1390 1396
 v -0.00000 1.17373 0.17308
 v -0.07101 1.16964 0.15920
 v -0.07878 1.19636 0.19628

@@ -3,8 +3,9 @@ sleeved shirt) copied and pushed out along the normals to the Shell layer, with 
 skin under it does, and cut open down the front. Below the hips it is a long skirt hung from that bottom edge, built round
 the body as make_tribal.py builds the tribalwear's.
 
-The opening is a straight line each side from the neck's V to OPEN_WIDTH at OPEN_LOW, in the front view, cut through the
-group's faces (they don't have a seam there: the body has few vertices down its middle). A vertex the cut makes is kept as
+The opening is a straight line each side from OPEN_TOP at the neck's V to OPEN_WIDTH at OPEN_LOW, in the front view
+(garments.json's Duster and LabCoat: fully open, 0.9 at the neck, since 2026-12-05; the presets here: from a point at the
+neck, so closed at the throat), cut through the group's faces (they don't have a seam there: the body has few vertices down its middle). A vertex the cut makes is kept as
 a place on the edge it cuts, so a body key moves it as it moves the edge.
 
 The skirt has no body faces under it, so each vertex of the bottom edge drops a line of vertices straight down to the hem,
@@ -29,7 +30,7 @@ first into Models/bases: the broadwrap's cloth closed over the face but for a sl
 weights and keys under it.
 
 With --labcoat it makes the LabCoat (LABCOAT's numbers, Anomaly's lab coat): the duster, open down the front as it is, but
-a little narrower at the opening, only to just below the knee and closer to the legs, with a shorter back vent.
+a little narrower at the opening (with --spec LabCoat, as garments.json has it, both open to the neck), only to just below the knee and closer to the legs, with a shorter back vent.
 
 Written to <out.glb> as export_frames.py's import_garments takes it (Models/garments/Duster.glb is the garment Duster, for
 Apparel_Duster; Robe.glb the Robe, Burka.glb the Burka, LabCoat.glb the LabCoat): the mesh at rest with its keys, its weights and own_weights. out.blend also saves the
@@ -55,6 +56,8 @@ NAME = 'Duster'
 OFFSET = 0.3           # Blender units the coat stands off the skin (make_from_groups.py's Shell layer, so it goes over a shirt)
 OPEN_WIDTH = 1.5       # half the opening's width at OPEN_LOW, Blender units, narrowing to nothing at the neck's V
 OPEN_LOW = 12.3        # its height
+OPEN_TOP = 0.0         # half its width at the neck's V (none: it narrows to a point there, the front closed at the throat;
+                       # wider, the coat hangs fully open, the collar's front cut away as well)
 OPEN_SNAP = 0.08       # a vertex this near the cut is put on it, so the cut leaves no slivers
 HEM = 3.8              # the hem's height (mid shin; the shin runs from 6.5 to 1.2)
 RINGS = 5              # rings of vertices from the bottom edge down to the hem: one about every 1.8 down, as the dresses'
@@ -221,10 +224,13 @@ def skirt_spec(name):
     - {"bone": b, "at": s} is the height of the point that share along bone b (as loops.json's points are placed).
     The block's keys (all but hem optional; the duster's numbers where left out):
       hem             the hem's height
-      opening         "open" (the duster: open down the front, widening from the neck's V to open_width at open_low),
+      opening         "open" (the duster: open down the front, widening from open_top at the neck's V to open_width at
+                      open_low),
                       "v" (the robe: a V at the neck to its point at open_low, closed below), "closed" (default)
       open_width      half the opening's width, rig units (at open_low; for "v", at the neck)
       open_low        the opening's low point (a height)
+      open_top        "open" only: half the opening's width at the neck, rig units (0, the default: from a point at the
+                      neck's V, so the coat is closed at the throat; wider, a fully open front, the collar's front cut too)
       vents           {"back": height, "front": height}: where each vent up the skirt starts (none: {})
       ease, flare     room at the hem: over the body's reach, growing from none at the top; and again with the square
       rings           rings of vertices from the top down to the hem (or one about every 1.2 down)
@@ -263,6 +269,7 @@ def skirt_spec(name):
                OFFSET=spec.get('offset', layer[spec.get('layer', 'OnSkin')]),
                OPEN_WIDTH=float(sk.get('open_width', {'open': 1.5, 'v': 0.8, 'closed': 0.0}[opening])),
                OPEN_LOW=height(sk['open_low']) if 'open_low' in sk else height({'bone': 'spine.003', 'at': 0.3}),
+               OPEN_TOP=float(sk.get('open_top', 0.0)) if opening == 'open' else 0.0,
                HEM=height(sk['hem']), KNEE=height(sk['knee']) if 'knee' in sk else knee, VENTS={k: height(v) for k, v in sk.get('vents', {}).items()},
                EASE=float(sk.get('ease', EASE)), FLARE=float(sk.get('flare', FLARE)), RINGS=sk.get('rings'), RING_BUNCH=float(sk.get('bunch', 1.6)), HULL=bool(sk.get('hull', True)), A_LINE=float(sk.get('a_line', 0.3)), POINTS=float(sk.get('points', 0.0)),
                SKIRT_EVERY=int(sk.get('every', 1)), HOOD=sk.get('hood'), DEFS=spec.get('defs'))
@@ -359,7 +366,7 @@ def half_width(z):
     point at OPEN_LOW and closed below it (none: the two sides' cuts there are the same line, so they share their vertices)."""
     if CLOSED:
         return OPEN_WIDTH * min(1.0, max(0.0, (z - OPEN_LOW) / (apex_z - OPEN_LOW)))
-    return OPEN_WIDTH * (apex_z - z) / (apex_z - OPEN_LOW)
+    return OPEN_TOP + (OPEN_WIDTH - OPEN_TOP) * (apex_z - z) / (apex_z - OPEN_LOW)
 
 # A garment vertex is a place (above); `cuts` holds each one's number.
 places = []

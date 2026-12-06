@@ -78,6 +78,28 @@ class Frame:
         ys = np.array(ys)
         self._spine_z, self._spine_y = ys[:, 2], ys[:, 1]
         self._cache = {}
+        self.extras = {}   # the garment's own custom properties (tailor.paint sets them), for designs that read them
+        if not tx.g.weights:
+            self.borrow_weights()
+
+    def borrow_weights(self):
+        """A garment with no bone weights in its file (the plate armour, some hard gear: weighted at export) takes
+        each vertex's from the body's three nearest vertices, nearer ones counting more, so arm_weight and leg_weight
+        still tell its limbs from its trunk."""
+        g, rig = self.tx.g, self.rig
+        B = rig.body_co
+        W = np.zeros((len(g.pos), rig.body_w.shape[1]))
+        for s in range(0, len(g.pos), 2000):
+            q = g.pos[s:s + 2000]
+            d = np.linalg.norm(q[:, None, :] - B[None, :, :], axis=2)
+            k = np.argsort(d, axis=1)[:, :3]
+            dk = np.take_along_axis(d, k, 1)
+            w = 1.0 / np.maximum(dk, 1e-3)
+            w /= w.sum(1, keepdims=True)
+            W[s:s + 2000] = (rig.body_w[k] * w[:, :, None]).sum(1)
+        for i, n in enumerate(rig.names):
+            if W[:, i].max() > 1e-4:
+                g.weights[n] = W[:, i]
 
     def centre_y(self, z):
         """The trunk's middle front to back at height z (the spine's line)."""
@@ -217,6 +239,11 @@ class Canvas:
     def __init__(self, f):
         self.f = f
         self.g = np.full(len(f.p), BASE)
+        self.hi = None   # glints added over the colours (tailor.py --colour)
+
+    def glint(self, amount):
+        """A highlight added on top of the part's own colour, which light() can't give a near-black part."""
+        self.hi = amount if self.hi is None else self.hi + amount
 
     def mul(self, k, where=None):
         if where is None:

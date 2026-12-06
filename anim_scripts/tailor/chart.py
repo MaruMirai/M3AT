@@ -94,18 +94,25 @@ def pattern_chart(f, sleeves=None, anchor_z=None):
         Tk = T[piece == k]
         if not len(Tk):
             continue
-        # Each connected part of a piece is laid flat on its own.
+        # Each connected part of a piece is laid flat on its own, triangles joined only where they share an edge: two
+        # parts touching at a single corner have a similarity each that costs nothing, so with one pin in each the
+        # conformal map shrank the larger to a point (the open-to-the-neck coats' fronts, 2026-12-05: no pockets).
         parent = {}
         def find(a):
             while parent.get(a, a) != a:
                 a = parent[a]
             return a
-        for a, b, c in Tk:
-            for x, y in ((a, b), (b, c)):
-                rx, ry = find(x), find(y)
-                if rx != ry:
-                    parent[rx] = ry
-        comp = np.array([find(a) for a in Tk[:, 0]])
+        by_edge = {}
+        for t, (a, b, c) in enumerate(Tk):
+            for x, y in ((a, b), (b, c), (c, a)):
+                e = (min(x, y), max(x, y))
+                if e in by_edge:
+                    rx, ry = find(t), find(by_edge[e])
+                    if rx != ry:
+                        parent[rx] = ry
+                else:
+                    by_edge[e] = t
+        comp = np.array([find(t) for t in range(len(Tk))])
         for cpt in np.unique(comp):
             Tc = Tk[comp == cpt]
             if len(Tc) < 3:

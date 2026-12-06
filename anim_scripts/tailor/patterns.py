@@ -319,7 +319,7 @@ def placket(f, c, top_z, low_z, half=0.22, buttons=5, holes=4, radius=0.12):
         ink(c, np.hypot(x, z - bz) - radius, front, width=0.013)
 
 
-def zip_front(f, c, top_z, low_z, teeth=0.09, half=0.07, tape=0.13):
+def zip_front(f, c, top_z, low_z, teeth=0.09, half=0.07, tape=0.13, stitched=True):
     """The Meshy jacket's zip: chunky interlocking teeth down the middle on dark tape, inked tape edges, a pull. By
     the true middle line (x)."""
     x, y, z = f.p.T
@@ -331,7 +331,8 @@ def zip_front(f, c, top_z, low_z, teeth=0.09, half=0.07, tape=0.13):
     tooth = (np.abs(x) < half) & (ph < 0.6)
     c.g = np.where((span > 0.5) & tooth, c.g * 0.25, c.g)
     c.g = np.where((span > 0.5) & tooth & (np.abs(ph - 0.15) < 0.08), c.g + 0.22, c.g)   # each tooth's lit edge
-    c.stitches(np.abs(x), z, tape + 0.1, mask=span)
+    if stitched:   # (the Parka leaves them out: its tape's edges pucker into the padding instead)
+        c.stitches(np.abs(x), z, tape + 0.1, mask=span)
     pull = rounded_rect(x, z, -0.08, 0.08, top_z - 0.55, top_z - 0.1, 0.06)
     m = front * (np.abs(x) < 0.4) * (z > top_z - 0.9) * (z < top_z + 0.1)
     c.g = np.where((pull < 0) & (m > 0.5), c.g * 0.35, c.g)
@@ -1211,6 +1212,25 @@ def waistband(f, c, ops, band=0.55, loops=True):
     return w_d
 
 
+SCOOP_TOP, SCOOP_DEPTH, SCOOP_ANGLE, SCOOP_DROP, SCOOP_SWEEP = 3.5, 1.6, 22.0, 1.15, 1.0
+"""The jeans' front pocket opening, in (u, v): u along the cloth from the side seam toward the front, v below the
+waistband's lower edge. It leaves the band at u SCOOP_TOP (just in front of the front belt loop) heading straight down,
+and meets the side seam SCOOP_DEPTH below the band at SCOOP_ANGLE degrees below level, as real jeans' scoops meet the
+outseam on a slant. A cubic: SCOOP_DROP and SCOOP_SWEEP are its handles' lengths at the band and at the seam (a
+smoothed polyline this wide and shallow went flat along the hip and read as a shelf)."""
+
+
+def scoop_curve(n=40):
+    a = np.radians(SCOOP_ANGLE)
+    P0, P3 = np.array([SCOOP_TOP, 0.05]), np.array([0.0, -SCOOP_DEPTH])
+    P1 = P0 + [0.0, -SCOOP_DROP]
+    P2 = P3 + SCOOP_SWEEP * np.array([np.cos(a), np.sin(a)])
+    t = np.linspace(0, 1, n)[:, None]
+    C = (1 - t) ** 3 * P0 + 3 * (1 - t) ** 2 * t * P1 + 3 * (1 - t) * t ** 2 * P2 + t ** 3 * P3
+    # Carried just past the seam, onto its line.
+    return np.vstack([C, P3 + 0.06 * np.array([-np.cos(a), -np.sin(a)])])
+
+
 @design('Pants', 'Shorts', 'ShortShorts')
 def jeans(f, c, ops):
     grain(f, c, 'denim', legs=True)
@@ -1233,29 +1253,33 @@ def jeans(f, c, ops):
     c.stitches(fly, z + x, 0.12, mask=on_fly)
     c.button(x, z - (front_z - band / 2), radius=0.17, mask=front, holes=0)
     ink(c, np.hypot(x, z - (front_z - band / 2)) - 0.17, front, width=0.016)
-    # Front scoop pockets, inked, with a rivet at the opening's top. Each scoop runs from the waistband round the hip
-    # into the side seam, meeting it as on real jeans (Maru, 2026-12-05). Drawn as a quarter ellipse in the leg's own
-    # places: u the distance along the cloth from the side seam toward the front (trouser_seams' out_d), so its lower
-    # end lies on the seam itself; the opening starts u_top from it (about x 1.75 over the hips) and reaches the seam
-    # depth below the waistband.
+    # Front scoop pockets, inked, with a rivet at the opening's top. Each runs from the waistband round the hip into
+    # the side seam, as on real jeans (Maru, 2026-12-05/06). Drawn as a curve (SCOOP) in the leg's own places: u the
+    # distance along the cloth from the side seam toward the front (trouser_seams' out_d), v the distance below the
+    # waistband (from the waist edge, so it follows the band's slope round the hip). It leaves the band steeply,
+    # swings out, and runs into the seam at an angle (a quarter ellipse met it flat, so it seemed to slide along the
+    # hip and fade out short of the seam); its end is carried a little past the seam, onto the seam's own line.
     t, phi, r = f.leg()
     u = -np.radians(angle_gap(phi, 90.0)) * np.maximum(r, 0.3)    # 0 on the side seam, growing toward the front
-    u_top, depth = 3.4, 1.25
-    pz = front_z - band
+    w_far, _ = opening_distance(f, ops, kind('waist'), reach=band + 2.5)
+    v = band - np.minimum(w_far, 99.0)                             # 0 at the band's lower edge, below it negative
+    curve = scoop_curve()
+    d, _ = path_d(u, v, curve)
+    # Inside (the pocket's facing, between the curve, the band and the seam) negative.
+    corner = np.vstack([curve, [[curve[-1][0], 1.0], [curve[0][0], 1.0]]])
+    rr = np.where(poly_sd(u, v, corner) < 0, -d, d)
     for sx in (1, -1):
-        du, dz = u / u_top, (z - pz) / depth
-        k0 = np.hypot(du, dz)
-        k1 = np.maximum(np.hypot(du / u_top, dz / depth), 1e-6)
-        rr = k0 * (k0 - 1) / k1                                    # about the distance along the cloth to the curve
-        # No front mask: it fades out toward the side, short of the seam; u > 0 alone keeps it off the back.
-        on = (np.sign(x) == sx) * (w_d > band) * smooth((u + 0.02) / 0.03) * (u < u_top + 0.3) * (z > pz - depth - 0.3) \
-            * (z < pz + 0.05)
+        on = (np.sign(x) == sx) * (w_d > band) * (u > curve[-1][0] - 0.01) * (u < SCOOP_TOP + 0.3) \
+            * (v > curve[-1][1] - 0.3)
         ink(c, rr, on)
-        c.stitches(-rr, x + z, 0.12, mask=on)
-        near = (np.sign(x) == sx) & (np.abs(u - (u_top - 0.15)) < 0.06) & (np.abs(z - (pz - 0.08)) < 0.06) & (front > 0.5)
+        # The opening's topstitching, on the front panel's side (its edge), stopping short of the seam.
+        c.stitches(rr, x + z, 0.12, mask=on * smooth((u - 0.12) / 0.05))
+        near = (np.sign(x) == sx) & (np.abs(u - (SCOOP_TOP - 0.12)) < 0.06) & (np.abs(v + 0.1) < 0.06) \
+            & (front > 0.5)
         if near.any():
-            rx0 = abs(np.median(x[near]))
-            c.button(x - sx * rx0, z - (pz - 0.08), radius=0.06, mask=front, holes=0)
+            i = np.nonzero(near)[0][np.argmin(np.abs(u[near] - (SCOOP_TOP - 0.12)))]
+            rx0, rz0 = x[i], z[i]
+            c.button(x - rx0, z - rz0, radius=0.06, mask=front * (np.sign(x) == sx), holes=0)
     # Back patch pockets, pointed at the bottom, under the yoke.
     xs, zs = surf(f)
     for sx in (1, -1):
@@ -1274,6 +1298,32 @@ def jeans(f, c, ops):
 
 
 # ------------------------------------------------------------------------------------------------------------- coats
+def coat_neck(f, ops, low=19.8, ahead=0.35):
+    """A coat open to the neck has one opening from hem to hem round the neck (named 'hem'): its part round the back
+    and sides of the neck (above low, no further forward than ahead in front of the body's middle) given back as a
+    'neck' opening, so the collar's stand goes round it. The hem's own points are kept, so the front edge's details
+    (buttons, pockets, lapels) still find it."""
+    if any(o.kind == 'neck' for o in ops):
+        return ops
+    from tailor import Opening
+    out = list(ops)
+    for o in ops:
+        if o.kind != 'hem':
+            continue
+        P = o.pts
+        keep = (P[:, 2] > low) & (P[:, 1] > f.centre_y(P[:, 2]) - ahead)
+        idx = np.nonzero(keep)[0]
+        if len(idx) < 2:
+            continue
+        runs = np.split(idx, np.nonzero(np.diff(idx) > 1)[0] + 1)
+        if len(runs) > 1 and runs[0][0] == 0 and runs[-1][-1] == len(P) - 1:
+            runs = [np.concatenate([runs[-1], runs[0]])] + runs[1:-1]
+        for r in runs:
+            if len(r) > 1:
+                out.append(Opening(P[r], 'coat_neck', 'neck'))
+    return out
+
+
 def front_edge_buttons(f, c, ops, z_list, inset=0.38, side=1, radius=0.13):
     """Buttons down one front edge of an open coat, inset from it, placed from the coat's own open edge."""
     x, y, z = f.p.T
@@ -1332,13 +1382,15 @@ def lab_coat(f, c, ops):
     d, a = opening_distance(f, ops, kind('hem', 'neck'))
     c.hem(d, a, depth=0.32, rows=1)
     cuffs(f, c, ops, depth=0.35, button=False)
-    collar_band(f, c, ops)
+    collar_band(f, c, coat_neck(f, ops))      # open to the neck since 2026-12-05: the stand round the back
     lapels(f, c, ops, cz - 0.4)
     # The lowest button raised clear of the hip pocket's flap (was cz - 4.6, on it).
     front_edge_buttons(f, c, ops, [cz - 0.6, cz - 1.75, cz - 2.9, cz - 4.05])
     # The jacket's pockets (Maru, 2026-12-05: in place of the plain patch pockets): a pointed flap with a snap, its
     # depth in the same share of the pocket's height as the jacket's (0.6 of 1.7).
-    flap_pocket(f, c, 1.45, cz + 0.6, 0.85, 0.95, flap=0.34, mask=front_mask(f) * (x > 0),
+    # Out to 2.0 (was 1.45) since the coat opened to the neck (2026-12-05): its edge at the chest moved out to ~1.0
+    # and the pocket ran into the buttons.
+    flap_pocket(f, c, 2.0, cz + 0.6, 0.85, 0.95, flap=0.34, mask=front_mask(f) * (x > 0),
                 under_flap=False)
     # Hip pockets without the flap (Maru, 2026-12-05): the jacket's outline and shadow, a turned top edge.
     coat_pockets(f, c, ops, cz - 4.8, 1.5, 2.1, inset=0.45, flap=0, snap=False)
@@ -1359,7 +1411,7 @@ def duster(f, c, ops):
     d, a = opening_distance(f, ops, kind('hem', 'neck'))
     c.hem(d, a, depth=0.4, rows=2)
     cuffs(f, c, ops, depth=0.55, button=True)
-    collar_band(f, c, ops, depth=0.5)
+    collar_band(f, c, coat_neck(f, ops), depth=0.5)
     lapels(f, c, ops, cz - 0.9, width=1.0)
     coat_pockets(f, c, ops, cz - 4.9, 1.5, 2.0, inset=0.5, flap=0.5, snap=True)
     sleeve_wrinkles(f, c, sl)
@@ -1405,3 +1457,12 @@ def grid(f, c, ops):
 
 # The other garments' designs (night of 2026-12-05): skirts, dresses, legwear, footwear, underwear, robes, vests...
 import patterns_more  # noqa: E402,F401  (registers its designs in DESIGNS)
+
+# Hats and helmets (2026-12-05).
+import patterns_hats  # noqa: E402,F401
+
+# Hard armour (2026-12-05): plate armour.
+import patterns_armour  # noqa: E402,F401
+
+# Headwear without UVs and flat-coloured gear (2026-12-05): painted with tailor.py --colour on unwrap_gear.py's copies.
+import patterns_gear  # noqa: E402,F401

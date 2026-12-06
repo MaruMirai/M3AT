@@ -111,7 +111,7 @@ BENDS = [
     ('bend:waist twist 45', lambda t: about('spine.001', (0, 0, 1), 45, t)),
 ]
 CLIPS = ['walk@', 'run6@', 'sit@', 'work_bench_sit@', 'work_tame_kneel@', 'work_crouch@', 'crawl@', 'work_reach@',
-         'work_meditate@', 'cower@', 'pool_climb@', 'melee_slash@', 'lie@', 'hunker@']
+         'work_meditate@', 'cower@', 'pool_climb@', 'melee_1h@', 'lie@', 'hunker@']
 
 names, turns = [], []
 if poses:
@@ -122,8 +122,16 @@ if poses:
         turns.append({b: q.to_matrix() for b, q in t.items()})
     P = np.load(poses)
     gb = [str(b) for b in P['bones']]
-    wanted = range(len(P['names'])) if every else \
-        [next(i for i, n in enumerate(P['names']) if str(n).startswith(c)) for c in CLIPS]
+    if every:
+        wanted = range(len(P['names']))
+    else:   # a clip renamed or dropped since poses.npz was made is left out, not fatal
+        wanted = []
+        for c in CLIPS:
+            k = next((i for i, n in enumerate(P['names']) if str(n).startswith(c)), None)
+            if k is None:
+                print('QA_DUMP: no %s pose in %s, left out' % (c, poses))
+            else:
+                wanted.append(k)
     for k in wanted:
         names.append(str(P['names'][k]))
         turns.append({b: Matrix(P['R'][k][i].tolist()) for i, b in enumerate(gb)})

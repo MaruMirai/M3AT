@@ -6,7 +6,7 @@ defs Apparel_BowlerHat
 texture garment_BowlerHat.png
 hide_hair tuck
 # hide k ...: body triangles (skin.txt's f lines, from 0) left out while it is worn.
-hide 1090 1113 1137 1264 1286 1308
+hide 1102 1125 1149 1276 1298 1320
 v -0.00000 1.15761 0.22731
 v -0.08988 1.16082 0.20779
 v -0.00000 1.16808 0.17688

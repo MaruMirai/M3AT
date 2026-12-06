@@ -9,7 +9,7 @@ texture garment_CE_AdvancedNightVision.png
 hide_hair no
 hide_face no
 # hide k ...: body triangles (skin.txt's f lines, from 0) left out while it is worn.
-hide 1118 1120 1149 1289 1323 1381 1387 1389
+hide 1130 1132 1161 1301 1335 1393 1399 1401
 v -0.00000 1.10812 0.19176
 v -0.00000 1.07438 0.19717
 v -0.08043 1.10361 0.17665

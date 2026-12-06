@@ -3,7 +3,7 @@ Models/unused/shoulder_lift_data/clips.npz the way forearm_twist/pose_all.py doe
 transparent film, shaded and with the wireframe over it. For devlog pictures comparing bodies (compare_bodies.py).
    blender -b <file.blend> --python render_pose_compare.py -- <shots.json> <out folder> <tag> [clips.npz]
 (clips.npz: default the installed export's; a v2 export's own from cache_anim.py, as each skeleton has its own bake)
-shots.json: [{"name", "clip", "frame", "az", "el", "centre" (or null: the posed figure's middle), "scale" (or null)}];
+shots.json: [{"name", "clip", "frame", "az", "el", "centre" (or null: the posed figure's middle), "scale" (or null), "keys" (body shape keys)}];
 writes <out>/<tag>_<name>.png and _wire.png, and <out>/<tag>_frames.json with the centre and scale each shot used."""
 import bpy, sys, json, math, os, numpy as np
 from mathutils import Matrix, Vector
@@ -70,6 +70,8 @@ def drop_wires():
 
 used = {}
 for s in shots:
+    if body.data.shape_keys:   # a shot's body shape keys ("keys": {name: value}), the rest 0
+        for kb in body.data.shape_keys.key_blocks[1:]: kb.value = s.get('keys', {}).get(kb.name, 0)
     idx = np.where((cl == cn.index(s['clip'])) & (fr == s['frame']))[0]; assert len(idx), s
     r = CR[idx[0]].copy()
     if s.get('collar', 1) != 1:   # the clip's collar turn (shoulder against chest) scaled, each bone below keeping its own world turn

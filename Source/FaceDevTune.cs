@@ -100,9 +100,11 @@ namespace M3AT
         [DebugAction("M3AT", "Race face lineup: remove", allowedGameStates = AllowedGameStates.PlayingOnMap)]
         private static void ClearLineup()
         {
+            // Only pawns still on a map of this game: the list outlives a new or loaded game, whose old pawns were never
+            // destroyed, and destroying one on its gone map threw (Combat Extended's inventory patch), stopping the action.
             foreach (Pawn pawn in lineup)
             {
-                if (pawn != null && !pawn.Destroyed)
+                if (pawn != null && !pawn.Destroyed && pawn.Spawned && Find.Maps.Contains(pawn.Map))
                 {
                     pawn.Destroy();
                 }
