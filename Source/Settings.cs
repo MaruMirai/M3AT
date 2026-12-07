@@ -88,6 +88,11 @@ namespace M3AT
         public float pawnHeight = -1f;
         public const float HeightLeast = 1f, HeightMost = 1.7f;   // cells, the slider's range
         private const float OldStandardHeight = 1.5f;   // cells: a grown pawn of the standard size when the option was a share of it
+        // Raised to carry a chosen height across a change in what the height means. 1 (2026-12-07): a shrunk head no longer
+        // makes pawns shorter (WalkFigures.KeptHeight), so a height chosen before, at a shrunk head, is lowered once to the
+        // height it drew (WalkFigures.ConvertKeptHeight, when the chibi loads, as the scale comes from skin.txt).
+        public const int HeightSettingsVersion = 1;
+        public int heightSettings = HeightSettingsVersion;   // the HeightSettingsVersion this file's height is in (0 in a file saved by 0.4.3 or before)
         public float headShrink = DefaultShrink;   // 0 .. 1 of the Shrinkhead key: a smaller, less chibi head (skinned figure only)
         public bool genderSizes = true;   // grown males are drawn bigger than grown females, by WalkFigures.GenderGap (WalkFigures.GenderSize)
         public float heightSpread = DefaultHeightSpread;   // the standard deviation of pawns' own heights about their gender's, of the standard size (WalkFigures.HeightSize)
@@ -275,6 +280,13 @@ namespace M3AT
                 }
             }
             Scribe_Values.Look(ref headShrink, "headShrink", DefaultShrink);
+            // Left under the version until WalkFigures.ConvertKeptHeight has lowered the height: a default height (none
+            // saved) or a full head has nothing to carry across. Until then, each launch converts the saved height again.
+            Scribe_Values.Look(ref heightSettings, "heightSettings", 0);
+            if (Scribe.mode == LoadSaveMode.LoadingVars && heightSettings < HeightSettingsVersion && (pawnHeight <= 0f || headShrink <= 0f))
+            {
+                heightSettings = HeightSettingsVersion;
+            }
             Scribe_Values.Look(ref genderSizes, "genderSizes", true);
             Scribe_Values.Look(ref heightSpread, "heightSpread", DefaultHeightSpread);
             Scribe_Values.Look(ref skeletons, "skeletons", true);
@@ -906,7 +918,12 @@ namespace M3AT
             float height = Settings.pawnHeight > 0f ? Settings.pawnHeight : standard;
             height = Mathf.Round(Slider(list, "M3AT_PawnSize".Translate(), "M3AT_PawnHeightValue".Translate(height.ToString("0.00"), (height / standard).ToStringPercent()),
                 height, Settings.HeightLeast, Settings.HeightMost, "M3AT_PawnSizeTip".Translate()) / HeightStep) * HeightStep;
-            Settings.pawnHeight = Mathf.Abs(height - standard) < HeightStep * 0.5f ? -1f : height;
+            float chosen = Mathf.Abs(height - standard) < HeightStep * 0.5f ? -1f : height;
+            if (chosen != Settings.pawnHeight)
+            {
+                Settings.heightSettings = Settings.HeightSettingsVersion;   // chosen now, so not one to convert
+            }
+            Settings.pawnHeight = chosen;
             // Shown as how much smaller the head is than the full chibi head's, measured, not the key's amount.
             float shrink = Slider(list, "M3AT_HeadShrink".Translate(), (1f - HeadSize(Settings.headShrink)).ToStringPercent(), Settings.headShrink, 0f, 1f,
                 "M3AT_HeadShrinkTip".Translate());

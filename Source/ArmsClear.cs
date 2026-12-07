@@ -218,6 +218,104 @@ namespace M3AT
             return turn * way * need;
         }
 
+        // How far a point (posed model space) is sunk into the trunk (its skin and what it wears) on this body and on the bare
+        // base body at the same place (model units, out from the chest's line; zero where it is outside or off the bands).
+        private void Sunk(Posed p, ArmRoom room, int chest, Vector3 at, out float here, out float onBase)
+        {
+            here = onBase = 0f;
+            Vector3 rest = Quaternion.Inverse(p.turn[chest]) * (at - p.pos[chest]) + p.shape.boneHead[chest];
+            float d;
+            int bin = RoomBin(p.shape.boneHead[chest], rest, out d);
+            if (bin >= 0 && !float.IsNegativeInfinity(room.radius[bin]))
+            {
+                here = Mathf.Max(0f, room.radius[bin] + ArmRoomGap - d);
+            }
+            float db;
+            int baseBin = RoomBin(boneHead[chest], rest - p.shape.boneMove[chest], out db);
+            if (baseBin >= 0 && !float.IsNegativeInfinity(baseRoom.radius[baseBin]))
+            {
+                onBase = Mathf.Max(0f, baseRoom.radius[baseBin] + ArmRoomGap - db);
+            }
+        }
+
+        // A held weapon placed by a rule learnt on the bare base body (WalkFigures.AutoPlace), kept out of a bigger trunk:
+        // the least move (whole space) along the chest's forward, level, at most most (model units), that leaves none of
+        // its points (whole space) sunk into this body further than the base body sinks it where it was placed (so a stock
+        // meant to rest on the chest still rests on it), by halving; zero if none is. Measured along the weapon's own points
+        // rather than ArmsOut's one push at the chest front, which pushed every gun out by the trunk's whole girth, so far
+        // that the other arm could no longer reach its spot (Maru, 2026-12-07).
+        public Vector3 WeaponClear(Posed p, Matrix4x4 whole, List<Vector3> points, float most)
+        {
+            int chest;
+            if (points == null || points.Count == 0 || !boneIndex.TryGetValue("spine.003", out chest))
+            {
+                return Vector3.zero;
+            }
+            if (baseRoom == null)
+            {
+                baseRoom = MakeRoom(pieces[0].rest, boneHead, null, default(GarmentMask));
+            }
+            ArmRoom room = baseRoom == null ? null : RoomOf(p.shape, p.wornMask);
+            if (room == null)
+            {
+                return Vector3.zero;
+            }
+            Matrix4x4 back = whole.inverse;
+            List<Vector3> at = new List<Vector3>(points.Count);
+            List<float> allowed = new List<float>(points.Count);
+            bool any = false;
+            foreach (Vector3 q in points)
+            {
+                Vector3 m = back.MultiplyPoint3x4(q);
+                float here, onBase;
+                Sunk(p, room, chest, m, out here, out onBase);
+                at.Add(m);
+                allowed.Add(onBase + ArmRoomGap);
+                any |= here > onBase + ArmRoomGap;
+            }
+            if (!any)
+            {
+                return Vector3.zero;
+            }
+            Vector3 ahead = p.turn[chest] * Vector3.forward;
+            ahead.y = 0f;
+            if (ahead.sqrMagnitude < 1e-8f)
+            {
+                return Vector3.zero;
+            }
+            ahead.Normalize();
+            System.Func<float, bool> clear = t =>
+            {
+                for (int i = 0; i < at.Count; i++)
+                {
+                    float here, onBase;
+                    Sunk(p, room, chest, at[i] + ahead * t, out here, out onBase);
+                    if (here > allowed[i])
+                    {
+                        return false;
+                    }
+                }
+                return true;
+            };
+            float lo = 0f, hi = most;
+            if (clear(hi))
+            {
+                for (int i = 0; i < 12; i++)
+                {
+                    float mid = 0.5f * (lo + hi);
+                    if (clear(mid))
+                    {
+                        hi = mid;
+                    }
+                    else
+                    {
+                        lo = mid;
+                    }
+                }
+            }
+            return whole.MultiplyVector(ahead * hi);
+        }
+
         private static Vector3 Largest(Vector3 a, Vector3 b)
         {
             return b.sqrMagnitude > a.sqrMagnitude ? b : a;

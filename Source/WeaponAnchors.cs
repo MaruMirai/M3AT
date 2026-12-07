@@ -143,7 +143,22 @@ namespace M3AT
         {
             slide = Vector2.zero;
             Vector2 main, drawn;
-            if (Thrown(weapon.def) || !MainAnchorOf(weapon.def, slab, out main) || !ArtDrawSize(weapon, size, out drawn))
+            if (Thrown(weapon.def))
+            {
+                return false;
+            }
+            // With Automatic holds, a model's holding spot as ContactGrip takes it (a hand-set one, else the one found on
+            // the model), so the weapon is slid to put that spot in the fist and the hand hardly moves to it.
+            ModelGripFinder.Spots found;
+            if (!slab && AutoHoldsOn && !SetSpotOf(weapon.def, slab, "main", out main) && (found = AutoSpotsOf(weapon, size)) != null && found.main.HasValue)
+            {
+                main = found.main.Value;
+            }
+            else if (!MainAnchorOf(weapon.def, slab, out main))
+            {
+                return false;
+            }
+            if (!ArtDrawSize(weapon, size, out drawn))
             {
                 return false;
             }

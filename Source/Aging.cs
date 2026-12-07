@@ -26,6 +26,7 @@ namespace M3AT
         private const float StoopDrafted = 0.5f;   // and in a drafted stance
         private const float StoopSeated = 0.6f;    // and seated, as the sit's own lean already bends the trunk over the lap
         private const float AgeKnees = 0.08f;    // of a full crouch (SkinnedFigure.Crouch) the knees give standing still, at full stoop
+        private const float AgeSplay = 0.1f;     // how far out the knees go as they give (SkinnedFigure.CrouchSplay, cover's 0.45, fanned them apart)
         private const float AgeShrink = 0.025f;  // of its size a pawn loses by full age, as people lose 2 to 3% of their height by 80
 
         public static bool AgingLooks   // false: old pawns are drawn as young ones (the mod's options set it)

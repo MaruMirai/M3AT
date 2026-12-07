@@ -128,10 +128,11 @@ DRAFTED = {
     'Gun_IncendiaryLauncher': {'kind': 'launcher', 'R': (-0.3104, -0.4795, 0.3901), 'L': (0.2253, -0.3415, 0.1857)},
     'Gun_TripleRocket': {'kind': 'launcher', 'R': (-0.3166, -0.4663, 0.4572), 'L': (0.2253, -0.3415, 0.1857)},
     'Gun_DoomsdayRocket': {'kind': 'launcher', 'R': (-0.3166, -0.4663, 0.4572), 'L': (0.2423, -0.3174, 0.1642)},
-    # Combat Extended's disposable rocket launcher, a plain tube, both fists upright on it as on an AT4's grips (the
-    # thumb lines along its top, the left the right mirrored; worked out from the rifle's slab stance, the right fist kept
-    # where it is), the left as far up it as that arm reaches. Other mods' plain tubes borrow it (WalkFigures.WeaponName).
-    'CE_DisposableRocketLauncher': {'kind': 'rifle', 'R': (-0.2792, -0.3522, 0.4649), 'R_turn': (97.8114, 166.937, 4.9181), 'L': (-0.0477, -0.4236, 0.2595), 'L_turn': (-107.9578, -16.5419, -10.7124)},
+    # Combat Extended's disposable rocket launcher, a plain tube, the right fist upright under it as on an AT4's grip (the
+    # thumb line along its top, worked out from the rifle's slab stance); the left hand flat under it, palm up, fingers
+    # across it, as the rifles' (2026-12-07, Maru: the upright left fist looked odd), 58% along the sprite. Other mods'
+    # plain tubes borrow it (WalkFigures.WeaponName).
+    'CE_DisposableRocketLauncher': {'kind': 'rifle', 'R': (-0.2792, -0.3522, 0.4649), 'R_turn': (97.8114, 166.937, 4.9181), 'L': (-0.0329, -0.4241, 0.2014), 'L_turn': (138.4326, -6.6947, -74.9577)},
     'Gun_ChargeRifle': {'kind': 'rifle', 'R': (-0.2628, -0.3558, 0.457), 'L': (0.1563, -0.2698, 0.1724), 'L_turn': (142.1423, -22.6339, -66.2976)},
     'Gun_ChargeLance': {'kind': 'rifle', 'R': (-0.2628, -0.3558, 0.457), 'L': (0.1168, -0.2704, 0.1386), 'L_turn': (142.1423, -22.6339, -66.2976)},
     'Pila': {'kind': 'rifle', 'R': (-0.2578, -0.3744, 0.2149), 'R_turn': (-64.6928, 1.9417, 117.7251), 'R_elbow': None, 'L': (0.2748, -0.3776, 0.3486), 'L_turn': (-28.55, -33.9862, -117.3661), 'body': dict(DROP=0.07, NARROW=0.0, STAGGER=0.22, LEAN=4.0)},
@@ -176,9 +177,9 @@ DRAFTED = {
     # Royalty
     'MeleeWeapon_Axe': {'kind': 'melee', 'R_elbow': 23.0},
     'MeleeWeapon_Warhammer': {'kind': 'melee', 'R': (-0.0774, -0.4246, 0.5413), 'R_turn': (-100.4118, 31.7600, 103.9441), 'R_elbow': 20.0, 'L': (-0.0061, -0.4375, 0.4482), 'L_turn': (-41.8280, -20.2356, -113.1885)},
-    'MeleeWeapon_MonoSword': {'kind': 'melee', 'R': (-0.0774, -0.4246, 0.5413), 'R_turn': (-101.4259, 38.3180, 112.3501), 'R_elbow': 51.0, 'L': (-0.0033, -0.4330, 0.4612), 'L_turn': (-45.7969, -15.0668, -107.0227), 'L_elbow': 51.0},
+    'MeleeWeapon_MonoSword': {'kind': 'melee', 'R': (-0.0774, -0.4246, 0.5413), 'R_turn': (-102.9040, 45.1059, 107.0100), 'R_elbow': 18.0, 'L': (-0.0036, -0.4328, 0.4615), 'L_turn': (-40.3674, -19.5882, -112.9968), 'L_elbow': 54.0},
     'MeleeWeapon_Zeushammer': {'kind': 'melee', 'R': (-0.0774, -0.4246, 0.5413), 'R_turn': (-101.9013, 45.1056, 107.0140), 'R_elbow': 27.0, 'L': (-0.0061, -0.4372, 0.4489), 'L_turn': (-31.5447, -30.0116, -113.3748), 'L_elbow': 10.0},
-    'MeleeWeapon_PlasmaSword': {'kind': 'melee', 'R': (-0.0774, -0.4246, 0.5413), 'R_turn': (-101.4259, 38.3180, 112.3501), 'R_elbow': 51.0, 'L': (-0.0033, -0.4330, 0.4612), 'L_turn': (-45.7968, -15.0666, -107.0226), 'L_elbow': 51.0},
+    'MeleeWeapon_PlasmaSword': {'kind': 'melee', 'R': (-0.0774, -0.4246, 0.5413), 'R_turn': (-102.9040, 45.1059, 107.0100), 'R_elbow': 18.0, 'L': (-0.0036, -0.4328, 0.4615), 'L_turn': (-40.3674, -19.5882, -112.9968), 'L_elbow': 54.0},
     'MeleeWeapon_PsyfocusStaff': {'kind': 'melee', 'R': (-0.0774, -0.4246, 0.5413), 'R_turn': (-100.4118, 31.7600, 103.9441), 'R_elbow': 20.0, 'L': (0.0026, -0.4393, 0.4448), 'L_turn': (-36.6762, -21.8754, -122.6583)},
 }
 SHIELD = 'shield_'   # the shield stances' names: SHIELD + a one-handed kind (DRAFTED), or + a weapon's defName (derived)
@@ -405,9 +406,13 @@ WEAPONS = {
     # Royalty
     'MeleeWeapon_Axe': dict(hand='R', line='hand', aim=(-0.9088, 0.078, 0.4099), drop=0.0, behind=0.03, roll=82.2887, at=(-0.0582, -0.0747, -0.0011)),
     'MeleeWeapon_Warhammer': dict(hand='R', line='hand', aim=(0.766, -0.6423, 0.0266), drop=0.0, behind=0.03, roll=-68.4701, at=(-0.0918, -0.1048, 0.0401)),
-    'MeleeWeapon_MonoSword': dict(hand='R', line='hand', aim=(-0.9197, -0.0774, 0.3848), drop=0.0, behind=0.03, roll=81.6481, at=(-0.0876, -0.2512, 0.0612)),
+    # The longsword's stance and its turn on the hand, its detected grip (weapon_spots_auto) where the longsword's is
+    # (2026-12-07, Maru: held too high).
+    'MeleeWeapon_MonoSword': dict(hand='R', line='hand', aim=(-0.9368, 0.0571, 0.3451), drop=0.0, behind=0.03, roll=79.3857, at=(-0.0822, -0.1476, 0.038)),
     'MeleeWeapon_Zeushammer': dict(hand='R', line='hand', aim=(-0.9368, 0.0631, 0.3441), drop=0.0, behind=0.03, roll=78.3226, at=(-0.0331, -0.0763, -0.0139)),
-    'MeleeWeapon_PlasmaSword': dict(hand='R', line='hand', aim=(-0.9197, -0.0774, 0.3848), drop=0.0, behind=0.03, roll=81.6481, at=(-0.0818, -0.2512, 0.0604)),
+    # The longsword's stance and its turn on the hand, its detected grip (weapon_spots_auto) where the longsword's is
+    # (2026-12-07, Maru: held too high).
+    'MeleeWeapon_PlasmaSword': dict(hand='R', line='hand', aim=(-0.9368, 0.0571, 0.3451), drop=0.0, behind=0.03, roll=79.3857, at=(-0.0864, -0.171, 0.0438)),
     'MeleeWeapon_PsyfocusStaff': dict(hand='R', line='hand', aim=(0.766, -0.6423, 0.0266), drop=0.0, behind=0.03, roll=-68.4701, at=(-0.0576, -0.0978, 0.0159)),
 }
 
@@ -544,11 +549,13 @@ AIMED = {
     # The launcher on the right shoulder, the head tipped over to the left out of its way, the left hand under its front.
     'launcher': dict(fist=(-0.2518, -0.2091, 0.5769), elbow=30.0, support=0.3151, under=0.1426, wrap=74.3931, other_elbow=10.0, hips=-25.0, twist=-25.0, lean=12.0, sight=6.0, kick=0.04, rise=6.0, rock=4.0, body=dict(DROP=0.08, NARROW=0.15, STAGGER=0.22, HEAD_TILT=35.46), other_turn=(61.0379, -30.1183, 26.6709)),
     # From the hip, as the drafted stance carries it (2026-12-07, Maru): that stance's hands and its gun swung round whole
-    # about the right fist to point at the target (the gun turned on its side, roll); the left hand where that stance
-    # has it on the gun (other_at, other_turn). Turned a little side on (hips, twist) so the left hand reaches that handle:
-    # square to the target it fell 0.17-0.29 leg lengths short; now it reaches from -15 to +10 degrees of aim, 0.03-0.06
-    # short at the ends (searched over hips, twist and roll). Was side on (hips -71, twist -37.7), the gun top up.
-    'heavy': dict(fist=(-0.1375, -0.2572, 0.3243), roll=-120, elbow=30, other_at=(0.0065, -0.2243, -0.235), other_turn=(-3.2498, -163.337, -83.0225), other_elbow=12, support=0.2604, under=0.0494, wrap=-20.0, hips=-30.0, twist=-15.0, lean=10.0, sight=-4.0, kick=0.05, rise=3.0, rock=5.0, body=dict(DROP=0.07, NARROW=0.05, STAGGER=0.25)),
+    # about the right fist to point at the target; the left hand where that stance has it on the gun (other_at,
+    # other_turn). Roll -90 stands the minigun's model upright, its sight notch on top and its grips straight down (Maru,
+    # 2026-12-07: at -120 it lay rolled 30 degrees onto its right side; roll 0 is the sprite's top, the model's left).
+    # Turned a little side on (hips, twist) so the left hand reaches that handle: square to the target it fell 0.17-0.29
+    # leg lengths short; at hips -40, twist -25 it reaches at every aim, within 0.005 (the right arm 0.07 short at the
+    # highest, as before). Was side on (hips -71, twist -37.7), the gun top up.
+    'heavy': dict(fist=(-0.1375, -0.2572, 0.3243), roll=-90, elbow=30, other_at=(0.0065, -0.2243, -0.235), other_turn=(-3.2498, -163.337, -83.0225), other_elbow=12, support=0.2604, under=0.0494, wrap=-20.0, hips=-40.0, twist=-25.0, lean=10.0, sight=-4.0, kick=0.05, rise=3.0, rock=5.0, body=dict(DROP=0.07, NARROW=0.05, STAGGER=0.25)),
     # From the hip: the fist by the right hip, the left hand well up the barrel, leaning into it.
     # Side on to the target, the bow arm straight out, drawn to the right of the chin.
     'bow': dict(fist=(0.523, -0.5058, 0.7092), elbow=1.8, hips=-50.58, twist=0.0, lean=10.02, sight=4.0,
@@ -1296,10 +1303,14 @@ FALL_CLIPS = [clip for clip in (KNOCKDOWN_CLIP, DIE_CLIP, ELECTROCUTED_CLIP, SHO
 # falls' VARIANTS, and the corpses' (dead), which each lie as the fall of the same variant ends.
 FALL_MIRROR = False
 DEAD_LEFT_OUT = FALLING_DOWN_CLIP   # a fall whose end no corpse lies in (see VARIANTS' dead)
-# shot_fall's end lies with the trunk tilted up toward the big head, the elbows bent up and the knees raised: let down
-# harder (Maru 2026-12-06: "get the limbs a little more on the floor"), in its dead variants only (VARIANTS' dead), as
-# the same on a body lying on its side would push the upper leg through the lower.
-SHOT_FALL_SETTLE = dict(DEAD_SETTLE_ROOM=0.02, DEAD_SETTLE_UNBEND=0.85, DEAD_SETTLE_ARMS_AT_ROOT=True, DEAD_SETTLE_TOE=0.1)
+# shot_fall's own end lies with the trunk tilted up toward the big head and the knees raised, and even let down hard
+# (DEAD_SETTLE_ARMS_AT_ROOT, DEAD_SETTLE_TOE) it stood off the floor (Maru 2026-12-06: "still too high, maybe just leave
+# these ones out"), so no corpse lies as it ends. In its place: die's end (which lies flat) with shot_fall's arms
+# (DEAD_ARMS_CLIP: each arm as that fall's end has it on the chest, the elbows bent, the hands by the body), let down to
+# the shoulders' height. It eases from die, whose trunk it is.
+SHOT_ARMS_DEAD = dict(DIE_CLIP=DIE_CLIP, DEAD_ARMS_CLIP=SHOT_FALL_CLIP, DEAD_SETTLE_ARMS_AT_ROOT=True, DEAD_SETTLE_ROOM=0.02,
+                      DEAD_SETTLE_UNBEND=0.85)
+DEAD_ARMS_CLIP = None
 # Corpses as a ragdoll left them (DEAD_DOLL: an index into DEAD_DOLLS, or None for the fall's end): the chibi's own
 # ragdoll (Source/Ragdoll.cs) dropped outside the game from each death fall, pushed every way, and stepped until it came
 # to rest (anim_scripts/deaddolls/run.sh writes every rest; pick_dolls.py keeps the most different as dead_dolls.json
@@ -2071,7 +2082,7 @@ COVER_BACK = 0.12    # and moved back over the heels (leg lengths)
 COVER_HIPS = 16.0    # hips tipped forward (degrees)
 COVER_UPRIGHT = 10.0   # the lower spine turned back up (degrees), so the trunk leans only the rest of COVER_HIPS
 COVER_LOOK = 0.8     # share of the lean the head takes back, to look ahead
-COVER_SPLAY = 0.2    # the knees bent forward and this much out to their own side, so they fold apart rather than straight ahead
+COVER_SPLAY = 0.45   # the knees bent forward and this much out to their own side, so they fold apart over the feet rather than in together (0.2 drew them closer than the hips)
 
 # Leading on a rope (an animal roped to the pawn: the game's RopeToPen, Follow and the rest): the right arm reached a
 # little back and down, the hand holding the rope, tugged gently in time with the breath. Only that arm is laid over the
@@ -2937,9 +2948,9 @@ VARIANTS = {
     # names the fall for each. Not falling_down's end (DEAD_LEFT_OUT: its head propped up off the ground, Maru 2026-12-06).
     # The ragdoll rests (doll_variants) were tried and left out (Maru: "can look a bit weird"); their file is kept as
     # Models/unused/dead_dolls_2026-12-06.json, and without anim_scripts/dead_dolls.json there are none.
-    'dead': [dict(DIE_CLIP=clip, **(SHOT_FALL_SETTLE if clip is SHOT_FALL_CLIP else {}))
+    'dead': [dict(SHOT_ARMS_DEAD) if clip is SHOT_FALL_CLIP else dict(DIE_CLIP=clip)
              for clip in FALL_CLIPS if clip is not DIE_CLIP and clip is not DEAD_LEFT_OUT]
-            + [dict(DIE_CLIP=clip, FALL_MIRROR=True, **(SHOT_FALL_SETTLE if clip is SHOT_FALL_CLIP else {}))
+            + [dict(SHOT_ARMS_DEAD, FALL_MIRROR=True) if clip is SHOT_FALL_CLIP else dict(DIE_CLIP=clip, FALL_MIRROR=True)
                for clip in [DIE_CLIP] + [c for c in FALL_CLIPS if c is not DIE_CLIP] if clip is not DEAD_LEFT_OUT]
             + doll_variants(),
     'flinch': [
@@ -4602,6 +4613,14 @@ def dead_at(t):
         X = doll_pose(DEAD_DOLL)
         return (mirror_pose(X) if DOLL_MIRROR else X), 0.0
     X = fall_pose(DIE_CLIP, 1.0)
+    if DEAD_ARMS_CLIP is not None:
+        # each arm as the other fall's end holds it on the chest (FALL_MIRROR mirrors both alike)
+        A = fall_pose(DEAD_ARMS_CLIP, 1.0)
+        M = X['spine.003'] @ A['spine.003'].inverted()
+        for side in ('L', 'R'):
+            for b in [bones['shoulder.' + side]] + list(bones['shoulder.' + side].children_recursive):
+                if b.name in X and b.name in A:
+                    X[b.name] = M @ A[b.name]
     X = moved_all(T(head[HIPS] - X[HIPS] @ head[HIPS]), X)
     return (dead_settle(X) if DEAD_SETTLE else X), 0.0
 
@@ -8388,11 +8407,12 @@ def strike_names():
     out = {}
     for t in MELEE_TYPES:
         out[t] = (None, 'melee', 'melee', 'R')
-        out['melee_down_' + t[len('melee_'):]] = (MELEE_DOWN['weapon'], 'melee', 'melee', 'R')
+        out['melee_down_' + t[len('melee_'):]] = (None if t in MOCAP_DOWN_TYPES else MELEE_DOWN['weapon'], 'melee', 'melee', 'R')
     for name in melee_own():
         t = melee_type(name)
         out['%s_%s' % (t, name)] = (MELEE[MELEE_OWN_BLOW[name]] if name in MELEE_OWN_BLOW else None, name, name, 'R')
-        out['melee_down_%s_%s' % (t[len('melee_'):], name)] = (MELEE_DOWN['weapon'], name, name, 'R')
+        taken = t in MOCAP_DOWN_TYPES and name not in MELEE_OWN_BLOW
+        out['melee_down_%s_%s' % (t[len('melee_'):], name)] = (None if taken else MELEE_DOWN['weapon'], name, name, 'R')
     out['melee_fist_R'] = (MELEE['fist'], 'unarmed', None, 'R')
     out['melee_fist_L'] = ({k: mirrored(v) for k, v in MELEE['fist'].items()}, 'unarmed', None, 'L')
     out['melee_down_fist_R'] = (MELEE_DOWN['fist'], 'unarmed', None, 'R')
@@ -8401,7 +8421,7 @@ def strike_names():
     for name, kind in [(k, k) for k in MELEE_GUN] + list(own.items()):
         side = WEAPONS[name]['hand']
         out['melee_butt_' + name] = (None if kind in MOCAP_GUNS else MELEE_GUN[kind]['butt'], name, name, side)
-        out['melee_down_butt_' + name] = (MELEE_GUN[kind]['down_butt'], name, name, side)
+        out['melee_down_butt_' + name] = (None if kind in MOCAP_DOWN_GUNS else MELEE_GUN[kind]['down_butt'], name, name, side)
     for side, name in THROW_GUARD.items():
         out['throw_' + side] = (THROW if side == 'R' else {k: mirrored(v) for k, v in THROW.items()}, name, name, side)
     out['throw_pack'] = (dict(THROW, take=PACK_TAKE), THROW_PACK, THROW_PACK, 'R')
@@ -8755,8 +8775,27 @@ MOCAP_TAKES = {
     'butt_rifle': (0.0, 1.15, 1.42, 1.75, 3.0),
 }
 # The gun kinds (MELEE_GUN) whose butt stroke (melee_butt_<weapon>, for every gun swung as that kind, gun_own) plays a
-# take in place of its keys; the down-blow stays keyed.
-MOCAP_GUNS = {'rifle': 'butt_rifle'}
+# take in place of its keys. The pistol's is the one-handed blade take swung as a pistol whip (2026-12-07, Maru: the
+# keyed whip "looks weird"; the take's hand turned once so its guard holds the pistol as the drafted pistol stance does).
+MOCAP_GUNS = {'rifle': 'butt_rifle', 'pistol': 'swing1h'}
+# Blows at a body on the ground played from a take (2026-12-07, Maru: the keyed down-blows "look a little weird"): the
+# melee types' (melee_down_<type>[_<weapon>], MOCAP_TYPES' takes) and these gun kinds' (melee_down_butt_<weapon>). The
+# take is played as standing (mocap_strike_at), with the trunk bent forward over it and the stance sunk and lunged in
+# (MOCAP_DOWN_BODY), so its level cut lands on the body at the feet; the head looks down at it. A weapon with a keyed
+# blow of its own (MELEE_OWN_BLOW: the spear's thrust) keeps the keyed down-blow, as does the rifle's (and its kinds').
+MOCAP_DOWN_TYPES = ('melee_1h', 'melee_2h')
+MOCAP_DOWN_FLOOR = 0.03   # cells the weapon's ends are kept above the ground in a down-blow (the arm lifted about its shoulder)
+MOCAP_DOWN_GUNS = {'pistol': 'swing1h'}
+# The down-blow's body by how far through it: (t, lean (degrees forward, from the waist: half on the spine, half on the
+# chest), lunge, drop (leg lengths, strike_body's), look (the share of the lean the head takes back: less, it looks
+# down)), eased between. A touch back as it winds up, bent well over at the hit and held through the follow-through.
+MOCAP_DOWN_BODY = ((0.0, 0.0, 0.0, 0.0, STRIKE_LOOK), (STRIKE_AT[0], -4.0, -0.03, 0.02, 0.7),
+                   (STRIKE_AT[1], 45.0, 0.2, 0.3, 0.35), (STRIKE_AT[2], 48.0, 0.2, 0.33, 0.35), (1.0, 0.0, 0.0, 0.0, STRIKE_LOOK))
+# The striking arm swung down about its shoulder (degrees, about the chest's left-right line) by how far through the blow,
+# as MOCAP_DOWN_BODY, on top of the lean, so the take's level hit points at the ground: per take.
+# (Swung down more, the hand came in by the knee and the blade's tip short of the body: the one-handed take's needs none.)
+MOCAP_DOWN_ARM = {'swing1h': ((0.0, 0.0), (1.0, 0.0)),
+                  'swing2h': ((0.0, 0.0), (STRIKE_AT[0], 0.0), (STRIKE_AT[1], 10.0), (STRIKE_AT[2], 10.0), (1.0, 0.0))}
 MOCAP_BARREL = 0.5   # share of the way a --barrel take's gun is turned from the wand's turn onto its hands' line, frame by frame (mocap_barrel)
 MOCAP_BARREL_ROLL = False   # a --barrel take's gun rolled about its line to the straightest wrist (mocap_barrel)
 MELEE_TYPES = ('melee_1h', 'melee_2h')
@@ -8787,6 +8826,13 @@ MOCAP_HEAD_KEEP = 1.0   # share of the guard's head turn (in the world) kept thr
                         # target: the take's head tipped back 30 degrees at the two-handed hit (the tracker riding up)
 mocap_strike_files = {}
 
+def curve_at(curve, t):
+    """The numbers of a curve ((t, numbers...), ... in order of t) at t, eased (smooth) between its points."""
+    k = next(i for i in range(len(curve) - 1) if t <= curve[i + 1][0] or i == len(curve) - 2)
+    a, b = curve[k], curve[k + 1]
+    e = smooth(min(max((t - a[0]) / (b[0] - a[0]), 0.0), 1.0))
+    return tuple(x + (y - x) * e for x, y in zip(a[1:], b[1:]))
+
 def mocap_take(clip):
     """The name of the take a strike clip plays (MOCAP_TYPES, by the type its name starts with), or None: keyed."""
     if strike_names()[clip][0] is not None:
@@ -8794,6 +8840,11 @@ def mocap_take(clip):
     if clip.startswith('melee_butt_'):
         name = clip[len('melee_butt_'):]
         return MOCAP_GUNS[name if name in MELEE_GUN else gun_own()[name]]
+    if clip.startswith('melee_down_butt_'):
+        name = clip[len('melee_down_butt_'):]
+        return MOCAP_DOWN_GUNS[name if name in MELEE_GUN else gun_own()[name]]
+    if clip.startswith('melee_down_'):
+        clip = 'melee_' + clip[len('melee_down_'):]   # (the down-blow plays its type's take: mocap_strike_at bends it down)
     return next(take for t, take in MOCAP_TYPES.items() if clip == t or clip.startswith(t + '_'))
 
 def mocap_strike(clip):
@@ -8899,11 +8950,15 @@ def mocap_strike_at(t, clip):
     C, marks = mocap_strike(clip), MOCAP_TAKES[mocap_take(clip)]
     G, clamp = strike_keyed_at(0.0, clip)
     # The stance lunged under the take (MOCAP_LUNGE).
-    k = next(i for i in range(len(MOCAP_LUNGE) - 1) if t <= MOCAP_LUNGE[i + 1][0] or i == len(MOCAP_LUNGE) - 2)
-    (t0, l0, d0), (t1, l1, d1) = MOCAP_LUNGE[k], MOCAP_LUNGE[k + 1]
-    e = smooth(min(max((t - t0) / (t1 - t0), 0.0), 1.0))
-    gun = clip.startswith('melee_butt_')
-    B, reach = strike_body(guard, dict(lean=0.0, twist=0.0, lunge=l0 + (l1 - l0) * e, drop=d0 + (d1 - d0) * e, look=STRIKE_LOOK),
+    down = clip.startswith('melee_down_')
+    if down:
+        # (Bent over the body at the feet, MOCAP_DOWN_BODY, its lean put on after the take below.)
+        lean, lunge, drop, look = curve_at(MOCAP_DOWN_BODY, t)
+    else:
+        lean, look = 0.0, STRIKE_LOOK
+        lunge, drop = curve_at(MOCAP_LUNGE, t)
+    gun = clip.startswith(('melee_butt_', 'melee_down_butt_'))
+    B, reach = strike_body(guard, dict(lean=0.0, twist=0.0, lunge=lunge, drop=drop, look=STRIKE_LOOK),
                            GUN_STANCE if gun else None)
     clamp = max(clamp, reach)
     at = (0.0,) + tuple(STRIKE_AT) + (1.0,)
@@ -8958,9 +9013,48 @@ def mocap_strike_at(t, clip):
         Q = Matrix.Identity(3)   # (turned in taken)
     elif 'stick' in C:
         Q = mocap_stick_turn(C, guard, G, taken, marks)
+    elif gun:
+        # A gun swung in a blade's take (the pistol whip, MOCAP_GUNS): turned so that at the take's guard the hand sits
+        # on its forearm as the drafted stance's does, so the gun keeps the stance's way along the forearm through the
+        # blow. (Turned as for a blade, the hand's turn against the chest, the take's forearm being nothing like the
+        # stance's, the wrist was bent 179 degrees and the pistol pointed back along the arm at the hit.)
+        fa = 'forearm.' + side
+        def on_arm(P):
+            return P[fa].to_3x3().normalized().inverted() @ P[hn].to_3x3().normalized()
+        Q = on_arm(taken(marks[0], G)).inverted() @ on_arm(G)
     else:
         Q = held(taken(marks[0], G)).inverted() @ held(G)
     X[hn] = place(X[hn] @ head[hn], (X[hn].to_3x3().normalized() @ Q).to_4x4(), head[hn])
+    if down:
+        # The take bent down over the body at the feet: the trunk leant forward from the waist (as strike_body leans a
+        # keyed blow), the head taking back only some of it so it looks down, and the striking arm swung down about its
+        # shoulder (MOCAP_DOWN_ARM), so the take's level cut comes down onto the ground.
+        for bone in (SPINE, CHEST_BONE):
+            turn_branch(X, bone, about(X[bone] @ head[bone], (1, 0, 0), lean * 0.5))
+        turn_branch(X, NECK, about(X[NECK] @ head[NECK], (1, 0, 0), -lean * look))
+        swing = curve_at(MOCAP_DOWN_ARM[mocap_take(clip)], t)[0]
+        ua = 'upper_arm.' + side
+        axis = X[CHEST_BONE].to_3x3().normalized() @ Vector((1, 0, 0))
+        turn_branch(X, ua, about(X[ua] @ head[ua], axis, swing))
+        if hold is not None:
+            # Kept out of the ground: the arm swung back up about its shoulder until the weapon's far end (its sprite's,
+            # as the game draws it about the hold) is MOCAP_DOWN_FLOOR above the floor. (The two-handed take's
+            # follow-through, bent down, took the longsword's end 0.1 cells into it.)
+            size = LEG / MODEL_LEG
+            w = WEAPONS[hold]
+            line = blade_rest(hold)[0] if is_melee(hold) else hold_rest(w)[0]
+            n = weapon_length(hold) * size
+            floor = MOCAP_DOWN_FLOOR * size / GAME_SCALE   # (cells to armature units)
+            def end_z():
+                R = X[hn].to_3x3().normalized()
+                fist = X[hn] @ head[hn] + R @ (tail[hn] - head[hn]).normalized() * HAND_GRIP * size
+                a = R @ line
+                middle = held_grip(w, fist, R) + a * n * w.get('behind', 0.0)
+                return min((middle + a * n * 0.5).z, (middle - a * n * 0.5).z)
+            for _ in range(30):
+                if end_z() >= floor:
+                    break
+                turn_branch(X, ua, about(X[ua] @ head[ua], axis, -2.0))
     back_to = STRIKE_AT[2] + (1.0 - STRIKE_AT[2]) / MOCAP_RECOVER_SPEED.get(pace, 1.0)
     ease = (t - wind_from) / (STRIKE_AT[0] - wind_from) if t < STRIKE_AT[0] else \
         (back_to - t) / (back_to - STRIKE_AT[2]) if t > STRIKE_AT[2] else 1.0

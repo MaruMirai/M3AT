@@ -1711,6 +1711,7 @@ namespace M3AT
                         Log.Message(Tag + "the chibi is skinned at runtime (" + Folder + "/skin.txt, anim.txt), garments: "
                             + (garments.Length > 0 ? garments : "none") + ".");
                         ready = true;
+                        ConvertKeptHeight();
                         ExpansionApi.Loaded(skin);
                         try
                         {
@@ -1956,7 +1957,41 @@ namespace M3AT
         // relative to its size, so its head comes out as big as an unarmoured pawn's. 1 drawing the baked frames.
         private static float KeptHeight(Pawn pawn)
         {
+#if AUTOTEST
+            if (NoKeptHeightForTest)
+            {
+                return 1f;   // drawn as 0.4.3 drew it, the head's shrink making the pawn shorter (heightconvert)
+            }
+#endif
             return skin != null ? skin.KeptHeightScale(HeadShrinkOf(pawn, BabyLimbsOf(pawn))) : 1f;
+        }
+
+#if AUTOTEST
+        internal static bool NoKeptHeightForTest;   // KeptHeight 1, as before 2026-12-01 (heightconvert)
+        internal static float HeightBeforeConvert = -1f;   // the height ConvertKeptHeight lowered, -1 if it lowered none
+#endif
+
+        // Once, for a height chosen before a shrunk head kept the pawn's height (Settings.HeightSettingsVersion 1): that
+        // height drew a pawn shorter by KeptHeightScale, so lower it by that to keep the pawns as tall as the player saw
+        // them. Saved with the options next time they are; until then each launch works it out again from the same file.
+        private static void ConvertKeptHeight()
+        {
+            Settings s = SettingsMod.Settings;
+            if (s == null || s.heightSettings >= Settings.HeightSettingsVersion)
+            {
+                return;
+            }
+            float before = s.pawnHeight;
+            if (before > 0f && s.headShrink > 0f)
+            {
+                s.pawnHeight = Mathf.Clamp(before / skin.KeptHeightScale(s.headShrink), Settings.HeightLeast, Settings.HeightMost);
+#if AUTOTEST
+                HeightBeforeConvert = before;
+#endif
+                Log.Message(Tag + "pawn height " + before.ToString("0.00") + " chosen with a smaller head is now "
+                    + s.pawnHeight.ToString("0.00") + ", as a smaller head no longer makes pawns shorter.");
+            }
+            s.heightSettings = Settings.HeightSettingsVersion;
         }
 
         private const float MostGrownAge = 10000f;   // years: a life stage starting later than this is not one a pawn ages into (GrownAge)
@@ -9695,9 +9730,15 @@ namespace M3AT
                     skin.Add(fig, skin.Variant("bend", ease.bentRoll), 0f, bend * (1f - onTheMove) * land);
                     skin.Add(fig, skin.Variant("land", ease.landedRoll), 0f, crouch * land);
                     // Behind cover, or an old pawn's knees giving a little standing still (Aging.cs).
+                    // The old knees bend forward, not apart as cover's do (AgeSplay); any other crouch deeper than theirs takes
+                    // its own splay back as it grows past them, so neither pops.
                     float aged = sat <= 0f ? AgeKnees * stooped / StoopMost * (1f - moving) : 0f;
-                    skin.Crouch(fig, Mathf.Max(Mathf.Max(Mathf.Max(cover, aged) * (1f - bend * (1f - onTheMove)) * land, ceilingCrouch),
-                        poolAttached ? PoolCrouch(poolAt, size) * (1f - ease.poolGait) : 0f));   // (a swimmer still in a pool: in to the shoulders, Hygiene.cs)
+                    float notBent = (1f - bend * (1f - onTheMove)) * land;
+                    float otherCrouch = Mathf.Max(Mathf.Max(cover * notBent, ceilingCrouch),
+                        poolAttached ? PoolCrouch(poolAt, size) * (1f - ease.poolGait) : 0f);   // (a swimmer still in a pool: in to the shoulders, Hygiene.cs)
+                    float agedCrouch = aged * notBent;
+                    float splay = agedCrouch > otherCrouch ? Mathf.Lerp(AgeSplay, SkinnedFigure.CrouchSplay, otherCrouch / agedCrouch) : SkinnedFigure.CrouchSplay;
+                    skin.Crouch(fig, Mathf.Max(agedCrouch, otherCrouch), splay);
                     float stroke = swim > 0f ? StrokeOf(ease, moving) : moving;
                     skin.Add(fig, "swim", cycle, stroke * swim);
                     skin.Add(fig, "tread", LoopPhase(pawn, "tread"), (1f - stroke) * swim);

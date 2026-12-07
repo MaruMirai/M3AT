@@ -100,13 +100,74 @@ namespace M3AT
         // units, before the whole move: the way a gun points; given while aiming): the weapon brought toward a short arm
         // only across, never back along itself, which put the stock through the shoulder (Maru, 2026-12-07; preview.py's
         // hold_by_spots). Not drafted: there the gun slopes down in front of the body and the lift is mostly back along it.
-        public void HoldSupport(Posed p, Matrix4x4 whole, string side, Vector3 wrist, Quaternion turn, float w, Vector2? lifts = null,
-                                Vector3? gunWay = null)
+        // keepOut (model units, before the whole move): the level way a gun with no stock was pushed out from the chest,
+        // which it is never brought back along.
+        // How far an arm (side) falls short of putting its wrist at wrist (model units with the whole move in, as JointOf
+        // gives), stretched to SupportReach of its length; 0 or less if it reaches. For the Automatic hold's choice of spots
+        // (WalkFigures.ContactGrip, preview.py's hold_by_spots reaches).
+        public float ArmLack(Posed p, Matrix4x4 whole, string side, Vector3 wrist)
         {
-            int other;
-            if (w <= 0f || !boneIndex.TryGetValue("hand." + side, out other))
+            int upper, fore, hand;
+            if (!boneIndex.TryGetValue("upper_arm." + side, out upper) || !boneIndex.TryGetValue("forearm." + side, out fore)
+                || !boneIndex.TryGetValue("hand." + side, out hand))
+            {
+                return 0f;
+            }
+            Vector3[] head = p.shape.boneHead;
+            float arm = ((head[fore] - head[upper]).magnitude + (head[hand] - head[fore]).magnitude) * SupportReach;
+            return (whole.inverse.MultiplyPoint3x4(wrist) - p.pos[upper]).magnitude - arm;
+        }
+
+        // How far an arm (side) is stretched to put its wrist at wrist (model units with the whole move in), as a share of
+        // its length; 1 straight, more out of reach. For the drafted long gun let down until the other arm is only just
+        // bent (WalkFigures.ContactGrip, preview.py's DRAFTED_STRAIGHT).
+        public float ArmStretch(Posed p, Matrix4x4 whole, string side, Vector3 wrist)
+        {
+            int upper, fore, hand;
+            if (!boneIndex.TryGetValue("upper_arm." + side, out upper) || !boneIndex.TryGetValue("forearm." + side, out fore)
+                || !boneIndex.TryGetValue("hand." + side, out hand))
+            {
+                return 0f;
+            }
+            Vector3[] head = p.shape.boneHead;
+            float arm = (head[fore] - head[upper]).magnitude + (head[hand] - head[fore]).magnitude;
+            return arm > 1e-6f ? (whole.inverse.MultiplyPoint3x4(wrist) - p.pos[upper]).magnitude / arm : 0f;
+        }
+
+        // Turns a hand (side), and its fingers and thumb with it, by by (model space, before the whole move), w of the way,
+        // about its wrist: the holding hand turned with a weapon the Automatic place turned (preview.py's turn_hand_with).
+        // Before Reach (which moves the wrist and keeps the hand's turn) and Reached.
+        public void TurnHand(Posed p, string side, Quaternion by, float w)
+        {
+            int hand;
+            if (w <= 0f || !boneIndex.TryGetValue("hand." + side, out hand))
             {
                 return;
+            }
+            Quaternion part = Quaternion.Slerp(Quaternion.identity, by, Mathf.Clamp01(w));
+            for (int b = 0; b < boneParent.Length; b++)
+            {
+                for (int up = b; up >= 0; up = boneParent[up])
+                {
+                    if (up == hand)
+                    {
+                        p.turn[b] = part * p.turn[b];
+                        break;
+                    }
+                }
+            }
+        }
+
+        // Returns how far (whole space) the holding hand was moved for an arm too short to reach, so a weapon placed apart
+        // from the hand (WalkFigures.ContactGrip's) can be moved with it; zero if it wasn't.
+        public Vector3 HoldSupport(Posed p, Matrix4x4 whole, string side, Vector3 wrist, Quaternion turn, float w, Vector2? lifts = null,
+                                Vector3? gunWay = null, Vector3? keepOut = null)
+        {
+            int other;
+            Vector3 movedBy = Vector3.zero;
+            if (w <= 0f || !boneIndex.TryGetValue("hand." + side, out other))
+            {
+                return movedBy;
             }
             // The hand turned, and the fingers and thumb with it (model space after Chain, so each is turned by as much).
             Quaternion by = Quaternion.Slerp(p.turn[other], turn, Mathf.Clamp01(w)) * Quaternion.Inverse(p.turn[other]);
@@ -139,6 +200,13 @@ namespace M3AT
                         Vector3 g = gunWay.Value.normalized;
                         shift -= g * Mathf.Min(0f, Vector3.Dot(shift, g));
                     }
+                    if (keepOut.HasValue && keepOut.Value.sqrMagnitude > 1e-8f)
+                    {
+                        // a gun with no stock never pulled back toward the body it was pushed clear of (WalkFigures.AutoPlace):
+                        // the arm falls short of the rest, stretched straight
+                        Vector3 k = keepOut.Value.normalized;
+                        shift -= k * Mathf.Min(0f, Vector3.Dot(shift, k));
+                    }
                     Vector3 to_ = whole.MultiplyPoint3x4(p.pos[holding] + shift);
                     if (lifts.HasValue)
                     {
@@ -149,6 +217,7 @@ namespace M3AT
                         Reach(p, whole, side == "L" ? "R" : "L", to_, 1f);
                     }
                     wrist = whole.MultiplyPoint3x4(whole.inverse.MultiplyPoint3x4(wrist) + shift);
+                    movedBy = whole.MultiplyVector(shift);
                 }
             }
             if (lifts.HasValue)
@@ -159,6 +228,7 @@ namespace M3AT
             {
                 Reach(p, whole, side, wrist, w);
             }
+            return movedBy;
         }
     }
 }

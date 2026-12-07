@@ -715,6 +715,7 @@
   <M3AT_ModelHandsTip>武器以3D模型显示时，它保持在姿势所握的位置，双手向它靠拢：手掌贴在模型上，枪的握把卡在拇指与食指之间，手指按武器宽度尽量弯曲握住。关闭：持握的手保持姿势中的位置，武器放到手下。</M3AT_ModelHandsTip>
   <M3AT_GripOffHold>另一只手在3D模型上：</M3AT_GripOffHold>
   <M3AT_GripOffHoldTip>这把枪以3D模型显示时另一只手的握法。平托在下：手平放在枪下，掌心朝上。握前握把：手竖直握住前握把或弹匣，平时在它前面，瞄准时绕到侧面。按姿势：手按征召动画的方向转动。</M3AT_GripOffHoldTip>
+  <M3AT_GripOffHoldAuto>自动</M3AT_GripOffHoldAuto>
   <M3AT_GripOffHoldFlat>平托在下</M3AT_GripOffHoldFlat>
   <M3AT_GripOffHoldUpright>握前握把</M3AT_GripOffHoldUpright>
   <M3AT_GripOffHoldStance>按姿势</M3AT_GripOffHoldStance>

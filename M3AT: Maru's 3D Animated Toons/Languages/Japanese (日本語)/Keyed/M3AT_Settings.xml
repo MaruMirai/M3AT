@@ -699,6 +699,7 @@
   <M3AT_ModelHandsTip>武器を3Dモデルで描くとき、武器は構えの位置に留まり、両手がそこへ寄ります。手のひらがモデルに当たり、銃のグリップは親指と人差し指の間に収まり、指は武器の太さに合わせてできるだけ曲がります。オフ：持つ手は構えの位置のままで、武器をその手に合わせて置きます。</M3AT_ModelHandsTip>
   <M3AT_GripOffHold>3Dモデルでのもう一方の手：</M3AT_GripOffHold>
   <M3AT_GripOffHoldTip>この銃を3Dモデルで描くときのもう一方の手の持ち方。下から平らに：手のひらを上にして銃の下に添える。フォアグリップ：フォアグリップかマガジンを手を立てて握る。普段は前から、狙うときは横から。構えのまま：徴兵アニメーションの向きのまま。</M3AT_GripOffHoldTip>
+  <M3AT_GripOffHoldAuto>自動</M3AT_GripOffHoldAuto>
   <M3AT_GripOffHoldFlat>下から平らに</M3AT_GripOffHoldFlat>
   <M3AT_GripOffHoldUpright>フォアグリップ</M3AT_GripOffHoldUpright>
   <M3AT_GripOffHoldStance>構えのまま</M3AT_GripOffHoldStance>

@@ -1,0 +1,10 @@
+# Spots set by hand (WalkFigures.ReadSetSpots, preview.py spot_set): "<defName> <any|slab|model> <main|off> <u> <v>"
+# (a place on the weapon's art, 0..1, y up), or "none" for u and v. "offpalm" in place of "off": the other hand's palm
+# put right on the spot, flat under the weapon, past the automatic rules (the model's surface, sliding along to reach);
+# "offpalm_drafted": so only drafted, aiming its spot taken as the automatic rules take any.
+# Read before the detected spots (weapon_spots_auto.txt) and the posed anchors (weapon_anchors.txt).
+# The nerve spiker's model is a dart with fins and no grip: the detector put the fist on the body's middle (the gun
+# held high) and the other hand on the lower fin's tip (too low; Maru 2026-12-07). The fist round the lower fin's root
+# under the body, the other hand flat under the body ahead of it, in the groove between the middle and front fins.
+NerveSpiker model main 0.46 0.39
+NerveSpiker model off 0.75 0.44

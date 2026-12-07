@@ -769,15 +769,23 @@ namespace M3AT
                 string hold = WalkFigures.OffHoldOf(weapon.def);
                 list.Label("M3AT_GripOffHold".Translate(), -1f, "M3AT_GripOffHoldTip".Translate());
                 Rect holds = list.GetRect(28f);
-                float third = holds.width / 3f;
-                string[] names = { WalkFigures.OffFlat, WalkFigures.OffUpright, WalkFigures.OffStance };
-                string[] labels = { "M3AT_GripOffHoldFlat", "M3AT_GripOffHoldUpright", "M3AT_GripOffHoldStance" };
-                for (int i = 0; i < 3; i++)
+                // (Automatic, the Automatic holds' pick: AutoHolds.cs; always on but for AUTOTEST's no_autoholds)
+                List<string> names = new List<string>();
+                List<string> labels = new List<string>();
+                if (WalkFigures.AutoHoldsOn)
                 {
-                    Rect r = new Rect(holds.x + third * i, holds.y, third, holds.height).ContractedBy(2f);
+                    names.Add(WalkFigures.OffAuto);
+                    labels.Add("M3AT_GripOffHoldAuto");
+                }
+                names.AddRange(new[] { WalkFigures.OffFlat, WalkFigures.OffUpright, WalkFigures.OffStance });
+                labels.AddRange(new[] { "M3AT_GripOffHoldFlat", "M3AT_GripOffHoldUpright", "M3AT_GripOffHoldStance" });
+                float part = holds.width / names.Count;
+                for (int i = 0; i < names.Count; i++)
+                {
+                    Rect r = new Rect(holds.x + part * i, holds.y, part, holds.height).ContractedBy(2f);
                     if (Widgets.ButtonText(r, (hold == names[i] ? "> " : "") + labels[i].Translate()) && hold != names[i])
                     {
-                        if (names[i] == WalkFigures.OffFlat)
+                        if (names[i] == WalkFigures.OffDefault)
                         {
                             SettingsMod.Settings.offHolds.Remove(key);
                         }

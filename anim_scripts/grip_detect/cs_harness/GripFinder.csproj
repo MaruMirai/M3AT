@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Source/ModelGripFinder.cs (spots found on IsoRim's 3D weapon models) run outside the game against the Python it
+       mirrors, anim_scripts/grip_detect/model_detect.py (run.sh). Only that file and Main.cs are compiled (GRIPFINDER_HARNESS
+       leaves out its game half), into an exe named RimWorld.dll run on the game's own runtime, as UnityStubs needs. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>RimWorld</AssemblyName>
+    <OutputType>Exe</OutputType>
+    <UseAppHost>false</UseAppHost>
+    <GenerateRuntimeConfigurationFiles>false</GenerateRuntimeConfigurationFiles>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <DebugType>none</DebugType>
+    <Optimize>true</Optimize>
+    <Nullable>disable</Nullable>
+    <DefineConstants>GRIPFINDER_HARNESS</DefineConstants>
+    <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
+    <NoStdLib>true</NoStdLib>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../Source/ModelGripFinder.cs" />
+    <Compile Include="Main.cs" />
+    <Reference Include="/home/t/.local/share/Steam/steamapps/common/RimWorld/System*.dll;/home/t/.local/share/Steam/steamapps/common/RimWorld/netstandard.dll;/home/t/.local/share/Steam/steamapps/common/RimWorld/Microsoft.*.dll" Private="false" />
+    <Reference Include="UnityStubs"><HintPath>/home/t/.local/share/Steam/steamapps/common/RimWorld/UnityStubs.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>

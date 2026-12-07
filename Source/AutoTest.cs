@@ -986,6 +986,7 @@ namespace M3AT
                 case "wrapaim": return WrapAimTest();
                 case "shieldbelt": return ShieldBeltTest();
                 case "keptheight": return KeptHeightTest();
+                case "heightconvert": return HeightConvertTest();
                 case "childheads": return ChildHeadsTest();
                 case "garmenttex": return GarmentTexTest();
                 case "soles": return SolesTest();
@@ -3499,10 +3500,28 @@ namespace M3AT
                 pawn.skills.GetSkill(SkillDefOf.Melee).Level = 10;
                 // Something low to hit, so the swing shows over it (a granite wall hid most of it): sandbags, which like
                 // the wall never fall, flee or hit back; M3AT_MELEE_TARGET names another building (Wall for the old one).
-                ThingDef targetDef = DefDatabase<ThingDef>.GetNamedSilentFail(LaunchEnv.Get("M3AT_MELEE_TARGET") ?? "Sandbags") ?? ThingDefOf.Wall;
-                Thing wall = ThingMaker.MakeThing(targetDef, targetDef.MadeFromStuff ? (targetDef == ThingDefOf.Wall ? ThingDefOf.BlocksGranite : GenStuff.DefaultStuffFor(targetDef)) : null);
-                wall.SetFaction(Faction.OfPlayer);
-                wall = Spawn(wall, middle + new IntVec3(0, 0, 0));
+                // M3AT_MELEE_DOWN=1: a person lying downed (anaesthetised, its wounds taken off each tick) in place of the
+                // sandbags, for the blows at a body on the ground (melee_down_*, LowBlows; 2026-12-07).
+                bool down = LaunchEnv.Get("M3AT_MELEE_DOWN") == "1";
+                Thing wall;
+                if (down)
+                {
+                    Pawn lying = NewPawn(middle, null);
+                    Faction enemy = Find.FactionManager.RandomEnemyFaction(false, false, true);
+                    if (enemy != null)
+                    {
+                        lying.SetFaction(enemy);   // (an own colonist lying down isn't attacked: the job ends at once)
+                    }
+                    lying.health.AddHediff(HediffDefOf.Anesthetic);
+                    wall = lying;
+                }
+                else
+                {
+                    ThingDef targetDef = DefDatabase<ThingDef>.GetNamedSilentFail(LaunchEnv.Get("M3AT_MELEE_TARGET") ?? "Sandbags") ?? ThingDefOf.Wall;
+                    wall = ThingMaker.MakeThing(targetDef, targetDef.MadeFromStuff ? (targetDef == ThingDefOf.Wall ? ThingDefOf.BlocksGranite : GenStuff.DefaultStuffFor(targetDef)) : null);
+                    wall.SetFaction(Faction.OfPlayer);
+                    wall = Spawn(wall, middle + new IntVec3(0, 0, 0));
+                }
                 Hold(pawn);
                 // M3AT_MELEE_YAW turns the camera round the pawn (degrees, default 0: from the south, the pawn's right
                 // side); M3AT_MELEE_CLOSE=1 brings it in to the clips test's close view, to judge the swing itself.
@@ -3522,6 +3541,7 @@ namespace M3AT
                 Job job = JobMaker.MakeJob(JobDefOf.AttackMelee, wall);
                 job.playerForced = true;
                 job.expiryInterval = 100000;
+                job.killIncappedTarget = down;   // (else the job ends at once on a target already down)
                 pawn.jobs.StartJob(job, JobCondition.InterruptForced);
                 int landed = 0, onTime = 0, foreseen = 0, pictures = 0;
                 int lastDealt = -1, windLand = -1;
@@ -3534,7 +3554,17 @@ namespace M3AT
                     {
                         break;
                     }
-                    wall.HitPoints = wall.MaxHitPoints;
+                    if (wall is Pawn hurt)
+                    {
+                        foreach (Hediff h in hurt.health.hediffSet.hediffs.Where(x => x is Hediff_Injury || x is Hediff_MissingPart).ToList())
+                        {
+                            hurt.health.RemoveHediff(h);
+                        }
+                    }
+                    else
+                    {
+                        wall.HitPoints = wall.MaxHitPoints;
+                    }
                     int now = Find.TickManager.TicksGame;
                     float phase;
                     string clip = WalkFigures.AutoStrike(pawn, out phase);
@@ -3560,6 +3590,10 @@ namespace M3AT
                     }
                     before = clip != null ? phase : 0f;
                     windLand = WalkFigures.AutoWindLand(pawn);
+                    if (down && landed == 2 && t % 10 == 0)
+                    {
+                        Note("meleetiming (" + name + ") wind t" + t + ": " + WalkFigures.AutoWindWhy(pawn));
+                    }
                 }
                 Note("meleetiming (" + name + "):" + seen);
                 Check("meleetiming (" + name + "): blows landed", landed >= 4, landed + " blows");
@@ -6426,7 +6460,8 @@ namespace M3AT
                     Note(run + names[k] + ": " + Field<string>(pawns[k], "armsClear") + "; hand scale "
                         + (WalkFigures.AutoHandScale.TryGetValue(pawns[k].thingIDNumber, out handScale) ? handScale.ToString("F3") : "-")
                         + "; " + (WalkFigures.AutoHandGap.TryGetValue(pawns[k].thingIDNumber, out string gap) ? gap : "-")
-                        + "; arms: " + (WalkFigures.AutoArms.TryGetValue(pawns[k].thingIDNumber, out string arms) ? arms : "-"));
+                        + "; arms: " + (WalkFigures.AutoArms.TryGetValue(pawns[k].thingIDNumber, out string arms) ? arms : "-")
+                        + "; hands on the model: " + (WalkFigures.AutoContact.TryGetValue(pawns[k].thingIDNumber, out string contact) ? contact : "-"));
                     lookAt = pawns[k].DrawPos;
                     foreach (float yaw in new[] { 0f, 35f, 90f })
                     {
@@ -11008,6 +11043,66 @@ namespace M3AT
             {
                 SettingsMod.Settings.headShrink = was;
             }
+        }
+
+        // Run with a settings file from before the height was kept (no heightSettings, a height chosen and the head
+        // shrunk): WalkFigures.ConvertKeptHeight should have lowered the height when the chibi loaded. One pawn under one
+        // camera as 0.4.3 drew it (the old height, no KeptHeight), converted, as it would be unconverted, and as a player on
+        // the default height sees it: the first two should match.
+        private static IEnumerator HeightConvertTest()
+        {
+            Settings s = SettingsMod.Settings;
+            Rand.PushState(20261201);
+            Pawn pawn;
+            try
+            {
+                pawn = NewPawn(middle, null);
+            }
+            finally
+            {
+                Rand.PopState();
+            }
+            pawn.apparel.DestroyAll();
+            if (pawn.story != null)
+            {
+                pawn.story.bodyType = BodyTypeDefOf.Male;
+            }
+            pawn.Drawer.renderer.SetAllGraphicsDirty();
+            Hold(pawn);
+            Look(pawn, 0f);
+            lookDistance = 3.2f;
+            lookHeight = 0.8f;
+            lookPitch = 0f;
+            lookYaw = 90f;
+            yield return WaitReal(4f);   // the chibi loaded (on the first figure drawn, converting the height) and its hair built
+            yield return Ticks(5, "heightconvert", pawn);
+            float converted = s.pawnHeight;
+            float before = WalkFigures.HeightBeforeConvert;
+            Note("Settings: pawnHeight " + converted.ToString("0.000") + ", headShrink " + s.headShrink.ToString("0.00")
+                + ", heightSettings " + s.heightSettings + ", converted from " + before.ToString("0.000") + ".");
+            Check("the chosen height was converted", before > 0f, before.ToString("0.000") + " to " + converted.ToString("0.000"));
+            float[] sizes = new float[4];
+            string[] names = { "a_as_0.4.3", "b_converted", "c_unconverted", "d_default_height" };
+            try
+            {
+                for (int k = 0; k < 4; k++)
+                {
+                    WalkFigures.NoKeptHeightForTest = k == 0;
+                    s.pawnHeight = k == 1 ? converted : k == 3 ? -1f : before;
+                    yield return Ticks(5, "heightconvert", pawn);
+                    sizes[k] = WalkFigures.SizeForApi(pawn);
+                    Note(names[k] + ": pawnHeight " + s.pawnHeight.ToString("0.000") + ", size " + sizes[k].ToString("0.000"));
+                    yield return Shot(names[k]);
+                }
+            }
+            finally
+            {
+                WalkFigures.NoKeptHeightForTest = false;
+                s.pawnHeight = converted;
+            }
+            Check("converted stands as tall as 0.4.3 drew it", Mathf.Abs(sizes[1] - sizes[0]) < 0.005f * sizes[0],
+                sizes[1].ToString("0.000") + " against " + sizes[0].ToString("0.000"));
+            Note("Look: a and b the same height, c taller (what players would have got), d the standard height.");
         }
 
         // Pawns of 1, 3, 4, 5, 6, 8, 10, 13 and 25 in a row, bare, from the front, at head shrink 1 and 0.5, each with the
@@ -16634,6 +16729,20 @@ namespace M3AT
             phase = 0f;
             float? face;
             return skin != null ? StrikeOf(pawn, out phase, out face) : null;
+        }
+
+        // Why a blow is or isn't wound up (meleetiming with M3AT_MELEE_DOWN): the landing tick foreseen, the target, the
+        // guessed blow and its clip.
+        internal static string AutoWindWhy(Pawn pawn)
+        {
+            Thing target;
+            Stance_Cooldown cooldown = pawn.stances != null ? pawn.stances.curStance as Stance_Cooldown : null;
+            int land = BlowLands(pawn, cooldown, out target);
+            Verb v = land >= 0 ? GuessVerb(pawn, target, land) : null;
+            string clip = v != null ? BlowClipOf(pawn, v, land, Low(target)) : null;
+            return "land " + land + " now " + Find.TickManager.TicksGame + " target " + (target != null ? target.LabelShort : "none")
+                + " verb " + (v != null ? (v.maneuver != null ? v.maneuver.defName : v.GetType().Name) + "/" + (v.EquipmentSource != null ? v.EquipmentSource.def.defName : "body") : "none")
+                + " clip " + (clip ?? "none") + " job " + (pawn.CurJob != null ? pawn.CurJob.def.defName : "none");
         }
 
         // The tick the pawn's wound-up blow is foreseen to land on, -1 none (meleetiming).

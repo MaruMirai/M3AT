@@ -86,7 +86,7 @@ namespace M3AT
             }
 #endif
             Settings s = SettingsMod.Settings;
-            return def != null && s != null && s.offHolds != null && s.offHolds.TryGetValue(def.defName, out hold) ? hold : OffFlat;
+            return def != null && s != null && s.offHolds != null && s.offHolds.TryGetValue(def.defName, out hold) ? hold : OffDefault;
         }
 
         // A weapon's art laid where it is placed (PlaceWeapon's space: model units, the whole move in): its middle, its
@@ -235,7 +235,8 @@ namespace M3AT
         }
 
         // Both hands to a held model (above), between Chain and Finish, w of the way; false where it doesn't apply (drawn
-        // as its slab, no model, no spot for the holding hand, a hold not on the hand), to be held the old way.
+        // as its slab, no model, no spot for the holding hand, a hold not on the hand), to be held the old way. With
+        // Automatic holds on (AutoHolds.cs), the spots found on the model, the learnt place and the Automatic hold.
         private static bool ContactGrip(Pawn pawn, Ease ease, SkinnedFigure.Posed fig, Matrix4x4 whole, float size, float w)
         {
             if (!ContactOn || ease.stance == null)
@@ -254,11 +255,22 @@ namespace M3AT
             {
                 return false;
             }
+            bool auto = AutoHoldsOn;
+            ModelGripFinder.Spots found = auto ? AutoSpotsOf(weapon, size) : null;
+            // The holding hand's spot: the player's, else one set by hand (weapon_spots.txt), else the one found on the
+            // model, else the posed anchors'.
             Vector3 own;
             Vector2 main;
             if (GripOverrideOf(weapon.def, out own) && own.x >= 0f)
             {
                 main = new Vector2(own.x, own.y);
+            }
+            else if (SetSpotOf(weapon.def, slab, "main", out main))
+            {
+            }
+            else if (found != null && found.main.HasValue)
+            {
+                main = found.main.Value;
             }
             else if (!MainAnchorOf(weapon.def, slab, out main))
             {
@@ -267,35 +279,73 @@ namespace M3AT
             string side = placed.left ? "L" : "R", other = placed.left ? "R" : "L";
             bool gun = GunHeld(weapon.def);
 
-            // The other hand's spot: the player's, else (held upright) the fore grip or magazine found, else the anchors'.
+            // The other hand's spot likewise (the player's first); the found ones say "one hand" by having none.
             string hold = gun ? OffHoldOf(weapon.def) : OffStance;
             Vector2 off = Vector2.zero;
             bool two = !SpotSetNone(weapon.def, slab, "off");
-            Vector2 fore;
+            bool playerOff = false;
+            Vector2 fore = Vector2.zero, foreSpan = Vector2.zero;
+            bool magazine = true;
+            bool hasFore = gun && ForeOf(weapon.def, found, out fore, out magazine, out foreSpan);
+            bool exactOff = gun && OffPalmExact(weapon.def, slab, ease.aim >= UprightAim);
+            bool handgun = gun && TypeOf(weapon.def) == "handgun";
             if (two && OffHandOf(weapon.def, out off))
             {
+                playerOff = true;
             }
-            else if (two && hold == OffUpright && ForeSpotOf(weapon.def, out fore))
+            else if (two && hold == OffUpright && hasFore)
             {
                 off = fore;
+            }
+            else if (two && SetSpotOf(weapon.def, slab, "off", out off))
+            {
+            }
+            else if (two && found != null && found.main.HasValue)
+            {
+                two = found.off.HasValue;
+                off = two ? found.off.Value : Vector2.zero;
             }
             else
             {
                 two = two && OffAnchorOf(weapon.def, slab, out off);
             }
 
-            // Sized about the middle of its spots: as placed, the holding spot is in the fist at the size drawn now; moved so
-            // the middle is where it was at the size the spots were posed at.
-            Graphic g = weapon.Graphic;
-            float posedScale;
-            Vector2 draw;
-            if (g != null && AnchorScaleOf(weapon.def, slab, out posedScale) && ArtDrawSize(weapon, size, out draw))
+            // Placed by the learnt rule (AutoHolds.cs), the holding hand turned with it; else sized about the middle of
+            // its spots: as placed, the holding spot is in the fist at the size drawn now; moved so the middle is where it
+            // was at the size the spots were posed at.
+            // Drafted with the Automatic hold, a long gun's other hand takes its spot (on the magazine or fore grip if it is
+            // there), and the gun is placed centred between the shoulders by the two spots (AutoPlace; preview.py's
+            // drafted_off).
+            Vector2? draftedOff = null;
+            if (auto && gun && two && !playerOff && hold == OffAuto && TypeOf(weapon.def) != "handgun")
             {
-                Vector2 posed = g.drawSize * posedScale / (AnchorPosedSize / PawnSize);
-                Vector2 pivot = two ? (main + off) * 0.5f : main;
-                Vector3 sx, sy;
-                SpriteAxes(placed.a, placed.top, weapon.def.equippedAngleOffset, out sx, out sy);
-                placed.hand += sx * ((pivot.x - main.x) * (posed.x - draw.x)) + sy * ((pivot.y - main.y) * (posed.y - draw.y));
+                draftedOff = hasFore && foreSpan.x - 0.02f <= off.x && off.x <= foreSpan.y + 0.02f ? fore : off;
+            }
+            Quaternion turnBy = Quaternion.identity;
+            Vector3 keepOut = Vector3.zero;
+#if AUTOTEST
+            AutoWeaponClear = 0f;
+#endif
+            bool autoPlaced = auto && AutoPlace(placed, fig, whole, size, main, draftedOff, ease.aim, parts,
+                ArmsOutOn ? ease.armsOut : 0f, out turnBy, out keepOut);
+            if (!autoPlaced)
+            {
+                keepOut = Vector3.zero;
+            }
+            if (!autoPlaced)
+            {
+                turnBy = Quaternion.identity;
+                Graphic g = weapon.Graphic;
+                float posedScale;
+                Vector2 draw;
+                if (g != null && AnchorScaleOf(weapon.def, slab, out posedScale) && ArtDrawSize(weapon, size, out draw))
+                {
+                    Vector2 posed = g.drawSize * posedScale / (AnchorPosedSize / PawnSize);
+                    Vector2 pivot = two ? (main + off) * 0.5f : main;
+                    Vector3 sx, sy;
+                    SpriteAxes(placed.a, placed.top, weapon.def.equippedAngleOffset, out sx, out sy);
+                    placed.hand += sx * ((pivot.x - main.x) * (posed.x - draw.x)) + sy * ((pivot.y - main.y) * (posed.y - draw.y));
+                }
             }
             ArtFrame f;
             if (!FrameOf(placed, size, out f))
@@ -312,75 +362,259 @@ namespace M3AT
                 return false;
             }
             float hs = skin.HandScaleOf(fig, side);
-            Vector3 move = ContactMove(placed, f, parts, size, side, main, fist, bone.rotation, hs, gun);
+            Quaternion mainTurn = bone.rotation;
+            if (autoPlaced)
+            {
+                // the holding hand turned with the weapon about its wrist (keeping how it holds it)
+                fist = wrist + turnBy * (fist - wrist);
+                mainTurn = turnBy * mainTurn;
+            }
+            Vector3 move = ContactMove(placed, f, parts, size, side, main, fist, mainTurn, hs, gun);
             if (gun)
             {
                 move -= f.sx * (GripBack * hs);   // a little back along the gun (its art's front is +x)
             }
             Vector3 mainWrist = wrist + move;
 
+#if AUTOTEST
+            string pullSeen = "", reachSeen = "";
+#endif
             bool otherOn = false;
             Vector3 otherWrist = Vector3.zero;
             Quaternion otherTurn = Quaternion.identity;
+            bool aiming = ease.aim >= UprightAim;
             if (two)
             {
                 Vector3 aim = (placed.hold.aim.normalized + Vector3.down * placed.hold.drop).normalized;
-                Vector3 oWrist, oFist, oWristNow;
+                Vector3 oWrist, oFist, oWristNow, shoulder;
                 Quaternion oTurn;
                 if (skin.SupportOf(fig, ease.stance, other, aim, out oWrist, out oTurn, true) && FistOf(fig, other, out oFist)
-                    && skin.JointOf(fig, "hand." + other, out oWristNow))
+                    && skin.JointOf(fig, "hand." + other, out oWristNow) && skin.JointOf(fig, "upper_arm." + other, out shoulder))
                 {
-                    Vector3 pin = PinOf(placed, f, off, size);
-                    Vector3 shoulder;
-                    skin.JointOf(fig, "upper_arm." + other, out shoulder);
-                    float near = Vector3.Dot(shoulder - pin, f.n) > 0f ? 1f : -1f;   // the side of the weapon the arm comes from
-                    Vector2 bar;
-                    bool upright = hold == OffUpright && ModelSolids.BarAxis(parts, f.ToSlab(pin), out bar) && Mathf.Abs(bar.y) > Mathf.Abs(bar.x);
-                    if (gun && hold != OffStance)
+                    float thumb = ThumbSide(fig, other);
+                    float ohs = skin.HandScaleOf(fig, other);
+                    Quaternion stanceTurn = oTurn;
+                    // Where the other wrist goes, and its turn, to hold the weapon at spot held how (flat, upright or the
+                    // stance's turn): preview.py's move_for.
+                    System.Func<Vector2, string, Quaternion, Vector3> otherAt = null;
+                    Quaternion lastTurn = stanceTurn;
+                    otherAt = (spot, how, turn0) =>
                     {
-                        float thumb = ThumbSide(fig, other);
-                        if (upright && (ease.aim < UprightAim))
+                        Vector3 pin = PinOf(placed, f, spot, size);
+                        float near = Vector3.Dot(shoulder - pin, f.n) > 0f ? 1f : -1f;   // the side of the weapon the arm comes from
+                        Vector2 bar;
+                        bool upright = how == OffUpright && !exactOff && ModelSolids.BarAxis(parts, f.ToSlab(pin), out bar) && Mathf.Abs(bar.y) > Mathf.Abs(bar.x);
+                        Quaternion t = turn0;
+                        if (gun && how != OffStance)
                         {
-                            // at rest, in front of it: the palm on its front face (toward the stock), the fingers round it
-                            // across the gun, the thumb up
-                            oTurn = HandTurnTo(other, -f.n * near, -f.sx, whole);
-                            if (Vector3.Dot(whole.rotation * oTurn * Vector3.Cross(Grip(other), PalmFacing(other)) * thumb, f.sy) < 0f)
+                            if (upright && (!aiming || handgun))
                             {
-                                oTurn = HandTurnTo(other, f.n * near, -f.sx, whole);
+                                // at rest, in front of it: the palm on its front face (toward the stock), the fingers round
+                                // it across the gun, the thumb up; a handgun so aiming too, wrapped round the front of its grip
+                                t = HandTurnTo(other, -f.n * near, -f.sx, whole);
+                                if (Vector3.Dot(whole.rotation * t * Vector3.Cross(Grip(other), PalmFacing(other)) * thumb, f.sy) < 0f)
+                                {
+                                    t = HandTurnTo(other, f.n * near, -f.sx, whole);
+                                }
+                            }
+                            else if (upright)
+                            {
+                                // aiming, round to its side: the palm on the gun's face, the fingers along it, the thumb up
+                                t = HandTurnTo(other, f.sx, -f.n * near, whole);
+                                if (Vector3.Dot(whole.rotation * t * Vector3.Cross(Grip(other), PalmFacing(other)) * thumb, f.sy) < 0f)
+                                {
+                                    t = HandTurnTo(other, -f.sx, -f.n * near, whole);
+                                }
+                            }
+                            else
+                            {
+                                // flat under it, palm up, the fingers square to its length away from the arm
+                                t = HandTurnTo(other, -f.n * near, f.sy, whole);
                             }
                         }
-                        else if (upright)
+                        lastTurn = t;
+                        // its fist as it will be turned, from where the stance puts its wrist
+                        Quaternion turnNow = whole.rotation * t;
+                        Vector3 fistThen = oWrist + turnNow * Grip(other) * (skin.HandGrip >= 0f ? skin.HandGrip : HandGrip) * ohs;
+                        if (exactOff)
                         {
-                            // aiming, round to its side: the palm on the gun's face, the fingers along it, the thumb up
-                            oTurn = HandTurnTo(other, f.sx, -f.n * near, whole);
-                            if (Vector3.Dot(whole.rotation * oTurn * Vector3.Cross(Grip(other), PalmFacing(other)) * thumb, f.sy) < 0f)
-                            {
-                                oTurn = HandTurnTo(other, -f.sx, -f.n * near, whole);
-                            }
+                            // the palm right on the spot (OffPalmExact)
+                            return oWrist + PinOf(placed, f, spot, size) - (fistThen + turnNow * PalmPoint(other) * ohs);
                         }
-                        else
+                        // (the nook only held upright round a part: a flat palm was slid off to the side under the gun)
+                        return oWrist + ContactMove(placed, f, parts, size, other, spot, fistThen, turnNow, ohs, gun && upright);
+                    };
+
+                    string how = hold;
+                    if (hold == OffAuto)
+                    {
+                        // Drafted, a long gun is let down until the other arm is only just bent (Maru, 2026-12-07: "shift
+                        // the weapon down until the offhand is just barely bent"): straight down the figure, the least drop
+                        // that stretches it to DraftedStraight of its length, by halving; the holding arm never past
+                        // MainStretchMost. Where the arm can't reach the spot at all, raised instead by the least that brings
+                        // it to DraftedStraight (at most DraftedDropMost): the nerve spiker, let down for its tall fins to
+                        // clear the head, had its other hand slid back to the holding hand, the hands crossed (Maru). Only
+                        // past that is the hand slid back (AutoOffHold). preview.py's DRAFTED_STRAIGHT.
+                        bool letDown = autoPlaced && draftedOff.HasValue && !aiming;
+                        Vector3 leg = -whole.MultiplyVector(Vector3.up) * LegModel;   // one leg length down, whole space
+                        Vector3 hand0 = placed.hand, mainWrist0 = mainWrist;
+                        System.Func<float, Vector2, string, bool> fits = (drop, at, h) =>
                         {
-                            // flat under it, palm up, the fingers square to its length away from the arm
-                            oTurn = HandTurnTo(other, -f.n * near, f.sy, whole);
+                            placed.hand = hand0 + leg * drop;
+                            FrameOf(placed, size, out f);
+                            bool ok = skin.ArmStretch(fig, whole, other, otherAt(at, h, stanceTurn)) < DraftedStraight
+                                && skin.ArmStretch(fig, whole, side, mainWrist0 + leg * drop) < MainStretchMost;
+                            placed.hand = hand0;
+                            FrameOf(placed, size, out f);
+                            return ok;
+                        };
+                        System.Func<Vector2, string, bool> reachesRaised = (at, h) => letDown && fits(-DraftedDropMost, at, h);
+#if AUTOTEST
+                        {
+                            float sc = whole.MultiplyVector(Vector3.up).magnitude;
+                            Vector3 wr0 = otherAt(off, hold == OffAuto ? OffFlat : hold, stanceTurn);
+                            reachSeen = ", at (" + off.x.ToString("F3") + ") spot " + ((PinOf(placed, f, off, size) - shoulder).magnitude / sc).ToString("F3")
+                                + " wrist " + ((wr0 - shoulder).magnitude / sc).ToString("F3") + " lack " + skin.ArmLack(fig, whole, other, wr0).ToString("F3")
+                                + " stretch " + skin.ArmStretch(fig, whole, other, wr0).ToString("F3")
+                                + " stance wrist " + ((oWrist - shoulder).magnitude / sc).ToString("F3") + " now " + ((oWristNow - shoulder).magnitude / sc).ToString("F3");
+                        }
+#endif
+                        AutoOffHold(pawn, weapon.def, fig, whole, f, parts, main, gun && !playerOff, aiming, hasFore, fore, magazine, foreSpan,
+                                    shoulder, other, stanceTurn, otherAt, reachesRaised, exactOff, ref off, out how);
+                        if (handgun && aiming && !playerOff)
+                        {
+                            // Aiming a handgun, held out along itself as far as both arms reach (Maru, 2026-12-07: "hold
+                            // the weapon as far outwards as it can as the arms can reach"), the other hand kept on its own
+                            // spot ("rather than falling back to the main grip"), at most PistolPushMost; where it can't
+                            // reach even so, drawn back along itself toward the body until it can ("pulled back towards the
+                            // body slightly until they can"), at most PistolPullMost. By halving; the holding hand with it,
+                            // never past SupportReach of its arm. preview.py's PISTOL_PUSH_MOST, PISTOL_PULL_MOST.
+                            Vector3 ahead = f.sx.normalized * (LegModel * whole.MultiplyVector(Vector3.up).magnitude);
+                            Vector2 at_ = off;
+                            string h_ = how;
+                            System.Func<float, bool> reachedAt = t =>
+                            {
+                                placed.hand = hand0 + ahead * t;
+                                FrameOf(placed, size, out f);
+                                bool got = skin.ArmLack(fig, whole, other, otherAt(at_, h_, stanceTurn)) <= 0f
+                                    && skin.ArmLack(fig, whole, side, mainWrist0 + ahead * t) <= 0f;
+                                placed.hand = hand0;
+                                FrameOf(placed, size, out f);
+                                return got;
+                            };
+                            float t0;
+                            if (reachedAt(0f))
+                            {
+                                t0 = PistolPushMost;
+                                if (!reachedAt(t0))
+                                {
+                                    float lo = 0f, hi = t0;
+                                    for (int i = 0; i < 10; i++)
+                                    {
+                                        float mid = 0.5f * (lo + hi);
+                                        if (reachedAt(mid))
+                                        {
+                                            lo = mid;
+                                        }
+                                        else
+                                        {
+                                            hi = mid;
+                                        }
+                                    }
+                                    t0 = lo;
+                                }
+                            }
+                            else
+                            {
+                                t0 = -PistolPullMost;
+                                if (reachedAt(t0))
+                                {
+                                    float lo = t0, hi = 0f;
+                                    for (int i = 0; i < 10; i++)
+                                    {
+                                        float mid = 0.5f * (lo + hi);
+                                        if (reachedAt(mid))
+                                        {
+                                            lo = mid;
+                                        }
+                                        else
+                                        {
+                                            hi = mid;
+                                        }
+                                    }
+                                    t0 = lo;
+                                }
+                            }
+                            placed.hand = hand0 + ahead * t0;
+                            FrameOf(placed, size, out f);
+                            mainWrist = mainWrist0 + ahead * t0;
+                        }
+                        if (letDown)
+                        {
+                            Vector2 off_ = off;
+                            string how_ = how;
+                            System.Func<float, float, float> edge = (ok, bad) =>
+                            {
+                                for (int i = 0; i < 10; i++)
+                                {
+                                    float mid = 0.5f * (ok + bad);
+                                    if (fits(mid, off_, how_))
+                                    {
+                                        ok = mid;
+                                    }
+                                    else
+                                    {
+                                        bad = mid;
+                                    }
+                                }
+                                return ok;
+                            };
+                            float drop = 0f;
+                            if (fits(0f, off_, how_))
+                            {
+                                drop = fits(DraftedDropMost, off_, how_) ? DraftedDropMost : edge(0f, DraftedDropMost);
+                            }
+                            else if (fits(-DraftedDropMost, off_, how_))
+                            {
+                                drop = edge(-DraftedDropMost, 0f);
+                            }
+                            placed.hand = hand0 + leg * drop;
+                            FrameOf(placed, size, out f);
+                            mainWrist = mainWrist0 + leg * drop;
                         }
                     }
-                    // its fist as it will be turned, from where the stance puts its wrist
-                    Quaternion turnNow = whole.rotation * oTurn;
-                    float ohs = skin.HandScaleOf(fig, other);
-                    Vector3 fistThen = oWrist + turnNow * Grip(other) * (skin.HandGrip >= 0f ? skin.HandGrip : HandGrip) * ohs;
-                    otherWrist = oWrist + ContactMove(placed, f, parts, size, other, off, fistThen, turnNow, ohs, gun && upright);   // (the nook only held upright round a part: a flat palm was slid off to the side under the gun; preview.py)
-                    otherTurn = oTurn;
+                    otherWrist = otherAt(off, how, stanceTurn);
+                    otherTurn = lastTurn;
+                    hold = how;
                     otherOn = true;
                 }
             }
 
             // Each elbow kept at its swivel, not in the plane it bent in (SkinnedFigure.ReachKeepingSwivel): the hands can
-            // be taken far from where the clip put them.
+            // be taken far from where the clip put them. The holding hand first turned with an automatically placed weapon.
+            if (autoPlaced)
+            {
+                Quaternion back = Quaternion.Inverse(whole.rotation);
+                skin.TurnHand(fig, side, back * turnBy * whole.rotation, w);
+            }
+
             skin.ReachKeepingSwivel(fig, whole, side, mainWrist, w, StraightLiftMain);
             if (otherOn)
             {
-                skin.HoldSupport(fig, whole, other, otherWrist, otherTurn, w, new Vector2(StraightLiftMain, StraightLiftOther),
-                                 gun && ease.aim >= UprightAim && TypeOf(weapon.def) != "handgun" ? whole.inverse.MultiplyVector(f.sx) : (Vector3?)null);   // (aiming a gun with a stock only: preview.py)
+                // (the weapon moved with the holding hand where the other arm fell short and HoldSupport brought that hand
+                // toward the other shoulder: placed apart from the hand, it was left behind, the palm off the gun, Maru
+                // 2026-12-07, once AutoPlace's bulk push set guns further out)
+#if AUTOTEST
+                float stretchSeen = skin.ArmStretch(fig, whole, other, otherWrist);
+#endif
+                Vector3 pulled = skin.HoldSupport(fig, whole, other, otherWrist, otherTurn, w, new Vector2(StraightLiftMain, StraightLiftOther),
+                                 gun && aiming && TypeOf(weapon.def) != "handgun" ? whole.inverse.MultiplyVector(f.sx) : (Vector3?)null,   // (aiming a gun with a stock only: preview.py)
+                                 keepOut.sqrMagnitude > 1e-8f ? whole.inverse.MultiplyVector(keepOut) : (Vector3?)null);
+                placed.hand += pulled;
+                FrameOf(placed, size, out f);
+#if AUTOTEST
+                pullSeen = ", cleared " + AutoWeaponClear.ToString("F3") + ", other arm stretch " + stretchSeen.ToString("F3") + ", main pulled " + (pulled.magnitude / whole.MultiplyVector(Vector3.up).magnitude).ToString("F3") + " (model units)";
+#endif
             }
             if (FingerCurlOn)
             {
@@ -395,9 +629,188 @@ namespace M3AT
             contactHeld[pawn.thingIDNumber] = new ContactHold { frame = Time.frameCount, placed = placed };
 #if AUTOTEST
             AutoContact[pawn.thingIDNumber] = "main (" + main.x.ToString("F3") + ", " + main.y.ToString("F3") + ") moved " + move.magnitude.ToString("F3")
-                + (otherOn ? ", other " + hold + " (" + off.x.ToString("F3") + ", " + off.y.ToString("F3") + ")" : ", one hand");
+                + (otherOn ? ", other " + hold + " (" + off.x.ToString("F3") + ", " + off.y.ToString("F3") + ")" : ", one hand")
+                + (auto ? (found != null ? ", found" : ", none found") + (autoPlaced ? ", placed by rule" : "") : ", auto off") + pullSeen + reachSeen;
 #endif
             return true;
+        }
+
+        // The Automatic hold (AutoHolds.cs; preview.py's hold_by_spots): which spot the other hand takes and how it holds
+        // it. Drafted, a long gun on its own spot (AutoPlace centres the gun on it), a handgun in line with its own shoulder
+        // where the arm hangs to it; aiming, upright on a real fore
+        // grip it reaches, else flat, slid back to where it reaches. Kept AutoHoldKeep frames per pawn.
+        private static void AutoOffHold(Pawn pawn, ThingDef def, SkinnedFigure.Posed fig, Matrix4x4 whole, ArtFrame f, List<ModelSolids.Part> parts,
+            Vector2 main, bool gun, bool aiming, bool hasFore, Vector2 fore, bool magazine, Vector2 foreSpan, Vector3 shoulder, string other,
+            Quaternion stanceTurn, System.Func<Vector2, string, Quaternion, Vector3> otherAt, System.Func<Vector2, string, bool> reachesRaised,
+            bool exact, ref Vector2 off, out string how)
+        {
+            how = OffFlat;
+            if (!gun || exact)
+            {
+                return;   // (a palm set exactly: flat on its spot, never slid)
+            }
+            AutoHoldKept kept;
+            if (autoHoldsKept.TryGetValue(pawn.thingIDNumber, out kept) && kept.def == def && kept.aiming == aiming
+                && Time.frameCount - kept.frame < AutoHoldKeep && Time.frameCount >= kept.frame)
+            {
+                off = kept.off;
+                how = kept.hold;
+                return;
+            }
+            if (TypeOf(def) == "handgun")
+            {
+                // A handgun, drafted and aiming, held as on a fore grip (Maru, 2026-12-07: "strongly prefer to do a foregrip
+                // style offhand for both carrying and aiming"; "wrap the grip"): upright round the magazine if one hangs
+                // ahead of the grip (the machine pistol), else round the front of the grip at its foot (the found spot), over
+                // the holding hand's fingers; on the upright part (a short magazine's spot came where it meets the body,
+                // read as a bar along the gun, and the hand went flat: stepped down it by a hundredth of the art, at most
+                // PistolSpotDown). preview.py's pistol.
+                if (hasFore)
+                {
+                    off = fore;
+                }
+                for (int i = 0; i <= Mathf.RoundToInt(PistolSpotDown / 0.01f); i++)
+                {
+                    Vector2 bar;
+                    if (ModelSolids.BarAxis(parts, new Vector3(off.x - 0.5f, off.y - 0.01f * i - 0.5f, 0f), out bar) && Mathf.Abs(bar.y) > Mathf.Abs(bar.x))
+                    {
+                        off = new Vector2(off.x, off.y - 0.01f * i);
+                        break;
+                    }
+                }
+                how = OffUpright;
+                autoHoldsKept[pawn.thingIDNumber] = new AutoHoldKept { frame = Time.frameCount, def = def, aiming = aiming, off = off, hold = how };
+                return;
+            }
+            System.Func<Vector3, bool> reaches = wr => skin.ArmLack(fig, whole, other, wr) <= 0f;
+            float least = main.x + GripGap * LegModel / Mathf.Max(f.draw.x, 1e-4f);
+            float v0 = off.y;
+            System.Func<float, Vector2> spotAt = u =>
+            {
+                // at the height the detector put the spot where the gun is there, else on the middle of the lowest part
+                ModelSolids.Part low = null;
+                bool atHeight = false;
+                foreach (ModelSolids.Part pt in parts)
+                {
+                    if (pt.lo.x <= u - 0.5f && u - 0.5f <= pt.hi.x)
+                    {
+                        atHeight |= pt.lo.y <= v0 - 0.5f && v0 - 0.5f <= pt.hi.y;
+                        if (low == null || pt.lo.y < low.lo.y)
+                        {
+                            low = pt;
+                        }
+                    }
+                }
+                return low == null || atHeight ? new Vector2(u, v0) : new Vector2(u, 0.5f * (low.lo.y + low.hi.y) + 0.5f);
+            };
+            System.Func<float, bool> onFore = u => hasFore && foreSpan.x - 0.02f <= u && u <= foreSpan.y + 0.02f;
+            if (aiming && hasFore && !magazine && reaches(otherAt(fore, OffUpright, stanceTurn)))
+            {
+                off = fore;
+                how = OffUpright;
+            }
+            if (!aiming && TypeOf(def) != "handgun")
+            {
+                // drafted, a long gun: its own spot (the receiver's middle between the magazine and the barrel,
+                // ModelGripFinder.ReceiverMiddle), upright on the magazine or fore grip if it is there; AutoPlace centred the
+                // gun on it and the holding spot (Maru, 2026-12-07)
+                if (!reaches(otherAt(off, how, stanceTurn)) && !reachesRaised(off, how) && off.x > least)
+                {
+                    // out of the arm's reach even with the gun raised (ContactGrip): slid back along the gun to the
+                    // furthest place it reaches (as aiming, below), rather than the whole gun hauled up to that shoulder.
+                    // Where no place reaches, kept on its own spot, and HoldSupport brings the gun the rest of the way
+                    // toward that shoulder: slid to the last place, beside the holding hand, it was laid flat through the
+                    // magazine (Maru, 2026-12-07, a Hulk's wide shoulders and the gun kept off its chest: "the left hand
+                    // could easily reach the normal receiver spot ... which would be a more suitable spot with the wide
+                    // shoulders").
+                    float from = off.x;
+                    for (int i = 1; i <= SlideSteps; i++)
+                    {
+                        Vector2 cand = spotAt(from + (least - from) * i / SlideSteps);
+                        if (reaches(otherAt(cand, OffFlat, stanceTurn)))
+                        {
+                            off = cand;
+                            how = OffFlat;
+                            break;
+                        }
+                    }
+                }
+                if (onFore(off.x))
+                {
+                    off = fore;
+                    how = OffUpright;
+                }
+            }
+            else if (!aiming)
+            {
+                // drafted, a handgun: the place on the gun nearest the other shoulder's line across the figure, among those
+                // the arm reaches with the gun lifted to it at most DraftedLiftMost
+                float front = float.MinValue;
+                foreach (ModelSolids.Part pt in parts)
+                {
+                    front = Mathf.Max(front, pt.hi.x);
+                }
+                front = front + 0.5f - (least - main.x);
+                Vector3 sideWay = whole.MultiplyVector(Vector3.right).normalized;
+                float bestNear = float.MaxValue, bestLack = float.MaxValue;
+                Vector2 pickNear = off, pickLack = off;
+                for (int i = 0; i <= SlideSteps; i++)
+                {
+                    float u = least + (front - least) * i / SlideSteps;
+                    Vector2 cand = spotAt(u);
+                    float lack = skin.ArmLack(fig, whole, other, otherAt(cand, OffFlat, stanceTurn)) / LegModel;
+                    float across = Mathf.Abs(Vector3.Dot(f.Point(cand) - shoulder, sideWay));
+                    if (lack <= DraftedLiftMost && across < bestNear)
+                    {
+                        bestNear = across;
+                        pickNear = cand;
+                    }
+                    if (lack < bestLack)
+                    {
+                        bestLack = lack;
+                        pickLack = cand;
+                    }
+                }
+                Vector2 pick = bestNear < float.MaxValue ? pickNear : pickLack;
+                if (onFore(pick.x))
+                {
+                    off = fore;
+                    how = OffUpright;
+                }
+                else
+                {
+                    off = pick;
+                    how = OffFlat;
+                }
+            }
+            else if (!reaches(otherAt(off, how, stanceTurn)) && off.x > least)
+            {
+                // aiming, a spot of its own it can reach: slid back along the gun to the furthest place it reaches
+                string h = how == OffUpright ? OffFlat : how;
+                Vector2 best = spotAt(least);
+                float from = off.x;
+                for (int i = 1; i <= SlideSteps; i++)
+                {
+                    Vector2 cand = spotAt(from + (least - from) * i / SlideSteps);
+                    if (reaches(otherAt(cand, h, stanceTurn)))
+                    {
+                        best = cand;
+                        break;
+                    }
+                }
+                off = best;
+                how = h;
+                if (onFore(off.x))
+                {
+                    off = fore;
+                    how = OffUpright;
+                }
+            }
+            autoHoldsKept[pawn.thingIDNumber] = new AutoHoldKept { frame = Time.frameCount, def = def, aiming = aiming, off = off, hold = how };
+            if (autoHoldsKept.Count > 400)
+            {
+                autoHoldsKept.Clear();
+            }
         }
 
         // The way the hand's fist closes from its wrist at rest (along the hand bone), unit.
@@ -461,6 +874,7 @@ namespace M3AT
             public Vector3[] n;
             public float[] d;
             public Vector3 lo, hi;
+            public Vector3[] pts;  // its corners (the model's own, not its box's): the chest clearance (AutoHolds.PlaceByRule)
             public Vector2 axis;   // its corners' long axis across the art's face
 
             public bool Contains(Vector3 p)
@@ -588,10 +1002,19 @@ namespace M3AT
                 }
                 g.Add(i);
             }
+            // the model's own axes in the art's square (PartFrame.Frame, model_parts.model_frame)
+            double[,] Td = new double[P.Length, 3];
+            for (int i = 0; i < P.Length; i++)
+            {
+                Td[i, 0] = P[i].x;
+                Td[i, 1] = P[i].y;
+                Td[i, 2] = P[i].z;
+            }
+            double[][] frame = PartFrame.Frame(Td, faces);
             List<Part> parts = new List<Part>();
             foreach (List<int> g in groups.Values)
             {
-                Part part = PartOf(P, g);
+                Part part = PartOf(P, g, frame);
                 if (part != null)
                 {
                     parts.Add(part);
@@ -600,7 +1023,7 @@ namespace M3AT
             return parts;
         }
 
-        private static Part PartOf(Vector3[] P, List<int> g)
+        private static Part PartOf(Vector3[] P, List<int> g, double[][] frame)
         {
             Vector3 lo = Vector3.one * float.MaxValue, hi = Vector3.one * float.MinValue, mid = Vector3.zero;
             foreach (int f in g)
@@ -662,13 +1085,29 @@ namespace M3AT
                 }
                 add(n, d);
             }
-            add(Vector3.right, -hi.x);
-            add(Vector3.up, -hi.y);
-            add(Vector3.forward, -hi.z);
-            add(Vector3.left, lo.x);
-            add(Vector3.down, lo.y);
-            add(Vector3.back, lo.z);
-            Part part = new Part { n = ns.ToArray(), d = ds.ToArray(), lo = lo, hi = hi };
+            // its box square to the model's own axes (PartFrame), which puts back a face IsoRim left off
+            List<double[]> cornersD = new List<double[]>();
+            foreach (int f in g)
+            {
+                for (int c = 0; c < 3; c++)
+                {
+                    Vector3 q = P[f * 3 + c];
+                    cornersD.Add(new double[] { q.x, q.y, q.z });
+                }
+            }
+            foreach (double[] q in PartFrame.Box(cornersD, frame))
+            {
+                add(new Vector3((float)q[0], (float)q[1], (float)q[2]), (float)q[3]);
+            }
+            List<Vector3> corners = new List<Vector3>();
+            foreach (int f in g)
+            {
+                for (int c = 0; c < 3; c++)
+                {
+                    corners.Add(P[f * 3 + c]);
+                }
+            }
+            Part part = new Part { n = ns.ToArray(), d = ds.ToArray(), lo = lo, hi = hi, pts = corners.ToArray() };
             bool convex = true;
             foreach (int f in g)
             {
@@ -682,8 +1121,15 @@ namespace M3AT
             }
             if (!convex)
             {
-                part.n = new[] { Vector3.right, Vector3.up, Vector3.forward, Vector3.left, Vector3.down, Vector3.back };
-                part.d = new[] { -hi.x, -hi.y, -hi.z, lo.x, lo.y, lo.z };
+                // not convex: its outline across the art, times its depth (PartFrame.Outline)
+                List<double[]> outline = PartFrame.Outline(cornersD, frame);
+                part.n = new Vector3[outline.Count];
+                part.d = new float[outline.Count];
+                for (int i = 0; i < outline.Count; i++)
+                {
+                    part.n[i] = new Vector3((float)outline[i][0], (float)outline[i][1], (float)outline[i][2]);
+                    part.d[i] = (float)outline[i][3];
+                }
             }
             // its corners' long axis across the art's face (x, y)
             float sxx = 0f, sxy = 0f, syy = 0f;

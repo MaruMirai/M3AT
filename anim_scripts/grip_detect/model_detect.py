@@ -15,9 +15,10 @@ posed spot off the model is not a target.
 
 Rules (by the weapon's kind, from the gripsheet):
   guns: the holding hand on the rearmost part hanging under the body (the pistol grip), a fist's half below the body;
-        no hanging part, the body's rear underside. The other hand: a long gun's just ahead of the frontmost hanging
-        part (the magazine) round the bar there, or on the underside where it is too fat to close round; a handgun's
-        cupping the foot of the grip.
+        no hanging part, the body's rear underside. The other hand: a long gun's in the middle of the receiver between
+        what hangs under it (the magazine) and the barrel (receiver_middle), else just ahead of the frontmost hanging
+        part round the bar there; on the underside where it is too fat to close round; a handgun's cupping the foot of
+        the grip.
   melee: along the weapon's long axis, the handle is the thin run at the end away from the heavy part (blade or head),
         up to where it widens (the guard or head). Holding hand near the head end of the handle, the other hand
         (two-handed) a fist further toward the butt; a spear the other way round (the stance thrusts).
@@ -46,6 +47,8 @@ SPAN = 0.063
 FORE = 0.66
 # The holding hand's fist this far below the body on a pistol grip, fists (the stances: about one).
 GRIP_DROP = 1.0
+# A part going on from the receiver's front is its barrel if it is less high than this share of the receiver.
+RECEIVER_THIN = 0.75
 
 
 def read_scales(path=ANCHORS):
@@ -171,9 +174,13 @@ def gun(v, kind, typ):
         return main, off, ', '.join(how)
     # the other hand: ahead of the hanging parts (magazine) in the gun's front, past the grip
     gripx = g['x1'] if g is not None else main[0] + 0.5 * v.fist
-    front = [hb[1]['x1'] for hb in hanging if hb[1]['x0'] >= gripx - tol and hb[1]['x0'] < gx0 + 0.75 * L
-             and hb[1]['x1'] - hb[1]['x0'] > 0.3 * v.fist]
-    x = max([gx0 + FORE * L] + [f + 0.9 * v.fist for f in front])
+    x = receiver_middle(v, B, g, tol, gx1)
+    if x is not None:
+        how.append('off mid receiver')
+    else:
+        front = [hb[1]['x1'] for hb in hanging if hb[1]['x0'] >= gripx - tol and hb[1]['x0'] < gx0 + 0.75 * L
+                 and hb[1]['x1'] - hb[1]['x0'] > 0.3 * v.fist]
+        x = max([gx0 + FORE * L] + [f + 0.9 * v.fist for f in front])
     x = min(x, gx1 - 0.6 * v.fist)
     if x <= main[0] + v.fist:
         x = main[0] + 1.5 * v.fist
@@ -193,6 +200,35 @@ def gun(v, kind, typ):
         off = np.array([x, a * v.px[1] + 0.5 * v.fist])
         how.append('off under body')
     return main, off, ', '.join(how)
+
+
+def receiver_middle(v, B, g, tol, gx1):
+    """A long gun's other hand along it (cells): the middle of the receiver's stretch between whatever hangs under it
+    (trigger guard, magazine) and the barrel (Maru, 2026-12-07: "in the middle of the section between the magazine and
+    the barrel"; the old rule put it at the receiver's front end, beside the barrel). The receiver is the body part
+    over the grip; the barrel what goes on from its front end, thinner (under RECEIVER_THIN of its height). None where
+    there's no such stretch a fist long (a launcher's tube the whole length, a magazine reaching the barrel)."""
+    if g is None:
+        return None
+    gm = 0.5 * (g['x0'] + g['x1'])
+    over = [b for b in B if b is not g and b['x0'] <= gm <= b['x1'] and b['x1'] - b['x0'] >= b['y1'] - b['y0'] and b['y0'] >= g['y0']]
+    if not over:
+        return None
+    rec = max(over, key=lambda b: b['x1'] - b['x0'])
+    barrel = rec['x1']
+    ahead = [b for b in B if b is not rec and rec['x1'] - tol <= b['x0'] <= rec['x1'] + v.fist]
+    if gx1 - barrel < v.fist or not ahead:
+        return None
+    if max(b['y1'] for b in ahead) - min(b['y0'] for b in ahead) >= RECEIVER_THIN * (rec['y1'] - rec['y0']):
+        return None
+    # from behind everything hanging under the receiver ahead of the grip
+    start = g['x1']
+    for b in B:
+        if b is not g and b is not rec and b['x1'] > g['x1'] and b['x0'] < barrel and b['y0'] < rec['y0'] - tol:
+            start = max(start, b['x1'])
+    if barrel - start < v.fist:
+        return None
+    return 0.5 * (start + barrel)
 
 
 def axis_profile(v):

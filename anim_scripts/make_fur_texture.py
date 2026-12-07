@@ -770,15 +770,28 @@ def game_places(chibi, uv, chibi_folder):
     print('PLACES vertices matched to skin.txt within %.5f cells' % d.min(1).max())
     if d.min(1).max() > 0.002:
         raise SystemExit('the rig\'s body no longer matches skin.txt: export it first, or make the atlas again')
+    # Vertices at one place are matched as a group: the no-neck head (2026-12-05) has three unmerged vertices at one
+    # place (skin.txt's 602, 703, 705), and matching each rig vertex to one skin vertex by place gave all three the
+    # same one, so the triangles using the others had no match. A triangle is found by its corners' groups, and its
+    # corners written are skin.txt's own, in the rig triangle's order.
+    sd = np.linalg.norm(sv[:, None, :] - sv[None, :, :], axis=2)
+    group = (sd < 1e-5).argmax(1)   # each skin vertex's group: the first skin vertex at its place
     by_set = {}
     for t, tri in enumerate(chibi.tris):
-        by_set[frozenset(to_skin[tri].tolist())] = (to_skin[tri], uv[t])
+        by_set[tuple(sorted(group[to_skin[tri]].tolist()))] = (group[to_skin[tri]], uv[t])
     lines = []
     for k, tri in enumerate(sf):
-        hit = by_set.get(frozenset(tri))
+        hit = by_set.get(tuple(sorted(group[tri].tolist())))
         if hit is None:
             raise SystemExit('skin.txt\'s triangle %d has no triangle on the atlas' % k)
-        corners, places = hit
+        groups, places = hit
+        # Some of those triangles have two corners at that place (no area): each of skin.txt's corners is used once.
+        left = list(tri)
+        corners = []
+        for g in groups:
+            c = next(x for x in left if group[x] == g)
+            left.remove(c)
+            corners.append(c)
         lines.append('t %s %s' % (' '.join(str(int(x)) for x in corners), ' '.join('%.6f %.6f' % tuple(q) for q in places)))
     return lines
 

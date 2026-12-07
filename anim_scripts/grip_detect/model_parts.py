@@ -5,9 +5,10 @@ own faces. Many leave a face off: a box made to lie on the floor has no undersid
 it can be any side, the axe's is its top). So a ray from below a handguard would go straight in and find the top, and
 anything that tells inside from outside by counting crossings is wrong. Each part is rebuilt here as a solid instead:
 the faces are grouped into parts (corners that touch), and a part is the intersection of its faces' planes (outward)
-and its bounding box's six planes. The missing face of a primitive is always square to the model's axes, so the box's
-plane in its place puts it back exactly. A part that isn't convex (two primitives sharing a corner, say) is kept as
-its bounding box's solid only where the planes would cut away its own corners.
+and its box's six planes, square to the model's own axes (model_frame: the fit turns the model in the art's plane). The
+missing face of a primitive is always square to the model's axes, so the box's plane in its place puts it back exactly.
+A part that isn't convex (a dart's hull with its tail fins, say) is held as the convex outline of its corners across
+the art times its depth (outline_planes) where the planes would cut away its own corners.
 
 Input: a grip_review.json entry (anim_scripts/grip_review.py): 'tris' (x, y the art square -0.5..0.5, y up; z out
 of the art's face), 'cols' (each face's r, g, b). Everything here stays in those units; model_detect.py scales.
@@ -50,10 +51,79 @@ def groups(T, eps=2e-4):
     return list(out.values())
 
 
+FRAME_SKEW = 0.03   # |cos| two of the model's axes may be off square in the art (the fit's scaling skews right angles)
+
+
+def model_frame(T):
+    """The model's own axes as they lie in the art's square (rows, unit): IsoRim's primitives are square to the model's
+    axes, and the fit turns the model in the art's plane (and scales it to the art), so their faces come in a few
+    repeated ways. Across the art, the way most of the faces' area faces and the next one well off it (not square to it
+    where the art isn't square: the fit's scaling skews right angles); z, out of the art's face, is the model's own.
+    The art's x and y where nothing says otherwise. A missing face is put back square to these (2026-12-07: put back
+    square to the art's axes, the heavy SMG's receiver, turned a few degrees, got an underside 0.04 of the art below its
+    real one, and the other hand rested on it)."""
+    T = np.asarray(T, float).reshape(-1, 3, 3)
+    n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+    area = np.linalg.norm(n, axis=1)
+    ok = area > 1e-10
+    n, area = n[ok] / area[ok][:, None], area[ok]
+    flat = np.abs(n[:, 2]) < 0.3
+    m, w = n[flat][:, :2], area[flat]
+    if len(m) == 0:
+        return np.eye(3)
+    m = m / np.linalg.norm(m, axis=1)[:, None]
+    # a pair of ways, both faced: the faces' way a and, nearly square to it, b (FRAME_SKEW), scored by the area of the
+    # faces along either; slanted faces (a dart's fins) seldom have a square partner, so boxes decide
+    top, pick = 0.0, None
+    for a in m:
+        along = np.abs(m @ a) > 0.995
+        across = (np.abs(m @ a) < FRAME_SKEW) & (w > 0)
+        if not across.any():
+            continue
+        cands = m[across]
+        sc_b = [(w[np.abs(m @ c) > 0.995].sum(), i) for i, c in enumerate(cands)]
+        sb, ib = max(sc_b)
+        if w[along].sum() + sb > top:
+            top, pick = w[along].sum() + sb, (a, cands[ib])
+    if pick is None:
+        return np.eye(3)
+    a, b = pick
+    return np.array([[a[0], a[1], 0.0], [b[0], b[1], 0.0], [0.0, 0.0, 1.0]])
+
+
+def outline_planes(P, frame):
+    """A part that isn't convex held as the convex outline of its corners across the art, between its nearest and
+    furthest along z (IsoRim's weapons are the art's outline pushed out evenly): planes (n, d). Its box was much looser:
+    the nerve spiker's hull with its tail fins, one block, reached 0.2 of the art below the hull under its middle fins."""
+    q = np.unique(np.round(P[:, :2], 7), axis=0)
+    q = q[np.lexsort((q[:, 1], q[:, 0]))]
+    def chain(pts):
+        h = []
+        for p in pts:
+            while len(h) >= 2 and np.cross(h[-1] - h[-2], p - h[-2]) <= 1e-12:
+                h.pop()
+            h.append(p)
+        return h
+    hull = chain(q)[:-1] + chain(q[::-1])[:-1]   # counter-clockwise
+    ns, ds = [], []
+    for i in range(len(hull)):
+        e = hull[(i + 1) % len(hull)] - hull[i]
+        L = np.linalg.norm(e)
+        if L < 1e-9:
+            continue
+        nn = np.array([e[1] / L, -e[0] / L, 0.0])   # outward for counter-clockwise
+        ns.append(nn)
+        ds.append(-(nn[:2] @ hull[i]))
+    z = frame[2]
+    ns += [z, -z]
+    ds += [-(P @ z).max(), (P @ z).min()]
+    return np.array(ns), np.array(ds)
+
+
 class Part:
     """One convex part: planes (n, d) with n.p + d <= 0 inside, its box, colour (area-weighted) and faces."""
 
-    def __init__(self, T, C, idx):
+    def __init__(self, T, C, idx, frame=None):
         tri = T[idx]
         P = tri.reshape(-1, 3)
         self.faces = idx
@@ -67,8 +137,11 @@ class Part:
         d = -(n * tri[ok, 0]).sum(1)
         s = np.where(n @ cen + d > 0, -1.0, 1.0)   # outward: the middle is inside
         n, d = n * s[:, None], d * s
-        box_n = np.vstack([np.eye(3), -np.eye(3)])
-        box_d = np.concatenate([-self.hi, self.lo])
+        # its box square to the model's own axes (model_frame), which puts back a face IsoRim left off
+        F = np.eye(3) if frame is None else np.asarray(frame, float)
+        proj = P @ F.T
+        box_n = np.vstack([F, -F])
+        box_d = np.concatenate([-proj.max(0), proj.min(0)])
         n, d = np.vstack([n, box_n]), np.concatenate([d, box_d])
         # one plane each (faces of a quad repeat theirs)
         keep, seen = [], set()
@@ -80,7 +153,7 @@ class Part:
         self.n, self.d = n[keep], d[keep]
         self.convex = bool((P @ self.n.T + self.d).max() < 1e-3)
         if not self.convex:
-            self.n, self.d = box_n, box_d
+            self.n, self.d = outline_planes(P, F) if frame is not None else (box_n, box_d)
         w = area / max(area.sum(), 1e-12)
         self.col = (C[idx] * w[:, None]).sum(0) if len(idx) else np.array([128.0] * 3)
         self.area = float(area.sum()) * 0.5
@@ -134,7 +207,8 @@ def parts_of(entry):
     T, C = soup_of(entry)
     if len(T) == 0:
         return []
-    return [Part(T, C, np.array(g)) for g in groups(T) if not planar(T, g)]
+    frame = model_frame(T)
+    return [Part(T, C, np.array(g), frame) for g in groups(T) if not planar(T, g)]
 
 
 def raster(parts, n=128):

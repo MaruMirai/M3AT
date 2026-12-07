@@ -451,6 +451,7 @@ namespace M3AT
             public int standOn = -1;   // the thigh of the one leg it stands on (Balance); -1: none
             public float balance;   // and how far the hips are moved over that foot (0 .. 1)
             public float crouch;   // how far the hips are let down over the planted feet (Crouch), 0 .. 1 of CrouchDrop
+            public float splay;   // how far out to their own side the knees go as they fold forward in that crouch (CrouchSplay)
             public float recline;   // degrees the trunk is bent forward over the hips, the thighs kept as they were (Recline)
             public Vector3[] pos;   // each bone's head as posed, cells
             public bool[] cut;   // the bones cut off at their head, with all below them (Cut): a missing limb
@@ -2472,6 +2473,7 @@ namespace M3AT
             p.standOn = -1;
             p.balance = 0f;
             p.crouch = 0f;
+            p.splay = CrouchSplay;
             p.recline = 0f;
         }
 
@@ -2625,9 +2627,12 @@ namespace M3AT
         // and how the clips put them and the knees bending to reach: a crouch behind cover (WalkFigures.CoverOf) that keeps
         // the stance's own legs, turned and staggered as they are, and the hips' own turn, so an aim or drafted stance
         // laid on top points just as it does standing.
-        public void Crouch(Posed p, float amount)
+        // splay: how far out to their own side the knees fold (CrouchSplay unless given), less for an old pawn's knees
+        // giving a little, which bend forward, not apart (Aging.cs).
+        public void Crouch(Posed p, float amount, float splay = CrouchSplay)
         {
             p.crouch = Mathf.Clamp(amount, 0f, CrouchMost);
+            p.splay = splay;
         }
 
         // As far as a crouch may go past its full depth, the knees folding further: a swimmer standing still in a shallow
@@ -2647,7 +2652,7 @@ namespace M3AT
 
         private const float CrouchDrop = 0.4f;   // leg lengths the hips go down at a full crouch (walk.COVER_DROP)
         private const float CrouchBack = 0.12f;   // and back over the heels (walk.COVER_BACK)
-        private const float CrouchSplay = 0.2f;   // the knees go forward and this much out to their own side, so they fold apart (walk.COVER_SPLAY)
+        public const float CrouchSplay = 0.45f;   // the knees go forward and this much out to their own side, so they fold apart over the feet (walk.COVER_SPLAY; 0.2 tucked them in closer than the hips)
 
         private const float BalanceShare = 0.8f;   // share of the way the hips move sideways to be over the foot (walk.HOP_OVER, so the hop is left alone)
 
@@ -3246,7 +3251,7 @@ namespace M3AT
                 // crouch (a swimmer in a shallow pool), the line tips forward under the hips gone back over the heels, and a
                 // thigh still pointing down reads as pointing back across it, which folded the legs round behind.
                 bend = bend.sqrMagnitude > 1e-8f && Vector3.Dot(bend, front) > 0f ? bend.normalized : front;
-                bend = Vector3.ProjectOnPlane(bend + outward.normalized * CrouchSplay, along);
+                bend = Vector3.ProjectOnPlane(bend + outward.normalized * p.splay, along);
                 if (bend.sqrMagnitude < 1e-8f)
                 {
                     bend = front;

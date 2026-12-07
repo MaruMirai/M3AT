@@ -715,6 +715,7 @@ Before you start, point the camera at your colonists the way you usually play an
   <M3AT_ModelHandsTip>With a weapon drawn as its 3D model, it stays where the stance holds it and both hands come to it: each palm rests on the model, a gun's grip sits in the hand between the thumb and the first finger, and the fingers curl round as far as the weapon's width lets them. Off: the holding hand stays where the stance has it and the weapon is put under it.</M3AT_ModelHandsTip>
   <M3AT_GripOffHold>Other hand on the 3D model:</M3AT_GripOffHold>
   <M3AT_GripOffHoldTip>How the other hand holds this gun when it is drawn as its 3D model. Flat under: the hand flat beneath the gun, palm up. On a foregrip: the hand upright on a foregrip or magazine, in front of it at rest and round to its side when aiming. As the stance: the hand turned as the drafted animation has it.</M3AT_GripOffHoldTip>
+  <M3AT_GripOffHoldAuto>Automatic</M3AT_GripOffHoldAuto>
   <M3AT_GripOffHoldFlat>Flat under</M3AT_GripOffHoldFlat>
   <M3AT_GripOffHoldUpright>On a foregrip</M3AT_GripOffHoldUpright>
   <M3AT_GripOffHoldStance>As the stance</M3AT_GripOffHoldStance>
