@@ -605,6 +605,37 @@ def create(args):
         steam.close()
 
 
+def visibility(args):
+    """Changes only who can see a mod folder's Workshop item (its About/PublishedFileId.txt): private, friends,
+    unlisted or public. Nothing else is uploaded and no change note is added. --yes skips the question."""
+    rest = [a for a in args if not a.startswith('--')]
+    if len(rest) != 2 or rest[1] not in VISIBILITY:
+        raise SystemExit('usage: workshop_i18n.py visibility <mod folder> private|friends|unlisted|public [--yes]')
+    folder, level = os.path.realpath(rest[0]), rest[1]
+    pfid_file = os.path.join(folder, 'About', 'PublishedFileId.txt')
+    if not os.path.isfile(pfid_file):
+        raise SystemExit(f'{folder} has no About/PublishedFileId.txt')
+    item = int(open(pfid_file).read().strip())
+    if '--yes' not in args:
+        if input(f'Make item {item} ({os.path.basename(folder)}) {level}? Type yes: ').strip().lower() != 'yes':
+            raise SystemExit('Not changed.')
+    steam = Steam()
+    api = steam.api
+    try:
+        handle = api.SteamAPI_ISteamUGC_StartItemUpdate(steam.ugc, APP_ID, item)
+        if handle == 0xFFFFFFFFFFFFFFFF:
+            raise SystemExit('Steam would not start an update of the item.')
+        api.SteamAPI_ISteamUGC_SetItemVisibility.argtypes = [ctypes.c_void_p, ctypes.c_uint64, ctypes.c_int]
+        api.SteamAPI_ISteamUGC_SetItemVisibility.restype = ctypes.c_bool
+        if not api.SteamAPI_ISteamUGC_SetItemVisibility(steam.ugc, handle, VISIBILITY[level]):
+            raise SystemExit('Steam refused SetItemVisibility')
+        call = api.SteamAPI_ISteamUGC_SubmitItemUpdate(steam.ugc, handle, None)
+        wait_call(steam, call, SubmitResult(), SUBMIT_CALLBACK, 'Changing visibility', 300)
+        print(f'Item {item} is now {level}: https://steamcommunity.com/sharedfiles/filedetails/?id={item}')
+    finally:
+        steam.close()
+
+
 if __name__ == '__main__':
     command = sys.argv[1] if len(sys.argv) > 1 else 'todo'
     if command == 'sync':
@@ -623,5 +654,7 @@ if __name__ == '__main__':
         publish(sys.argv[2:])
     elif command == 'create':
         create(sys.argv[2:])
+    elif command == 'visibility':
+        visibility(sys.argv[2:])
     else:
         print(__doc__)

@@ -103,6 +103,7 @@
   <M3AT_ArchotechProsthetics>  Visible archotech prosthetics</M3AT_ArchotechProsthetics>
   <M3AT_ArchotechProstheticsTip>Archotech limbs are drawn in the olive and yellow-circuit look of archotech machinery. Off: they look like natural flesh, as the game used to describe them.</M3AT_ArchotechProstheticsTip>
   <M3AT_Drawing>Drawing</M3AT_Drawing>
+  <M3AT_DrawingTip>Click to show or hide how the figures are drawn: first person from the pawn's eyes, and occlusion and shadows on clothes.</M3AT_DrawingTip>
   <M3AT_OutlinesHeader>Outlines</M3AT_OutlinesHeader>
   <M3AT_OutlinesHeaderTip>Click to show or hide the outline and its style.</M3AT_OutlinesHeaderTip>
   <M3AT_Outlines>Draw outlines</M3AT_Outlines>

@@ -39,19 +39,39 @@ def _keep_mask(o):
     return keep
 
 
-def body_points():
-    """The posed body's trunk, legs and head vertices (armature space = world here)."""
+LOWER_LEG = ('knee', 'shin', 'foot', 'toe', 'heel')   # groups whose points in front of the bar don't count (_front_need)
+_lower_masks = {}
+
+
+def _lower_mask(o):
+    """Which of o's vertices are lower legs (by their strongest weight): see LOWER_LEG."""
+    if o.name not in _lower_masks:
+        names = {g.index: g.name for g in o.vertex_groups}
+        out = []
+        for v in o.data.vertices:
+            best, w = '', 0.0
+            for g in v.groups:
+                if g.weight > w and g.group in names and not names[g.group].startswith(('-', 'body', 'Scalp')):
+                    best, w = names[g.group], g.weight
+            out.append(best.startswith(LOWER_LEG))
+        _lower_masks[o.name] = out
+    return _lower_masks[o.name]
+
+
+def body_points(tagged=False):
+    """The posed body's trunk, legs and head vertices (armature space = world here); tagged: (point, is lower leg)."""
     dg = bpy.context.evaluated_depsgraph_get()
     pts = []
     for o in walk.body_parts():
         e = o.evaluated_get(dg)
         me = e.to_mesh()
         keep = _keep_mask(o)
+        lower = _lower_mask(o)
         M = o.matrix_world
         same = len(me.vertices) == len(keep)
         for i, v in enumerate(me.vertices):
             if not same or keep[i]:
-                pts.append(M @ v.co)
+                pts.append((M @ v.co, same and lower[i]) if tagged else M @ v.co)
         e.to_mesh_clear()
     return pts
 
@@ -149,9 +169,16 @@ SMOOTH_BLUR = 7             # frames each way of the box blur (run twice)
 
 
 def _front_need(pts, C, r, half):
-    """How far forward (cells of -y, Blender units) the bar at C must move to clear pts."""
+    """How far forward (cells of -y, Blender units) the bar at C must move to clear pts (points, or (point, lower leg)
+    with body_points(tagged=True)). A lower leg's point already in front of the bar is passed over, as the crouch's
+    knees come forward past it (Maru, 2026-12-07: the knees through the bar there are fine; pushing the bar out in front
+    of them would look odd). Anything else in front counts: a fat belly or hip bulges past the bar's front, and passing
+    those over left the bar inside Fat's hip at the top of the pull (0.06 cells short)."""
     need = 0.0
     for p in pts:
+        lower = True
+        if isinstance(p, tuple):
+            p, lower = p
         if abs(p.x - C.x) > half:
             continue
         dz = p.z - C.z
@@ -160,7 +187,7 @@ def _front_need(pts, C, r, half):
         # The bar clears p once it is at least sqrt(r^2 - dz^2) in front of it (smaller y), if p is behind the bar's
         # front at all (a point well in front, such as a hand's knuckle, is not the body's).
         allowed = p.y - (r * r - dz * dz) ** 0.5
-        if p.y > C.y - r:
+        if p.y > C.y - r or not lower:
             need = max(need, C.y - allowed)
     return need
 
@@ -218,7 +245,7 @@ def plan_bar(pose_at, frames, per_cell, reach=True):
         bpy.context.view_layer.update()
         C = (palm(X, 'L') + palm(X, 'R')) / 2
         poses.append((X, C))
-        push.append(_front_need(body_points(), C, r, half_len))
+        push.append(_front_need(body_points(tagged=True), C, r, half_len))
         floor.append(max(0.0, PLATE_REST * per_cell - C.z))
     push = _smoothed(push)
     if not reach:   # the plain fit (front_bar_plain): only the push and the plates on the floor
@@ -292,12 +319,52 @@ SHOULDER_RAISE_MOST = 0.0   # degrees: the most a collarbone is turned up and ba
 SHOULDER_MOST = 30.0        # degrees: the most a collarbone is turned down             # share of an arm's reach past which the hand's distance from the shoulder is eased in
 
 
+_shoulder_widths = {}
+
+
+def shoulder_width_scale():
+    """The body's shoulders' outer width (across the upper arms' vertices, from the shape keys as they are set, at rest)
+    over the plain body's (Basis): the body types reshape the mesh, not the bones, so a Hulk's broad shoulders had the
+    same grip as a Thin's (Maru, 2026-12-07: Hulk wanted a wider hold)."""
+    import bpy
+    o = bpy.data.objects.get('Body')
+    if o is None or o.data.shape_keys is None:
+        return 1.0
+    keys = o.data.shape_keys.key_blocks
+    state = tuple(round(k.value, 4) for k in keys)
+    if state not in _shoulder_widths:
+        names = {g.index: g.name for g in o.vertex_groups}
+        side = {}
+        for v in o.data.vertices:
+            best, w = '', 0.0
+            for g in v.groups:
+                if g.weight > w and g.group in names and not names[g.group].startswith(('-', 'body', 'Scalp')):
+                    best, w = names[g.group], g.weight
+            # (the v2 body's upper arm is mostly weighted to its helper bones: the arm rings, mid and roll)
+            if best.startswith(('upper_arm', 'arm_ring', 'arm_mid', 'arm_roll', 'shoulder')) and best[-2:] in ('.L', '.R'):
+                side[v.index] = best[-1]
+        base = keys[0]
+
+        def width(with_keys):
+            xs = {'L': [], 'R': []}
+            for i, s_ in side.items():
+                co = base.data[i].co.copy()
+                if with_keys:
+                    for k in keys[1:]:
+                        if k.value and not k.mute:
+                            co += (k.data[i].co - k.relative_key.data[i].co) * k.value
+                xs[s_].append(co.x)
+            return max(xs['L'] + xs['R']) - min(xs['L'] + xs['R'])
+        _shoulder_widths[state] = width(True) / width(False)
+    return _shoulder_widths[state]
+
+
 def _palm_on(X, C, side, sign, deg, bar_half):
     """Where a palm goes on the bar at C at deg round it from the front face: (palm place, fingers' way, facing). The
     bar runs along x."""
     a = math.radians(deg)
     u = Vector((0, -math.cos(a), math.sin(a)))       # from the bar's middle out to its surface
-    half = abs(walk.head['upper_arm.L'].x - walk.head['upper_arm.R'].x) / 2 * PALM_GRIP
+    half = abs(walk.head['upper_arm.L'].x - walk.head['upper_arm.R'].x) / 2 * PALM_GRIP * shoulder_width_scale()
     at = Vector((C.x + sign * half, C.y, C.z)) + u * bar_half
     shoulder = X['shoulder.' + side] @ walk.head['upper_arm.' + side]
     # The fingers square across the bar (Maru, 2026-12-07): the arm's line from the shoulder with its part along the bar
@@ -483,11 +550,11 @@ def hand_on_measured(side, sign, palm_at, fingers, facing, X, pole=None):
     return walk.arm_to(side, sign, wrist, X, pole=pole, turn=[math.degrees(a) for a in turn])
 
 
-def hold_bar_palms(X, push, lift, palms, bar_half, curl=None, let_go=0.0, free=None):
+def hold_bar_palms(X, push, lift, palms, bar_half, curl=None, let_go=0.0, free=None, rise=0.0):
     """The plain fit's bar (hold_bar_plain's centre) with the palms laid on it deg round from its front face. Returns
     the bar's centre."""
     deg, poles, drop, lower = palms[0], {'L': palms[1], 'R': palms[2]}, palms[3], palms[4]
-    C = (palm(X, 'L') + palm(X, 'R')) / 2 + Vector((0, -push, lift - lower))
+    C = (palm(X, 'L') + palm(X, 'R')) / 2 + Vector((0, -push, lift - lower + rise))
     for side, sign in (('L', 1), ('R', -1)):
         at, fingers, facing = _palm_on(X, C, side, sign, deg, bar_half)
         _drop_shoulder(X, side, at, drop[side] * (1.0 - let_go))   # (let go, the weight's pull is gone)
@@ -516,7 +583,9 @@ def hold_bar_palms(X, push, lift, palms, bar_half, curl=None, let_go=0.0, free=N
         pole = poles[side]
         hand_on_measured(side, sign, at, fingers, facing, X, pole=pole)
         walk.close_hand(X, side, sign, FRONT_CURL if curl is None else curl)
-    # The thumbs opened away from the fingers as on the weapon grips (walk.THUMB_OPEN, over the curl's own turn).
+    # The thumbs opened away from the fingers as on the weapon grips (walk.THUMB_OPEN, over the curl's own turn). (Easing
+    # them back to rest while let go was tried, 2026-12-07: the hanging hand's side and fingers brush the thigh as much,
+    # 0.003 to 0.005 cells on every body type, so it was left as it was.)
     walk.open_thumbs(X)
     return C
 
@@ -539,7 +608,12 @@ SWING_BACK = 0.5            # seconds before the grip the hands are back on the 
 ARM_METRES = 0.42           # the pendulum's length: the chibi's arm (0.34 cells) at CELL_METRES
 SWING_DAMP = 0.3            # the pendulum's damping ratio: a couple of swings dying away
 SWING_KICK = 1.5            # radians a second back at the release: the hands flicked off the bar
-HANG_OUT = 0.12             # the hanging arm's lean out to its side (its direction's x share)
+HANG_OUT = 0.15             # the hanging arm's lean out to its side (its direction's x share; 0.12 brushed the thighs)
+RETURN_OUT = 0.15           # the arm's way's x share added out to its side midway through that reach (none at its ends):
+                            # the hands come out round the thighs
+RETURN_TIME = 1.0           # seconds before the hands are back on the bar that the swing starts reaching for it: turned
+                            # toward the arm's way at the grip (Maru, 2026-12-07: the hands went through the thighs coming
+                            # forward as the body bent down, 0.01 cells off them, blended straight from hanging to the bar)
 SWING_REACH = 1.01          # the swinging wrist's distance from the shoulder, share of the arm's reach: just past it, so
                             # the arm hangs straight (Maru, 2026-12-07: no elbow bend in the swing; 0.95 bent it)
 RELAX_CURL = 0.15           # the let-go fingers' curl (share of walk.FIST): relaxed, not flat
@@ -550,7 +624,7 @@ def _ease(u):
     return u * u * (3 - 2 * u)
 
 
-def swing_track(lets, d0, fps=30):
+def swing_track(lets, d0, fps=30, d_end=None):
     """For each output frame, each arm's way from its shoulder (world, unit, by side) while let go, or None while held:
     lets is drop_track's let-go weight per frame; d0 the arm's way at the release, by side. A pendulum in the body's
     fore-and-aft plane (angle back from straight down), damped, plus its lean out easing to HANG_OUT."""
@@ -564,6 +638,9 @@ def swing_track(lets, d0, fps=30):
     for side, d in d0.items():
         h = max(1e-6, (d.y * d.y + d.z * d.z) ** 0.5)
         state[side] = [math.atan2(d.y, -d.z), SWING_KICK, d.x, 1 if side == 'L' else -1]
+    end = start
+    while lets[end % len(lets)] > 0.0 and end - start < len(lets):
+        end += 1
     k = start
     t = 0.0
     while lets[k % len(lets)] > 0.0:
@@ -573,6 +650,11 @@ def swing_track(lets, d0, fps=30):
             x = sign * HANG_OUT + (x0 - sign * HANG_OUT) * math.exp(-t / 0.25)
             h = (1 - x * x) ** 0.5
             ways[side] = Vector((x, math.sin(th) * h, -math.cos(th) * h))
+            if d_end is not None:
+                # reaching for the bar: turned toward the arm's way at the grip over the swing's last RETURN_TIME
+                late = _ease(1.0 - (end - k) / fps / RETURN_TIME)
+                ways[side] = ways[side].slerp(d_end[side], late) if late > 0.0 else ways[side]
+                ways[side] = (ways[side] + Vector((sign * RETURN_OUT * math.sin(math.pi * late), 0, 0))).normalized()
             for _ in range(8):     # (integrated in eighths of a frame)
                 dt = 1.0 / fps / 8
                 om += (-w0 * w0 * math.sin(th) - 2 * SWING_DAMP * w0 * om) * dt
@@ -657,3 +739,23 @@ def drop_track(places, frames, release, grip, bar_at, fps=30):
         go = _ease(t / SWING_IN) * _ease(to_grip / SWING_BACK)
         out.append((C, FRONT_CURL + (RELAX_CURL - FRONT_CURL) * go, go))
     return out
+
+
+# Other pawn sizes (Maru, 2026-12-07: not by scaling the bar, nor bending the arms but at the pickup on the ground; by
+# moving the bar's height). The figure moves as the standard fit has it, and the bar follows its hands, but near the
+# floor the bar is the building's own size in the world, so its plates touch the floor at their own height: the bar is
+# moved up or down there, by how near the floor the standard fit has it (GROUND_BAND), and the hands go to it.
+GROUND_BAND = 0.12          # cells over its resting height within which the standard bar counts as at the floor
+
+
+def ground_shifts(pose_at, frames, plan, palms, per_cell, draw_cell):
+    """By clip frame, how far up the bar moves for a pawn drawn at draw_cell (Blender units a world cell) against the
+    standard fit planned at per_cell: the difference of the two resting heights, in full at the floor and none above
+    GROUND_BAND, smoothed round the loop."""
+    rest_std, rest_own = PLATE_REST * per_cell, PLATE_REST * draw_cell
+    w = []
+    for f in range(frames):
+        X = pose_at(f / frames)
+        C = hold_bar_palms(X, plan[f][0], plan[f][1], palms[f], BAR_HALF * per_cell)
+        w.append(1.0 - _ease((C.z - rest_std) / (GROUND_BAND * per_cell)))
+    return [x * (rest_own - rest_std) for x in _blurred(w)]

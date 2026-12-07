@@ -6766,7 +6766,10 @@ namespace M3AT
                 b.shownClip = clip;
                 face = target != null ? FaceOf(pawn, target) : busy != null ? FaceOf(pawn, busy.focusTarg) : null;
             }
-            if (clip == null && busy == null && b.windClip == null && (b.backTick < 0 || now - b.backTick >= BackTicks))
+            // Kept while a next blow is foreseen: the job looks again only every UpdateRateTicks (15 far out), so the blow
+            // can land more than WindTicks after the cool-down ends, and dropped in that gap it was never wound up again
+            // (2026-12-07: every bare-handed blow caught up from the guard, landing 14 ticks after the cool-down).
+            if (clip == null && busy == null && land < 0 && b.windClip == null && (b.backTick < 0 || now - b.backTick >= BackTicks))
             {
                 meleeBlows.Remove(pawn.thingIDNumber);   // out of the fight (back in at its next blow)
                 return null;
@@ -6803,9 +6806,70 @@ namespace M3AT
             }
             target = thing;
             int ends = Find.TickManager.TicksGame + (cooldown != null ? Mathf.Max(1, cooldown.ticksLeft) : 1);
-            int every = Mathf.Clamp(pawn.UpdateRateTicks, 1, 15);
+            int every = CheckEvery(pawn);
+            int sinceCheck = ThingTickDelta(pawn);
+            if (sinceCheck >= 0 && sinceCheck < every)
+            {
+                // From the job's last look (now - the game's own count since it), stepping on by the rate: exact while the
+                // rate holds, wherever the looks fell (a look forced by the count running out moves them off the hash).
+                int last = Find.TickManager.TicksGame - sinceCheck;
+                int steps = Mathf.Max(1, (ends - last + every - 1) / every);
+                return last + steps * every;
+            }
             int off = ((ends + pawn.HashOffset()) % every + every) % every;
             return off == 0 ? ends : ends + every - off;
+        }
+
+        // How often the pawn's TickInterval (its job's looks) runs: Thing.DoTick's min(max(UpdateRateTicks,
+        // MinTickIntervalRate), MaxTickIntervalRate). The cap is read off the pawn rather than taken as the game's 15:
+        // zoomed out (rate 30) the looks came every 30 ticks in the usual mod list, so a blow foreseen on the 15-tick
+        // step was wound up for a look that never came, given up and wound up again (2026-12-07, Maru: "a false start to
+        // the swing, then pull back and then do the real swing").
+        private static System.Reflection.MethodInfo maxRateGetter, minRateGetter;
+        private static AccessTools.FieldRef<Thing, int> tickDeltaField;
+        private static bool rateFieldsTried;
+
+        private static int CheckEvery(Pawn pawn)
+        {
+            RateFields();
+            int rate = pawn.UpdateRateTicks;
+            try
+            {
+                int least = minRateGetter != null ? (int)minRateGetter.Invoke(pawn, null) : 1;
+                int most = maxRateGetter != null ? (int)maxRateGetter.Invoke(pawn, null) : 15;
+                return Mathf.Max(1, Mathf.Min(Mathf.Max(rate, least), most));
+            }
+            catch (Exception)
+            {
+                return Mathf.Clamp(rate, 1, 15);
+            }
+        }
+
+        // The game's ticks since the pawn's last TickInterval, -1 if it can't be read.
+        private static int ThingTickDelta(Pawn pawn)
+        {
+            RateFields();
+            return tickDeltaField != null ? tickDeltaField(pawn) : -1;
+        }
+
+        private static void RateFields()
+        {
+            if (rateFieldsTried)
+            {
+                return;
+            }
+            rateFieldsTried = true;
+            try
+            {
+                maxRateGetter = AccessTools.PropertyGetter(typeof(Thing), "MaxTickIntervalRate");
+                minRateGetter = AccessTools.PropertyGetter(typeof(Thing), "MinTickIntervalRate");
+                tickDeltaField = AccessTools.FieldRefAccess<Thing, int>("tickDelta");
+            }
+            catch (Exception e)
+            {
+                tickDeltaField = null;
+                Log.Warning(Tag + "can't read the pawns' tick interval, melee wind-ups are timed on the hash: " + e.Message);
+            }
         }
 
         private static bool Low(Thing target)

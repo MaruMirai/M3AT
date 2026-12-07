@@ -1,7 +1,7 @@
 # Renders a clip json on the chibi as a video, with a prop held between the palms (an OBJ in game units: cells, +y up),
 # to look over a clip with the thing it handles before it is in the game.
 #   blender -b Models/v2body.blend --python anim_scripts/mocap/render_video.py -- <clip name> <out folder>
-#       [--prop <obj> --anchor x y z --scale s --hang] [--lift cells] [--fit rock|bar|bar_back|front_bar|front_bar_plain|front_bar_palms] [--bone-scale] [--see-through] [--close] [--floor]
+#       [--prop <obj> --anchor x y z --scale s --hang] [--lift cells] [--fit rock|bar|bar_back|front_bar|front_bar_plain|front_bar_palms] [--bone-scale] [--see-through] [--close] [--game-scale] [--size s] [--shape key] [--floor]
 # Every frame of the clip (walk.kneel_at with --floor, else walk.mocap_at) is rendered from the front three-quarter
 # and the side with Workbench as frame_NNNN.png (both views side by side, through ffmpeg afterwards). The prop's
 # --anchor (its own units, as in the OBJ) is put at the middle of the two palms, --lift cells above it; it lies along
@@ -56,6 +56,14 @@ def material(nm, rgb):
 
 
 skin = material('_skin', (0.85, 0.68, 0.56))
+# --shape <key>: the body drawn (and any fit planned) with that body-type shape key in full (Thin, Male, Female, Fat, Hulk)
+shape = opt('--shape')
+if shape:
+    for o in body:
+        if o.data.shape_keys and shape in o.data.shape_keys.key_blocks:
+            for k in o.data.shape_keys.key_blocks:
+                k.value = 0.0
+            o.data.shape_keys.key_blocks[shape].value = 1.0
 for o in body:
     if not o.data.materials:
         o.data.materials.append(skin)
@@ -84,6 +92,13 @@ _dg = bpy.context.evaluated_depsgraph_get()
 per_cell = max((o.matrix_world @ v.co).z for o in body for v in o.evaluated_get(_dg).to_mesh().vertices) / 1.25
 if '--bone-scale' in args:     # the old, wrong scale (props 0.71 of their size), to remake a video from before 2026-12-07
     per_cell = height / 1.25
+if '--game-scale' in args:     # the game's standard grown pawn: FIGURE_HEIGHT x walk.GAME_SCALE (1.35 cells), not 1.25
+    per_cell /= walk.GAME_SCALE
+# --size s: a pawn s times the standard size. The figure moves as the standard fit has it (planned at per_cell); the
+# props are their own size in the world (draw_cell, Blender units a cell against this pawn), and the bar only moves up
+# or down near the floor, to where its plates touch it (gym_fit.ground_shifts).
+size = float(opt('--size', 1, '1'))
+draw_cell = per_cell / size
 
 bpy.ops.mesh.primitive_plane_add(size=per_cell * 8, location=(0, 0, 0))
 plane = bpy.context.object
@@ -108,8 +123,8 @@ if prop_path:
             faces.append([int(x.split('/')[0]) - 1 for x in t[1:]])
             mats.append(cur)
     me = bpy.data.meshes.new('prop')
-    me.from_pydata([((-(v[0] - anchor.x)) * per_cell * scale, (v[2] - anchor.z) * per_cell * scale,
-                     (v[1] - anchor.y) * per_cell * scale) for v in verts], [], [list(reversed(f)) for f in faces])
+    me.from_pydata([((-(v[0] - anchor.x)) * draw_cell * scale, (v[2] - anchor.z) * draw_cell * scale,
+                     (v[1] - anchor.y) * draw_cell * scale) for v in verts], [], [list(reversed(f)) for f in faces])
     names = sorted(set(m or 'stuff' for m in mats))
     for n in names:
         me.materials.append(material('_p_' + n, COLOURS.get(n, (0.6, 0.6, 0.6))))
@@ -131,6 +146,7 @@ if fit:
     import gym_fit
 centre = None
 plan = None
+shifts = None        # the bar's rise near the floor for this pawn's size, by clip frame (--size)
 swing_now = [None]   # each arm's pendulum way while let go (gym_fit.swing_track), for the frame being posed
 drop_now = [None]    # (the dropped bar's centre or None, the fingers' curl) for the frame being posed, with --drop
 
@@ -148,7 +164,7 @@ def pose_at(p):
         dropped = drop_now[0]
         centre = gym_fit.hold_bar_palms(X, plan[f][0], plan[f][1], palms[f], gym_fit.BAR_HALF * per_cell,
                                         curl=dropped[1] if dropped else None, let_go=dropped[2] if dropped else 0.0,
-                                        free=swing_now[0])
+                                        free=swing_now[0], rise=shifts[f])
         if dropped and dropped[0] is not None:
             centre = dropped[0]
     elif plan is not None and fit == 'front_bar_plain':
@@ -186,6 +202,8 @@ if fit == 'front_bar_palms':
     palms = gym_fit.plan_palms(raw_pose, frames, plan, gym_fit.BAR_HALF * per_cell, per_cell)
     print('PALMS round the bar: %.0f .. %.0f degrees' % (min(a[0] for a in palms), max(a[0] for a in palms)))
     print('PLAN push (cells) max %.3f, lift max %.3f' % (max(a for a, _ in plan) / per_cell, max(b for _, b in plan) / per_cell))
+    shifts = gym_fit.ground_shifts(raw_pose, frames, plan, palms, per_cell, draw_cell)
+    print('SIZE %.2f: the bar moved %.3f .. %.3f cells near the floor' % (size, min(shifts) / draw_cell, max(shifts) / draw_cell))
 
 # One camera framing for the whole clip, from the figure's and the prop's reach over it.
 pts = []
@@ -233,16 +251,23 @@ if '--drop' in args:
     def bar_at(f):
         X = raw_pose(f / frames)
         i = int(round(f)) % frames
-        return gym_fit.hold_bar_palms(X, plan[i][0], plan[i][1], palms[i], gym_fit.BAR_HALF * per_cell)
-    bar_at.per_cell = per_cell
+        return gym_fit.hold_bar_palms(X, plan[i][0], plan[i][1], palms[i], gym_fit.BAR_HALF * per_cell, rise=shifts[i])
+    bar_at.per_cell = draw_cell
     drops = gym_fit.drop_track(places, frames, release, grip, bar_at)
     # The arms' ways at the release, held: the pendulum's start.
     k0 = gym_fit.release_frame([d[2] for d in drops])
     X = raw_pose(places[k0] / frames)
     i = int(round(places[k0])) % frames
-    gym_fit.hold_bar_palms(X, plan[i][0], plan[i][1], palms[i], gym_fit.BAR_HALF * per_cell)
+    gym_fit.hold_bar_palms(X, plan[i][0], plan[i][1], palms[i], gym_fit.BAR_HALF * per_cell, rise=shifts[i])
     d0 = {s: (palm(X, s) - X['shoulder.' + s] @ walk.head['upper_arm.' + s]).normalized() for s in ('L', 'R')}
-    swings = gym_fit.swing_track([d[2] for d in drops], d0)
+    # ... and at the grip, held: where the swing reaches for at its end.
+    lets = [d[2] for d in drops]
+    kg = next(j % len(lets) for j in range(k0, k0 + len(lets)) if lets[j % len(lets)] <= 0.0)
+    X = raw_pose(places[kg] / frames)
+    i = int(round(places[kg])) % frames
+    gym_fit.hold_bar_palms(X, plan[i][0], plan[i][1], palms[i], gym_fit.BAR_HALF * per_cell, rise=shifts[i])
+    d_end = {s: (palm(X, s) - X['shoulder.' + s] @ walk.head['upper_arm.' + s]).normalized() for s in ('L', 'R')}
+    swings = gym_fit.swing_track(lets, d0, d_end=d_end)
 for f, u in enumerate(places):
     drop_now[0] = drops[f] if drops else None
     swing_now[0] = swings[f] if drops else None

@@ -103,6 +103,7 @@
   <M3AT_ArchotechProsthetics>  目に見えるアルコテック義肢</M3AT_ArchotechProsthetics>
   <M3AT_ArchotechProstheticsTip>アルコテックの手足を、アルコテック機械のようなオリーブ色と黄色い回路の見た目で描きます。オフ：かつてゲームが説明していたように、生身の肉体に見えます。</M3AT_ArchotechProstheticsTip>
   <M3AT_Drawing>描画</M3AT_Drawing>
+  <M3AT_DrawingTip>クリックで人物の描画オプション（ポーンの目から一人称視点、服のオクルージョンと影）を表示または非表示にします。</M3AT_DrawingTip>
   <M3AT_OutlinesHeader>輪郭線</M3AT_OutlinesHeader>
   <M3AT_OutlinesHeaderTip>クリックで輪郭線とそのスタイルを表示または非表示にします。</M3AT_OutlinesHeaderTip>
   <M3AT_Outlines>輪郭線を描く</M3AT_Outlines>

@@ -152,6 +152,12 @@ for _ in $(seq 1 1800); do
     fi
     sleep 1
 done
+# A log older than the launch is the last run's: the game never started (Steam busy, a prompt unanswered), and reading it
+# reported that run's results as this one's (2026-12-07). Say so and stop.
+if [ "$(stat -c %Y "$log" 2>/dev/null || echo 0)" -lt "$launched" ]; then
+    echo "The game never started (no new Player.log since the launch): is Steam showing a prompt, or still running the game?"
+    exit 1
+fi
 # Raw frames the game wrote because ffmpeg can't run inside Steam's container (name.mp4.<w>x<h>@<fps>.rgba): encoded here.
 done_dir=$(grep -a "\[AutoTest\] done: " "$log" | tail -1 | sed 's/^.*\[AutoTest\] done: //; s#/report.md$##')
 if [ -n "$done_dir" ]; then

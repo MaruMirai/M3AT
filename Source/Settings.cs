@@ -618,17 +618,18 @@ namespace M3AT
 
         // The options' sections, in the order they are read: down the first column, then the second. Two columns rather
         // than three, so the long labels and sliders have room. The freecam always heads the second column and the
-        // folded Outlines, Weapon sizes, Advanced and Mod compatibility sections always end it (Pinned); the sections between flow from the bottom of the first column to under
+        // folded Drawing, Outlines, Weapon sizes, Mod compatibility and Advanced sections always end it (Pinned; Advanced
+        // last, Maru); the sections between flow from the bottom of the first column to under
         // the freecam, and where they break is worked out from how tall each section came out (Columns), so the
         // columns come out even whatever the window's width or the wrapping of the text.
         private static readonly System.Action<Listing_Standard>[] Sections =
         {
-            PawnsSection, ClothesSection, InjuriesSection, DrawingSection, CombatSection,
+            PawnsSection, ClothesSection, InjuriesSection, CombatSection,
             PerformanceSection, ProblemsSection,
         };
         private static readonly System.Action<Listing_Standard> PinnedTop = FreecamSection;
         // The folded sections, last so that opening one only lengthens the column downward.
-        private static readonly System.Action<Listing_Standard>[] PinnedBottom = { OutlinesSection, WeaponSizesSection, AdvancedSection, CompatibilitySection };
+        private static readonly System.Action<Listing_Standard>[] PinnedBottom = { DrawingSection, OutlinesSection, WeaponSizesSection, CompatibilitySection, AdvancedSection };
         private const int ColumnCount = 2;
         private const float SectionGap = 12f;   // px between two sections in a column, as the listing's own Gap
 
@@ -1066,10 +1067,15 @@ namespace M3AT
             }
         }
 
-        // How the figure is drawn (its outline is in its own folded section, OutlinesSection).
+        // How the figure is drawn (its outline is in its own folded section, OutlinesSection), folded away until its header
+        // is clicked.
         private static void DrawingSection(Listing_Standard list)
         {
-            Header(list, "M3AT_Drawing".Translate());
+            FoldHeader(list, "M3AT_Drawing".Translate(), "M3AT_DrawingTip".Translate(), ref drawingOpen);
+            if (!drawingOpen)
+            {
+                return;
+            }
             list.CheckboxLabeled("M3AT_FirstPersonEye".Translate(), ref Settings.firstPersonEye,
                 "M3AT_FirstPersonEyeTip".Translate());
             list.CheckboxLabeled("M3AT_ClothesOcclusion".Translate(), ref Settings.clothesOcclusion,
@@ -1284,6 +1290,7 @@ namespace M3AT
         private static bool advancedOpen;   // the Advanced section shown (not saved: closed each time the options open)
         private static bool compatibilityOpen;   // and the Mod compatibility section
         private static bool outlinesOpen;   // the Outlines section
+        private static bool drawingOpen;   // the Drawing section
         private static bool weaponSizesOpen;   // the Weapon sizes section
 
         // A folded section's header: its name with an arrow, opened and closed by a click.

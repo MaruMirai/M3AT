@@ -103,6 +103,7 @@
   <M3AT_ArchotechProsthetics>  可见超凡义肢</M3AT_ArchotechProsthetics>
   <M3AT_ArchotechProstheticsTip>超凡肢体绘制为超凡机械的橄榄色与黄色电路外观。关闭：看起来像天然血肉，如游戏过去的描述。</M3AT_ArchotechProstheticsTip>
   <M3AT_Drawing>绘制</M3AT_Drawing>
+  <M3AT_DrawingTip>点击显示或隐藏人物的绘制选项：从小人眼睛处第一人称，以及衣服上的环境光遮蔽与阴影。</M3AT_DrawingTip>
   <M3AT_OutlinesHeader>描边</M3AT_OutlinesHeader>
   <M3AT_OutlinesHeaderTip>点击显示或隐藏描边及其样式的选项。</M3AT_OutlinesHeaderTip>
   <M3AT_Outlines>绘制描边</M3AT_Outlines>

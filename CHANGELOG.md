@@ -15,6 +15,8 @@ How to keep it:
 
 ## Unreleased
 
+## 0.5.0 (2026-12-07)
+
 ### Highlights
 - **A new body for every chibi.** Elbows and knees fold with a crease instead of pinching, shoulders lift, roll and keep their round, wrists twist without collapsing, and the hips are rounder. Clothes that follow the skin are cut again for it, and their hems, necklines and armholes stay on the skin as joints bend, other mods' garments included. Other mods' garments made for the old body are fitted as they load, though some may show skin at the edges until their makers update them
 - **Clothes retextured.** Most clothes, hats, helmets and worn gear have new hand-drawn-style textures: seams, hems and cuffs where real ones run, pockets, buttons, zips, lacing, stitching and set stones drawn on, and a twill, knit or weave close up. Plate armour, Combat Extended's plate helmet and flak pants are redrawn too; the foil helmet and the war mask keep their old look
@@ -43,9 +45,7 @@ How to keep it:
 ### Apparel
 - The parka is remade as a quilted puffer; the loincloth is remade with no skin showing through the back when sitting; the duster and lab coat hang open up to the collar, and long coats and robes lose the spiky lumps at the hips
 - Smaller fixes: tops no longer poke through the broadwrap when aiming, hoods no longer push backpacks off the back, Locust armour's boot booster stays on its leg, and clothing with invisible art is no longer drawn as something else
-- M3AT Apparel: choose which items are in the game, one by one or a group at a time, on its tab of M3AT's options (footwear starts off, as Boots and Stuff has more of it). The game only rarely puts them on the people it makes, and sliders on the same tab set how often, for the whole pack, each group and each item (at once, no restart); and in portraits and the flat view the crop top, leotard and dresses show as a shirt
-- M3AT Apparel: gloves and scarves are rarer on the people the game makes (about 3 in 100). Turn the pack's footwear on and it takes the place of M3AT's plain shoes, which turn off by themselves (and back on if you turn all the pack's shoes off): about 9 in 10 people then wear the pack's shoes or boots, mostly shoes, most wear socks, and tribals wear sandals (2026-12-07)
-- "Draw fake shoes when dressed" now starts off with Boots and Stuff, or with M3AT Apparel's shoes turned on, as the real ones are drawn instead; a note under the option says why. Once you set it yourself, your choice is kept (2026-12-07)
+- M3AT Apparel: choose which items are in the game, one by one or a group at a time, and how often the game puts them on the people it makes, on its tab of M3AT's options. The game uses them sparingly (gloves and scarves on about 3 in 100). The footwear starts off, as Boots and Stuff has more of it; turned on, it takes the place of M3AT's plain drawn shoes, with most people in shoes or boots and socks, and tribals in sandals. In portraits and the flat view the crop top, leotard and dresses show as a shirt
 
 ### Other races and mods
 - Maru Race (no relation) supported: 3D cat ears and a curled snow-leopard tail, its body markings and hair colours, closer clothing matches and its innerwear, eyes that glow on "Commence Hunt", and tail-biting when bored or cold
@@ -69,8 +69,9 @@ How to keep it:
 - Content menu: an Items button lists a mod's gene parts, clothes, armour and helmets one by one, to switch parts off, pick what each garment is drawn as, or choose Pack or M3AT per item for a content pack. Races whose ears and tails M3AT draws itself (cat-like races, Wolfein) get the list too. Support is shown as counts by kind, in plainer words, and the Other mods list labels and rows are clearer and shorter
 - An "M3AT options" button in the content manager, and the M3AT look button on every person when the tools toggle is on
 - New option under Advanced: the elbow and shoulder detail fades out on pawns far from the camera (only when zoomed well out by default). Auto Optimization levels are renamed Lower poly and Higher poly
-- "Shoes when dressed" is now "Draw fake shoes when dressed", and says they are only drawn, give nothing, and make way for any real footwear worn
+- "Shoes when dressed" is now "Draw fake shoes when dressed", and says they are only drawn, give nothing, and make way for any real footwear worn. It starts off with Boots and Stuff or M3AT Apparel's shoes, whose real shoes are drawn instead; once you set it yourself, your choice is kept
+- The Drawing options are folded away like Outlines and Weapon sizes, and Advanced is now the last of the folded sections
 
 ## Released
 
-Earlier versions' notes, as published, are in `previews/workshop_change_notes/` (0.2.0 to 0.4.3).
+Earlier versions' notes, as published, are in `previews/workshop_change_notes/` (0.2.0 to 0.4.3; 0.5.0's too).

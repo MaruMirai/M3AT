@@ -3490,6 +3490,8 @@ namespace M3AT
         private static IEnumerator MeleeTimingTest()
         {
             ClearPatch();
+            PutOutSmoke(60);
+            ClearRock(8);
             // M3AT_MELEE_WEAPONS: the weapons swung, comma separated defNames ("fists" bare-handed), in place of the
             // longsword and fists.
             string[] weapons = (LaunchEnv.Get("M3AT_MELEE_WEAPONS") ?? "MeleeWeapon_LongSword,fists").Split(',');
@@ -3591,7 +3593,7 @@ namespace M3AT
                     }
                     before = clip != null ? phase : 0f;
                     windLand = WalkFigures.AutoWindLand(pawn);
-                    if (down && landed == 2 && t % 10 == 0)
+                    if ((down || LaunchEnv.Get("M3AT_MELEE_WHY") == "1") && landed == 2 && (t % 10 == 0 || LaunchEnv.Get("M3AT_MELEE_WHY") == "1" && t >= 85))
                     {
                         Note("meleetiming (" + name + ") wind t" + t + ": " + WalkFigures.AutoWindWhy(pawn));
                     }
@@ -15673,6 +15675,47 @@ namespace M3AT
         }
 
         // Kept standing where it is, doing nothing, until another job is given.
+        // Campfires, torches, fires and steam geysers within radius cells of the patch taken away, so their smoke doesn't drift across the
+        // camera (the start colony's campfire, outside the cleared patch, hid meleetiming's swings: Maru 2026-12-07).
+        private static void PutOutSmoke(float radius)
+        {
+            foreach (Thing t in map.listerThings.AllThings.ToList())
+            {
+                bool smokes = t is Fire || t.TryGetComp<CompFireOverlay>() != null || t.TryGetComp<CompGlower>() != null && t.def.defName.IndexOf("Torch", StringComparison.OrdinalIgnoreCase) >= 0
+                    || t.def.defName.IndexOf("Campfire", StringComparison.OrdinalIgnoreCase) >= 0 || t.def == ThingDefOf.SteamGeyser;
+                if (!t.Destroyed && smokes)
+                {
+                    float far = (t.Position - middle).LengthHorizontal;
+                    Note("smoke source: " + t.def.defName + " " + far.ToString("0") + " cells off" + (far <= radius ? ", put out" : ""));
+                    if (far <= radius)
+                    {
+                        if (t.def.destroyable)
+                        {
+                            t.Destroy();
+                        }
+                        else
+                        {
+                            t.DeSpawn();   // (a steam geyser can't be destroyed)
+                        }
+                    }
+                }
+            }
+            ClearMotes();
+        }
+
+        // Natural rock and rock chunks within radius cells of the patch taken away (a boulder between the camera and
+        // meleetiming's pawn hid a third of the picture, 2026-12-07).
+        private static void ClearRock(float radius)
+        {
+            foreach (Thing t in GenRadial.RadialDistinctThingsAround(middle, map, radius, true).ToList())
+            {
+                if (!t.Destroyed && (t.def.building != null && t.def.building.isNaturalRock || t.def.thingCategories != null && t.def.thingCategories.Contains(ThingCategoryDefOf.StoneChunks)))
+                {
+                    t.Destroy();
+                }
+            }
+        }
+
         // Motes taken off the map (the pawns' social interaction bubbles, which would cover a still).
         private static void ClearMotes()
         {
@@ -16891,7 +16934,12 @@ namespace M3AT
             string clip = v != null ? BlowClipOf(pawn, v, land, Low(target)) : null;
             return "land " + land + " now " + Find.TickManager.TicksGame + " target " + (target != null ? target.LabelShort : "none")
                 + " verb " + (v != null ? (v.maneuver != null ? v.maneuver.defName : v.GetType().Name) + "/" + (v.EquipmentSource != null ? v.EquipmentSource.def.defName : "body") : "none")
-                + " clip " + (clip ?? "none") + " job " + (pawn.CurJob != null ? pawn.CurJob.def.defName : "none");
+                + " clip " + (clip ?? "none") + " job " + (pawn.CurJob != null ? pawn.CurJob.def.defName : "none")
+                + " stance " + (pawn.stances != null && pawn.stances.curStance != null ? pawn.stances.curStance.GetType().Name : "none")
+                + (cooldown != null ? " left " + cooldown.ticksLeft + " started " + cooldown.startedTick + " melee " + (cooldown.verb != null && cooldown.verb.IsMeleeAttack) : "")
+                + " rate " + pawn.UpdateRateTicks + " every " + CheckEvery(pawn) + " delta " + AccessTools.Field(typeof(Thing), "tickDelta").GetValue(pawn)
+                + " dest " + (pawn.pather != null ? pawn.pather.Destination.ToString() + (pawn.pather.Moving ? " moving" : "") : "none")
+                + (meleeBlows.TryGetValue(pawn.thingIDNumber, out MeleeBlow b) ? " blow dealt " + b.dealt + " windClip " + (b.windClip ?? "none") + " windLand " + b.windLand + " shown " + b.shownTick : " no blow");
         }
 
         // The tick the pawn's wound-up blow is foreseen to land on, -1 none (meleetiming).
