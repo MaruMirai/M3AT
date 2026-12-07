@@ -18,7 +18,11 @@ namespace M3AT
     public sealed partial class SkinnedFigure
     {
         private const float WoundLift = 0.004f;   // model units the wounds stand off the skin
-        private const float WoundFacing = 0.3f;   // how far a triangle must face the spot's way to carry its wound (cosine)
+        // How far a triangle must face the spot's way to carry its wound (cosine): only not away, as one facing away would
+        // be printed through, mirrored. Where the skin turns away from the spot's way the wound is faded out instead, by its
+        // stretch (the shader's vUnder, MarusFace.frag.glsl mode 6), so it wraps round a bend and goes before it smears:
+        // the 0.3 of before 2026-12-07 cut it off in a straight line along a triangle's edge, and 0.02 alone smeared it.
+        private const float WoundFacing = 0.02f;
         // How near the body a garment's triangle must lie at rest to count as following the skin, cells: within ClothSlack
         // of how far the garment stands off the body where it is closest (ClothLift, its vertices' ClothLiftShare
         // quantile, at most ClothLiftMost). A garment cut from the body's own faces stands 0.0042 off it on the skin layer
@@ -30,6 +34,9 @@ namespace M3AT
         private const float ClothLiftShare = 0.2f;
         private const float ClothLiftMost = 0.0135f;
         private const float ClothFacing = 0.5f;   // and how far it must face the way of the skin under it (cosine)
+        // How far the skin a wound may go on is joined to its spot, as a share of its reach: past it, so a loose garment's
+        // triangle (blood) can take the skin nearest it a little off the square, which its own test then cuts to.
+        private const float JoinedReach = 1.5f;
         private const int SpotTries = 16;   // picks of a spot within a Decal's scatter before the last is pulled in to it
 
         // One wound to lay on.
@@ -66,12 +73,27 @@ namespace M3AT
         }
 
         private int[] triBone;          // the bone that moves each body triangle most
+        private int[] triNext;          // each body triangle's neighbours across its edges, 3 a triangle, -1 for none (JoinedSkin)
+        private int[] joinedQueue;
         private float[] triArea;
         private Vector3[] triNormal;    // at rest, base shape
         private Vector3[] restNormal;   // each body vertex's, at rest, base shape
         private readonly Dictionary<GarmentMask, bool[]> hiddenBy = new Dictionary<GarmentMask, bool[]>();   // by mask (HiddenBy)
         private readonly Dictionary<int, int[]> skinOf = new Dictionary<int, int[]>();   // by garment (SkinOf)
         private readonly Dictionary<int, int[]> looseSkinOf = new Dictionary<int, int[]>();   // by garment (LooseSkinOf)
+        private readonly Dictionary<int, Vector3[]> garmentNormals = new Dictionary<int, Vector3[]>();   // by garment, at rest
+
+        // Garment g's vertex normals at rest, made once.
+        private Vector3[] NormalsAtRest(int g)
+        {
+            Vector3[] found;
+            if (!garmentNormals.TryGetValue(g, out found))
+            {
+                found = Normals(pieces[g].rest, pieces[g].tris);
+                garmentNormals[g] = found;
+            }
+            return found;
+        }
 
         // A bone's number, or -1 if the export has none of that name.
         public int BoneNamed(string name)
@@ -133,9 +155,10 @@ namespace M3AT
             List<int> from = new List<int>(), fromPiece = new List<int>();
             List<Vector4> uvs = new List<Vector4>();
             List<Color32> colours = new List<Color32>();
+            List<float> unders = new List<float>();   // 1 - 1 / the art's stretch at each vertex: 1 - its facing (vUnder)
             List<int> tris = new List<int>();
             Dictionary<int, int> made = new Dictionary<int, int>();
-            bool[] mine = new bool[boneHead.Length], near = new bool[boneHead.Length];
+            bool[] mine = new bool[boneHead.Length], joined = new bool[triBone.Length];
             foreach (Decal d in decals)
             {
                 System.Random r = new System.Random(d.seed);
@@ -158,23 +181,17 @@ namespace M3AT
                     up = Quaternion.AngleAxis(turn, n) * up;
                 }
                 Vector3 right = Vector3.Cross(up, n);
-                // Its skin and the bones next to it, so a wound by a joint runs on over it.
-                for (int b = 0; b < near.Length; b++)
-                {
-                    near[b] = mine[b] || (boneParent[b] >= 0 && mine[boneParent[b]]);
-                }
-                for (int b = 0; b < near.Length; b++)
-                {
-                    if (mine[b] && boneParent[b] >= 0)
-                    {
-                        near[boneParent[b]] = true;
-                    }
-                }
                 float reach = d.span * 0.75f;   // a little past the square's corners
+                // The skin joined to the spot within reach, so a wound runs on over a joint and onto a helper bone's
+                // skin (the v2 rig's blade, half-spine and ring bones lie between a bone and its neighbours, and a
+                // wound kept to its bone and those next to it in the tree stopped dead at their triangles' edges), but
+                // not across a gap onto skin it doesn't touch.
+                JoinedSkin(at, reach * JoinedReach, joined);
                 for (int carrier = 0; carrier < (d.onClothes ? carriers.Count : 1); carrier++)
                 {
                     int g = carriers[carrier];
                     Piece piece = pieces[g];
+                    Vector3[] facing = g == 0 ? restNormal : NormalsAtRest(g);
                     bool[] off = hidden[g];
                     made.Clear();
                     for (int k = 0; k < off.Length; k++)
@@ -182,7 +199,7 @@ namespace M3AT
                         // A garment's triangle goes by the skin under it, so it carries what that skin would.
                         bool far = g != 0 && d.anyCloth;
                         int skin = g == 0 ? k : far ? loose[g][k] : under[g][k];
-                        if (off[k] || skin < 0 || !near[triBone[skin]] || Vector3.Dot(triNormal[skin], n) < WoundFacing)
+                        if (off[k] || skin < 0 || !joined[skin] || Vector3.Dot(triNormal[skin], n) < WoundFacing)
                         {
                             continue;
                         }
@@ -212,6 +229,7 @@ namespace M3AT
                                 fromPiece.Add(g);
                                 uvs.Add(new Vector4(d.cell.x + x * d.cell.width, d.cell.y + y * d.cell.height, x, y));
                                 colours.Add(d.colour);
+                                unders.Add(1f - Mathf.Clamp01(Vector3.Dot(facing[i], n)));
                             }
                             tris.Add(v);
                         }
@@ -223,11 +241,12 @@ namespace M3AT
             w.verts = new Vector3[w.from.Length];
             w.normals = new Vector3[w.from.Length];
             w.empty = tris.Count == 0;
-            List<Vector3> tags = new List<Vector3>(w.from.Length);
+            List<Vector4> tags = new List<Vector4>(w.from.Length);
             for (int i = 0; i < w.from.Length; i++)
             {
                 w.verts[i] = pieces[w.fromPiece[i]].rest[w.from[i]];
-                tags.Add(Api.MovingMeshTag);   // clipped under the roof over where it is drawn, as IsoRim's moving models are
+                Vector3 tag = Api.MovingMeshTag;   // clipped under the roof over where it is drawn, as IsoRim's moving models are
+                tags.Add(new Vector4(tag.x, tag.y, tag.z, unders[i]));
             }
             w.mesh.Clear();
             w.mesh.vertices = w.verts;
@@ -462,6 +481,87 @@ namespace M3AT
                 Vector3 f = Vector3.Cross(body.rest[body.tris[3 * k + 1]] - a, body.rest[body.tris[3 * k + 2]] - a);
                 triArea[k] = f.magnitude / 2f;
                 triNormal[k] = f.normalized;
+            }
+            // Neighbours across each edge, corners matched by place, so a seam that splits the vertices doesn't part them.
+            triNext = new int[3 * count];
+            joinedQueue = new int[count];
+            Dictionary<Vector3, int> placeOf = new Dictionary<Vector3, int>();
+            int[] place = new int[body.rest.Length];
+            for (int i = 0; i < place.Length; i++)
+            {
+                Vector3 v = body.rest[i];
+                Vector3 key = new Vector3(Mathf.Round(v.x * 1e5f), Mathf.Round(v.y * 1e5f), Mathf.Round(v.z * 1e5f));
+                int found;
+                if (!placeOf.TryGetValue(key, out found))
+                {
+                    found = placeOf.Count;
+                    placeOf[key] = found;
+                }
+                place[i] = found;
+            }
+            Dictionary<long, int> edgeOf = new Dictionary<long, int>();
+            for (int e = 0; e < triNext.Length; e++)
+            {
+                triNext[e] = -1;
+            }
+            for (int e = 0; e < triNext.Length; e++)
+            {
+                int k = e / 3, a = place[body.tris[e]], b = place[body.tris[3 * k + (e % 3 + 1) % 3]];
+                if (a == b)
+                {
+                    continue;
+                }
+                long key = a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a;
+                int other;
+                if (edgeOf.TryGetValue(key, out other))
+                {
+                    if (triNext[other] < 0)
+                    {
+                        triNext[other] = k;
+                    }
+                    triNext[e] = other / 3;
+                }
+                else
+                {
+                    edgeOf[key] = e;
+                }
+            }
+        }
+
+        // Marks the body triangles at rest joined to the one nearest at by triangles all within reach of it (cells).
+        private void JoinedSkin(Vector3 at, float reach, bool[] joined)
+        {
+            Piece body = pieces[0];
+            int start;
+            NearestSkin(at, out start);
+            for (int k = 0; k < joined.Length; k++)
+            {
+                joined[k] = false;
+            }
+            if (start < 0)
+            {
+                return;
+            }
+            int head = 0, tail = 0;
+            joined[start] = true;
+            joinedQueue[tail++] = start;
+            while (head < tail)
+            {
+                int k = joinedQueue[head++];
+                for (int e = 3 * k; e < 3 * k + 3; e++)
+                {
+                    int next = triNext[e];
+                    if (next < 0 || joined[next])
+                    {
+                        continue;
+                    }
+                    Vector3 to = ClosestOn(at, body.rest[body.tris[3 * next]], body.rest[body.tris[3 * next + 1]], body.rest[body.tris[3 * next + 2]]) - at;
+                    if (to.sqrMagnitude <= reach * reach)
+                    {
+                        joined[next] = true;
+                        joinedQueue[tail++] = next;
+                    }
+                }
             }
         }
 

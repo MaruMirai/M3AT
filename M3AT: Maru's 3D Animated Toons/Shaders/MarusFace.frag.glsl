@@ -190,6 +190,9 @@ const float SharpFull = 2.0;    // and are wholly
 // spread over the whole underside. The chin's front is stretched under 1.5 times, its underside 5 to 10.
 const float UnderFrom = 0.5;   // stretched twice
 const float UnderGone = 0.8;   // five times
+// A wound (mode 6) fades the same way, by its square's stretch over skin turned from its way (SkinnedWounds.cs).
+const float WoundFadeFrom = 0.45;   // a wound stretched 1.8 times (the skin 57 degrees off its way)
+const float WoundFadeGone = 0.85;   // gone at 6.7 times (81 degrees)
 
 const float SharpEdge = 0.9;
 const float SharpMost = 6.0;
@@ -314,6 +317,9 @@ void main()
         c = t * tint;
         if (vColor.a < 0.99)
             c.rgb = ScarColour(t.rgb, vColor.rgb);
+        // Faded where the skin turns away from the wound's way and its square is stretched over it (vUnder: 1 - the
+        // skin's facing, SkinnedWounds.cs), so it wraps round a bend and goes before it smears, not cut off in a line.
+        c.a *= 1.0 - smoothstep(WoundFadeFrom, WoundFadeGone, vUnder);
     }
     else if (mode == 7)
     {
