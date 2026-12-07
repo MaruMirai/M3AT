@@ -32,7 +32,7 @@ How to keep it:
 - Climbing out of a pool no longer bends the knees backwards
 
 ### Weapons
-- Hands hold weapons by the weapon's own shape, other mods' weapons too: the grip sits in the fist, the second hand finds a foregrip, magazine or handguard (or lies flat under the gun), fingers curl round as far as the width allows, and the hold stays put at any weapon size, pawn size or body. Many guns whose second hand used to drift off now hold on (option "Hands meet 3D weapon models")
+- Hands hold weapons by the weapon's own shape, other mods' weapons too: the grip sits in the fist, the second hand finds a foregrip, magazine or handguard (or lies flat under the gun), fingers curl round as far as the width allows, and the hold stays put at any weapon size, pawn size or body. Many guns whose second hand used to drift off now hold on
 - Guns are carried and aimed where guns of their kind usually are, clear of the head, with the trigger elbow tucked down; guns with no stock are held out clear of the chest. Swords like the monosword are held in a proper guard, and tools lie in curled fingers with both hands staying on an axe or pick through the swing
 - Weapon grip tool: an "Automatic" hold, a choice of where the other hand goes on a 3D gun, and "Animate as another weapon type..." for a modded weapon held the wrong way
 - Other mods' rocket launchers and heavy guns are carried on the shoulder or from the hip like the game's own, with their own size sliders

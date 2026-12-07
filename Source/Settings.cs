@@ -186,7 +186,6 @@ namespace M3AT
         public Dictionary<string, Vector2> faceFitRows = new Dictionary<string, Vector2>();
         public Dictionary<string, float> faceFitMouths = new Dictionary<string, float>();   // and the mouth's size (none: 1, pinned before it was fitted)
         public bool autoGrips = true;   // another mod's weapon held by its grip as found in its art (WalkFigures.AutoGrips, GripFinder)
-        public bool modelHands = true;  // both hands brought onto a held 3D model, palms on it, fingers curled round it (HandContact.cs)
         public bool retexturedWeaponModels = true;   // the game's own weapons keep IsoRim's model though another mod redraws their art (WalkFigures.RetexturedWeaponModels)
         public bool vatClothes = false;    // a pawn in a growth vat or biosculpter pod drawn in its clothes (WalkFigures.VatClothes); off: without them
         public bool bedBlankets = false;   // IsoRim's blanket over the body in a bed that shows only the head (WalkFigures.BedBlankets); off: lying on top
@@ -337,7 +336,6 @@ namespace M3AT
             Scribe_Values.Look(ref armourDrawScale, "armourDrawScale", true);
             Scribe_Values.Look(ref retexturedWeaponModels, "retexturedWeaponModels", true);
             Scribe_Values.Look(ref autoGrips, "autoGrips", true);
-            Scribe_Values.Look(ref modelHands, "modelHands", true);
             Scribe_Values.Look(ref spriteClothes, "spriteClothes", true);
             Scribe_Values.Look(ref groundGarments, "groundGarments", false);
             Scribe_Values.Look(ref bedBlankets, "bedBlankets", false);
@@ -1109,8 +1107,6 @@ namespace M3AT
                 "M3AT_HitFlashTip".Translate());
             list.CheckboxLabeled("M3AT_AutoGrips".Translate(), ref Settings.autoGrips,
                 "M3AT_AutoGripsTip".Translate());
-            list.CheckboxLabeled("M3AT_ModelHands".Translate(), ref Settings.modelHands,
-                "M3AT_ModelHandsTip".Translate());
             int adjusted = Settings.gripOverrides.Keys.Union(Settings.offHandGrips.Keys).Union(Settings.weaponLooks.Keys).Union(Settings.offHolds.Keys).Count();
             if (adjusted > 0 && list.ButtonText("M3AT_GripClearAll".Translate(adjusted)))
             {

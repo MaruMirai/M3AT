@@ -52,7 +52,8 @@ namespace M3AT
             return side == "L" ? new Vector3(-NookOpensR.x, NookOpensR.y, NookOpensR.z) : NookOpensR;
         }
 
-        // The mod option (on), and AUTOTEST's <config>/M3AT/no_contact to compare.
+        // Always on (Maru, 2026-12-07: integral to the weapon holds, so its option, "Hands meet 3D weapon models", was taken
+        // out); AUTOTEST's <config>/M3AT/no_contact turns it off for a run, to compare.
         internal static bool ContactOn
         {
             get
@@ -63,7 +64,7 @@ namespace M3AT
                     return false;
                 }
 #endif
-                return SettingsMod.Settings == null || SettingsMod.Settings.modelHands;
+                return true;
             }
         }
 
@@ -616,14 +617,11 @@ namespace M3AT
                 pullSeen = ", cleared " + AutoWeaponClear.ToString("F3") + ", other arm stretch " + stretchSeen.ToString("F3") + ", main pulled " + (pulled.magnitude / whole.MultiplyVector(Vector3.up).magnitude).ToString("F3") + " (model units)";
 #endif
             }
-            if (FingerCurlOn)
+            System.Func<Vector3, bool> inside = p => ModelSolids.Inside(parts, f.ToSlab(p));
+            skin.CurlFingers(fig, whole, side, PalmFacing(side), FingerHalf * hs, FingerTip, inside, w);
+            if (otherOn)
             {
-                System.Func<Vector3, bool> inside = p => ModelSolids.Inside(parts, f.ToSlab(p));
-                skin.CurlFingers(fig, whole, side, PalmFacing(side), FingerHalf * hs, FingerTip, inside, w);
-                if (otherOn)
-                {
-                    skin.CurlFingers(fig, whole, other, PalmFacing(other), FingerHalf * skin.HandScaleOf(fig, other), FingerTip, inside, w);
-                }
+                skin.CurlFingers(fig, whole, other, PalmFacing(other), FingerHalf * skin.HandScaleOf(fig, other), FingerTip, inside, w);
             }
             skin.Reached(fig, whole);
             contactHeld[pawn.thingIDNumber] = new ContactHold { frame = Time.frameCount, placed = placed };
@@ -818,11 +816,6 @@ namespace M3AT
         {
             Vector3 along;
             return skin.GripOf(side, out along) ? along.normalized : Vector3.down;
-        }
-
-        private static bool FingerCurlOn
-        {
-            get { return SettingsMod.Settings == null || SettingsMod.Settings.modelHands; }
         }
 
         // The fore grip or magazine found on a weapon's model for the other hand held upright: Models/weapon_spots_auto.txt's

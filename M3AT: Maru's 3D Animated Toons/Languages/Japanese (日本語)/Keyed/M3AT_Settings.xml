@@ -698,8 +698,6 @@
   <M3AT_RaceStatus_Partialearly>部分的（初期）</M3AT_RaceStatus_Partialearly>
   <M3AT_RaceStatus_Partial>部分的</M3AT_RaceStatus_Partial>
   <M3AT_RaceStatus_Untested>未テスト</M3AT_RaceStatus_Untested>
-  <M3AT_ModelHands>手を3D武器モデルに合わせる</M3AT_ModelHands>
-  <M3AT_ModelHandsTip>武器を3Dモデルで描くとき、武器は構えの位置に留まり、両手がそこへ寄ります。手のひらがモデルに当たり、銃のグリップは親指と人差し指の間に収まり、指は武器の太さに合わせてできるだけ曲がります。オフ：持つ手は構えの位置のままで、武器をその手に合わせて置きます。</M3AT_ModelHandsTip>
   <M3AT_GripOffHold>3Dモデルでのもう一方の手：</M3AT_GripOffHold>
   <M3AT_GripOffHoldTip>この銃を3Dモデルで描くときのもう一方の手の持ち方。下から平らに：手のひらを上にして銃の下に添える。フォアグリップ：フォアグリップかマガジンを手を立てて握る。普段は前から、狙うときは横から。構えのまま：徴兵アニメーションの向きのまま。</M3AT_GripOffHoldTip>
   <M3AT_GripOffHoldAuto>自動</M3AT_GripOffHoldAuto>
