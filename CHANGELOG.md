@@ -19,7 +19,7 @@ How to keep it:
 - **A new body for every chibi.** Elbows and knees fold with a crease instead of pinching, shoulders lift and roll as the arm rises, wrists twist without collapsing, and the hips are rounder. Clothes that follow the skin are cut again for it. Other mods' garments made for the old body are fitted as they load, though some may show skin at the edges until their makers update them (2026-12-04)
 - **A new head**: smoother, with a rounder face, a smaller nose and a fuller chin. Expressions, flat beards and the chibi's size stay as they were; hair rebuilds to fit (2026-12-05)
 - **Motion-captured melee.** Every melee weapon swings a captured blow (one-handed from over the shoulder, two-handed from a raised guard) that lands the moment the hit does. Bare hands punch again, gun-clubbers keep a fighting stance, and the game's lurch toward the target becomes a lunge into the blow, the front foot stepping in. Two-handed weapons are held with the right hand above the left, the spear thrusts instead of swinging, and rifles and other long guns club with a captured butt stroke, brought up across the chest and driven out at the head (2026-12-06)
-- **M3AT Clothing Pack**, an optional companion mod: the clothes M3AT has models for but the base game lacks become real apparel to make and wear: skirts and dresses in five lengths, crop top, short shorts, leotard, tights, stockings, socks, shoes, boots, sandals, gloves, glasses, goggles, hairband, ribbon, maid headdress, scarf and gorget. Combat Extended values included; its socks stand aside for Boots and Stuff (2026-12-05)
+- **M3AT Clothing Pack**, an optional companion mod: the clothes M3AT has models for but the base game lacks become real apparel to make and wear: skirts and dresses in five lengths, crop top, tank top (left out with UnderWhere, which has its own), short shorts, leotard, tights, stockings, socks, shoes, boots, sandals, gloves, glasses, goggles, hairband, ribbon, maid headdress, scarf and gorget, with Combat Extended and Life Lessons support
 - **Other mods' gene parts in 3D.** Ears, tails, horns and wings are drawn as M3AT's own models when their names say what animal they are (fox, rabbit, cat, deer, dragon, devil, angel, bat and more; option "Match gene parts to models by name"). The rest are built from their pictures, now sized evenly to the body. Every ear, tail and horn in AFU Cosmetic Gene Expanded has a model (2026-12-04)
 - **Wounds you can see**: injuries drawn bigger, burns that look like burns, wounds on far more clothes, blood soaking through whatever is worn over them, and wounds fading round the body's curves rather than ending in a straight line
 
@@ -54,6 +54,7 @@ How to keep it:
 - Duster and lab coat hang open right up to the collar; long coats and robes lose the spiky lumps at the hips (2026-12-05)
 - Hems, necklines and armholes stay on the skin as joints bend, other mods' garments included (2026-12-02)
 - Smaller fixes: tops no longer poke through the broadwrap when aiming, hoods no longer push backpacks off the back, Locust armour's boot booster stays on its leg, and clothing with invisible art is no longer drawn as something else (2026-12-05)
+- M3AT Clothing Pack: choose which items are in the game, one by one or a group at a time, on its tab of M3AT's options (footwear starts off, as Boots and Stuff has more of it). The game only rarely puts them on the people it makes, and sliders on the same tab set how often, for the whole pack, each group and each item (at once, no restart); and in portraits and the flat view the crop top, leotard and dresses show as a shirt
 
 ### Other races and mods
 - Maru Race (no relation) supported: 3D cat ears and a curled snow-leopard tail, its body markings and hair colours, closer clothing matches and its innerwear, eyes that glow on "Commence Hunt", and tail-biting when bored or cold (2026-11-30)
@@ -78,6 +79,7 @@ How to keep it:
 - Content packs, item by item: each clothing item and each of the pack's own ears, tails and gene parts has a Pack / M3AT choice of its own, as the pack's rows do, and armour and helmets have their own Items list. The Items buttons sit in a column of their own at the left of the table. Races whose ears and tails M3AT draws with its own models (cat-like races, Wolfein) now get a gene parts list too, so each can be turned off (2026-12-06)
 - An "M3AT options" button in the content manager, and the M3AT look button on every person when the tools toggle is on (2026-12-03)
 - New option under Advanced: the elbow and shoulder detail fades out on pawns far from the camera (only when zoomed well out by default) (2026-12-07)
+- "Shoes when dressed" is now "Draw fake shoes when dressed", and says they are only drawn, give nothing, and make way for any real footwear worn
 
 ## Released
 

@@ -3,6 +3,8 @@
   <v1.7>
     <li>/</li>
     <li IfModNotActive="Techmago.BootsnStuff">NoBootsAndStuff</li>
+    <li IfModNotActive="Malistaticy.UnderWhere">NoUnderWhere</li>
     <li IfModActive="CETeam.CombatExtended">CE</li>
+    <li IfModActive="GhostData.lifelessons,GhostData.lifelessons_steam">LifeLessons</li>
   </v1.7>
 </loadFolders>

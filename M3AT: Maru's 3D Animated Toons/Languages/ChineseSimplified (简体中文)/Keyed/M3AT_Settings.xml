@@ -65,8 +65,8 @@
   <M3AT_TalkingMouths>说话口型</M3AT_TalkingMouths>
   <M3AT_TalkingMouthsTip>使用 Facial Animation 时，小人说话时嘴巴会一张一合：聊天、参加派对、探望病人、发表演讲时。使用每张脸自带的张嘴贴图。关闭：嘴巴只按 Facial Animation 的方式活动。</M3AT_TalkingMouthsTip>
   <M3AT_Clothes>服装与装备</M3AT_Clothes>
-  <M3AT_Shoes>穿衣时穿鞋</M3AT_Shoes>
-  <M3AT_ShoesTip>衣服同时覆盖身体和双腿的小人（衬衫加裤子，或风衣、长袍、套装）会穿上普通的鞋。关闭：赤脚，除非穿着模组添加的鞋子。</M3AT_ShoesTip>
+  <M3AT_Shoes>穿衣时画上假鞋</M3AT_Shoes>
+  <M3AT_ShoesTip>仅外观：衣服同时覆盖身体和双腿的小人（衬衫加裤子，或风衣、长袍、套装）会画上普通的鞋。它们不是物品：不提供防护或保暖，无法脱下或交易。穿着真正的鞋类（Boots and Stuff、本服装包或其他模组的）时会改为显示那双鞋，两者不会同时出现。关闭：赤脚，除非穿着真正的鞋类。</M3AT_ShoesTip>
   <M3AT_ArmourHidesTail>护甲遮住尾巴</M3AT_ArmourHidesTail>
   <M3AT_ArmourHidesTailTip>有尾巴基因的小人穿着全身护甲（动力装甲、侦察装甲、重装甲或板甲）时隐藏尾巴，否则尾巴会穿模。真空服不隐藏。关闭：始终显示尾巴。</M3AT_ArmourHidesTailTip>
   <M3AT_EarHiding>头饰遮住动物耳朵</M3AT_EarHiding>
@@ -399,6 +399,34 @@
   <M3AT_TabOptions>选项</M3AT_TabOptions>
   <M3AT_TabContent>内容</M3AT_TabContent>
   <M3AT_TabContentCount>内容（{0}）</M3AT_TabContentCount>
+  <M3AT_TabClothingPack>服装包</M3AT_TabClothingPack>
+  <M3AT_PackTitle>M3AT 服装包</M3AT_PackTitle>
+  <M3AT_PackLine>勾选要出现在游戏中的服装（下次启动时生效）。滑块设置游戏生成的角色穿着这些服装的频率，立即生效。</M3AT_PackLine>
+  <M3AT_PackGenerate>总生成概率倍率</M3AT_PackGenerate>
+  <M3AT_PackGroupGenerate>组概率倍率</M3AT_PackGroupGenerate>
+  <M3AT_PackGenerateTip>游戏生成的角色（访客、商人、袭击者、新殖民者）获得这些服装的频率，相对于服装包自身的设定：100%为默认，0%为从不。也影响它们作为战利品和奖励出现的频率。\n\n总滑块与各组滑块相乘。立即生效，适用于此后生成的角色；已穿着的服装保持不变。</M3AT_PackGenerateTip>
+  <M3AT_PackNever>从不</M3AT_PackNever>
+  <M3AT_PackGroupOpenTip>显示或隐藏该组的物品及其生成概率。</M3AT_PackGroupOpenTip>
+  <M3AT_PackOpenAll>全部展开</M3AT_PackOpenAll>
+  <M3AT_PackCloseAll>全部收起</M3AT_PackCloseAll>
+  <M3AT_PackNotGenerated>不会生成</M3AT_PackNotGenerated>
+  <M3AT_PackNotLoaded>已关闭：不在游戏中</M3AT_PackNotLoaded>
+  <M3AT_PackItemReset>重置</M3AT_PackItemReset>
+  <M3AT_PackItemWeightTip>该物品自身的生成权重：游戏为生成的角色挑选服装时，它相对于其他可穿服装被选中的可能性。游戏原版服装为1；服装包默认为{0}。最左为从不。\n\n总倍率与组倍率在此基础上相乘；箭头后的数字是游戏实际使用的值。立即生效。</M3AT_PackItemWeightTip>
+  <M3AT_PackItemAllowTip>游戏生成的角色中，可以获得该物品的比例（服装包默认为{0}）。没有其他服装争夺它的位置，所以几乎每个被允许的人都会穿上它。\n\n总倍率与组倍率在此基础上相乘；箭头后的数字是游戏实际使用的值。立即生效。</M3AT_PackItemAllowTip>
+  <M3AT_PackRestart>重启游戏以应用更改。</M3AT_PackRestart>
+  <M3AT_PackGroupTip>开启或关闭此组中的所有物品。</M3AT_PackGroupTip>
+  <M3AT_PackItemTip>关闭后，此物品（{0}）将从下次启动起不再出现在游戏中：无法制作、交易，生成的人物也不会穿戴它。\n\n存档中已穿戴或存放的此物品会在读取存档时消失。</M3AT_PackItemTip>
+  <M3AT_PackShoesTip>与“选项”页中的同一选项。立即生效，无需重启，也不依赖服装包的鞋类。</M3AT_PackShoesTip>
+  <M3AT_PackGroup_Tops>上衣</M3AT_PackGroup_Tops>
+  <M3AT_PackGroup_Bottoms>下装</M3AT_PackGroup_Bottoms>
+  <M3AT_PackGroup_Dresses>连衣裙</M3AT_PackGroup_Dresses>
+  <M3AT_PackGroup_Hosiery>袜类</M3AT_PackGroup_Hosiery>
+  <M3AT_PackGroup_Footwear>鞋类</M3AT_PackGroup_Footwear>
+  <M3AT_PackGroup_Gloves>手套</M3AT_PackGroup_Gloves>
+  <M3AT_PackGroup_Eyewear>眼镜</M3AT_PackGroup_Eyewear>
+  <M3AT_PackGroup_Hair>发饰</M3AT_PackGroup_Hair>
+  <M3AT_PackGroup_Neck>颈饰</M3AT_PackGroup_Neck>
   <M3AT_ContentTitle>M3AT 内容管理器</M3AT_ContentTitle>
   <M3AT_PolyAbout>关于多边形面数</M3AT_PolyAbout>
   <M3AT_PolyAboutTip>这里显示的面数为什么重要，以及多少算轻、多少算重。</M3AT_PolyAboutTip>

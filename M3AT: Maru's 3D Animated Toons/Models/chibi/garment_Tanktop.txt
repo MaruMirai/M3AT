@@ -1,7 +1,7 @@
 # M3AT: the garment Tanktop on the chibi (SkinnedFigure.cs), game model space, as skin.txt.
 # defs: the apparel it is drawn for. layer and groups (if any): it also stands in for apparel with no garment of
 # its own worn on that layer and covering one of those body part groups.
-defs UnderWhere_Tanktop
+defs UnderWhere_Tanktop Apparel_Tanktop
 layer Underwear OnSkin
 groups Torso
 # like: the apparel its kind (tech level, stuff) is taken from when none of its defs is loaded.

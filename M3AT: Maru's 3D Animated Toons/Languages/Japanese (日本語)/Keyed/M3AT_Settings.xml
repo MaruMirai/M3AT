@@ -65,8 +65,8 @@
   <M3AT_TalkingMouths>話すときの口</M3AT_TalkingMouths>
   <M3AT_TalkingMouthsTip>Facial Animation があると、ポーンが話すとき（誰かとの会話、パーティー、患者の見舞い、演説）に口が開いたり閉じたりします。それぞれの顔の開いた口を使います。オフ：口は Facial Animation が動かすとおりにだけ動きます。</M3AT_TalkingMouthsTip>
   <M3AT_Clothes>服と装備</M3AT_Clothes>
-  <M3AT_Shoes>服を着ているときの靴</M3AT_Shoes>
-  <M3AT_ShoesTip>服で胴と脚の両方が覆われているポーン（シャツとズボン、またはダスター、ローブ、スーツ）は簡素な靴を履きます。オフ：MOD の靴を履いていなければ裸足。</M3AT_ShoesTip>
+  <M3AT_Shoes>着衣時にダミーの靴を表示</M3AT_Shoes>
+  <M3AT_ShoesTip>見た目のみ：服で胴と脚の両方が覆われているポーン（シャツとズボン、またはダスター、ローブ、スーツ）に簡素な靴を描きます。アイテムではないので、防護や保温の効果はなく、脱いだり取引したりできません。本物の履物（Boots and Stuff、このパック、他の MOD のもの）を履いているときはそちらが描かれ、両方が同時に表示されることはありません。オフ：本物の履物を履いていなければ裸足。</M3AT_ShoesTip>
   <M3AT_ArmourHidesTail>鎧で尻尾を隠す</M3AT_ArmourHidesTail>
   <M3AT_ArmourHidesTailTip>尻尾の遺伝子を持つポーンが全身鎧（パワーアーマー、偵察アーマー、カタフラクトアーマー、プレートアーマー）を着ると、尻尾が鎧を突き抜けないよう隠します。真空スーツは対象外です。オフ：尻尾は常に表示。</M3AT_ArmourHidesTailTip>
   <M3AT_EarHiding>頭装備で動物の耳を隠す</M3AT_EarHiding>
@@ -399,6 +399,34 @@
   <M3AT_TabOptions>設定</M3AT_TabOptions>
   <M3AT_TabContent>コンテンツ</M3AT_TabContent>
   <M3AT_TabContentCount>コンテンツ（{0}）</M3AT_TabContentCount>
+  <M3AT_TabClothingPack>衣装パック</M3AT_TabClothingPack>
+  <M3AT_PackTitle>M3AT 衣装パック</M3AT_PackTitle>
+  <M3AT_PackLine>ゲームに出す衣装にチェックを入れます（次回起動時に反映）。スライダーはゲームが生成する人物がそれらを着る頻度を設定し、すぐに反映されます。</M3AT_PackLine>
+  <M3AT_PackGenerate>全体出現確率倍率</M3AT_PackGenerate>
+  <M3AT_PackGroupGenerate>グループ確率倍率</M3AT_PackGroupGenerate>
+  <M3AT_PackGenerateTip>ゲームが生成する人物（訪問者、商人、襲撃者、新しい入植者）にこれらの衣装が与えられる頻度です。パック本来の設定に対する割合で、100%が標準、0%で一切なし。戦利品や報酬として出る頻度にも影響します。\n\n全体のスライダーと各グループのスライダーは掛け合わされます。すぐに反映され、これから生成される人物に適用されます。すでに着ている衣装はそのままです。</M3AT_PackGenerateTip>
+  <M3AT_PackNever>なし</M3AT_PackNever>
+  <M3AT_PackGroupOpenTip>このグループのアイテムと出現確率を表示・非表示にします。</M3AT_PackGroupOpenTip>
+  <M3AT_PackOpenAll>すべて開く</M3AT_PackOpenAll>
+  <M3AT_PackCloseAll>すべて閉じる</M3AT_PackCloseAll>
+  <M3AT_PackNotGenerated>生成されない</M3AT_PackNotGenerated>
+  <M3AT_PackNotLoaded>オフ：ゲームに出ない</M3AT_PackNotLoaded>
+  <M3AT_PackItemReset>リセット</M3AT_PackItemReset>
+  <M3AT_PackItemWeightTip>このアイテム自身の出現の重みです。ゲームが生成する人物に服を選ぶとき、着られる他の服と比べてどれだけ選ばれやすいかを表します。ゲーム本来の服は1、パックの標準は{0}です。左端で一切なし。\n\n全体とグループの倍率がさらに掛かります。矢印の後の数字がゲームで実際に使われる値です。すぐに反映されます。</M3AT_PackItemWeightTip>
+  <M3AT_PackItemAllowTip>ゲームが生成する人物のうち、このアイテムを与えられうる割合です（パックの標準は{0}）。この場所を争う服が他にないため、許された人のほとんどが身につけます。\n\n全体とグループの倍率がさらに掛かります。矢印の後の数字がゲームで実際に使われる値です。すぐに反映されます。</M3AT_PackItemAllowTip>
+  <M3AT_PackRestart>変更を反映するにはゲームを再起動してください。</M3AT_PackRestart>
+  <M3AT_PackGroupTip>このグループのアイテムをすべてオン／オフにします。</M3AT_PackGroupTip>
+  <M3AT_PackItemTip>オフにすると、このアイテム（{0}）は次の起動からゲームに出なくなります：作成・取引できず、生成される人物も着ません。\n\nセーブ内ですでに着ている、または保管されているものは、そのセーブを読み込むと消えます。</M3AT_PackItemTip>
+  <M3AT_PackShoesTip>「オプション」タブの同じ設定です。再起動なしですぐに反映され、パックの履物とは関係ありません。</M3AT_PackShoesTip>
+  <M3AT_PackGroup_Tops>トップス</M3AT_PackGroup_Tops>
+  <M3AT_PackGroup_Bottoms>ボトムス</M3AT_PackGroup_Bottoms>
+  <M3AT_PackGroup_Dresses>ドレス</M3AT_PackGroup_Dresses>
+  <M3AT_PackGroup_Hosiery>レッグウェア</M3AT_PackGroup_Hosiery>
+  <M3AT_PackGroup_Footwear>履物</M3AT_PackGroup_Footwear>
+  <M3AT_PackGroup_Gloves>手袋</M3AT_PackGroup_Gloves>
+  <M3AT_PackGroup_Eyewear>アイウェア</M3AT_PackGroup_Eyewear>
+  <M3AT_PackGroup_Hair>髪飾り</M3AT_PackGroup_Hair>
+  <M3AT_PackGroup_Neck>首飾り</M3AT_PackGroup_Neck>
   <M3AT_ContentTitle>M3AT コンテンツマネージャー</M3AT_ContentTitle>
   <M3AT_PolyAbout>ポリゴン数について</M3AT_PolyAbout>
   <M3AT_PolyAboutTip>ここに表示されるポリゴン数がなぜ重要か、何が軽く何が重いか。</M3AT_PolyAboutTip>

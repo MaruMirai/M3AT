@@ -322,7 +322,7 @@ GARMENT_PROPS['CE_ExoFrame'] = {'hard': True, 'part_weights': True}
 for _under, _def, _layers, _groups, _like in (('Underwear', 'UnderWhere_Panties', 'Underwear', 'Legs', 'Apparel_Pants'),
                                               ('Shorts', 'UnderWhere_Boxers', 'Underwear OnSkin', 'Legs', 'Apparel_Pants'),
                                               ('CropTop', None, 'Underwear OnSkin', 'Torso,Shoulders', 'Apparel_BasicShirt'),
-                                              ('Tanktop', 'UnderWhere_Tanktop', 'Underwear OnSkin', 'Torso', 'Apparel_BasicShirt'),
+                                              ('Tanktop', 'UnderWhere_Tanktop, Apparel_Tanktop', 'Underwear OnSkin', 'Torso', 'Apparel_BasicShirt'),
                                               ('Bra', 'UnderWhere_Bra', 'Underwear', 'Torso', 'Apparel_BasicShirt'),
                                               ('Loincloth', 'UnderWhere_Loincloth', 'Underwear', 'Legs', 'Apparel_TribalA'),
                                               ('Chestwrap', 'UnderWhere_Chestwrap', 'Underwear', 'Torso', 'Apparel_BasicShirt'),

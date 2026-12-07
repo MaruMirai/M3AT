@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Patch>
+
+  <Operation Class="M3AT.ClothingPackChoices">
+    <items>
+      <li>
+        <defName>Apparel_CropTop</defName>
+        <label>crop top</label>
+        <group>Tops</group>
+        <texPath>Things/M3ATClothingPack/CropTop</texPath>
+      </li>
+      <li>
+        <defName>Apparel_Tanktop</defName>
+        <label>tank top</label>
+        <group>Tops</group>
+        <texPath>Things/M3ATClothingPack/Tanktop</texPath>
+        <unless>Malistaticy.UnderWhere</unless>
+      </li>
+      <li>
+        <defName>Apparel_Leotard</defName>
+        <label>leotard</label>
+        <group>Tops</group>
+        <texPath>Things/M3ATClothingPack/Leotard</texPath>
+      </li>
+      <li>
+        <defName>Apparel_ShortShorts</defName>
+        <label>short shorts</label>
+        <group>Bottoms</group>
+        <texPath>Things/M3ATClothingPack/ShortShorts</texPath>
+      </li>
+      <li>
+        <defName>Apparel_SkirtMini</defName>
+        <label>micro skirt</label>
+        <group>Bottoms</group>
+        <texPath>Things/M3ATClothingPack/SkirtMini</texPath>
+      </li>
+      <li>
+        <defName>Apparel_Skirt</defName>
+        <label>miniskirt</label>
+        <group>Bottoms</group>
+        <texPath>Things/M3ATClothingPack/Skirt</texPath>
+      </li>
+      <li>
+        <defName>Apparel_SkirtMedium</defName>
+        <label>skirt</label>
+        <group>Bottoms</group>
+        <texPath>Things/M3ATClothingPack/SkirtMedium</texPath>
+      </li>
+      <li>
+        <defName>Apparel_SkirtMidi</defName>
+        <label>midi skirt</label>
+        <group>Bottoms</group>
+        <texPath>Things/M3ATClothingPack/SkirtMidi</texPath>
+      </li>
+      <li>
+        <defName>Apparel_SkirtLong</defName>
+        <label>long skirt</label>
+        <group>Bottoms</group>
+        <texPath>Things/M3ATClothingPack/SkirtLong</texPath>
+      </li>
+      <li>
+        <defName>Apparel_DressMini</defName>
+        <label>micro dress</label>
+        <group>Dresses</group>
+        <texPath>Things/M3ATClothingPack/DressMini</texPath>
+      </li>
+      <li>
+        <defName>Apparel_DressShort</defName>
+        <label>short dress</label>
+        <group>Dresses</group>
+        <texPath>Things/M3ATClothingPack/DressShort</texPath>
+      </li>
+      <li>
+        <defName>Apparel_Dress</defName>
+        <label>dress</label>
+        <group>Dresses</group>
+        <texPath>Things/M3ATClothingPack/Dress</texPath>
+      </li>
+      <li>
+        <defName>Apparel_DressMidi</defName>
+        <label>midi dress</label>
+        <group>Dresses</group>
+        <texPath>Things/M3ATClothingPack/DressMidi</texPath>
+      </li>
+      <li>
+        <defName>Apparel_DressLong</defName>
+        <label>long dress</label>
+        <group>Dresses</group>
+        <texPath>Things/M3ATClothingPack/DressLong</texPath>
+      </li>
+      <li>
+        <defName>Apparel_SleevelessDressMini</defName>
+        <label>sleeveless micro dress</label>
+        <group>Dresses</group>
+        <texPath>Things/M3ATClothingPack/SleevelessDressMini</texPath>
+      </li>
+      <li>
+        <defName>Apparel_SleevelessDressShort</defName>
+        <label>sleeveless short dress</label>
+        <group>Dresses</group>
+        <texPath>Things/M3ATClothingPack/SleevelessDressShort</texPath>
+      </li>
+      <li>
+        <defName>Apparel_SleevelessDress</defName>
+        <label>sundress</label>
+        <group>Dresses</group>
+        <texPath>Things/M3ATClothingPack/SleevelessDress</texPath>
+      </li>
+      <li>
+        <defName>Apparel_SleevelessDressMidi</defName>
+        <label>sleeveless midi dress</label>
+        <group>Dresses</group>
+        <texPath>Things/M3ATClothingPack/SleevelessDressMidi</texPath>
+      </li>
+      <li>
+        <defName>Apparel_SleevelessDressLong</defName>
+        <label>sleeveless long dress</label>
+        <group>Dresses</group>
+        <texPath>Things/M3ATClothingPack/SleevelessDressLong</texPath>
+      </li>
+      <li>
+        <defName>Apparel_Tights</defName>
+        <label>tights</label>
+        <group>Hosiery</group>
+        <texPath>Things/M3ATClothingPack/Tights</texPath>
+      </li>
+      <li>
+        <defName>Apparel_Stockings</defName>
+        <label>stockings</label>
+        <group>Hosiery</group>
+        <texPath>Things/M3ATClothingPack/Stockings</texPath>
+      </li>
+      <li>
+        <defName>Apparel_Shoes</defName>
+        <label>shoes</label>
+        <group>Footwear</group>
+        <texPath>Things/M3ATClothingPack/Shoes</texPath>
+        <on>false</on>
+      </li>
+      <li>
+        <defName>Apparel_Boots</defName>
+        <label>boots</label>
+        <group>Footwear</group>
+        <texPath>Things/M3ATClothingPack/Boots</texPath>
+        <on>false</on>
+      </li>
+      <li>
+        <defName>Apparel_Sandals</defName>
+        <label>sandals</label>
+        <group>Footwear</group>
+        <texPath>Things/M3ATClothingPack/Sandals</texPath>
+        <on>false</on>
+      </li>
+      <li>
+        <defName>Apparel_Socks</defName>
+        <label>socks</label>
+        <group>Footwear</group>
+        <texPath>Things/M3ATClothingPack/Socks</texPath>
+        <on>false</on>
+        <unless>Techmago.BootsnStuff</unless>
+      </li>
+      <li>
+        <defName>Apparel_Gloves</defName>
+        <label>gloves</label>
+        <group>Gloves</group>
+        <texPath>Things/M3ATClothingPack/Gloves</texPath>
+      </li>
+      <li>
+        <defName>Apparel_Glasses</defName>
+        <label>glasses</label>
+        <group>Eyewear</group>
+        <texPath>Things/M3ATClothingPack/Glasses</texPath>
+      </li>
+      <li>
+        <defName>Apparel_Sunglasses</defName>
+        <label>sunglasses</label>
+        <group>Eyewear</group>
+        <texPath>Things/M3ATClothingPack/Sunglasses</texPath>
+      </li>
+      <li>
+        <defName>Apparel_Goggles</defName>
+        <label>goggles</label>
+        <group>Eyewear</group>
+        <texPath>Things/M3ATClothingPack/Goggles</texPath>
+      </li>
+      <li>
+        <defName>Apparel_Hairband</defName>
+        <label>hairband</label>
+        <group>Hair</group>
+        <texPath>Things/M3ATClothingPack/Hairband</texPath>
+      </li>
+      <li>
+        <defName>Apparel_Ribbon</defName>
+        <label>hair ribbon</label>
+        <group>Hair</group>
+        <texPath>Things/M3ATClothingPack/Ribbon</texPath>
+      </li>
+      <li>
+        <defName>Apparel_MaidHeaddress</defName>
+        <label>maid headdress</label>
+        <group>Hair</group>
+        <texPath>Things/M3ATClothingPack/MaidHeaddress</texPath>
+      </li>
+      <li>
+        <defName>Apparel_Scarf</defName>
+        <label>scarf</label>
+        <group>Neck</group>
+        <texPath>Things/M3ATClothingPack/Scarf</texPath>
+      </li>
+      <li>
+        <defName>Apparel_Gorget</defName>
+        <label>gorget</label>
+        <group>Neck</group>
+        <texPath>Things/M3ATClothingPack/Gorget</texPath>
+      </li>
+    </items>
+  </Operation>
+
+</Patch>

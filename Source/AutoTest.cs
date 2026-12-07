@@ -1006,6 +1006,7 @@ namespace M3AT
                 case "footwear": return FootwearTest();
                 case "clothingpack": return ClothingPackTest();
                 case "clothingpreview": return ClothingPreviewTest();
+                case "clothingcutout": return ClothingPreviewTest(true);
                 case "openfront": return OpenFrontTest();
                 case "dmsvest": return DmsVestTest();
                 case "sleeve": return SleeveTest();
@@ -6810,19 +6811,21 @@ namespace M3AT
         // outfits of the pack's apparel dyed in cloth colours, each pawn's hair, skin and age set, from two distances at three
         // moments (python3 anim_scripts/clothing_pack.py
         // --shot <picture> crops one to 1280 by 720 with the title).
-        private static IEnumerator ClothingPreviewTest()
+        private static IEnumerator ClothingPreviewTest(bool cutout = false)
         {
             if (DefDatabase<ThingDef>.GetNamedSilentFail("Apparel_SkirtMini") == null)
             {
                 Check("clothing pack loaded", false, "run with M3AT_ADD_MODS=\"marumirai.m3atclothingpack\"");
                 yield break;
             }
+            // The footwear (lower-case names) is Boots and Stuff's, as the pack has none: add Techmago.BootsnStuff to
+            // M3AT_ADD_MODS to have it on, else it is left off.
             string[][] outfits =
             {
-                new[] { "Dress", "Tights", "Shoes", "MaidHeaddress" },
-                new[] { "CropTop", "SkirtMini", "Stockings", "Boots", "Hairband", "Glasses" },
-                new[] { "SleevelessDressLong", "Sandals", "Ribbon", "Sunglasses" },
-                new[] { "BasicShirt", "ShortShorts", "Socks", "Boots", "Gloves", "Scarf", "Goggles" },
+                new[] { "Dress", "Tights", "shoes", "MaidHeaddress" },
+                new[] { "CropTop", "SkirtMini", "Stockings", "boots", "Hairband", "Glasses" },
+                new[] { "SleevelessDressLong", "sandals", "Ribbon", "Sunglasses" },
+                new[] { "BasicShirt", "ShortShorts", "Socks", "boots", "Gloves", "Scarf", "Goggles" },
             };
             // Cloth colours per outfit, a colour a piece in turn (the preview's sample colours).
             Color[][] colours =
@@ -6895,6 +6898,46 @@ namespace M3AT
                 yield return Ticks(5, "clothingpreview", pawns[0]);
             }
             yield return Ticks(60, "clothingpreview", pawns[0]);
+            if (cutout)
+            {
+                // clothingcutout: each of the left two close up, then the same view on the same paused frame with that
+                // pawn taken away, so the pawn is cut out by the difference (python3 anim_scripts/clothing_pack.py --cutout).
+                // Nothing moves between the two: stills are paused and no tick is run between them.
+                // Every pairing of three heights (level, a little above, well above) and three sides (straight on, a
+                // quarter turn each way), each pawn facing south, so the best angle can be picked.
+                oneView = true;
+                lookHeight = 0.6f;
+                lookDistance = 2.0f;
+                for (int k = 0; k < 2; k++)
+                {
+                    Pawn pawn = pawns[k];
+                    IntVec3 at = pawn.Position;
+                    foreach (float pitch in new[] { 4f, 15f, 28f })
+                    {
+                        foreach (float yaw in new[] { 0f, -25f, 25f })
+                        {
+                            ClearMotes();
+                            pawn.Rotation = Rot4.South;
+                            lookAt = pawn.DrawPos;
+                            lookPitch = pitch;
+                            lookYaw = yaw;
+                            yield return Ticks(2, "clothingcutout", pawn);
+                            string tag = "cut" + k + "_p" + Mathf.RoundToInt(pitch) + "_y" + Mathf.RoundToInt(yaw);
+                            yield return Shot(tag + "_with");
+                            pawn.DeSpawn();
+                            yield return Shot(tag + "_without");
+                            GenSpawn.Spawn(pawn, at, map, Rot4.South);
+                            Hold(pawn);
+                            yield return Ticks(20, "clothingcutout", pawns[2]);
+                        }
+                    }
+                }
+                oneView = false;
+                lookDistance = LookDistance;
+                lookHeight = LookHeight;
+                lookPitch = LookPitch;
+                yield break;
+            }
             oneView = true;
             lookAt = (pawns[1].DrawPos + pawns[2].DrawPos) / 2f;
             lookYaw = 0f;
@@ -6971,23 +7014,82 @@ namespace M3AT
                 Check("clothing pack loaded", false, "no Apparel_SkirtMini: run with M3AT_ADD_MODS=\"marumirai.m3atclothingpack\"");
                 yield break;
             }
+            // The options' item choices (ClothingPackChoices): the pack's patch listed its items for the tab, and the footwear,
+            // off by default, was left out unless the player turned it on.
+            Check("clothingpack_choices_listed", ClothingPackChoices.Items.Count == 34, ClothingPackChoices.Items.Count + " items listed");
+            foreach (ClothingPackChoices.Item item in ClothingPackChoices.Items)
+            {
+                if (item.group == "Footwear" && (item.unless == null || !ModsConfig.IsActive(item.unless)))
+                {
+                    bool loaded = DefDatabase<ThingDef>.GetNamedSilentFail(item.defName) != null;
+                    Check("clothingpack_choice_" + item.defName, loaded == ClothingPackChoices.IsOn(item), (loaded ? "loaded" : "left out") + ", " + (ClothingPackChoices.IsOn(item) ? "on" : "off"));
+                }
+            }
+            // The how-often sliders (PackRarity): the whole pack's share times a group's goes into a weighed item's commonality,
+            // and into an item's allow chance where the pack limits that (gloves); 0 is never. The player's own values put back after.
+            {
+                Settings settings = SettingsMod.Settings;
+                float packWas = settings.packGenerate;
+                Dictionary<string, float> groupsWas = new Dictionary<string, float>(settings.packGroupGenerate);
+                ThingDef dress = DefDatabase<ThingDef>.GetNamedSilentFail("Apparel_Dress");
+                ThingDef gloves = DefDatabase<ThingDef>.GetNamedSilentFail("Apparel_Gloves");
+                settings.packGenerate = 1f;
+                settings.packGroupGenerate.Clear();
+                PackRarity.Apply();
+                float dressOwn = dress.generateCommonality, glovesOwn = gloves.generateAllowChance;
+                settings.packGenerate = 0.5f;
+                PackRarity.SetGroupShare("Dresses", 3f);
+                PackRarity.Apply();
+                Check("clothingpack_generate_dress", Mathf.Abs(dress.generateCommonality - dressOwn * 1.5f) < 0.0001f, dressOwn + " -> " + dress.generateCommonality + " at 50% x 300%");
+                Check("clothingpack_generate_gloves", Mathf.Abs(gloves.generateAllowChance - glovesOwn * 0.5f) < 0.0001f, glovesOwn + " -> " + gloves.generateAllowChance + " allowed at 50%");
+                // An item's own value (the tab's item sliders): the dress's weight and the gloves' share allowed, then the
+                // multipliers on top of it.
+                ClothingPackChoices.Item dressItem = ClothingPackChoices.Items.Find(i => i.defName == "Apparel_Dress");
+                ClothingPackChoices.Item glovesItem = ClothingPackChoices.Items.Find(i => i.defName == "Apparel_Gloves");
+                Dictionary<string, float> itemsWas = new Dictionary<string, float>(settings.packItemValues);
+                PackRarity.SetItemValue(dressItem, 0.4f);
+                PackRarity.SetItemValue(glovesItem, 0.5f);
+                Check("clothingpack_item_dress", Mathf.Abs(dress.generateCommonality - 0.4f * 1.5f) < 0.0001f, "own 0.4 -> " + dress.generateCommonality + " at 50% x 300%");
+                Check("clothingpack_item_gloves", Mathf.Abs(gloves.generateAllowChance - 0.25f) < 0.0001f, "own 50% -> " + gloves.generateAllowChance + " at 50%");
+                bool shown = PackRarity.ItemValues(dressItem, out bool byAllow, out float own, out float pack, out float used);
+                Check("clothingpack_item_values", shown && !byAllow && Mathf.Abs(own - 0.4f) < 0.0001f && Mathf.Abs(pack - dressOwn) < 0.0001f && Mathf.Abs(used - 0.6f) < 0.0001f,
+                    "own " + own + ", pack " + pack + ", used " + used);
+                settings.packItemValues.Clear();
+                foreach (KeyValuePair<string, float> v in itemsWas)
+                {
+                    settings.packItemValues[v.Key] = v.Value;
+                }
+                // The tank top (the pack's own without UnderWhere, else UnderWhere's) is drawn as the tank top garment.
+                ThingDef tank = DefDatabase<ThingDef>.GetNamedSilentFail("Apparel_Tanktop");
+                Check("clothingpack_tanktop", (tank != null) != ModsConfig.IsActive("Malistaticy.UnderWhere"), tank != null ? "loaded" : "not loaded");
+                settings.packGenerate = 0f;
+                PackRarity.Apply();
+                Check("clothingpack_generate_never", dress.generateCommonality == 0f && gloves.generateAllowChance == 0f, "dress " + dress.generateCommonality + ", gloves " + gloves.generateAllowChance + " at 0%");
+                settings.packGenerate = packWas;
+                settings.packGroupGenerate.Clear();
+                foreach (KeyValuePair<string, float> g in groupsWas)
+                {
+                    settings.packGroupGenerate[g.Key] = g.Value;
+                }
+                PackRarity.Apply();
+            }
             List<string[]> outfits = new List<string[]>
             {
-                new[] { "CropTop", "SkirtMini", "Stockings", "Shoes", "Hairband" },
-                new[] { "Dress", "Tights", "Boots", "Scarf", "Glasses" },
-                new[] { "SleevelessDressLong", "Sandals", "Ribbon", "Sunglasses" },
-                new[] { "Leotard", "Tights", "Socks", "MaidHeaddress", "Gloves" },
-                new[] { "BasicShirt", "ShortShorts", "Socks", "Shoes", "Goggles" },
-                new[] { "BasicShirt", "Pants", "Leotard", "Tights", "Boots" },
-                new[] { "BasicShirt", "Pants", "Gorget", "Boots" },
+                new[] { "CropTop", "SkirtMini", "Stockings", "Hairband" },
+                new[] { "Dress", "Tights", "Scarf", "Glasses" },
+                new[] { "SleevelessDressLong", "Ribbon", "Sunglasses" },
+                new[] { "Leotard", "Tights", "MaidHeaddress", "Gloves" },
+                new[] { "Tanktop", "ShortShorts", "Goggles" },
+                new[] { "BasicShirt", "Pants", "Leotard", "Tights" },
+                new[] { "BasicShirt", "Pants", "Gorget" },
             };
             // With Combat Extended: a dress under its tactical vest and backpack (its Webbing and Backpack layers), and the
             // CE patch's armour (M3AT Clothing Pack's CE folder) checked on a few items.
             bool ce = ModsConfig.IsActive("CETeam.CombatExtended");
             if (ce)
             {
-                outfits.Add(new[] { "DressMidi", "Tights", "Boots", "Scarf", "CE:CE_Apparel_TacVest", "CE:CE_Apparel_Backpack" });
-                foreach (KeyValuePair<string, float> want in new Dictionary<string, float> { { "Apparel_Dress", 1f }, { "Apparel_Tights", 0.5f }, { "Apparel_Boots", 3f } })
+                outfits.Add(new[] { "DressMidi", "Tights", "Scarf", "CE:CE_Apparel_TacVest", "CE:CE_Apparel_Backpack" });
+                foreach (KeyValuePair<string, float> want in new Dictionary<string, float> { { "Apparel_Dress", 1f }, { "Apparel_Tights", 0.5f }, { "Apparel_Gloves", 1.5f } })
                 {
                     ThingDef d = DefDatabase<ThingDef>.GetNamedSilentFail(want.Key);
                     float got = d == null ? -1f : d.GetStatValueAbstract(StatDefOf.StuffEffectMultiplierArmor);
@@ -7013,6 +7115,10 @@ namespace M3AT
                 foreach (string name in outfit)
                 {
                     string defName = name.StartsWith("CE:") ? name.Substring(3) : "Apparel_" + name;
+                    if (name == "Tanktop" && ModsConfig.IsActive("Malistaticy.UnderWhere"))
+                    {
+                        defName = "UnderWhere_Tanktop";   // the pack leaves its own out for UnderWhere's
+                    }
                     ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(defName);
                     if (def == null)
                     {
@@ -7049,6 +7155,61 @@ namespace M3AT
             }
             lookPitch = LookPitch;
             Note("Look: each skirt and dress at its own length over the tights, the stockings and tights under the skirts and trousers, the leotard under the shirt, the hair pieces over the hair, the gorget over the shirt; with CE, the vest and backpack over the dress.");
+            // The game's own 2D portrait (the colonist bar's) in the torso items alone, which borrow the basic shirt's worn
+            // sprite so the pawn isn't drawn bare there (clothing_pack.py, WORN).
+            foreach (string torso in new[] { "Dress", "CropTop", "Leotard" })
+            {
+                ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail("Apparel_" + torso);
+                if (def == null)
+                {
+                    continue;
+                }
+                pawn.apparel.DestroyAll();
+                pawn.apparel.Wear((Apparel)ThingMaker.MakeThing(def, GenStuff.DefaultStuffFor(def)), false);
+                Check("clothingpack_worn_sprite_" + torso, def.apparel.wornGraphicPath != null, def.apparel.wornGraphicPath ?? "none");
+                PortraitsCache.SetDirty(pawn);
+                RenderTexture rt = PortraitsCache.Get(pawn, new Vector2(512f, 512f), Rot4.South, default(Vector3), 1f, false, false);
+                for (int i = 0; i < 4; i++)
+                {
+                    yield return null;
+                }
+                rt = PortraitsCache.Get(pawn, new Vector2(512f, 512f), Rot4.South, default(Vector3), 1f, false, false);
+                Color32[] px = rt != null ? IsoRim.Api.ReadSpritePixels(rt, 512) : null;
+                if (px != null && px.Length == 512 * 512)
+                {
+                    Texture2D tex = new Texture2D(512, 512, TextureFormat.RGBA32, false);
+                    tex.SetPixels32(px);
+                    tex.Apply();
+                    string file = Path.Combine(outDir, "clothingpack_portrait_" + torso + ".png");
+                    File.WriteAllBytes(file, tex.EncodeToPNG());
+                    UnityEngine.Object.Destroy(tex);
+                    report.AppendLine("- picture `" + Path.GetFileName(file) + "`");
+                }
+            }
+            // The options' Clothing Pack tab, pictured from the game window (SnapWindow: autotest.sh takes it).
+            SettingsMod.OpenOptions(2);
+            yield return WaitReal(1.5f);
+            yield return SnapWindow("clothingpack_tab");
+            // Again with three groups opened to their items and sliders, one item away from the pack's value (gold, with Reset).
+            ClothingPackTab.open.Add("Tops");
+            ClothingPackTab.open.Add("Gloves");
+            ClothingPackTab.open.Add("Footwear");
+            ClothingPackChoices.Item cropItem = ClothingPackChoices.Items.Find(i => i.defName == "Apparel_CropTop");
+            bool cropHad = SettingsMod.Settings.packItemValues.TryGetValue(cropItem.defName, out float cropWas);
+            PackRarity.SetItemValue(cropItem, 0.5f);
+            yield return WaitReal(1f);
+            yield return SnapWindow("clothingpack_tab_open");
+            if (cropHad)
+            {
+                SettingsMod.Settings.packItemValues[cropItem.defName] = cropWas;
+            }
+            else
+            {
+                SettingsMod.Settings.packItemValues.Remove(cropItem.defName);
+            }
+            PackRarity.Apply();
+            ClothingPackTab.open.Clear();
+            Find.WindowStack.TryRemove(typeof(RimWorld.Dialog_ModSettings), false);
         }
 
         // Combat Extended's tactical vest (Webbing, let out over what is under it, LetOut.cs) over The Dead Man's Switch's

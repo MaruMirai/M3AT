@@ -35,7 +35,7 @@
       <StuffEffectMultiplierInsulation_Heat>0.1</StuffEffectMultiplierInsulation_Heat>
       <EquipDelay>1</EquipDelay>
     </statBases>
-    <generateCommonality>0.5</generateCommonality>
+    <generateCommonality>0.1</generateCommonality>
     <apparel>
       <bodyPartGroups>
         <li>Torso</li>
@@ -44,6 +44,7 @@
       <layers>
         <li>OnSkin</li>
       </layers>
+      <wornGraphicPath>Things/Pawn/Humanlike/Apparel/ShirtBasic/ShirtBasic</wornGraphicPath>
       <tags>
         <li>IndustrialBasic</li>
       </tags>
@@ -86,6 +87,7 @@
       <StuffEffectMultiplierInsulation_Heat>0.05</StuffEffectMultiplierInsulation_Heat>
       <EquipDelay>1</EquipDelay>
     </statBases>
+    <generateCommonality>0.2</generateCommonality>
     <apparel>
       <bodyPartGroups>
         <li>Torso</li>
@@ -93,6 +95,7 @@
       <layers>
         <li>M3ATCP_Underlayer</li>
       </layers>
+      <wornGraphicPath>Things/Pawn/Humanlike/Apparel/ShirtBasic/ShirtBasic</wornGraphicPath>
       <defaultOutfitTags>
         <li>Worker</li>
       </defaultOutfitTags>
@@ -132,7 +135,7 @@
       <StuffEffectMultiplierInsulation_Heat>0.04</StuffEffectMultiplierInsulation_Heat>
       <EquipDelay>1</EquipDelay>
     </statBases>
-    <generateCommonality>0.5</generateCommonality>
+    <generateCommonality>0.1</generateCommonality>
     <apparel>
       <bodyPartGroups>
         <li>Legs</li>
@@ -182,7 +185,7 @@
       <StuffEffectMultiplierInsulation_Heat>0.05</StuffEffectMultiplierInsulation_Heat>
       <EquipDelay>1</EquipDelay>
     </statBases>
-    <generateCommonality>0.15</generateCommonality>
+    <generateCommonality>0.03</generateCommonality>
     <apparel>
       <bodyPartGroups>
         <li>Legs</li>
@@ -233,7 +236,7 @@
       <StuffEffectMultiplierInsulation_Heat>0.06</StuffEffectMultiplierInsulation_Heat>
       <EquipDelay>1</EquipDelay>
     </statBases>
-    <generateCommonality>0.3</generateCommonality>
+    <generateCommonality>0.06</generateCommonality>
     <apparel>
       <bodyPartGroups>
         <li>Legs</li>
@@ -284,7 +287,7 @@
       <StuffEffectMultiplierInsulation_Heat>0.07</StuffEffectMultiplierInsulation_Heat>
       <EquipDelay>1</EquipDelay>
     </statBases>
-    <generateCommonality>0.3</generateCommonality>
+    <generateCommonality>0.06</generateCommonality>
     <apparel>
       <bodyPartGroups>
         <li>Legs</li>
@@ -335,7 +338,7 @@
       <StuffEffectMultiplierInsulation_Heat>0.08</StuffEffectMultiplierInsulation_Heat>
       <EquipDelay>1</EquipDelay>
     </statBases>
-    <generateCommonality>0.3</generateCommonality>
+    <generateCommonality>0.06</generateCommonality>
     <apparel>
       <bodyPartGroups>
         <li>Legs</li>
@@ -386,7 +389,7 @@
       <StuffEffectMultiplierInsulation_Heat>0.1</StuffEffectMultiplierInsulation_Heat>
       <EquipDelay>1</EquipDelay>
     </statBases>
-    <generateCommonality>0.3</generateCommonality>
+    <generateCommonality>0.06</generateCommonality>
     <apparel>
       <bodyPartGroups>
         <li>Legs</li>
@@ -437,7 +440,7 @@
       <StuffEffectMultiplierInsulation_Heat>0.12</StuffEffectMultiplierInsulation_Heat>
       <EquipDelay>1</EquipDelay>
     </statBases>
-    <generateCommonality>0.1</generateCommonality>
+    <generateCommonality>0.02</generateCommonality>
     <apparel>
       <bodyPartGroups>
         <li>Torso</li>
@@ -447,6 +450,7 @@
       <layers>
         <li>OnSkin</li>
       </layers>
+      <wornGraphicPath>Things/Pawn/Humanlike/Apparel/ShirtBasic/ShirtBasic</wornGraphicPath>
       <tags>
         <li>IndustrialBasic</li>
       </tags>
@@ -490,7 +494,7 @@
       <StuffEffectMultiplierInsulation_Heat>0.12</StuffEffectMultiplierInsulation_Heat>
       <EquipDelay>1</EquipDelay>
     </statBases>
-    <generateCommonality>0.2</generateCommonality>
+    <generateCommonality>0.04</generateCommonality>
     <apparel>
       <bodyPartGroups>
         <li>Torso</li>
@@ -500,6 +504,7 @@
       <layers>
         <li>OnSkin</li>
       </layers>
+      <wornGraphicPath>Things/Pawn/Humanlike/Apparel/ShirtBasic/ShirtBasic</wornGraphicPath>
       <tags>
         <li>IndustrialBasic</li>
       </tags>
@@ -543,7 +548,7 @@
       <StuffEffectMultiplierInsulation_Heat>0.13</StuffEffectMultiplierInsulation_Heat>
       <EquipDelay>1</EquipDelay>
     </statBases>
-    <generateCommonality>0.25</generateCommonality>
+    <generateCommonality>0.05</generateCommonality>
     <apparel>
       <bodyPartGroups>
         <li>Torso</li>
@@ -553,6 +558,7 @@
       <layers>
         <li>OnSkin</li>
       </layers>
+      <wornGraphicPath>Things/Pawn/Humanlike/Apparel/ShirtBasic/ShirtBasic</wornGraphicPath>
       <tags>
         <li>IndustrialBasic</li>
       </tags>
@@ -596,7 +602,7 @@
       <StuffEffectMultiplierInsulation_Heat>0.14</StuffEffectMultiplierInsulation_Heat>
       <EquipDelay>1</EquipDelay>
     </statBases>
-    <generateCommonality>0.25</generateCommonality>
+    <generateCommonality>0.05</generateCommonality>
     <apparel>
       <bodyPartGroups>
         <li>Torso</li>
@@ -606,6 +612,7 @@
       <layers>
         <li>OnSkin</li>
       </layers>
+      <wornGraphicPath>Things/Pawn/Humanlike/Apparel/ShirtBasic/ShirtBasic</wornGraphicPath>
       <tags>
         <li>IndustrialBasic</li>
       </tags>
@@ -649,7 +656,7 @@
       <StuffEffectMultiplierInsulation_Heat>0.15</StuffEffectMultiplierInsulation_Heat>
       <EquipDelay>1</EquipDelay>
     </statBases>
-    <generateCommonality>0.25</generateCommonality>
+    <generateCommonality>0.05</generateCommonality>
     <apparel>
       <bodyPartGroups>
         <li>Torso</li>
@@ -659,6 +666,7 @@
       <layers>
         <li>OnSkin</li>
       </layers>
+      <wornGraphicPath>Things/Pawn/Humanlike/Apparel/ShirtBasic/ShirtBasic</wornGraphicPath>
       <tags>
         <li>IndustrialBasic</li>
       </tags>
@@ -702,7 +710,7 @@
       <StuffEffectMultiplierInsulation_Heat>0.1</StuffEffectMultiplierInsulation_Heat>
       <EquipDelay>1</EquipDelay>
     </statBases>
-    <generateCommonality>0.1</generateCommonality>
+    <generateCommonality>0.02</generateCommonality>
     <apparel>
       <bodyPartGroups>
         <li>Torso</li>
@@ -711,6 +719,7 @@
       <layers>
         <li>OnSkin</li>
       </layers>
+      <wornGraphicPath>Things/Pawn/Humanlike/Apparel/ShirtBasic/ShirtBasic</wornGraphicPath>
       <tags>
         <li>IndustrialBasic</li>
       </tags>
@@ -754,7 +763,7 @@
       <StuffEffectMultiplierInsulation_Heat>0.1</StuffEffectMultiplierInsulation_Heat>
       <EquipDelay>1</EquipDelay>
     </statBases>
-    <generateCommonality>0.2</generateCommonality>
+    <generateCommonality>0.04</generateCommonality>
     <apparel>
       <bodyPartGroups>
         <li>Torso</li>
@@ -763,6 +772,7 @@
       <layers>
         <li>OnSkin</li>
       </layers>
+      <wornGraphicPath>Things/Pawn/Humanlike/Apparel/ShirtBasic/ShirtBasic</wornGraphicPath>
       <tags>
         <li>IndustrialBasic</li>
       </tags>
@@ -806,7 +816,7 @@
       <StuffEffectMultiplierInsulation_Heat>0.11</StuffEffectMultiplierInsulation_Heat>
       <EquipDelay>1</EquipDelay>
     </statBases>
-    <generateCommonality>0.25</generateCommonality>
+    <generateCommonality>0.05</generateCommonality>
     <apparel>
       <bodyPartGroups>
         <li>Torso</li>
@@ -815,6 +825,7 @@
       <layers>
         <li>OnSkin</li>
       </layers>
+      <wornGraphicPath>Things/Pawn/Humanlike/Apparel/ShirtBasic/ShirtBasic</wornGraphicPath>
       <tags>
         <li>IndustrialBasic</li>
       </tags>
@@ -858,7 +869,7 @@
       <StuffEffectMultiplierInsulation_Heat>0.12</StuffEffectMultiplierInsulation_Heat>
       <EquipDelay>1</EquipDelay>
     </statBases>
-    <generateCommonality>0.25</generateCommonality>
+    <generateCommonality>0.05</generateCommonality>
     <apparel>
       <bodyPartGroups>
         <li>Torso</li>
@@ -867,6 +878,7 @@
       <layers>
         <li>OnSkin</li>
       </layers>
+      <wornGraphicPath>Things/Pawn/Humanlike/Apparel/ShirtBasic/ShirtBasic</wornGraphicPath>
       <tags>
         <li>IndustrialBasic</li>
       </tags>
@@ -910,7 +922,7 @@
       <StuffEffectMultiplierInsulation_Heat>0.13</StuffEffectMultiplierInsulation_Heat>
       <EquipDelay>1</EquipDelay>
     </statBases>
-    <generateCommonality>0.25</generateCommonality>
+    <generateCommonality>0.05</generateCommonality>
     <apparel>
       <bodyPartGroups>
         <li>Torso</li>
@@ -919,6 +931,7 @@
       <layers>
         <li>OnSkin</li>
       </layers>
+      <wornGraphicPath>Things/Pawn/Humanlike/Apparel/ShirtBasic/ShirtBasic</wornGraphicPath>
       <tags>
         <li>IndustrialBasic</li>
       </tags>
@@ -962,7 +975,8 @@
       <StuffEffectMultiplierInsulation_Heat>0</StuffEffectMultiplierInsulation_Heat>
       <EquipDelay>1</EquipDelay>
     </statBases>
-    <generateCommonality>0.3</generateCommonality>
+    <generateCommonality>0.06</generateCommonality>
+    <generateAllowChance>0.1</generateAllowChance>
     <apparel>
       <bodyPartGroups>
         <li>Legs</li>
@@ -1013,7 +1027,8 @@
       <StuffEffectMultiplierInsulation_Heat>0</StuffEffectMultiplierInsulation_Heat>
       <EquipDelay>1</EquipDelay>
     </statBases>
-    <generateCommonality>0.3</generateCommonality>
+    <generateCommonality>0.06</generateCommonality>
+    <generateAllowChance>0.1</generateAllowChance>
     <apparel>
       <bodyPartGroups>
         <li>Legs</li>
@@ -1064,6 +1079,7 @@
       <StuffEffectMultiplierInsulation_Heat>0.03</StuffEffectMultiplierInsulation_Heat>
       <EquipDelay>1</EquipDelay>
     </statBases>
+    <generateCommonality>0.2</generateCommonality>
     <apparel>
       <bodyPartGroups>
         <li>Feet</li>
@@ -1113,6 +1129,7 @@
       <StuffEffectMultiplierInsulation_Heat>0.03</StuffEffectMultiplierInsulation_Heat>
       <EquipDelay>2</EquipDelay>
     </statBases>
+    <generateCommonality>0.2</generateCommonality>
     <apparel>
       <bodyPartGroups>
         <li>Feet</li>
@@ -1160,6 +1177,7 @@
       <StuffEffectMultiplierInsulation_Heat>0.04</StuffEffectMultiplierInsulation_Heat>
       <EquipDelay>1</EquipDelay>
     </statBases>
+    <generateCommonality>0.2</generateCommonality>
     <apparel>
       <bodyPartGroups>
         <li>Feet</li>
@@ -1209,7 +1227,8 @@
       <StuffEffectMultiplierInsulation_Heat>0</StuffEffectMultiplierInsulation_Heat>
       <EquipDelay>1</EquipDelay>
     </statBases>
-    <generateCommonality>0.5</generateCommonality>
+    <generateCommonality>0.1</generateCommonality>
+    <generateAllowChance>0.12</generateAllowChance>
     <apparel>
       <bodyPartGroups>
         <li>Hands</li>
@@ -1254,7 +1273,8 @@
       <Mass>0.05</Mass>
       <EquipDelay>1</EquipDelay>
     </statBases>
-    <generateCommonality>0.3</generateCommonality>
+    <generateCommonality>0.06</generateCommonality>
+    <generateAllowChance>0.08</generateAllowChance>
     <apparel>
       <bodyPartGroups>
         <li>Eyes</li>
@@ -1298,7 +1318,8 @@
       <Mass>0.05</Mass>
       <EquipDelay>1</EquipDelay>
     </statBases>
-    <generateCommonality>0.3</generateCommonality>
+    <generateCommonality>0.06</generateCommonality>
+    <generateAllowChance>0.08</generateAllowChance>
     <apparel>
       <bodyPartGroups>
         <li>Eyes</li>
@@ -1342,6 +1363,7 @@
       <Mass>0.1</Mass>
       <EquipDelay>1</EquipDelay>
     </statBases>
+    <generateCommonality>0.2</generateCommonality>
     <apparel>
       <bodyPartGroups>
         <li>Eyes</li>
@@ -1387,7 +1409,7 @@
       <StuffEffectMultiplierInsulation_Heat>0</StuffEffectMultiplierInsulation_Heat>
       <EquipDelay>1</EquipDelay>
     </statBases>
-    <generateCommonality>0.2</generateCommonality>
+    <generateCommonality>0.04</generateCommonality>
     <apparel>
       <bodyPartGroups>
         <li>UpperHead</li>
@@ -1438,7 +1460,7 @@
       <StuffEffectMultiplierInsulation_Heat>0</StuffEffectMultiplierInsulation_Heat>
       <EquipDelay>1</EquipDelay>
     </statBases>
-    <generateCommonality>0.2</generateCommonality>
+    <generateCommonality>0.04</generateCommonality>
     <apparel>
       <bodyPartGroups>
         <li>UpperHead</li>
@@ -1489,6 +1511,7 @@
       <StuffEffectMultiplierInsulation_Heat>0</StuffEffectMultiplierInsulation_Heat>
       <EquipDelay>1</EquipDelay>
     </statBases>
+    <generateCommonality>0.2</generateCommonality>
     <apparel>
       <bodyPartGroups>
         <li>UpperHead</li>
@@ -1536,7 +1559,8 @@
       <StuffEffectMultiplierInsulation_Heat>0</StuffEffectMultiplierInsulation_Heat>
       <EquipDelay>1</EquipDelay>
     </statBases>
-    <generateCommonality>0.5</generateCommonality>
+    <generateCommonality>0.1</generateCommonality>
+    <generateAllowChance>0.12</generateAllowChance>
     <apparel>
       <bodyPartGroups>
         <li>Neck</li>
@@ -1584,6 +1608,7 @@
       <ArmorRating_Blunt>0.1</ArmorRating_Blunt>
       <EquipDelay>2</EquipDelay>
     </statBases>
+    <generateCommonality>0.2</generateCommonality>
     <apparel>
       <bodyPartGroups>
         <li>Neck</li>

@@ -103,6 +103,16 @@ namespace M3AT
         // Parts built from their pictures the player turned off one by one, by key (BuiltPartsOff.cs): "gene:<defName>" or
         // "<race defName>/<add-on file>". An option: Restore all defaults clears it.
         public List<string> builtPartsOff = new List<string>();
+        // The M3AT Clothing Pack's items the player turned on or off away from their defaults, by defName (ClothingPackChoices.cs);
+        // read as the game starts, so a change waits for a restart.
+        public Dictionary<string, bool> packItems = new Dictionary<string, bool>();
+        // How often the people the game makes wear the pack's clothes, as a share of the pack's own weights (1 as shipped, 0 never):
+        // for the whole pack, and per group by its name (missing is 1). Written into the pack's defs at once (PackRarity).
+        public float packGenerate = 1f;
+        public Dictionary<string, float> packGroupGenerate = new Dictionary<string, float>();
+        // Items' own values the player set, by defName (missing is the pack's): the weight (generateCommonality) of most, the
+        // share of people allowed it (generateAllowChance) of those the pack limits that way. The multipliers apply on top.
+        public Dictionary<string, float> packItemValues = new Dictionary<string, float>();
         public bool otherRaces = true;   // humanlike races with no IsoRim alien pack drawn as chibis rather than flat cards (OtherRaces.cs)
         public bool variedBodies = true;    // each pawn's build spread about its body type's by the Thin, Fat and Hulk keys (WalkFigures.VariedBuild)
         public float bodySpread = DefaultBodySpread;   // and the standard deviation of that spread, in key amounts
@@ -462,6 +472,22 @@ namespace M3AT
             {
                 builtPartsOff = new List<string>();
             }
+            Scribe_Collections.Look(ref packItems, "packItems", LookMode.Value, LookMode.Value);
+            if (packItems == null)
+            {
+                packItems = new Dictionary<string, bool>();
+            }
+            Scribe_Values.Look(ref packGenerate, "packGenerate", 1f);
+            Scribe_Collections.Look(ref packGroupGenerate, "packGroupGenerate", LookMode.Value, LookMode.Value);
+            if (packGroupGenerate == null)
+            {
+                packGroupGenerate = new Dictionary<string, float>();
+            }
+            Scribe_Collections.Look(ref packItemValues, "packItemValues", LookMode.Value, LookMode.Value);
+            if (packItemValues == null)
+            {
+                packItemValues = new Dictionary<string, float>();
+            }
             Scribe_Collections.Look(ref paintedPackClothes, "paintedPackClothes", LookMode.Value);
             if (paintedPackClothes == null)
             {
@@ -547,13 +573,13 @@ namespace M3AT
         private static SettingsMod instance;
 
         // Opens M3AT's options on their Options tab (the content manager over the map has a button for it).
-        internal static void OpenOptions()
+        internal static void OpenOptions(int onTab = 0)   // (2: the Clothing Pack tab, for the autotest)
         {
             if (instance == null)
             {
                 return;
             }
-            tab = 0;
+            tab = onTab;
             Find.WindowStack.Add(new RimWorld.Dialog_ModSettings(instance));
         }
 
@@ -725,6 +751,7 @@ namespace M3AT
                     || field.Name == nameof(Settings.gripOverrides) || field.Name == nameof(Settings.offHandGrips) || field.Name == nameof(Settings.weaponLooks)
                     || field.Name == nameof(Settings.offHolds) || field.Name == nameof(Settings.clothingChoices) || field.Name == nameof(Settings.plainClothes)
                     || field.Name == nameof(Settings.paintedPackClothes) || field.Name == nameof(Settings.contentNoticeShown) || field.Name == nameof(Settings.packCosts)
+                    || field.Name == nameof(Settings.packItems)   // (taking items out of the game, at the next start: not with the rest)
                     || field.Name == nameof(Settings.faceTunes) || field.Name == nameof(Settings.mouthTunes)
                     || field.Name == nameof(Settings.faceFits) || field.Name == nameof(Settings.faceFitRows) || field.Name == nameof(Settings.faceFitMouths))   // the player's own work, not an option: cleared by its own button
                 {
@@ -736,6 +763,7 @@ namespace M3AT
             {
                 ContentSources.Apply();   // the content packs' choices back to their defaults
             }
+            PackRarity.Apply();   // the Clothing Pack's generation sliders back to the pack's own weights
             Messages.Message("M3AT_DefaultsRestored".Translate(), RimWorld.MessageTypeDefOf.NeutralEvent, false);
         }
 
@@ -1454,6 +1482,7 @@ namespace M3AT
         private const float TabHeight = 34f;
         private static int tab;   // 0 the options, 1 content packs (ContentWindow.cs); not saved
         private static readonly ContentView contentView = new ContentView();
+        private static readonly ClothingPackTab packTab = new ClothingPackTab();   // the M3AT Clothing Pack tab
 
         // Two tabs: the options, and the content packs' switcher, where players find it (ContentWindow.cs).
         public override void DoSettingsWindowContents(Rect inRect)
@@ -1465,10 +1494,24 @@ namespace M3AT
                 new TabRecord("M3AT_TabOptions".Translate(), () => tab = 0, tab == 0),
                 new TabRecord(packs > 0 ? "M3AT_TabContentCount".Translate(packs) : "M3AT_TabContent".Translate(), () => tab = 1, tab == 1),
             };
+            // The M3AT Clothing Pack's items (ClothingPackChoices.cs), only with the pack active.
+            if (ClothingPackChoices.Active)
+            {
+                tabs.Add(new TabRecord("M3AT_TabClothingPack".Translate(), () => tab = 2, tab == 2));
+            }
+            else if (tab == 2)
+            {
+                tab = 0;
+            }
             TabDrawer.DrawTabs(body, tabs);
             if (tab == 1)
             {
                 contentView.Draw(body.ContractedBy(8f), null, true);
+                return;
+            }
+            if (tab == 2)
+            {
+                packTab.Draw(body.ContractedBy(8f));
                 return;
             }
             DrawOptions(body);

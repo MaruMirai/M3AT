@@ -1,0 +1,523 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Patch>
+
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/ThingDef[defName="Apparel_CropTop"]</xpath>
+    <match Class="LifeLessons.PatchOperationAddProficiencyExtension">
+      <xpath>Defs/ThingDef[defName="Apparel_CropTop"]</xpath>
+      <value>
+        <li Class="LifeLessons.BillProficiencyExtension">
+            <stuffRequirements>
+              <li>
+                <stuffCategory>Leathery</stuffCategory>
+                <requirements>
+                  <li>Leatherworking</li>
+                </requirements>
+              </li>
+              <li>
+                <stuffCategory>Fabric</stuffCategory>
+                <requirements>
+                  <li>Tailoring</li>
+                </requirements>
+              </li>
+            </stuffRequirements>
+            <unqualifiedPenalty>
+              <qualityCap>Legendary</qualityCap>
+            </unqualifiedPenalty>
+            <hardRequirement>False</hardRequirement>
+        </li>
+      </value>
+    </match>
+  </Operation>
+
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/ThingDef[defName="Apparel_Leotard"]</xpath>
+    <match Class="LifeLessons.PatchOperationAddProficiencyExtension">
+      <xpath>Defs/ThingDef[defName="Apparel_Leotard"]</xpath>
+      <value>
+        <li Class="LifeLessons.BillProficiencyExtension">
+            <templateDef>ApparelKnitC2</templateDef>
+            <hardRequirement>False</hardRequirement>
+        </li>
+      </value>
+    </match>
+  </Operation>
+
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/ThingDef[defName="Apparel_ShortShorts"]</xpath>
+    <match Class="LifeLessons.PatchOperationAddProficiencyExtension">
+      <xpath>Defs/ThingDef[defName="Apparel_ShortShorts"]</xpath>
+      <value>
+        <li Class="LifeLessons.BillProficiencyExtension">
+            <templateDef>ApparelTailoredC1</templateDef>
+            <hardRequirement>False</hardRequirement>
+        </li>
+      </value>
+    </match>
+  </Operation>
+
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/ThingDef[defName="Apparel_SkirtMini"]</xpath>
+    <match Class="LifeLessons.PatchOperationAddProficiencyExtension">
+      <xpath>Defs/ThingDef[defName="Apparel_SkirtMini"]</xpath>
+      <value>
+        <li Class="LifeLessons.BillProficiencyExtension">
+            <templateDef>ApparelTailoredC1</templateDef>
+            <hardRequirement>False</hardRequirement>
+        </li>
+      </value>
+    </match>
+  </Operation>
+
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/ThingDef[defName="Apparel_Skirt"]</xpath>
+    <match Class="LifeLessons.PatchOperationAddProficiencyExtension">
+      <xpath>Defs/ThingDef[defName="Apparel_Skirt"]</xpath>
+      <value>
+        <li Class="LifeLessons.BillProficiencyExtension">
+            <templateDef>ApparelTailoredC1</templateDef>
+            <hardRequirement>False</hardRequirement>
+        </li>
+      </value>
+    </match>
+  </Operation>
+
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/ThingDef[defName="Apparel_SkirtMedium"]</xpath>
+    <match Class="LifeLessons.PatchOperationAddProficiencyExtension">
+      <xpath>Defs/ThingDef[defName="Apparel_SkirtMedium"]</xpath>
+      <value>
+        <li Class="LifeLessons.BillProficiencyExtension">
+            <templateDef>ApparelTailoredC1</templateDef>
+            <hardRequirement>False</hardRequirement>
+        </li>
+      </value>
+    </match>
+  </Operation>
+
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/ThingDef[defName="Apparel_SkirtMidi"]</xpath>
+    <match Class="LifeLessons.PatchOperationAddProficiencyExtension">
+      <xpath>Defs/ThingDef[defName="Apparel_SkirtMidi"]</xpath>
+      <value>
+        <li Class="LifeLessons.BillProficiencyExtension">
+            <templateDef>ApparelTailoredC1</templateDef>
+            <hardRequirement>False</hardRequirement>
+        </li>
+      </value>
+    </match>
+  </Operation>
+
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/ThingDef[defName="Apparel_SkirtLong"]</xpath>
+    <match Class="LifeLessons.PatchOperationAddProficiencyExtension">
+      <xpath>Defs/ThingDef[defName="Apparel_SkirtLong"]</xpath>
+      <value>
+        <li Class="LifeLessons.BillProficiencyExtension">
+            <templateDef>ApparelTailoredC1</templateDef>
+            <hardRequirement>False</hardRequirement>
+        </li>
+      </value>
+    </match>
+  </Operation>
+
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/ThingDef[defName="Apparel_DressMini"]</xpath>
+    <match Class="LifeLessons.PatchOperationAddProficiencyExtension">
+      <xpath>Defs/ThingDef[defName="Apparel_DressMini"]</xpath>
+      <value>
+        <li Class="LifeLessons.BillProficiencyExtension">
+            <templateDef>ApparelTailoredC2</templateDef>
+            <hardRequirement>False</hardRequirement>
+        </li>
+      </value>
+    </match>
+  </Operation>
+
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/ThingDef[defName="Apparel_DressShort"]</xpath>
+    <match Class="LifeLessons.PatchOperationAddProficiencyExtension">
+      <xpath>Defs/ThingDef[defName="Apparel_DressShort"]</xpath>
+      <value>
+        <li Class="LifeLessons.BillProficiencyExtension">
+            <templateDef>ApparelTailoredC2</templateDef>
+            <hardRequirement>False</hardRequirement>
+        </li>
+      </value>
+    </match>
+  </Operation>
+
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/ThingDef[defName="Apparel_Dress"]</xpath>
+    <match Class="LifeLessons.PatchOperationAddProficiencyExtension">
+      <xpath>Defs/ThingDef[defName="Apparel_Dress"]</xpath>
+      <value>
+        <li Class="LifeLessons.BillProficiencyExtension">
+            <templateDef>ApparelTailoredC2</templateDef>
+            <hardRequirement>False</hardRequirement>
+        </li>
+      </value>
+    </match>
+  </Operation>
+
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/ThingDef[defName="Apparel_DressMidi"]</xpath>
+    <match Class="LifeLessons.PatchOperationAddProficiencyExtension">
+      <xpath>Defs/ThingDef[defName="Apparel_DressMidi"]</xpath>
+      <value>
+        <li Class="LifeLessons.BillProficiencyExtension">
+            <templateDef>ApparelTailoredC2</templateDef>
+            <hardRequirement>False</hardRequirement>
+        </li>
+      </value>
+    </match>
+  </Operation>
+
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/ThingDef[defName="Apparel_DressLong"]</xpath>
+    <match Class="LifeLessons.PatchOperationAddProficiencyExtension">
+      <xpath>Defs/ThingDef[defName="Apparel_DressLong"]</xpath>
+      <value>
+        <li Class="LifeLessons.BillProficiencyExtension">
+            <templateDef>ApparelTailoredC2</templateDef>
+            <hardRequirement>False</hardRequirement>
+        </li>
+      </value>
+    </match>
+  </Operation>
+
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/ThingDef[defName="Apparel_SleevelessDressMini"]</xpath>
+    <match Class="LifeLessons.PatchOperationAddProficiencyExtension">
+      <xpath>Defs/ThingDef[defName="Apparel_SleevelessDressMini"]</xpath>
+      <value>
+        <li Class="LifeLessons.BillProficiencyExtension">
+            <templateDef>ApparelTailoredC1</templateDef>
+            <hardRequirement>False</hardRequirement>
+        </li>
+      </value>
+    </match>
+  </Operation>
+
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/ThingDef[defName="Apparel_SleevelessDressShort"]</xpath>
+    <match Class="LifeLessons.PatchOperationAddProficiencyExtension">
+      <xpath>Defs/ThingDef[defName="Apparel_SleevelessDressShort"]</xpath>
+      <value>
+        <li Class="LifeLessons.BillProficiencyExtension">
+            <templateDef>ApparelTailoredC1</templateDef>
+            <hardRequirement>False</hardRequirement>
+        </li>
+      </value>
+    </match>
+  </Operation>
+
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/ThingDef[defName="Apparel_SleevelessDress"]</xpath>
+    <match Class="LifeLessons.PatchOperationAddProficiencyExtension">
+      <xpath>Defs/ThingDef[defName="Apparel_SleevelessDress"]</xpath>
+      <value>
+        <li Class="LifeLessons.BillProficiencyExtension">
+            <templateDef>ApparelTailoredC1</templateDef>
+            <hardRequirement>False</hardRequirement>
+        </li>
+      </value>
+    </match>
+  </Operation>
+
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/ThingDef[defName="Apparel_SleevelessDressMidi"]</xpath>
+    <match Class="LifeLessons.PatchOperationAddProficiencyExtension">
+      <xpath>Defs/ThingDef[defName="Apparel_SleevelessDressMidi"]</xpath>
+      <value>
+        <li Class="LifeLessons.BillProficiencyExtension">
+            <templateDef>ApparelTailoredC1</templateDef>
+            <hardRequirement>False</hardRequirement>
+        </li>
+      </value>
+    </match>
+  </Operation>
+
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/ThingDef[defName="Apparel_SleevelessDressLong"]</xpath>
+    <match Class="LifeLessons.PatchOperationAddProficiencyExtension">
+      <xpath>Defs/ThingDef[defName="Apparel_SleevelessDressLong"]</xpath>
+      <value>
+        <li Class="LifeLessons.BillProficiencyExtension">
+            <templateDef>ApparelTailoredC1</templateDef>
+            <hardRequirement>False</hardRequirement>
+        </li>
+      </value>
+    </match>
+  </Operation>
+
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/ThingDef[defName="Apparel_Tights"]</xpath>
+    <match Class="LifeLessons.PatchOperationAddProficiencyExtension">
+      <xpath>Defs/ThingDef[defName="Apparel_Tights"]</xpath>
+      <value>
+        <li Class="LifeLessons.BillProficiencyExtension">
+            <templateDef>ApparelKnitC2</templateDef>
+            <hardRequirement>False</hardRequirement>
+        </li>
+      </value>
+    </match>
+  </Operation>
+
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/ThingDef[defName="Apparel_Stockings"]</xpath>
+    <match Class="LifeLessons.PatchOperationAddProficiencyExtension">
+      <xpath>Defs/ThingDef[defName="Apparel_Stockings"]</xpath>
+      <value>
+        <li Class="LifeLessons.BillProficiencyExtension">
+            <templateDef>ApparelKnitC2</templateDef>
+            <hardRequirement>False</hardRequirement>
+        </li>
+      </value>
+    </match>
+  </Operation>
+
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/ThingDef[defName="Apparel_Shoes"]</xpath>
+    <match Class="LifeLessons.PatchOperationAddProficiencyExtension">
+      <xpath>Defs/ThingDef[defName="Apparel_Shoes"]</xpath>
+      <value>
+        <li Class="LifeLessons.BillProficiencyExtension">
+            <stuffRequirements>
+              <li>
+                <stuffCategory>Leathery</stuffCategory>
+                <requirements>
+                  <li>Leatherworking</li>
+                </requirements>
+              </li>
+              <li>
+                <stuffCategory>Fabric</stuffCategory>
+                <requirements>
+                  <li>Tailoring</li>
+                </requirements>
+              </li>
+            </stuffRequirements>
+            <unqualifiedPenalty>
+              <qualityCap>Legendary</qualityCap>
+            </unqualifiedPenalty>
+            <hardRequirement>False</hardRequirement>
+        </li>
+      </value>
+    </match>
+  </Operation>
+
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/ThingDef[defName="Apparel_Boots"]</xpath>
+    <match Class="LifeLessons.PatchOperationAddProficiencyExtension">
+      <xpath>Defs/ThingDef[defName="Apparel_Boots"]</xpath>
+      <value>
+        <li Class="LifeLessons.BillProficiencyExtension">
+            <stuffRequirements>
+              <li>
+                <stuffCategory>Leathery</stuffCategory>
+                <requirements>
+                  <li>Leatherworking</li>
+                </requirements>
+              </li>
+              <li>
+                <stuffCategory>Fabric</stuffCategory>
+                <requirements>
+                  <li>Tailoring</li>
+                </requirements>
+              </li>
+            </stuffRequirements>
+            <unqualifiedPenalty>
+              <qualityCap>Legendary</qualityCap>
+            </unqualifiedPenalty>
+            <hardRequirement>False</hardRequirement>
+        </li>
+      </value>
+    </match>
+  </Operation>
+
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/ThingDef[defName="Apparel_Sandals"]</xpath>
+    <match Class="LifeLessons.PatchOperationAddProficiencyExtension">
+      <xpath>Defs/ThingDef[defName="Apparel_Sandals"]</xpath>
+      <value>
+        <li Class="LifeLessons.BillProficiencyExtension">
+            <stuffRequirements>
+              <li>
+                <stuffCategory>Leathery</stuffCategory>
+                <requirements>
+                  <li>Leatherworking</li>
+                </requirements>
+              </li>
+              <li>
+                <stuffCategory>Fabric</stuffCategory>
+                <requirements>
+                  <li>Tailoring</li>
+                </requirements>
+              </li>
+            </stuffRequirements>
+            <unqualifiedPenalty>
+              <qualityCap>Legendary</qualityCap>
+            </unqualifiedPenalty>
+            <hardRequirement>False</hardRequirement>
+        </li>
+      </value>
+    </match>
+  </Operation>
+
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/ThingDef[defName="Apparel_Gloves"]</xpath>
+    <match Class="LifeLessons.PatchOperationAddProficiencyExtension">
+      <xpath>Defs/ThingDef[defName="Apparel_Gloves"]</xpath>
+      <value>
+        <li Class="LifeLessons.BillProficiencyExtension">
+            <templateDef>ApparelTailoredC1</templateDef>
+            <hardRequirement>False</hardRequirement>
+        </li>
+      </value>
+    </match>
+  </Operation>
+
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/ThingDef[defName="Apparel_Glasses"]</xpath>
+    <match Class="LifeLessons.PatchOperationAddProficiencyExtension">
+      <xpath>Defs/ThingDef[defName="Apparel_Glasses"]</xpath>
+      <value>
+        <li Class="LifeLessons.BillProficiencyExtension">
+            <requirements>
+              <li>MetalWorking</li>
+              <li>Glassblowing</li>
+            </requirements>
+            <unqualifiedPenalty>
+              <statModifiers>
+                <li>
+                  <stat>GeneralLaborSpeed</stat>
+                  <applyGlobally>True</applyGlobally>
+                  <modifier>0.5</modifier>
+                </li>
+              </statModifiers>
+              <qualityCap>Normal</qualityCap>
+            </unqualifiedPenalty>
+            <hardRequirement>False</hardRequirement>
+        </li>
+      </value>
+    </match>
+  </Operation>
+
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/ThingDef[defName="Apparel_Sunglasses"]</xpath>
+    <match Class="LifeLessons.PatchOperationAddProficiencyExtension">
+      <xpath>Defs/ThingDef[defName="Apparel_Sunglasses"]</xpath>
+      <value>
+        <li Class="LifeLessons.BillProficiencyExtension">
+            <requirements>
+              <li>MetalWorking</li>
+              <li>Glassblowing</li>
+            </requirements>
+            <unqualifiedPenalty>
+              <statModifiers>
+                <li>
+                  <stat>GeneralLaborSpeed</stat>
+                  <applyGlobally>True</applyGlobally>
+                  <modifier>0.5</modifier>
+                </li>
+              </statModifiers>
+              <qualityCap>Normal</qualityCap>
+            </unqualifiedPenalty>
+            <hardRequirement>False</hardRequirement>
+        </li>
+      </value>
+    </match>
+  </Operation>
+
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/ThingDef[defName="Apparel_Goggles"]</xpath>
+    <match Class="LifeLessons.PatchOperationAddProficiencyExtension">
+      <xpath>Defs/ThingDef[defName="Apparel_Goggles"]</xpath>
+      <value>
+        <li Class="LifeLessons.BillProficiencyExtension">
+            <requirements>
+              <li>MetalWorking</li>
+              <li>Glassblowing</li>
+            </requirements>
+            <unqualifiedPenalty>
+              <statModifiers>
+                <li>
+                  <stat>GeneralLaborSpeed</stat>
+                  <applyGlobally>True</applyGlobally>
+                  <modifier>0.5</modifier>
+                </li>
+              </statModifiers>
+              <qualityCap>Normal</qualityCap>
+            </unqualifiedPenalty>
+            <hardRequirement>False</hardRequirement>
+        </li>
+      </value>
+    </match>
+  </Operation>
+
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/ThingDef[defName="Apparel_Hairband"]</xpath>
+    <match Class="LifeLessons.PatchOperationAddProficiencyExtension">
+      <xpath>Defs/ThingDef[defName="Apparel_Hairband"]</xpath>
+      <value>
+        <li Class="LifeLessons.BillProficiencyExtension">
+            <templateDef>ApparelKnitC1</templateDef>
+            <hardRequirement>False</hardRequirement>
+        </li>
+      </value>
+    </match>
+  </Operation>
+
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/ThingDef[defName="Apparel_Ribbon"]</xpath>
+    <match Class="LifeLessons.PatchOperationAddProficiencyExtension">
+      <xpath>Defs/ThingDef[defName="Apparel_Ribbon"]</xpath>
+      <value>
+        <li Class="LifeLessons.BillProficiencyExtension">
+            <templateDef>ApparelKnitC1</templateDef>
+            <hardRequirement>False</hardRequirement>
+        </li>
+      </value>
+    </match>
+  </Operation>
+
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/ThingDef[defName="Apparel_MaidHeaddress"]</xpath>
+    <match Class="LifeLessons.PatchOperationAddProficiencyExtension">
+      <xpath>Defs/ThingDef[defName="Apparel_MaidHeaddress"]</xpath>
+      <value>
+        <li Class="LifeLessons.BillProficiencyExtension">
+            <templateDef>ApparelTailoredC1</templateDef>
+            <hardRequirement>False</hardRequirement>
+        </li>
+      </value>
+    </match>
+  </Operation>
+
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/ThingDef[defName="Apparel_Scarf"]</xpath>
+    <match Class="LifeLessons.PatchOperationAddProficiencyExtension">
+      <xpath>Defs/ThingDef[defName="Apparel_Scarf"]</xpath>
+      <value>
+        <li Class="LifeLessons.BillProficiencyExtension">
+            <templateDef>ApparelKnitC1</templateDef>
+            <hardRequirement>False</hardRequirement>
+        </li>
+      </value>
+    </match>
+  </Operation>
+
+  <Operation Class="PatchOperationConditional">
+    <xpath>Defs/ThingDef[defName="Apparel_Gorget"]</xpath>
+    <match Class="LifeLessons.PatchOperationAddProficiencyExtension">
+      <xpath>Defs/ThingDef[defName="Apparel_Gorget"]</xpath>
+      <value>
+        <li Class="LifeLessons.BillProficiencyExtension">
+            <templateDef>ApparelMetalArmorC1</templateDef>
+            <hardRequirement>False</hardRequirement>
+        </li>
+      </value>
+    </match>
+  </Operation>
+
+</Patch>
