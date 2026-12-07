@@ -1,0 +1,9 @@
+# Each corpse pose (dead and its variants) and the death fall that ends in it or eases into it (export_frames.py).
+dead die
+dead~2 die~2
+dead~3 die~3
+dead~4 die
+dead~5 die~6
+dead~6 die~7
+dead~7 die~8
+dead~8 die~6
