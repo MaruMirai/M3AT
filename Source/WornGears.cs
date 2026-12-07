@@ -208,12 +208,27 @@ namespace M3AT
                 return keep;
             }
             Piece piece = pieces[g];
-            bool[] arm = new bool[boneIndex.Count];
+            // An arm's bone is one named so or any bone below one: the v2 rig's helpers (wrist_half, fore_roll, arm_roll,
+            // elbow_crease, arm_ring_*...) carry much of the forearm and gauntlet, and left out they made a power armour's
+            // gauntlets, hanging beside the hips, the waist's sides (the shield belt twice as wide as the waist).
+            bool[] named = new bool[boneIndex.Count];
             foreach (KeyValuePair<string, int> b in boneIndex)
             {
                 for (int i = 0; i < ArmBones.Length; i++)
                 {
-                    arm[b.Value] |= b.Key.StartsWith(ArmBones[i]);
+                    named[b.Value] |= b.Key.StartsWith(ArmBones[i]);
+                }
+            }
+            bool[] arm = new bool[named.Length];
+            for (int b = 0; b < arm.Length; b++)
+            {
+                for (int up = b, steps = 0; up >= 0 && up < named.Length && steps < named.Length; up = boneParent[up], steps++)
+                {
+                    if (named[up])
+                    {
+                        arm[b] = true;
+                        break;
+                    }
                 }
             }
             keep = new bool[piece.rest.Length];

@@ -984,6 +984,7 @@ namespace M3AT
                 case "masks": return MasksTest();
                 case "tailorgear": return TailorGearTest();
                 case "wrapaim": return WrapAimTest();
+                case "shieldbelt": return ShieldBeltTest();
                 case "keptheight": return KeptHeightTest();
                 case "childheads": return ChildHeadsTest();
                 case "garmenttex": return GarmentTexTest();
@@ -11091,6 +11092,87 @@ namespace M3AT
                 lookYaw = 30f;
                 yield return Shot(name + "_far");
             }
+            lookDistance = LookDistance;
+            lookHeight = LookHeight;
+            lookPitch = LookPitch;
+            lookYaw = 0f;
+        }
+
+        // The shield belt over recon, power and cataphract armour and over a shirt and trousers, four men (fixed seed) in a
+        // row: the ring should hug each one's waist (2026-12-07: the armours' gauntlets, weighted to the v2 rig's arm
+        // helpers, were read as the waist's sides and the belt came out twice as wide).
+        private static IEnumerator ShieldBeltTest()
+        {
+            string[][] outfits =
+            {
+                new[] { "Apparel_ArmorRecon", "Apparel_ShieldBelt" },
+                new[] { "Apparel_PowerArmor", "Apparel_ShieldBelt" },
+                new[] { "Apparel_ArmorCataphract", "Apparel_ShieldBelt" },
+                new[] { "Apparel_BasicShirt", "Apparel_Pants", "Apparel_ShieldBelt" },
+            };
+            string[] names = { "recon", "power", "cataphract", "shirt" };
+            Pawn[] pawns = new Pawn[outfits.Length];
+            for (int i = 0; i < outfits.Length; i++)
+            {
+                Rand.PushState(20261111 + i);
+                try
+                {
+                    pawns[i] = NewPawn(middle + new IntVec3(i * 2 - 3, 0, 0), null);
+                }
+                finally
+                {
+                    Rand.PopState();
+                }
+                Pawn pawn = pawns[i];
+                pawn.apparel.DestroyAll();
+                if (pawn.story != null)
+                {
+                    pawn.story.bodyType = BodyTypeDefOf.Male;
+                }
+                foreach (string name in outfits[i])
+                {
+                    ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(name);
+                    if (def == null)
+                    {
+                        Note(names[i] + ": " + name + " not loaded.");
+                        continue;
+                    }
+                    pawn.apparel.Wear((Apparel)ThingMaker.MakeThing(def, GenStuff.DefaultStuffFor(def)), false);
+                }
+                pawn.Drawer.renderer.SetAllGraphicsDirty();
+                pawn.Rotation = Rot4.South;
+                Hold(pawn);
+                Check(names[i] + ": wears the shield belt", pawn.apparel.WornApparel.Any(a => a.def.defName == "Apparel_ShieldBelt"),
+                      string.Join(", ", pawn.apparel.WornApparel.Select(a => a.def.defName)));
+            }
+            yield return WaitReal(3f);
+            yield return Ticks(10, "shieldbelt", pawns[0]);
+            lookAt = (pawns[1].DrawPos + pawns[2].DrawPos) / 2f;
+            lookDistance = 5f;
+            lookHeight = 0.6f;
+            lookPitch = 15f;
+            foreach (float yaw in new[] { 0f, 45f, 90f })
+            {
+                lookYaw = yaw;
+                yield return Shot("row_" + (int)yaw);
+            }
+            lookPitch = 50f;
+            lookYaw = 20f;
+            yield return Shot("row_above");
+            for (int i = 0; i < pawns.Length; i++)
+            {
+                Look(pawns[i], 0f);
+                lookDistance = 1.6f;
+                lookHeight = 0.55f;
+                lookPitch = 15f;
+                yield return Shot(names[i] + "_front");
+                lookYaw = 90f;
+                yield return Shot(names[i] + "_side");
+                lookPitch = 55f;
+                lookYaw = 20f;
+                yield return Shot(names[i] + "_above");
+            }
+            Note("Look: each shield belt a ring close round its wearer's waist, just outside the armour or shirt, not standing out past the hanging hands; the armoured ones a little wider than the shirt's.");
             lookDistance = LookDistance;
             lookHeight = LookHeight;
             lookPitch = LookPitch;
