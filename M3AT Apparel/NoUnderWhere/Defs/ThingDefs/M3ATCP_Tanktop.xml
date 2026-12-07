@@ -2,17 +2,17 @@
 <Defs>
 
   <ThingDef ParentName="ApparelMakeableBase">
-    <defName>Apparel_Socks</defName>
-    <label>socks</label>
-    <description>A pair of plain socks.</description>
+    <defName>Apparel_Tanktop</defName>
+    <label>tank top</label>
+    <description>A plain sleeveless top with wide shoulder straps.</description>
     <recipeMaker>
       <researchPrerequisite>ComplexClothing</researchPrerequisite>
     </recipeMaker>
     <graphicData>
-      <texPath>Things/M3ATClothingPack/Socks</texPath>
+      <texPath>Things/M3ATApparel/Tanktop</texPath>
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
-    <costStuffCount>10</costStuffCount>
+    <costStuffCount>25</costStuffCount>
     <stuffCategories>
       <li>Fabric</li>
       <li>Leathery</li>
@@ -22,21 +22,22 @@
     </thingCategories>
     <statBases>
       <MaxHitPoints>100</MaxHitPoints>
-      <WorkToMake>600</WorkToMake>
-      <Mass>0.05</Mass>
+      <WorkToMake>1000</WorkToMake>
+      <Mass>0.12</Mass>
       <StuffEffectMultiplierArmor>0.2</StuffEffectMultiplierArmor>
-      <StuffEffectMultiplierInsulation_Cold>0.05</StuffEffectMultiplierInsulation_Cold>
-      <StuffEffectMultiplierInsulation_Heat>0</StuffEffectMultiplierInsulation_Heat>
+      <StuffEffectMultiplierInsulation_Cold>0.1</StuffEffectMultiplierInsulation_Cold>
+      <StuffEffectMultiplierInsulation_Heat>0.08</StuffEffectMultiplierInsulation_Heat>
       <EquipDelay>1</EquipDelay>
     </statBases>
-    <generateCommonality>0.2</generateCommonality>
+    <generateCommonality>0.1</generateCommonality>
     <apparel>
       <bodyPartGroups>
-        <li>Feet</li>
+        <li>Torso</li>
       </bodyPartGroups>
       <layers>
         <li>OnSkin</li>
       </layers>
+      <wornGraphicPath>Things/Pawn/Humanlike/Apparel/ShirtBasic/ShirtBasic</wornGraphicPath>
       <tags>
         <li>IndustrialBasic</li>
       </tags>

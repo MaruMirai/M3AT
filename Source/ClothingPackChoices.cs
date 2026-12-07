@@ -1,11 +1,13 @@
 using System.Collections.Generic;
 using System.Xml;
+using HarmonyLib;
+using RimWorld;
 using UnityEngine;
 using Verse;
 
 namespace M3AT
 {
-    // Which of the M3AT Clothing Pack's items the game loads, chosen in the options' Clothing Pack tab. The pack (a defs-only
+    // Which of the M3AT Apparel's items the game loads, chosen in the options' Apparel tab. The pack (a defs-only
     // companion mod, written by anim_scripts/clothing_pack.py) ships one patch of this class, listing its items with their
     // group and whether each is on by default. The game makes the mods' Mod classes, and so reads M3AT's settings, before it
     // applies patches, so an item turned off is taken out of the defs here before they are read, as if the pack never had it.
@@ -21,6 +23,7 @@ namespace M3AT
             public string texPath;   // the pack's picture for the item, so only its def is ever removed, never another mod's of that name
             public bool on = true;   // the default, before the player chooses
             public string unless;    // a packageId: with that mod active the item isn't the pack's (it has the defName), so it isn't listed
+            public bool fakeShoes;   // footwear that takes the place of M3AT's fake shoes (Settings.shoes): shoes, boots, sandals
         }
 
         public List<Item> items = new List<Item>();
@@ -32,13 +35,65 @@ namespace M3AT
 
         internal static bool Active => Items.Count > 0;
 
+        // For autotests: items named in the M3AT_PACK_ON launch setting (defNames, comma separated) count as on, so a run can
+        // load items that are off by default without touching the player's settings.
+        private static HashSet<string> forcedOn;
+
+        // For the packwear autotest: the launch setting set aside (true) or read again (false), so the fake shoes' switch can
+        // be tried on the player's own choices.
+        internal static void SetForcingAside(bool aside)
+        {
+            forcedOn = aside ? new HashSet<string>() : null;
+        }
+
         internal static bool IsOn(Item item)
         {
+            if (forcedOn == null)
+            {
+                forcedOn = new HashSet<string>((LaunchEnv.Get("M3AT_PACK_ON") ?? "").Split(new[] { ',' }, System.StringSplitOptions.RemoveEmptyEntries));
+            }
+            if (forcedOn.Contains(item.defName))
+            {
+                return true;
+            }
             Settings settings = SettingsMod.Settings;
             return settings != null && settings.packItems.TryGetValue(item.defName, out bool on) ? on : item.on;
         }
 
         internal static void Set(Item item, bool on)
+        {
+            bool shodBefore = item.fakeShoes && AnyFakeShoesOn();
+            SetChoice(item, on);
+            // With the pack's footwear on it stands in for the fake shoes (Maru 2026-12-07): turning the first such item on
+            // turns the fake shoes off, turning the last one off turns them back on. (They work at once; the items at the
+            // next start.)
+            if (item.fakeShoes && SettingsMod.Settings != null)
+            {
+                bool shodNow = AnyFakeShoesOn();
+                if (shodNow && !shodBefore)
+                {
+                    SettingsMod.Settings.shoes = false;
+                }
+                else if (shodBefore && !shodNow)
+                {
+                    SettingsMod.Settings.shoes = ShoeMods.OtherMods.Count == 0;   // (still off with another mod's footwear)
+                }
+            }
+        }
+
+        internal static bool AnyFakeShoesOn()
+        {
+            foreach (Item item in Listed())
+            {
+                if (item.fakeShoes && IsOn(item))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static void SetChoice(Item item, bool on)
         {
             if (on == item.on)
             {
@@ -111,6 +166,17 @@ namespace M3AT
         }
     }
 
+    // On a pack item worn by a straight chance after the game has dressed a pawn (the footwear: clothing_pack.py's
+    // WEAR_CHANCE), rather than by the game's picking, which stops before each pick with a chance of its own and so can't
+    // put an item on most people without crowding out the rest of their clothes. chance is the pack's; used is what the
+    // sliders make of it (PackRarity.Apply).
+    public class PackWear : DefModExtension
+    {
+        public float chance;
+        [Unsaved] internal float used = -1f;
+        internal float Used => used >= 0f ? used : chance;
+    }
+
     // How often the people the game makes wear the pack's clothes (the tab's sliders: Settings.packGenerate for the whole pack,
     // packGroupGenerate per group), written into the pack's own defs. The game reads an item's generateCommonality and
     // generateAllowChance afresh each time it picks clothes for a pawn (ThingStuffPair.Commonality, PawnApparelGenerator.CanUsePair),
@@ -125,10 +191,12 @@ namespace M3AT
             public string group;
             public float commonality;
             public float allowChance;
+            public PackWear wear;   // worn by a straight chance (the footwear), else null
             // The pack limits how many people are allowed it rather than weighing it (gloves, scarf, glasses, hosiery): its
             // value is that share; otherwise its weight.
-            public bool ByAllowChance => allowChance < 1f;
-            public float PackValue => ByAllowChance ? allowChance : commonality;
+            public bool ByWear => wear != null;
+            public bool ByAllowChance => !ByWear && allowChance < 1f;
+            public float PackValue => ByWear ? wear.chance : ByAllowChance ? allowChance : commonality;
         }
 
         private static List<Original> originals;
@@ -136,6 +204,7 @@ namespace M3AT
         static PackRarity()
         {
             Apply();
+            PatchWear();
         }
 
         // Whether an item can be put on generated people at all: it is in the game and has generation tags (the leotard,
@@ -186,7 +255,8 @@ namespace M3AT
                     ThingDef def = DefOf(item);
                     if (def != null)
                     {
-                        originals.Add(new Original { def = def, group = item.group, commonality = def.generateCommonality, allowChance = def.generateAllowChance });
+                        originals.Add(new Original { def = def, group = item.group, commonality = def.generateCommonality,
+                                                     allowChance = def.generateAllowChance, wear = def.GetModExtension<PackWear>() });
                     }
                 }
             }
@@ -197,7 +267,11 @@ namespace M3AT
                 // An item that nothing else competes with for its place (gloves, scarf, glasses, hosiery) goes on nearly every
                 // pawn allowed it whatever its weight, so its pack limits the share of pawns allowed it; that share is what
                 // scales. The rest are weighed against the other clothes, so their weight scales.
-                if (o.ByAllowChance)
+                if (o.ByWear)
+                {
+                    o.wear.used = Mathf.Min(1f, own * share);
+                }
+                else if (o.ByAllowChance)
                 {
                     o.def.generateCommonality = share > 0f ? o.commonality : 0f;
                     o.def.generateAllowChance = Mathf.Min(1f, own * share);
@@ -231,11 +305,101 @@ namespace M3AT
         internal static bool ItemValues(ClothingPackChoices.Item item, out bool byAllow, out float own, out float pack, out float used)
         {
             Original o = Generates(item) ? OriginalOf(item) : null;
-            byAllow = o != null && o.ByAllowChance;
+            byAllow = o != null && (o.ByAllowChance || o.ByWear);   // both are shares of people, shown as percentages
             own = o != null ? OwnValue(o) : 0f;
             pack = o != null ? o.PackValue : 0f;
-            used = o == null ? 0f : byAllow ? o.def.generateAllowChance : o.def.generateCommonality;
+            used = o == null ? 0f : o.ByWear ? o.wear.Used : byAllow ? o.def.generateAllowChance : o.def.generateCommonality;
             return o != null;
+        }
+
+        internal static bool ByWear(ClothingPackChoices.Item item)
+        {
+            Original o = OriginalOf(item);
+            return o != null && o.ByWear;
+        }
+
+        // After the game has dressed a pawn it made: each place the pack's wear-chance items go (shoes, boots and sandals
+        // share one; socks another) gets one roll, and the first item the pawn can wear whose running total of chances passes
+        // it goes on. An item counts only if the pawn's kind wears one of its tags (shoes for industrial people, sandals for
+        // tribals), the pawn can wear it (age, gender, body), and nothing it already wears is in the way (another mod's
+        // footwear, the game's own). A pawn the game left naked gets none.
+        private static void WearPostfix(Pawn pawn)
+        {
+            try
+            {
+                if (originals == null || pawn?.apparel == null || pawn.kindDef?.apparelTags == null || pawn.apparel.WornApparelCount == 0)
+                {
+                    return;
+                }
+                Dictionary<string, float> rolls = new Dictionary<string, float>();
+                Dictionary<string, float> totals = new Dictionary<string, float>();
+                foreach (Original o in originals)
+                {
+                    if (!o.ByWear || o.wear.Used <= 0f || o.def.apparel == null)
+                    {
+                        continue;
+                    }
+                    string place = string.Join(",", o.def.apparel.layers.ConvertAll(l => l.defName)) + "|"
+                                   + string.Join(",", o.def.apparel.bodyPartGroups.ConvertAll(g => g.defName));
+                    if (!rolls.TryGetValue(place, out float roll))
+                    {
+                        rolls[place] = roll = Rand.Value;
+                        totals[place] = 0f;
+                    }
+                    if (roll < 0f || !CanWearNow(o.def, pawn))
+                    {
+                        continue;
+                    }
+                    totals[place] += o.wear.Used;
+                    if (roll < totals[place])
+                    {
+                        rolls[place] = -1f;   // this place is settled
+                        ThingDef stuff = o.def.MadeFromStuff ? GenStuff.RandomStuffByCommonalityFor(o.def, pawn.Faction?.def.techLevel ?? TechLevel.Undefined) : null;
+                        Apparel apparel = ThingMaker.MakeThing(o.def, stuff) as Apparel;
+                        if (apparel != null)
+                        {
+                            PawnGenerator.PostProcessGeneratedGear(apparel, pawn);
+                            pawn.apparel.Wear(apparel, false);
+                        }
+                    }
+                }
+            }
+            catch (System.Exception e)
+            {
+                Log.ErrorOnce(WalkFigures.Tag + "putting the pack's footwear on a generated pawn failed: " + e, 0x4D334157);
+            }
+        }
+
+        private static bool CanWearNow(ThingDef def, Pawn pawn)
+        {
+            if (!def.apparel.tags.Any(t => pawn.kindDef.apparelTags.Contains(t)) || !def.apparel.PawnCanWear(pawn)
+                || !ApparelUtility.HasPartsToWear(pawn, def))
+            {
+                return false;
+            }
+            foreach (Apparel worn in pawn.apparel.WornApparel)
+            {
+                if (!ApparelUtility.CanWearTogether(def, worn.def, pawn.RaceProps.body))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        // The postfix goes in once the pack's defs are known and it has a wear-chance item (none without the pack).
+        private static bool patched;
+
+        private static void PatchWear()
+        {
+            if (patched || originals == null || !originals.Exists(o => o.ByWear))
+            {
+                return;
+            }
+            patched = true;
+            new Harmony("MaruMirai.M3AT.ApparelWear").Patch(
+                AccessTools.Method(typeof(PawnApparelGenerator), nameof(PawnApparelGenerator.GenerateStartingApparelFor)),
+                postfix: new HarmonyMethod(typeof(PackRarity), nameof(WearPostfix)));
         }
 
         internal static void SetItemValue(ClothingPackChoices.Item item, float value)
@@ -257,7 +421,7 @@ namespace M3AT
         }
     }
 
-    // The options' Clothing Pack tab: at the top, the master multiplier for how often generated people wear the pack's clothes;
+    // The options' Apparel tab: at the top, the master multiplier for how often generated people wear the pack's clothes;
     // under it one full-width bar per group with its name, how many of its items are on and a checkbox for the whole group
     // (all on, all off, a dash when they differ). A bar's arrow opens the group: its chance multiplier, then each item's
     // checkbox with the item's own spawn chance slider.
@@ -432,7 +596,8 @@ namespace M3AT
                 GUI.color = Color.white;
                 return;
             }
-            TooltipHandler.TipRegion(line, (byAllow ? "M3AT_PackItemAllowTip" : "M3AT_PackItemWeightTip").Translate(byAllow ? ShareText(pack) : WeightText(pack)));
+            string tip = PackRarity.ByWear(item) ? "M3AT_PackItemWearTip" : byAllow ? "M3AT_PackItemAllowTip" : "M3AT_PackItemWeightTip";
+            TooltipHandler.TipRegion(line, tip.Translate(byAllow ? ShareText(pack) : WeightText(pack)));
             bool changed = Mathf.Abs(own - pack) > 0.0001f;
             float resetWidth = ResetWidth();
             Rect reset = new Rect(line.xMax - resetWidth, line.y + 2f, resetWidth, line.height - 4f);
@@ -577,10 +742,26 @@ namespace M3AT
                 y += 6f;
                 string label = "M3AT_Shoes".Translate();
                 Rect line = new Rect(x, y, Mathf.Min(width, Text.CalcSize(label).x + 40f), Row);
+                bool shoesWas = SettingsMod.Settings.shoes;
                 Widgets.CheckboxLabeled(line, label, ref SettingsMod.Settings.shoes);
+                if (SettingsMod.Settings.shoes != shoesWas)
+                {
+                    SettingsMod.Settings.shoesChosen = true;
+                }
                 Widgets.DrawHighlightIfMouseover(line);
                 TooltipHandler.TipRegion(line, "M3AT_ShoesTip".Translate() + "\n\n" + "M3AT_PackShoesTip".Translate());
                 y += Row;
+                string why = ShoeMods.OffReason();
+                if (why != null)
+                {
+                    Text.Font = GameFont.Tiny;
+                    GUI.color = Color.gray;
+                    float h = Text.CalcHeight(why, width);
+                    Widgets.Label(new Rect(x, y, width, h), why);
+                    GUI.color = Color.white;
+                    Text.Font = GameFont.Small;
+                    y += h + 2f;
+                }
             }
             return y;
         }

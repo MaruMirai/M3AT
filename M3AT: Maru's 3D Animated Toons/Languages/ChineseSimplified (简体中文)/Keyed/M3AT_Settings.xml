@@ -67,6 +67,8 @@
   <M3AT_Clothes>服装与装备</M3AT_Clothes>
   <M3AT_Shoes>穿衣时画上假鞋</M3AT_Shoes>
   <M3AT_ShoesTip>仅外观：衣服同时覆盖身体和双腿的小人（衬衫加裤子，或风衣、长袍、套装）会画上普通的鞋。它们不是物品：不提供防护或保暖，无法脱下或交易。穿着真正的鞋类（Boots and Stuff、本服装包或其他模组的）时会改为显示那双鞋，两者不会同时出现。关闭：赤脚，除非穿着真正的鞋类。</M3AT_ShoesTip>
+  <M3AT_ShoesOffForMods>默认关闭：{0} 添加了真正的鞋类，会改为绘制它们。</M3AT_ShoesOffForMods>
+  <M3AT_ShoesOffForPack>M3AT Apparel 的鞋子、靴子或凉鞋启用时默认关闭。</M3AT_ShoesOffForPack>
   <M3AT_ArmourHidesTail>护甲遮住尾巴</M3AT_ArmourHidesTail>
   <M3AT_ArmourHidesTailTip>有尾巴基因的小人穿着全身护甲（动力装甲、侦察装甲、重装甲或板甲）时隐藏尾巴，否则尾巴会穿模。真空服不隐藏。关闭：始终显示尾巴。</M3AT_ArmourHidesTailTip>
   <M3AT_EarHiding>头饰遮住动物耳朵</M3AT_EarHiding>
@@ -399,8 +401,8 @@
   <M3AT_TabOptions>选项</M3AT_TabOptions>
   <M3AT_TabContent>内容</M3AT_TabContent>
   <M3AT_TabContentCount>内容（{0}）</M3AT_TabContentCount>
-  <M3AT_TabClothingPack>服装包</M3AT_TabClothingPack>
-  <M3AT_PackTitle>M3AT 服装包</M3AT_PackTitle>
+  <M3AT_TabClothingPack>服装</M3AT_TabClothingPack>
+  <M3AT_PackTitle>M3AT Apparel</M3AT_PackTitle>
   <M3AT_PackLine>勾选要出现在游戏中的服装（下次启动时生效）。滑块设置游戏生成的角色穿着这些服装的频率，立即生效。</M3AT_PackLine>
   <M3AT_PackGenerate>总生成概率倍率</M3AT_PackGenerate>
   <M3AT_PackGroupGenerate>组概率倍率</M3AT_PackGroupGenerate>
@@ -414,10 +416,11 @@
   <M3AT_PackItemReset>重置</M3AT_PackItemReset>
   <M3AT_PackItemWeightTip>该物品自身的生成权重：游戏为生成的角色挑选服装时，它相对于其他可穿服装被选中的可能性。游戏原版服装为1；服装包默认为{0}。最左为从不。\n\n总倍率与组倍率在此基础上相乘；箭头后的数字是游戏实际使用的值。立即生效。</M3AT_PackItemWeightTip>
   <M3AT_PackItemAllowTip>游戏生成的角色中，可以获得该物品的比例（服装包默认为{0}）。没有其他服装争夺它的位置，所以几乎每个被允许的人都会穿上它。\n\n总倍率与组倍率在此基础上相乘；箭头后的数字是游戏实际使用的值。立即生效。</M3AT_PackItemAllowTip>
+  <M3AT_PackItemWearTip>游戏生成的角色中获得该物品的比例，前提是其派系会穿这类服装且脚上尚无穿戴（服装包默认为{0}）。鞋子与靴子共用一次机会：分别为70%与20%时，十人中有九人会穿其中之一，多为鞋子。\n\n总倍率与组倍率在此基础上相乘；箭头后的数字是游戏实际使用的值。立即生效。</M3AT_PackItemWearTip>
   <M3AT_PackRestart>重启游戏以应用更改。</M3AT_PackRestart>
   <M3AT_PackGroupTip>开启或关闭此组中的所有物品。</M3AT_PackGroupTip>
   <M3AT_PackItemTip>关闭后，此物品（{0}）将从下次启动起不再出现在游戏中：无法制作、交易，生成的人物也不会穿戴它。\n\n存档中已穿戴或存放的此物品会在读取存档时消失。</M3AT_PackItemTip>
-  <M3AT_PackShoesTip>与“选项”页中的同一选项。立即生效，无需重启，也不依赖服装包的鞋类。</M3AT_PackShoesTip>
+  <M3AT_PackShoesTip>与“选项”页中的同一选项。立即生效，无需重启。启用服装包的鞋子、靴子或凉鞋时会自动关闭此项，因为它们取而代之；将它们全部关闭时会恢复为默认值（启用 Boots and Stuff 时为关闭，否则为开启）。</M3AT_PackShoesTip>
   <M3AT_PackGroup_Tops>上衣</M3AT_PackGroup_Tops>
   <M3AT_PackGroup_Bottoms>下装</M3AT_PackGroup_Bottoms>
   <M3AT_PackGroup_Dresses>连衣裙</M3AT_PackGroup_Dresses>

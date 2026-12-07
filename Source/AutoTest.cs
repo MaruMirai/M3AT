@@ -1008,6 +1008,7 @@ namespace M3AT
                 case "clothingpack": return ClothingPackTest();
                 case "clothingpreview": return ClothingPreviewTest();
                 case "clothingcutout": return ClothingPreviewTest(true);
+                case "packwear": return PackWearTest();
                 case "openfront": return OpenFrontTest();
                 case "dmsvest": return DmsVestTest();
                 case "sleeve": return SleeveTest();
@@ -6842,7 +6843,7 @@ namespace M3AT
             Note("Look: the shoes in the apparel's colour, the boots up over the trousers' cuffs, the sandals' straps on bare feet, the gloves' cuff past the wrist, no skin poking through.");
         }
 
-        // A picture for M3AT Clothing Pack's alternative Workshop preview: four pawns side by side facing the camera, in
+        // A picture for M3AT Apparel's alternative Workshop preview: four pawns side by side facing the camera, in
         // outfits of the pack's apparel dyed in cloth colours, each pawn's hair, skin and age set, from two distances at three
         // moments (python3 anim_scripts/clothing_pack.py
         // --shot <picture> crops one to 1280 by 720 with the title).
@@ -6850,7 +6851,7 @@ namespace M3AT
         {
             if (DefDatabase<ThingDef>.GetNamedSilentFail("Apparel_SkirtMini") == null)
             {
-                Check("clothing pack loaded", false, "run with M3AT_ADD_MODS=\"marumirai.m3atclothingpack\"");
+                Check("clothing pack loaded", false, "run with M3AT_ADD_MODS=\"marumirai.m3atapparel\"");
                 yield break;
             }
             // The footwear (lower-case names) is Boots and Stuff's, as the pack has none: add Techmago.BootsnStuff to
@@ -7027,7 +7028,155 @@ namespace M3AT
             }
         }
 
-        // M3AT Clothing Pack (marumirai.M3ATClothingPack, the "M3AT Clothing Pack" folder, anim_scripts/clothing_pack.py): its apparel worn in
+        // How often the people the game makes wear M3AT Apparel's footwear (PackRarity.WearPostfix), gloves and scarf: a few
+        // hundred pawns of three kinds generated (not spawned), counted among those the game dressed at all. Wants the
+        // footwear loaded: M3AT_PACK_ON="Apparel_Shoes,Apparel_Boots,Apparel_Sandals,Apparel_Socks". Then the fake shoes'
+        // switch (ClothingPackChoices.Set): off when a shoe item is turned on, on again when the last is turned off; the
+        // player's choices and setting put back.
+        private static IEnumerator PackWearTest()
+        {
+            // Other mods' footwear (ShoeMods): with Boots and Stuff loaded it is found and the fake shoes' default is off, with
+            // the note under the option saying why; without it, neither it nor M3AT Apparel's footwear counts as another mod's.
+            bool bootsAndStuff = ModsConfig.IsActive("Techmago.BootsnStuff");
+            Note("Footwear mods found: " + (ShoeMods.OtherMods.Count > 0 ? string.Join(", ", ShoeMods.OtherMods) : "none")
+                 + "; fake shoes default " + (ShoeMods.FakeShoesDefault ? "on" : "off") + ", now " + (SettingsMod.Settings.shoes ? "on" : "off")
+                 + (SettingsMod.Settings.shoesChosen ? " (the player's choice)" : " (automatic)") + "; note: " + (ShoeMods.OffReason() ?? "none"));
+            if (bootsAndStuff)
+            {
+                Check("shoemods_found", ShoeMods.OtherMods.Any(n => n.Contains("Boots")), string.Join(", ", ShoeMods.OtherMods));
+                Check("shoemods_default_off", !ShoeMods.FakeShoesDefault && ShoeMods.OffReason() != null
+                      && (SettingsMod.Settings.shoesChosen || !SettingsMod.Settings.shoes), ShoeMods.OffReason() ?? "no note");
+            }
+            else
+            {
+                Check("shoemods_none", ShoeMods.OtherMods.Count == 0, string.Join(", ", ShoeMods.OtherMods));
+            }
+            if (DefDatabase<ThingDef>.GetNamedSilentFail("Apparel_Shoes") == null)
+            {
+                Check("packwear_loaded", false, "no Apparel_Shoes: run with M3AT_ADD_MODS=\"marumirai.m3atapparel\" and M3AT_PACK_ON");
+                yield break;
+            }
+            string[] kinds = { "Colonist", "Villager", "Tribal_Warrior" };
+            string[] items = { "Apparel_Shoes", "Apparel_Boots", "Apparel_Sandals", "Apparel_Socks", "Apparel_Gloves", "Apparel_Scarf" };
+            const int Count = 400;
+            Rand.PushState(20261207);
+            try
+            {
+                foreach (string kindName in kinds)
+                {
+                    PawnKindDef kind = DefDatabase<PawnKindDef>.GetNamedSilentFail(kindName);
+                    if (kind == null)
+                    {
+                        Note(kindName + ": no such kind");
+                        continue;
+                    }
+                    Faction faction = kind.defaultFactionDef != null ? Find.FactionManager.FirstFactionOfDef(kind.defaultFactionDef) : null;
+                    if (kindName == "Colonist")
+                    {
+                        faction = Faction.OfPlayer;
+                    }
+                    int dressed = 0, shod = 0, anyShod = 0, anySocks = 0;
+                    Dictionary<string, int> wearing = new Dictionary<string, int>();
+                    Dictionary<string, int> extremities = new Dictionary<string, int>();   // every item on the feet, hands or neck, any mod's
+                    for (int n = 0; n < Count; n++)
+                    {
+                        Pawn pawn = PawnGenerator.GeneratePawn(new PawnGenerationRequest(kind, faction, forceGenerateNewPawn: true,
+                            developmentalStages: DevelopmentalStage.Adult));
+                        if (pawn.apparel == null || pawn.apparel.WornApparelCount == 0)
+                        {
+                            continue;
+                        }
+                        dressed++;
+                        bool feet = false;
+                        foreach (string item in items)
+                        {
+                            if (pawn.apparel.WornApparel.Any(a => a.def.defName == item))
+                            {
+                                wearing[item] = wearing.TryGetValue(item, out int c) ? c + 1 : 1;
+                                feet |= item == "Apparel_Shoes" || item == "Apparel_Boots" || item == "Apparel_Sandals";
+                            }
+                        }
+                        if (feet)
+                        {
+                            shod++;
+                        }
+                        bool middleFeet = false, skinFeet = false;
+                        foreach (Apparel a in pawn.apparel.WornApparel)
+                        {
+                            List<BodyPartGroupDef> g = a.def.apparel.bodyPartGroups;
+                            if (g.Any(x => x.defName == "Feet" || x.defName == "Hands" || x.defName == "Neck"))
+                            {
+                                string key = a.def.defName + (a.def.modContentPack != null ? " (" + a.def.modContentPack.Name + ")" : "");
+                                extremities[key] = extremities.TryGetValue(key, out int c) ? c + 1 : 1;
+                            }
+                            if (g.Any(x => x.defName == "Feet"))
+                            {
+                                middleFeet |= a.def.apparel.layers.Contains(ApparelLayerDefOf.Middle);
+                                skinFeet |= a.def.apparel.layers.Contains(ApparelLayerDefOf.OnSkin);
+                            }
+                        }
+                        anyShod += middleFeet ? 1 : 0;
+                        anySocks += skinFeet ? 1 : 0;
+                    }
+                    string Share(int k) => dressed == 0 ? "-" : (100f * k / dressed).ToString("F0") + "%";
+                    Note(kindName + ": " + dressed + " of " + Count + " dressed; shoes, boots or sandals " + Share(shod) + "; "
+                         + string.Join(", ", items.Select(it => it.Substring("Apparel_".Length) + " " + Share(wearing.TryGetValue(it, out int c) ? c : 0))));
+                    Note(kindName + ", any mod's: footwear " + Share(anyShod) + ", socks or wraps " + Share(anySocks) + "; "
+                         + string.Join(", ", extremities.OrderByDescending(kv => kv.Value).Select(kv => kv.Key + " " + Share(kv.Value))));
+                    float Frac(string it) => dressed == 0 ? 0f : (wearing.TryGetValue(it, out int c) ? c : 0) / (float)dressed;
+                    // Any mod's footwear counts (with Boots and Stuff its boots take some of the places ours would).
+                    float shodShare = dressed == 0 ? 0f : anyShod / (float)dressed;
+                    Check("packwear_" + kindName + "_shod", shodShare > 0.84f && shodShare < 0.96f, (100f * shodShare).ToString("F0") + "%, want about 90%");
+                    if (kindName != "Tribal_Warrior")
+                    {
+                        Check("packwear_" + kindName + "_mostly_shoes", Frac("Apparel_Shoes") > 2f * Frac("Apparel_Boots"),
+                              "shoes " + (100f * Frac("Apparel_Shoes")).ToString("F0") + "%, boots " + (100f * Frac("Apparel_Boots")).ToString("F0") + "%");
+                        if (!bootsAndStuff)   // (with it our socks aren't loaded, and its own never generate: noted above)
+                        {
+                            Check("packwear_" + kindName + "_socks", Frac("Apparel_Socks") > 0.84f && Frac("Apparel_Socks") < 0.96f,
+                                  (100f * Frac("Apparel_Socks")).ToString("F0") + "%, want about 90%");
+                        }
+                        Check("packwear_" + kindName + "_gloves_scarf", Frac("Apparel_Gloves") < 0.07f && Frac("Apparel_Scarf") < 0.07f,
+                              "gloves " + (100f * Frac("Apparel_Gloves")).ToString("F1") + "%, scarf " + (100f * Frac("Apparel_Scarf")).ToString("F1") + "%, want about 3%");
+                    }
+                    // (No frame waited inside the pushed Rand state: the game empties Rand's state stack every frame.)
+                }
+            }
+            finally
+            {
+                Rand.PopState();
+            }
+            yield return null;
+            // The fake shoes' switch, on the tab's own path.
+            Settings settings = SettingsMod.Settings;
+            bool shoesWas = settings.shoes;
+            Dictionary<string, bool> choicesWas = new Dictionary<string, bool>(settings.packItems);
+            ClothingPackChoices.SetForcingAside(true);   // (M3AT_PACK_ON would keep the footwear on throughout)
+            List<ClothingPackChoices.Item> shoeItems = ClothingPackChoices.Listed().Where(it => it.fakeShoes).ToList();
+            foreach (ClothingPackChoices.Item it in shoeItems)
+            {
+                settings.packItems[it.defName] = false;
+            }
+            settings.shoes = true;
+            ClothingPackChoices.Set(shoeItems[0], true);
+            bool offAfterOn = !settings.shoes;
+            ClothingPackChoices.Set(shoeItems[1], true);
+            ClothingPackChoices.Set(shoeItems[0], false);
+            bool stillOffWithOne = !settings.shoes;
+            ClothingPackChoices.Set(shoeItems[1], false);
+            bool onAfterAllOff = settings.shoes;
+            Check("packwear_fake_shoes_switch", offAfterOn && stillOffWithOne && onAfterAllOff,
+                  "off after the first on " + offAfterOn + ", off with one left " + stillOffWithOne + ", on after the last off " + onAfterAllOff);
+            settings.packItems.Clear();
+            foreach (KeyValuePair<string, bool> kv in choicesWas)
+            {
+                settings.packItems[kv.Key] = kv.Value;
+            }
+            settings.shoes = shoesWas;
+            ClothingPackChoices.SetForcingAside(false);
+        }
+
+        // M3AT Apparel (marumirai.M3ATApparel, the "M3AT Apparel" folder, anim_scripts/clothing_pack.py): its apparel worn in
         // outfits, checking every piece of each outfit stays on (the layers and body part groups let them be worn together)
         // and each is drawn as its own garment, then every skirt and dress alone over tights; front and side pictures.
         private static IEnumerator ClothingPackTest()
@@ -7046,7 +7195,7 @@ namespace M3AT
             pawn.story.bodyType = BodyTypeDefOf.Female;
             if (DefDatabase<ThingDef>.GetNamedSilentFail("Apparel_SkirtMini") == null)
             {
-                Check("clothing pack loaded", false, "no Apparel_SkirtMini: run with M3AT_ADD_MODS=\"marumirai.m3atclothingpack\"");
+                Check("clothing pack loaded", false, "no Apparel_SkirtMini: run with M3AT_ADD_MODS=\"marumirai.m3atapparel\"");
                 yield break;
             }
             // The options' item choices (ClothingPackChoices): the pack's patch listed its items for the tab, and the footwear,
@@ -7119,7 +7268,7 @@ namespace M3AT
                 new[] { "BasicShirt", "Pants", "Gorget" },
             };
             // With Combat Extended: a dress under its tactical vest and backpack (its Webbing and Backpack layers), and the
-            // CE patch's armour (M3AT Clothing Pack's CE folder) checked on a few items.
+            // CE patch's armour (M3AT Apparel's CE folder) checked on a few items.
             bool ce = ModsConfig.IsActive("CETeam.CombatExtended");
             if (ce)
             {
@@ -7221,7 +7370,7 @@ namespace M3AT
                     report.AppendLine("- picture `" + Path.GetFileName(file) + "`");
                 }
             }
-            // The options' Clothing Pack tab, pictured from the game window (SnapWindow: autotest.sh takes it).
+            // The options' Apparel tab, pictured from the game window (SnapWindow: autotest.sh takes it).
             SettingsMod.OpenOptions(2);
             yield return WaitReal(1.5f);
             yield return SnapWindow("clothingpack_tab");

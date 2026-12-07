@@ -1,4 +1,4 @@
-# Renders the M3AT Clothing Pack mod's item pictures from the shipped garment files (Models/chibi/garment_<name>.txt), so an
+# Renders the M3AT Apparel mod's item pictures from the shipped garment files (Models/chibi/garment_<name>.txt), so an
 # item on the ground or in a menu looks like the garment drawn on the figure. Each garment is rendered alone at rest,
 # front on and a little from above, in its image's colours (light grey for the tinted ones, which the game multiplies by
 # the stuff's colour), then given RimWorld's dark outline by outline_icons() below.

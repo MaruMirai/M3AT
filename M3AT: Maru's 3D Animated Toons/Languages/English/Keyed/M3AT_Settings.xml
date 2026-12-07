@@ -67,6 +67,8 @@
   <M3AT_Clothes>Clothes and gear</M3AT_Clothes>
   <M3AT_Shoes>Draw fake shoes when dressed</M3AT_Shoes>
   <M3AT_ShoesTip>Looks only: a pawn whose clothes cover both the body and the legs (a shirt and trousers, or a duster, robe or suit) is drawn with plain shoes. They are not an item: they give no protection or warmth and can't be taken off or traded. Real footwear worn (Boots and Stuff's, this pack's, another mod's) is drawn in their place, so the two never show together. Off: bare feet unless real footwear is worn.</M3AT_ShoesTip>
+  <M3AT_ShoesOffForMods>Off by default: {0} adds real footwear, which is drawn instead.</M3AT_ShoesOffForMods>
+  <M3AT_ShoesOffForPack>Off by default while M3AT Apparel's shoes, boots or sandals are on.</M3AT_ShoesOffForPack>
   <M3AT_ArmourHidesTail>Armour hides tails</M3AT_ArmourHidesTail>
   <M3AT_ArmourHidesTailTip>A pawn with a tail gene wearing full body armour (power, recon, cataphract or plate armour) has its tail hidden, as it would otherwise go through the armour. Vacsuits leave it out. Off: the tail is always shown.</M3AT_ArmourHidesTailTip>
   <M3AT_EarHiding>Headgear hides animal ears</M3AT_EarHiding>
@@ -399,8 +401,8 @@ Before you start, point the camera at your colonists the way you usually play an
   <M3AT_TabOptions>Options</M3AT_TabOptions>
   <M3AT_TabContent>Content</M3AT_TabContent>
   <M3AT_TabContentCount>Content ({0})</M3AT_TabContentCount>
-  <M3AT_TabClothingPack>Clothing Pack</M3AT_TabClothingPack>
-  <M3AT_PackTitle>M3AT Clothing Pack</M3AT_PackTitle>
+  <M3AT_TabClothingPack>Apparel</M3AT_TabClothingPack>
+  <M3AT_PackTitle>M3AT Apparel</M3AT_PackTitle>
   <M3AT_PackLine>Tick the clothes to have in the game (from the next start). The sliders set how often the people the game makes wear them, and work at once.</M3AT_PackLine>
   <M3AT_PackGenerate>Master spawn chance multiplier</M3AT_PackGenerate>
   <M3AT_PackGroupGenerate>Group chance multiplier</M3AT_PackGroupGenerate>
@@ -414,10 +416,11 @@ Before you start, point the camera at your colonists the way you usually play an
   <M3AT_PackItemReset>Reset</M3AT_PackItemReset>
   <M3AT_PackItemWeightTip>This item's own spawn weight: how likely it is to be picked against the other clothes that fit, when the game dresses a person it makes. The game's own clothes are 1; the pack's is {0}. Far left is never.\n\nThe master and group multipliers apply on top; the number after the arrow is the one the game uses. Takes effect at once.</M3AT_PackItemWeightTip>
   <M3AT_PackItemAllowTip>The share of the people the game makes who may be given this item at all (the pack's is {0}). Nothing else competes for its place, so almost everyone allowed it gets it.\n\nThe master and group multipliers apply on top; the number after the arrow is the one the game uses. Takes effect at once.</M3AT_PackItemAllowTip>
+  <M3AT_PackItemWearTip>The share of the people the game makes who are given this, if their faction wears it and nothing is on their feet already (the pack's is {0}). Shoes and boots share one chance: at 70% and 20%, nine in ten get one or the other, mostly shoes.\n\nThe master and group multipliers apply on top; the number after the arrow is the one the game uses. Takes effect at once.</M3AT_PackItemWearTip>
   <M3AT_PackRestart>Restart the game to apply your changes.</M3AT_PackRestart>
   <M3AT_PackGroupTip>Turn every item in this group on or off.</M3AT_PackGroupTip>
   <M3AT_PackItemTip>Turned off, this item ({0}) is left out of the game from its next start: no one makes, trades or is generated wearing it.\n\nAny already worn or stored in a save disappears when that save is loaded.</M3AT_PackItemTip>
-  <M3AT_PackShoesTip>The same option as on the Options tab. It works at once, with no restart, and doesn't depend on the pack's footwear.</M3AT_PackShoesTip>
+  <M3AT_PackShoesTip>The same option as on the Options tab. It works at once, with no restart. Turning on the pack's shoes, boots or sandals turns it off, as they take its place; turning all of them off puts it back to its default (off with Boots and Stuff, else on).</M3AT_PackShoesTip>
   <M3AT_PackGroup_Tops>Tops</M3AT_PackGroup_Tops>
   <M3AT_PackGroup_Bottoms>Bottoms</M3AT_PackGroup_Bottoms>
   <M3AT_PackGroup_Dresses>Dresses</M3AT_PackGroup_Dresses>

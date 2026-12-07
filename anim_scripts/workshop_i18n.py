@@ -481,6 +481,130 @@ def upload(args):
         steam.close()
 
 
+class CreateResult(ctypes.Structure):
+    # CreateItemResult_t, packed to 4 on Linux.
+    _pack_ = 4
+    _fields_ = [('result', ctypes.c_int32), ('item', ctypes.c_uint64), ('needs_agreement', ctypes.c_bool)]
+
+
+CREATE_CALLBACK = 3403
+
+# ERemoteStoragePublishedFileVisibility.
+VISIBILITY = {'public': 0, 'friends': 1, 'private': 2, 'unlisted': 3}
+
+
+def wait_call(steam, call, result, callback, what, seconds=3600, progress=None):
+    """Runs Steam's callbacks until an API call is done, then reads its result into result."""
+    api = steam.api
+    failed = ctypes.c_bool(False)
+    deadline = time.time() + seconds
+    while not api.SteamAPI_ISteamUtils_IsAPICallCompleted(steam.utils, call, ctypes.byref(failed)):
+        api.SteamAPI_RunCallbacks()
+        if progress:
+            progress()
+        if time.time() > deadline:
+            raise SystemExit(f'{what}: no answer from Steam')
+        time.sleep(0.5)
+    api.SteamAPI_ISteamUtils_GetAPICallResult(steam.utils, call, ctypes.byref(result), ctypes.sizeof(result),
+                                              callback, ctypes.byref(failed))
+    if failed.value or result.result != 1:
+        raise SystemExit(f'{what} failed, EResult {result.result}')
+    if result.needs_agreement:
+        print('Steam says the Workshop legal agreement needs accepting (on the item\'s page).')
+
+
+def create(args):
+    """A new Workshop item from a mod folder that has none yet (no About/PublishedFileId.txt), as the game's own
+    upload button makes one: the title from About.xml's name, its description, About/Preview.png, tags Mod and each
+    supported version, the whole folder. --visibility private (the default), friends, unlisted or public. The new id
+    is written to About/PublishedFileId.txt as soon as Steam gives it, before the upload."""
+    import xml.etree.ElementTree as ET
+    rest = [a for a in args if not a.startswith('--')]
+    visibility = args[args.index('--visibility') + 1] if '--visibility' in args else 'private'
+    rest = [a for a in rest if a != visibility]
+    if len(rest) != 1 or visibility not in VISIBILITY:
+        raise SystemExit('usage: workshop_i18n.py create <mod folder> [--visibility private|friends|unlisted|public] [--yes]')
+    folder = os.path.realpath(rest[0])
+    about = os.path.join(folder, 'About', 'About.xml')
+    pfid_file = os.path.join(folder, 'About', 'PublishedFileId.txt')
+    preview = os.path.join(folder, 'About', 'Preview.png')
+    if not os.path.isfile(about) or not os.path.isfile(preview):
+        raise SystemExit(f'{folder} needs About/About.xml and About/Preview.png')
+    if os.path.exists(pfid_file):
+        raise SystemExit(f'{folder} already has a Workshop item ({open(pfid_file).read().strip()}): use publish to update it.')
+    meta = ET.parse(about).getroot()
+    name = (meta.findtext('name') or '').strip()
+    description = (meta.findtext('description') or '').strip()
+    supported = [li.text.strip() for li in meta.findall('supportedVersions/li')]
+    if not name or not supported:
+        raise SystemExit('About.xml lacks a name or supportedVersions')
+    dev, total, count = [], 0, 0
+    for top, dirs, names in os.walk(folder):
+        for n in names + [d for d in dirs if os.path.islink(os.path.join(top, d))]:
+            path = os.path.join(top, n)
+            rel = os.path.relpath(path, folder)
+            if os.path.islink(path) or DEV_ONLY.search(rel.replace(os.sep, '/')):
+                dev.append(rel)
+            elif os.path.isfile(path):
+                total += os.path.getsize(path)
+                count += 1
+    if dev:
+        raise SystemExit('Development-only or linked files in it: ' + ', '.join(sorted(dev)[:12]))
+    tags = ['Mod'] + supported
+    print(f'Creating a {visibility} Workshop item for {folder}')
+    print(f'  "{name}", tags {tags}, {count} files, {total / 1e6:.1f} MB, description {len(description)} characters')
+    if '--yes' not in args and input('Create and upload it? Type yes: ').strip().lower() != 'yes':
+        raise SystemExit('Not created.')
+    steam = Steam()
+    api = steam.api
+    try:
+        api.SteamAPI_ISteamUGC_CreateItem.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int]
+        api.SteamAPI_ISteamUGC_CreateItem.restype = ctypes.c_uint64
+        made = CreateResult()
+        wait_call(steam, api.SteamAPI_ISteamUGC_CreateItem(steam.ugc, APP_ID, 0), made, CREATE_CALLBACK, 'Creating the item', 120)
+        item = made.item
+        with open(pfid_file, 'w') as f:
+            f.write(str(item))
+        print(f'  created item {item} (written to About/PublishedFileId.txt)')
+        handle = api.SteamAPI_ISteamUGC_StartItemUpdate(steam.ugc, APP_ID, item)
+        for fn, value in (('SetItemTitle', name), ('SetItemDescription', description), ('SetItemPreview', preview),
+                          ('SetItemContent', folder)):
+            f = getattr(api, 'SteamAPI_ISteamUGC_' + fn)
+            f.argtypes = [ctypes.c_void_p, ctypes.c_uint64, ctypes.c_char_p]
+            f.restype = ctypes.c_bool
+            if not f(steam.ugc, handle, value.encode('utf-8')):
+                raise SystemExit(f'Steam refused {fn}')
+        api.SteamAPI_ISteamUGC_SetItemVisibility.argtypes = [ctypes.c_void_p, ctypes.c_uint64, ctypes.c_int]
+        api.SteamAPI_ISteamUGC_SetItemVisibility.restype = ctypes.c_bool
+        if not api.SteamAPI_ISteamUGC_SetItemVisibility(steam.ugc, handle, VISIBILITY[visibility]):
+            raise SystemExit('Steam refused SetItemVisibility')
+        tag_array = (ctypes.c_char_p * len(tags))(*[t.encode() for t in tags])
+        arr = SteamStrings(ctypes.cast(tag_array, ctypes.POINTER(ctypes.c_char_p)), len(tags))
+        api.SteamAPI_ISteamUGC_SetItemTags.argtypes = [ctypes.c_void_p, ctypes.c_uint64, ctypes.POINTER(SteamStrings), ctypes.c_bool]
+        api.SteamAPI_ISteamUGC_SetItemTags.restype = ctypes.c_bool
+        if not api.SteamAPI_ISteamUGC_SetItemTags(steam.ugc, handle, ctypes.byref(arr), False):
+            raise SystemExit('Steam refused SetItemTags')
+        call = api.SteamAPI_ISteamUGC_SubmitItemUpdate(steam.ugc, handle, b'First upload.')
+        api.SteamAPI_ISteamUGC_GetItemUpdateProgress.argtypes = [ctypes.c_void_p, ctypes.c_uint64,
+                                                                 ctypes.POINTER(ctypes.c_uint64), ctypes.POINTER(ctypes.c_uint64)]
+        api.SteamAPI_ISteamUGC_GetItemUpdateProgress.restype = ctypes.c_int
+        stages = {1: 'preparing the config', 2: 'preparing the content', 3: 'uploading the content',
+                  4: 'uploading the preview', 5: 'committing'}
+        last = [None]
+
+        def progress():
+            done, whole = ctypes.c_uint64(0), ctypes.c_uint64(0)
+            stage = api.SteamAPI_ISteamUGC_GetItemUpdateProgress(steam.ugc, handle, ctypes.byref(done), ctypes.byref(whole))
+            line = stages.get(stage, '')
+            if line and line != last[0]:
+                print('  ' + line, flush=True)
+                last[0] = line
+        wait_call(steam, call, SubmitResult(), SUBMIT_CALLBACK, 'Uploading', 3600, progress)
+        print(f'Uploaded ({visibility}): https://steamcommunity.com/sharedfiles/filedetails/?id={item}')
+    finally:
+        steam.close()
+
+
 if __name__ == '__main__':
     command = sys.argv[1] if len(sys.argv) > 1 else 'todo'
     if command == 'sync':
@@ -497,5 +621,7 @@ if __name__ == '__main__':
         changelog(sys.argv[2:])
     elif command == 'publish':
         publish(sys.argv[2:])
+    elif command == 'create':
+        create(sys.argv[2:])
     else:
         print(__doc__)

@@ -1,10 +1,10 @@
-# Writes the M3AT Clothing Pack mod (the folder "M3AT Clothing Pack/" at the repository's root): M3AT's garments made for apparel
+# Writes the M3AT Apparel mod (the folder "M3AT Apparel/" at the repository's root): M3AT's garments made for apparel
 # the base game and its expansions don't have (the skirt and dress lengths, footwear, hosiery, glasses, hair ribbons...) as real apparel a pawn can wear, each under the defName its garment's `defs` line already names, so M3AT
 # draws it as that garment and the mod needs no code. Left out: gameplay gear (Combat Extended's packs, shields, vests
 # and night vision, the shoulder bag), UnderWhere's underwear (that mod has the items), the baby romper (only drawn),
 # fur and the skeleton (not apparel).
 #
-# Each item is in a group (GROUPS), and the player turns items and groups on and off in M3AT's options (the Clothing Pack
+# Each item is in a group (GROUPS), and the player turns items and groups on and off in M3AT's options (the M3AT Apparel
 # tab), read as the game starts by the patch Patches/M3ATCP_Choices.xml (M3AT's ClothingPackChoices, Source/ClothingPackChoices.cs).
 # The footwear is off by default (Maru 2026-12-07: Boots and Stuff, Techmago.BootsnStuff, has its own, which M3AT draws as
 # these garments already; OFF).
@@ -27,9 +27,9 @@ from xml.sax.saxutils import escape
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHIBI = os.path.join(ROOT, "M3AT: Maru's 3D Animated Toons", "Models", "chibi")
-MOD = os.path.join(ROOT, "M3AT Clothing Pack")
+MOD = os.path.join(ROOT, "M3AT Apparel")
 BLENDER = "/home/t/Programs/blender-5.2.3-linux-x64/blender"
-TEX = "Things/M3ATClothingPack/"
+TEX = "Things/M3ATApparel/"
 VERSION = "0.1.0"
 
 # The underlayer: worn under the skin layer (tights and stockings under skirts and trousers, a leotard under a shirt).
@@ -71,7 +71,20 @@ WORN = {name: WORN_SHIRT for name in ["CropTop", "Tanktop", "Leotard", "DressMin
                                       "SleevelessDressMini", "SleevelessDressShort", "SleevelessDress",
                                       "SleevelessDressMidi", "SleevelessDressLong"]}
 
-ALLOW_CHANCE = {"Gloves": 0.12, "Scarf": 0.12, "Glasses": 0.08, "Sunglasses": 0.08, "Tights": 0.1, "Stockings": 0.1}
+# Gloves and scarf at 0.07 for about 3% wearing them (Maru 2026-12-07; measured in the game by the packwear autotest:
+# 0.045 gave 1.5-2.3%, as only some of those allowed an item are given it before the picking stops).
+ALLOW_CHANCE = {"Gloves": 0.07, "Scarf": 0.07, "Glasses": 0.08, "Sunglasses": 0.08, "Tights": 0.1, "Stockings": 0.1}
+
+# Footwear goes on by a straight chance after the game has dressed a pawn (M3AT's PackWear, Source/ClothingPackChoices.cs)
+# rather than by the game's picking, which can't reach "most of the time" (each pick may stop first) without crowding out the
+# rest. Items sharing a place (shoes, boots and sandals: Middle, Feet) share one roll, so a pawn able to wear shoes and boots
+# gets shoes 70% and boots 20%, footwear 90% in all; tribals, who can only wear sandals, 90%; socks 90%. Only for a pawn whose
+# kind wears the item's tags and with nothing on that place already. Maru 2026-12-07: with the pack's footwear on, it stands
+# in for M3AT's fake shoes, so it should be there most of the time. The game's own picking is kept off them
+# (generateAllowChance 0); their commonality stays for loot.
+WEAR_CHANCE = {"Shoes": 0.7, "Boots": 0.2, "Sandals": 0.9, "Socks": 0.9}
+# Items that take the fake shoes' place: turning the first on turns M3AT's fake shoes off, the last off turns them back on.
+FAKE_SHOES = {"Shoes", "Boots", "Sandals"}
 
 # name (garment and texture), defName, label, description, kind, layers, body part groups, stuff count (or a cost list
 # for an item made of no stuff), work, mass, cold and heat insulation multipliers, generation tags, gender, commonality.
@@ -203,6 +216,8 @@ def choices_patch():
                 out += "        <on>false</on>\n"
             if name in UNLESS:
                 out += "        <unless>%s</unless>\n" % UNLESS[name][0]
+            if name in FAKE_SHOES:
+                out += "        <fakeShoes>true</fakeShoes>\n"
             out += "      </li>\n"
     return out + "    </items>\n  </Operation>\n\n</Patch>\n"
 
@@ -263,6 +278,9 @@ def thing(item):
         out += "    <generateCommonality>%g</generateCommonality>\n" % round(common * RARITY, 4)
     if name in ALLOW_CHANCE:
         out += "    <generateAllowChance>%g</generateAllowChance>\n" % ALLOW_CHANCE[name]
+    if name in WEAR_CHANCE:
+        out += "    <generateAllowChance>0</generateAllowChance>\n"
+        out += '    <modExtensions>\n      <li Class="M3AT.PackWear">\n        <chance>%g</chance>\n      </li>\n    </modExtensions>\n' % WEAR_CHANCE[name]
     out += "    <apparel>\n"
     out += li("bodyPartGroups", groups, 6)
     out += li("layers", layers, 6)
@@ -354,9 +372,9 @@ def write(path, text):
 
 ABOUT = """<?xml version="1.0" encoding="utf-8"?>
 <ModMetaData>
-  <name>M3AT Clothing Pack</name>
+  <name>M3AT Apparel</name>
   <author>maru mirai</author>
-  <packageId>marumirai.M3ATClothingPack</packageId>
+  <packageId>marumirai.M3ATApparel</packageId>
   <modVersion>%s</modVersion>
   <supportedVersions>
     <li>1.7</li>
@@ -382,7 +400,7 @@ With Life Lessons, making them calls on its tailoring, knitting and metalworking
 
 Tights, stockings and the leotard go on a new layer under the skin layer, so they can be worn under skirts, dresses and trousers.
 
-Choose which items are in the game in M3AT's options, on the Clothing Pack tab, item by item or a group at a time (the game needs restarting after). The footwear starts turned off, as Boots and Stuff has more of it and M3AT draws its footwear in 3D: turn it on there if you'd like the pack's.
+Choose which items are in the game in M3AT's options, on the Apparel tab, item by item or a group at a time (the game needs restarting after). The footwear starts turned off, as Boots and Stuff has more of it and M3AT draws its footwear in 3D: turn it on there if you'd like the pack's. Then it takes the place of M3AT's plain shoes (turned off for you): most people wear the pack's shoes or boots and socks, tribals sandals.
 
 Without the 3D view the clothes are not drawn on pawns (the game's flat pawns have no art for them).
 
@@ -436,9 +454,20 @@ def main():
         subprocess.run([BLENDER, "-b", "-P", script, "--", CHIBI, raw] + [i[0] for i in ITEMS], check=True,
                        stdout=subprocess.DEVNULL)
         subprocess.run([sys.executable, script, "outline", raw, os.path.join(MOD, "Textures", TEX)], check=True)
-        preview(raw, os.path.join(MOD, "About", "Preview.png"))
+        # The shipped preview: the two cut-out pawns either side of every item (Maru's pick, 2026-12-07), else the plain
+        # item grid if the cut-outs (previews/, not in git; the clothingcutout autotest and --cutout) are missing.
+        pawns = [os.path.join(ROOT, "previews", "clothing_pack", "cutouts", n) for n in PREVIEW_PAWNS]
+        if all(os.path.exists(p) for p in pawns):
+            combo_preview("sides", pawns, os.path.join(MOD, "About", "Preview.png"))
+        else:
+            print("cut-outs missing (%s): Preview.png is the item grid" % ", ".join(PREVIEW_PAWNS))
+            preview(raw, os.path.join(MOD, "About", "Preview.png"))
     print("wrote %s: %d items" % (MOD, len(ITEMS)))
 
+
+# The cut-out pawns on the shipped preview, left then right: the crop-top pawn facing right (-25 degrees), the maid
+# facing left (+25), both from 15 degrees up.
+PREVIEW_PAWNS = ("cut1_p15_y-25.png", "cut0_p15_y25.png")
 
 # Cloth colours the preview tints the stuff-made items with, as the game multiplies their pictures by the stuff's colour.
 SAMPLE_COLOURS = [(0.86, 0.36, 0.38), (0.36, 0.52, 0.80), (0.95, 0.90, 0.78), (0.42, 0.62, 0.44), (0.62, 0.45, 0.70),
@@ -489,8 +518,8 @@ def preview(raw, out, size=(1280, 720), cols=9):
         font = ImageFont.truetype("DejaVuSans-Bold.ttf", title * 11 // 20)
     except OSError:
         font = None
-    tw = d.textlength("M3AT Clothing Pack", font=font)
-    d.text(((w - tw) / 2, title // 4), "M3AT Clothing Pack", fill=(240, 236, 228, 255), font=font)
+    tw = d.textlength("M3AT Apparel", font=font)
+    d.text(((w - tw) / 2, title // 4), "M3AT Apparel", fill=(240, 236, 228, 255), font=font)
     sheet.convert("RGB").save(out, optimize=True)
 
 
@@ -519,7 +548,7 @@ def shot_preview(shot, out, box=(0.17, 0.02, 0.99), size=(1280, 720), title_on=T
         font = ImageFont.truetype("DejaVuSans-Bold.ttf", title * 9 // 20)
     except OSError:
         font = None
-    text = "M3AT Clothing Pack"
+    text = "M3AT Apparel"
     tw = d.textlength(text, font=font)
     x, y = (size[0] - tw) / 2, title // 5
     for dx, dy in ((2, 2), (1, 1)):
@@ -670,7 +699,7 @@ def combo_preview(layout, cutouts, out, size=(1280, 720), brighten=1.1):
         font = ImageFont.truetype("DejaVuSans-Bold.ttf", min(title // 2, int(rw / 10.5)))
     except OSError:
         font = None
-    text = "M3AT Clothing Pack"
+    text = "M3AT Apparel"
     tw = d.textlength(text, font=font)
     d.text((region[0] + (rw - tw) / 2, title // 4), text, fill=(244, 240, 232, 255), font=font)
     gh = h - title - gap

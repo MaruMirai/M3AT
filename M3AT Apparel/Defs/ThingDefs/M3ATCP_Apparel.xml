@@ -15,7 +15,7 @@
       <researchPrerequisite>ComplexClothing</researchPrerequisite>
     </recipeMaker>
     <graphicData>
-      <texPath>Things/M3ATClothingPack/CropTop</texPath>
+      <texPath>Things/M3ATApparel/CropTop</texPath>
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <costStuffCount>30</costStuffCount>
@@ -67,7 +67,7 @@
       <researchPrerequisite>ComplexClothing</researchPrerequisite>
     </recipeMaker>
     <graphicData>
-      <texPath>Things/M3ATClothingPack/Leotard</texPath>
+      <texPath>Things/M3ATApparel/Leotard</texPath>
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <costStuffCount>30</costStuffCount>
@@ -115,7 +115,7 @@
       <researchPrerequisite>ComplexClothing</researchPrerequisite>
     </recipeMaker>
     <graphicData>
-      <texPath>Things/M3ATClothingPack/ShortShorts</texPath>
+      <texPath>Things/M3ATApparel/ShortShorts</texPath>
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <costStuffCount>20</costStuffCount>
@@ -165,7 +165,7 @@
       <researchPrerequisite>ComplexClothing</researchPrerequisite>
     </recipeMaker>
     <graphicData>
-      <texPath>Things/M3ATClothingPack/SkirtMini</texPath>
+      <texPath>Things/M3ATApparel/SkirtMini</texPath>
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <costStuffCount>15</costStuffCount>
@@ -216,7 +216,7 @@
       <researchPrerequisite>ComplexClothing</researchPrerequisite>
     </recipeMaker>
     <graphicData>
-      <texPath>Things/M3ATClothingPack/Skirt</texPath>
+      <texPath>Things/M3ATApparel/Skirt</texPath>
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <costStuffCount>20</costStuffCount>
@@ -267,7 +267,7 @@
       <researchPrerequisite>ComplexClothing</researchPrerequisite>
     </recipeMaker>
     <graphicData>
-      <texPath>Things/M3ATClothingPack/SkirtMedium</texPath>
+      <texPath>Things/M3ATApparel/SkirtMedium</texPath>
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <costStuffCount>25</costStuffCount>
@@ -318,7 +318,7 @@
       <researchPrerequisite>ComplexClothing</researchPrerequisite>
     </recipeMaker>
     <graphicData>
-      <texPath>Things/M3ATClothingPack/SkirtMidi</texPath>
+      <texPath>Things/M3ATApparel/SkirtMidi</texPath>
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <costStuffCount>30</costStuffCount>
@@ -369,7 +369,7 @@
       <researchPrerequisite>ComplexClothing</researchPrerequisite>
     </recipeMaker>
     <graphicData>
-      <texPath>Things/M3ATClothingPack/SkirtLong</texPath>
+      <texPath>Things/M3ATApparel/SkirtLong</texPath>
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <costStuffCount>40</costStuffCount>
@@ -420,7 +420,7 @@
       <researchPrerequisite>ComplexClothing</researchPrerequisite>
     </recipeMaker>
     <graphicData>
-      <texPath>Things/M3ATClothingPack/DressMini</texPath>
+      <texPath>Things/M3ATApparel/DressMini</texPath>
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <costStuffCount>40</costStuffCount>
@@ -474,7 +474,7 @@
       <researchPrerequisite>ComplexClothing</researchPrerequisite>
     </recipeMaker>
     <graphicData>
-      <texPath>Things/M3ATClothingPack/DressShort</texPath>
+      <texPath>Things/M3ATApparel/DressShort</texPath>
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <costStuffCount>45</costStuffCount>
@@ -528,7 +528,7 @@
       <researchPrerequisite>ComplexClothing</researchPrerequisite>
     </recipeMaker>
     <graphicData>
-      <texPath>Things/M3ATClothingPack/Dress</texPath>
+      <texPath>Things/M3ATApparel/Dress</texPath>
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <costStuffCount>50</costStuffCount>
@@ -582,7 +582,7 @@
       <researchPrerequisite>ComplexClothing</researchPrerequisite>
     </recipeMaker>
     <graphicData>
-      <texPath>Things/M3ATClothingPack/DressMidi</texPath>
+      <texPath>Things/M3ATApparel/DressMidi</texPath>
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <costStuffCount>55</costStuffCount>
@@ -636,7 +636,7 @@
       <researchPrerequisite>ComplexClothing</researchPrerequisite>
     </recipeMaker>
     <graphicData>
-      <texPath>Things/M3ATClothingPack/DressLong</texPath>
+      <texPath>Things/M3ATApparel/DressLong</texPath>
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <costStuffCount>65</costStuffCount>
@@ -690,7 +690,7 @@
       <researchPrerequisite>ComplexClothing</researchPrerequisite>
     </recipeMaker>
     <graphicData>
-      <texPath>Things/M3ATClothingPack/SleevelessDressMini</texPath>
+      <texPath>Things/M3ATApparel/SleevelessDressMini</texPath>
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <costStuffCount>35</costStuffCount>
@@ -743,7 +743,7 @@
       <researchPrerequisite>ComplexClothing</researchPrerequisite>
     </recipeMaker>
     <graphicData>
-      <texPath>Things/M3ATClothingPack/SleevelessDressShort</texPath>
+      <texPath>Things/M3ATApparel/SleevelessDressShort</texPath>
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <costStuffCount>40</costStuffCount>
@@ -796,7 +796,7 @@
       <researchPrerequisite>ComplexClothing</researchPrerequisite>
     </recipeMaker>
     <graphicData>
-      <texPath>Things/M3ATClothingPack/SleevelessDress</texPath>
+      <texPath>Things/M3ATApparel/SleevelessDress</texPath>
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <costStuffCount>45</costStuffCount>
@@ -849,7 +849,7 @@
       <researchPrerequisite>ComplexClothing</researchPrerequisite>
     </recipeMaker>
     <graphicData>
-      <texPath>Things/M3ATClothingPack/SleevelessDressMidi</texPath>
+      <texPath>Things/M3ATApparel/SleevelessDressMidi</texPath>
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <costStuffCount>50</costStuffCount>
@@ -902,7 +902,7 @@
       <researchPrerequisite>ComplexClothing</researchPrerequisite>
     </recipeMaker>
     <graphicData>
-      <texPath>Things/M3ATClothingPack/SleevelessDressLong</texPath>
+      <texPath>Things/M3ATApparel/SleevelessDressLong</texPath>
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <costStuffCount>60</costStuffCount>
@@ -955,7 +955,7 @@
       <researchPrerequisite>ComplexClothing</researchPrerequisite>
     </recipeMaker>
     <graphicData>
-      <texPath>Things/M3ATClothingPack/Tights</texPath>
+      <texPath>Things/M3ATApparel/Tights</texPath>
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <costStuffCount>15</costStuffCount>
@@ -1007,7 +1007,7 @@
       <researchPrerequisite>ComplexClothing</researchPrerequisite>
     </recipeMaker>
     <graphicData>
-      <texPath>Things/M3ATClothingPack/Stockings</texPath>
+      <texPath>Things/M3ATApparel/Stockings</texPath>
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <costStuffCount>15</costStuffCount>
@@ -1059,7 +1059,7 @@
       <researchPrerequisite>ComplexClothing</researchPrerequisite>
     </recipeMaker>
     <graphicData>
-      <texPath>Things/M3ATClothingPack/Shoes</texPath>
+      <texPath>Things/M3ATApparel/Shoes</texPath>
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <costStuffCount>25</costStuffCount>
@@ -1080,6 +1080,12 @@
       <EquipDelay>1</EquipDelay>
     </statBases>
     <generateCommonality>0.2</generateCommonality>
+    <generateAllowChance>0</generateAllowChance>
+    <modExtensions>
+      <li Class="M3AT.PackWear">
+        <chance>0.7</chance>
+      </li>
+    </modExtensions>
     <apparel>
       <bodyPartGroups>
         <li>Feet</li>
@@ -1109,7 +1115,7 @@
       <researchPrerequisite>ComplexClothing</researchPrerequisite>
     </recipeMaker>
     <graphicData>
-      <texPath>Things/M3ATClothingPack/Boots</texPath>
+      <texPath>Things/M3ATApparel/Boots</texPath>
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <costStuffCount>35</costStuffCount>
@@ -1130,6 +1136,12 @@
       <EquipDelay>2</EquipDelay>
     </statBases>
     <generateCommonality>0.2</generateCommonality>
+    <generateAllowChance>0</generateAllowChance>
+    <modExtensions>
+      <li Class="M3AT.PackWear">
+        <chance>0.2</chance>
+      </li>
+    </modExtensions>
     <apparel>
       <bodyPartGroups>
         <li>Feet</li>
@@ -1157,7 +1169,7 @@
     <label>sandals</label>
     <description>Simple open sandals with a hide sole.</description>
     <graphicData>
-      <texPath>Things/M3ATClothingPack/Sandals</texPath>
+      <texPath>Things/M3ATApparel/Sandals</texPath>
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <costStuffCount>15</costStuffCount>
@@ -1178,6 +1190,12 @@
       <EquipDelay>1</EquipDelay>
     </statBases>
     <generateCommonality>0.2</generateCommonality>
+    <generateAllowChance>0</generateAllowChance>
+    <modExtensions>
+      <li Class="M3AT.PackWear">
+        <chance>0.9</chance>
+      </li>
+    </modExtensions>
     <apparel>
       <bodyPartGroups>
         <li>Feet</li>
@@ -1207,7 +1225,7 @@
       <researchPrerequisite>ComplexClothing</researchPrerequisite>
     </recipeMaker>
     <graphicData>
-      <texPath>Things/M3ATClothingPack/Gloves</texPath>
+      <texPath>Things/M3ATApparel/Gloves</texPath>
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <costStuffCount>15</costStuffCount>
@@ -1228,7 +1246,7 @@
       <EquipDelay>1</EquipDelay>
     </statBases>
     <generateCommonality>0.1</generateCommonality>
-    <generateAllowChance>0.12</generateAllowChance>
+    <generateAllowChance>0.07</generateAllowChance>
     <apparel>
       <bodyPartGroups>
         <li>Hands</li>
@@ -1258,7 +1276,7 @@
       <researchPrerequisite>Smithing</researchPrerequisite>
     </recipeMaker>
     <graphicData>
-      <texPath>Things/M3ATClothingPack/Glasses</texPath>
+      <texPath>Things/M3ATApparel/Glasses</texPath>
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <costList>
@@ -1303,7 +1321,7 @@
       <researchPrerequisite>Smithing</researchPrerequisite>
     </recipeMaker>
     <graphicData>
-      <texPath>Things/M3ATClothingPack/Sunglasses</texPath>
+      <texPath>Things/M3ATApparel/Sunglasses</texPath>
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <costList>
@@ -1348,7 +1366,7 @@
       <researchPrerequisite>Smithing</researchPrerequisite>
     </recipeMaker>
     <graphicData>
-      <texPath>Things/M3ATClothingPack/Goggles</texPath>
+      <texPath>Things/M3ATApparel/Goggles</texPath>
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <costList>
@@ -1389,7 +1407,7 @@
       <researchPrerequisite>ComplexClothing</researchPrerequisite>
     </recipeMaker>
     <graphicData>
-      <texPath>Things/M3ATClothingPack/Hairband</texPath>
+      <texPath>Things/M3ATApparel/Hairband</texPath>
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <costStuffCount>5</costStuffCount>
@@ -1440,7 +1458,7 @@
       <researchPrerequisite>ComplexClothing</researchPrerequisite>
     </recipeMaker>
     <graphicData>
-      <texPath>Things/M3ATClothingPack/Ribbon</texPath>
+      <texPath>Things/M3ATApparel/Ribbon</texPath>
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <costStuffCount>5</costStuffCount>
@@ -1491,7 +1509,7 @@
       <researchPrerequisite>ComplexClothing</researchPrerequisite>
     </recipeMaker>
     <graphicData>
-      <texPath>Things/M3ATClothingPack/MaidHeaddress</texPath>
+      <texPath>Things/M3ATApparel/MaidHeaddress</texPath>
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <costStuffCount>10</costStuffCount>
@@ -1539,7 +1557,7 @@
       <researchPrerequisite>ComplexClothing</researchPrerequisite>
     </recipeMaker>
     <graphicData>
-      <texPath>Things/M3ATClothingPack/Scarf</texPath>
+      <texPath>Things/M3ATApparel/Scarf</texPath>
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <costStuffCount>20</costStuffCount>
@@ -1560,7 +1578,7 @@
       <EquipDelay>1</EquipDelay>
     </statBases>
     <generateCommonality>0.1</generateCommonality>
-    <generateAllowChance>0.12</generateAllowChance>
+    <generateAllowChance>0.07</generateAllowChance>
     <apparel>
       <bodyPartGroups>
         <li>Neck</li>
@@ -1591,7 +1609,7 @@
       <unfinishedThingDef>UnfinishedMetallicTechArmor</unfinishedThingDef>
     </recipeMaker>
     <graphicData>
-      <texPath>Things/M3ATClothingPack/Gorget</texPath>
+      <texPath>Things/M3ATApparel/Gorget</texPath>
       <graphicClass>Graphic_Single</graphicClass>
     </graphicData>
     <costList>

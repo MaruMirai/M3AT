@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ModMetaData>
-  <name>M3AT Clothing Pack</name>
+  <name>M3AT Apparel</name>
   <author>maru mirai</author>
-  <packageId>marumirai.M3ATClothingPack</packageId>
+  <packageId>marumirai.M3ATApparel</packageId>
   <modVersion>0.1.0</modVersion>
   <supportedVersions>
     <li>1.7</li>
@@ -28,7 +28,7 @@ With Life Lessons, making them calls on its tailoring, knitting and metalworking
 
 Tights, stockings and the leotard go on a new layer under the skin layer, so they can be worn under skirts, dresses and trousers.
 
-Choose which items are in the game in M3AT's options, on the Clothing Pack tab, item by item or a group at a time (the game needs restarting after). The footwear starts turned off, as Boots and Stuff has more of it and M3AT draws its footwear in 3D: turn it on there if you'd like the pack's.
+Choose which items are in the game in M3AT's options, on the Apparel tab, item by item or a group at a time (the game needs restarting after). The footwear starts turned off, as Boots and Stuff has more of it and M3AT draws its footwear in 3D: turn it on there if you'd like the pack's. Then it takes the place of M3AT's plain shoes (turned off for you): most people wear the pack's shoes or boots and socks, tribals sandals.
 
 Without the 3D view the clothes are not drawn on pawns (the game's flat pawns have no art for them).
 

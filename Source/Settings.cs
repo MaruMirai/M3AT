@@ -108,7 +108,7 @@ namespace M3AT
         // Parts built from their pictures the player turned off one by one, by key (BuiltPartsOff.cs): "gene:<defName>" or
         // "<race defName>/<add-on file>". An option: Restore all defaults clears it.
         public List<string> builtPartsOff = new List<string>();
-        // The M3AT Clothing Pack's items the player turned on or off away from their defaults, by defName (ClothingPackChoices.cs);
+        // M3AT Apparel's items the player turned on or off away from their defaults, by defName (ClothingPackChoices.cs);
         // read as the game starts, so a change waits for a restart.
         public Dictionary<string, bool> packItems = new Dictionary<string, bool>();
         // How often the people the game makes wear the pack's clothes, as a share of the pack's own weights (1 as shipped, 0 never):
@@ -131,6 +131,9 @@ namespace M3AT
         public bool hitFlash = true;   // a pawn hit flashes red, as the game's sprites do (HitFlash.On)
         public bool holsters = true;   // weapons a pawn has but isn't holding are drawn on its body (WalkFigures.Holsters)
         public bool shoes = true;   // pawns with the torso and legs covered have shoes on (WalkFigures.Shoes)
+        // Whether the player set the fake shoes themselves; until then they follow ShoeMods.FakeShoesDefault (off with Boots
+        // and Stuff in the game), set at each start.
+        public bool shoesChosen;
         public bool armourHidesTail = true;   // body armour (a garment with hide_clothes, not a vacsuit) leaves the gene tail off (WalkFigures.ArmourHidesTail)
         public EarHiding earHiding = EarHiding.Helmets;   // which headgear leaves the gene ears off (WalkFigures.EarHiding)
         public BeardMode beardMode = BeardMode.Flat;   // how beards are drawn (WalkFigures.Beards, FlatBeards)
@@ -317,6 +320,14 @@ namespace M3AT
             Scribe_Values.Look(ref muzzleFlash, "muzzleFlash", true);
             Scribe_Values.Look(ref hitFlash, "hitFlash", true);
             Scribe_Values.Look(ref shoes, "shoes", true);
+            // Saved as 1 chosen, 0 not (and so always written); a file from before it was kept has none (-1), and then fake
+            // shoes saved off were the player's own choice, as they were on by default.
+            int shoesChosenSaved = shoesChosen ? 1 : 0;
+            Scribe_Values.Look(ref shoesChosenSaved, "shoesChosen", -1);
+            if (Scribe.mode == LoadSaveMode.LoadingVars)
+            {
+                shoesChosen = shoesChosenSaved == 1 || (shoesChosenSaved == -1 && !shoes);
+            }
             Scribe_Values.Look(ref armourHidesTail, "armourHidesTail", true);
             Scribe_Values.Look(ref earHiding, "earHiding", EarHiding.Helmets);
             Scribe_Values.Look(ref beardMode, "beardMode", BeardMode.Flat);
@@ -585,7 +596,7 @@ namespace M3AT
         private static SettingsMod instance;
 
         // Opens M3AT's options on their Options tab (the content manager over the map has a button for it).
-        internal static void OpenOptions(int onTab = 0)   // (2: the Clothing Pack tab, for the autotest)
+        internal static void OpenOptions(int onTab = 0)   // (2: the Apparel tab, for the autotest)
         {
             if (instance == null)
             {
@@ -775,7 +786,8 @@ namespace M3AT
             {
                 ContentSources.Apply();   // the content packs' choices back to their defaults
             }
-            PackRarity.Apply();   // the Clothing Pack's generation sliders back to the pack's own weights
+            PackRarity.Apply();   // M3AT Apparel's generation sliders back to the pack's own weights
+            Settings.shoes = ShoeMods.FakeShoesDefault;   // (not chosen any more: back to what suits the mods loaded)
             Messages.Message("M3AT_DefaultsRestored".Translate(), RimWorld.MessageTypeDefOf.NeutralEvent, false);
         }
 
@@ -974,8 +986,22 @@ namespace M3AT
         private static void ClothesSection(Listing_Standard list)
         {
             Header(list, "M3AT_Clothes".Translate());
+            bool shoesWas = Settings.shoes;
             list.CheckboxLabeled("M3AT_Shoes".Translate(), ref Settings.shoes,
                 "M3AT_ShoesTip".Translate());
+            if (Settings.shoes != shoesWas)
+            {
+                Settings.shoesChosen = true;
+            }
+            string shoesWhy = ShoeMods.OffReason();
+            if (shoesWhy != null)
+            {
+                Text.Font = GameFont.Tiny;
+                GUI.color = Color.gray;
+                list.Label(shoesWhy);
+                GUI.color = Color.white;
+                Text.Font = GameFont.Small;
+            }
             list.CheckboxLabeled("M3AT_ArmourHidesTail".Translate(), ref Settings.armourHidesTail,
                 "M3AT_ArmourHidesTailTip".Translate());
             if (list.ButtonTextLabeledPct("M3AT_EarHiding".Translate(), EarName(Settings.earHiding), SliderLabelShare, TextAnchor.MiddleLeft, null,
@@ -1499,7 +1525,7 @@ namespace M3AT
         private const float TabHeight = 34f;
         private static int tab;   // 0 the options, 1 content packs (ContentWindow.cs); not saved
         private static readonly ContentView contentView = new ContentView();
-        private static readonly ClothingPackTab packTab = new ClothingPackTab();   // the M3AT Clothing Pack tab
+        private static readonly ClothingPackTab packTab = new ClothingPackTab();   // the M3AT Apparel tab
 
         // Two tabs: the options, and the content packs' switcher, where players find it (ContentWindow.cs).
         public override void DoSettingsWindowContents(Rect inRect)
@@ -1511,7 +1537,7 @@ namespace M3AT
                 new TabRecord("M3AT_TabOptions".Translate(), () => tab = 0, tab == 0),
                 new TabRecord(packs > 0 ? "M3AT_TabContentCount".Translate(packs) : "M3AT_TabContent".Translate(), () => tab = 1, tab == 1),
             };
-            // The M3AT Clothing Pack's items (ClothingPackChoices.cs), only with the pack active.
+            // M3AT Apparel's items (ClothingPackChoices.cs), only with the pack active.
             if (ClothingPackChoices.Active)
             {
                 tabs.Add(new TabRecord("M3AT_TabClothingPack".Translate(), () => tab = 2, tab == 2));
