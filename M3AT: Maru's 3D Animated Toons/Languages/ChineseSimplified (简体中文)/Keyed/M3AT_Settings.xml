@@ -168,9 +168,10 @@
   <M3AT_OutlineDetailFaster>更快</M3AT_OutlineDetailFaster>
   <M3AT_FewerPoses>小人多时减少更新</M3AT_FewerPoses>
   <M3AT_FewerPosesTip>画面中小人很多时降低其动画更新频率，产生类似定格动画的效果。可将 M3AT 的性能开销降低约 6–9%。关闭：小人正常播放动画。（默认）</M3AT_FewerPosesTip>
-  <M3AT_RigDetail>按屏幕大小显示肘部与肩部细节</M3AT_RigDetail>
+  <M3AT_RigDetail>在此镜头距离内显示肘部与肩部细节</M3AT_RigDetail>
   <M3AT_RigDetailAlways>始终</M3AT_RigDetailAlways>
-  <M3AT_RigDetailTip>在屏幕上小于此高度比例的小人将跳过身体的辅助骨骼（肘部和膝部的褶皱、抬起的肩膀、转动的前臂），每个小人每帧约节省 0.045 毫秒；远处时看不出差别。0：始终计算。仅适用于带有这些骨骼的身体。（默认 {0}）</M3AT_RigDetailTip>
+  <M3AT_RigDetailCells>{0} 格</M3AT_RigDetailCells>
+  <M3AT_RigDetailTip>离镜头比此距离更远的小人将跳过身体的辅助骨骼（肘部和膝部的褶皱、抬起的肩膀、转动的前臂），每个小人每帧约节省 0.045 毫秒。远处时看不出差别，但小人越过这条线时它们会突然出现或消失，所以请设得远一些。按与镜头的距离计算，镜头角度不影响；平面镜头按缩放程度计算。拉到最右：始终计算。仅适用于带有这些骨骼的身体。（默认 {0} 格）</M3AT_RigDetailTip>
   <M3AT_BenchmarkButton>测试 M3AT 的性能影响</M3AT_BenchmarkButton>
   <M3AT_BenchmarkTip>在你正在查看的地图上，分别测量使用 M3AT 小人和使用 IsoRim 自带小人（即不装本模组时）时游戏的运行速度。不会改动你的游戏存档。</M3AT_BenchmarkTip>
   <M3AT_BenchmarkNeedsGame>要测量帧率，请先载入游戏并打开 IsoRim 的 3D 视图。</M3AT_BenchmarkNeedsGame>

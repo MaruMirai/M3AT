@@ -168,9 +168,10 @@
   <M3AT_OutlineDetailFaster>高速</M3AT_OutlineDetailFaster>
   <M3AT_FewerPoses>ポーンが多いときは更新を減らす</M3AT_FewerPoses>
   <M3AT_FewerPosesTip>画面に多くのポーンがいるとき、アニメーションの更新頻度を下げ、ストップモーションのような効果になります。M3AT の負荷を約 6～9% 減らします。オフ：ポーンを通常どおりアニメーションさせます。（初期値）</M3AT_FewerPosesTip>
-  <M3AT_RigDetail>画面上の大きさによる肘と肩の精細さ</M3AT_RigDetail>
+  <M3AT_RigDetail>カメラからこの距離まで肘と肩の精細さ</M3AT_RigDetail>
   <M3AT_RigDetailAlways>常に</M3AT_RigDetailAlways>
-  <M3AT_RigDetailTip>画面の高さに対してこの割合より小さく映るポーンは、体の補助ボーン（肘と膝のしわ、上がる肩、回る前腕）を省きます。これは 1 ポーン 1 フレームあたり約 0.045 ms かかり、遠くでは誰にも見えません。0：常に計算します。これらのボーンを持つ体にだけ効きます。（初期値 {0}）</M3AT_RigDetailTip>
+  <M3AT_RigDetailCells>{0} マス</M3AT_RigDetailCells>
+  <M3AT_RigDetailTip>カメラからこの距離より遠いポーンは、体の補助ボーン（肘と膝のしわ、上がる肩、回る前腕）を省きます。これは 1 ポーン 1 フレームあたり約 0.045 ms かかります。遠くでは見えませんが、ポーンがこの線を越えると急に付いたり消えたりするので、遠めにしてください。カメラからの距離で測るので、カメラの角度は関係ありません。平面カメラではズームの度合いで測ります。右端：常に計算します。これらのボーンを持つ体にだけ効きます。（初期値 {0} マス）</M3AT_RigDetailTip>
   <M3AT_BenchmarkButton>M3AT の負荷を計測</M3AT_BenchmarkButton>
   <M3AT_BenchmarkTip>見ているマップで、M3AT のポーンと IsoRim 自身のポーン（この MOD がない場合）でゲームがどれだけ速く動くかを計測します。ゲームの内容は何も変わりません。</M3AT_BenchmarkTip>
   <M3AT_BenchmarkNeedsGame>フレームレートを計測するには、ゲームをロードして IsoRim の 3D ビューをオンにしてください。</M3AT_BenchmarkNeedsGame>

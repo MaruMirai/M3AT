@@ -9041,27 +9041,73 @@ namespace M3AT
             return Api.Version >= BlanketApi;
         }
 
-        // Whether a figure is too small on screen for the rig's helper bones (the v2 body's elbow and knee creases, shoulder
-        // lift, arm roll: RigProgram.cs, about 45 microseconds a figure a frame): its height from the feet at position (true
-        // space) to the top of a figure of its size, as drawn, against the option's share of the screen's height. A little
-        // margin, so one at the line doesn't switch every frame; size: cells a model unit, as Place draws it.
-        private static bool RigFarOf(bool was, Vector3 position, float size)
+        // How much of the rig's helper bones a figure gets (the v2 body's elbow and knee creases, shoulder lift, arm roll:
+        // RigProgram.cs, about 45 microseconds a figure a frame), by the eye's distance to its middle (cells) against the
+        // option's: 1 nearer than RigFadeShare of it, easing to 0 at the line (SkinnedFigure.RigOver blends each bone that
+        // far), and 0 past it, where the rig isn't worked out at all. Easing, the creases and lift fade instead of snapping
+        // off at the line, which showed. By distance, not by its height on screen, as a figure seen from above is
+        // foreshortened to a sliver however close it is, so that lost the detail at some camera angles close up. The flat
+        // camera has no eye distance, so its zoom is turned into the distance a perspective camera would be at for it (as
+        // IsoRim does). size: cells a model unit, as Place draws it.
+        private static float RigFadeOf(Vector3 position, float size)
         {
-            float share = RigDetailOverride >= 0f ? RigDetailOverride : SettingsMod.Settings.rigDetail;
-            if (share <= 0f || !Api.ViewReady || Screen.height <= 0)
+            float far = RigDistanceOverride >= 0f ? RigDistanceOverride : SettingsMod.Settings.rigDistance;
+            if (far <= 0f || far >= Settings.RigDistanceAlways || !Api.ViewReady || Api.Version < 66)
             {
-                return false;
+                return 1f;
             }
-            Vector2 feet = Api.WorldToScreen(position);
-            Vector2 top = Api.WorldToScreen(position + Vector3.up * (RigFigureTall * size));
-            float tall = (top - feet).magnitude / Screen.height;
-            PerfTallSum += tall;
-            PerfTallCount++;
-            return tall < share * (was ? 1.1f : 0.9f);
+            float distance = RigViewDistance(position + Vector3.up * (0.5f * RigFigureTall * size));
+            if (distance <= 0f)
+            {
+                return 1f;
+            }
+            PerfDistanceSum += distance;
+            PerfDistanceCount++;
+            float from = far * RigFadeShare;
+            float weight = distance <= from ? 1f : Mathf.SmoothStep(1f, 0f, (distance - from) / (far - from));
+            if (RigDistanceOverride >= 0f && Time.frameCount >= rigLoggedFrame + 600)
+            {
+                // Measuring (M3AT_RIG_DISTANCE): what the camera is at, every 600 frames, so a run can be set inside the fade.
+                rigLoggedFrame = Time.frameCount;
+                Log.Message(Tag + "rig fade: " + distance.ToString("0.0") + " cells from the camera, line " + far.ToString("0") + ", rig weight " + weight.ToString("0.00"));
+            }
+            return weight;
         }
 
-        // M3AT_RIG_DETAIL (LaunchEnv, a share such as 0.08): in place of the option, for measuring; -1 none.
-        private static readonly float RigDetailOverride = float.TryParse(LaunchEnv.Get("M3AT_RIG_DETAIL") ?? "", System.Globalization.NumberStyles.Float,
+        private static int rigLoggedFrame = -100000;
+
+        private const float RigFadeShare = 0.7f;   // of the option's distance: where the rig starts fading out (the last 30% fades)
+
+        // The camera this frame, read once a frame (CurrentViewPose, Api 66): the eye, or for the flat camera the distance its
+        // zoom stands for (-1 till read).
+        private static int rigViewFrame = -1;
+        private static Vector3 rigEye;
+        private static float rigFlatDistance = -1f;
+
+        // Cells from the eye to a point (true space); 0 if the camera can't be read. Its own method, as it names Api 66.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static float RigViewDistance(Vector3 at)
+        {
+            if (rigViewFrame != Time.frameCount)
+            {
+                rigViewFrame = Time.frameCount;
+                ViewPose view = Api.CurrentViewPose;
+                if (view.Perspective && view.Eye.HasValue)
+                {
+                    rigEye = view.Eye.Value;
+                    rigFlatDistance = -1f;
+                }
+                else
+                {
+                    float tanHalf = Mathf.Tan(Mathf.Clamp(view.Fov > 0f ? view.Fov : 40f, 15f, 100f) * 0.5f * Mathf.Deg2Rad);
+                    rigFlatDistance = view.OrthoSize > 0f ? view.OrthoSize / tanHalf : 0f;
+                }
+            }
+            return rigFlatDistance >= 0f ? rigFlatDistance : (at - rigEye).magnitude;
+        }
+
+        // M3AT_RIG_DISTANCE (LaunchEnv, cells such as 60): in place of the option, for measuring; -1 none.
+        private static readonly float RigDistanceOverride = float.TryParse(LaunchEnv.Get("M3AT_RIG_DISTANCE") ?? "", System.Globalization.NumberStyles.Float,
             System.Globalization.CultureInfo.InvariantCulture, out float d) ? d : -1f;
 
         private const float RigFigureTall = 1.25f;   // model units: the chibi's height standing (export_frames' FIGURE_HEIGHT)
@@ -9338,7 +9384,8 @@ namespace M3AT
             {
                 SkinnedFigure.Shape shape = ShapeFor(pawn);
                 SkinnedFigure.Posed fig = skin.For(pawn.thingIDNumber, shape);
-                fig.rigFar = skin.rig != null && !ctx.ForOtherMod && RigFarOf(fig.rigFar, placed.Position, size);
+                fig.rigWeight = skin.rig != null && !ctx.ForOtherMod ? RigFadeOf(placed.Position, size) : 1f;
+                fig.rigFar = fig.rigWeight <= 0f;
                 if (fig.rigFar)
                 {
                     PerfRigFar++;

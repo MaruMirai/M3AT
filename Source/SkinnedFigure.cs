@@ -470,7 +470,8 @@ namespace M3AT
             public Matrix4x4[] bones;   // what the meshes are skinned by: a cut bone squashed to the joint it was cut at
             public Matrix4x4[] whole;   // the same uncut, for what rides a bone (BoneOf, JointOf)
             public Matrix4x4 placedWhole;    // the whole move the last Place was given (RigOver works from it)
-            public bool rigFar;              // too small on screen for the rig's helper bones (WalkFigures.RigFarOf): they ride their limbs
+            public bool rigFar;              // too far from the camera for the rig's helper bones (WalkFigures.RigFadeOf): they ride their limbs
+            public float rigWeight = 1f;     // nearer, how much of the rig is shown: 1 all, less as it fades out towards the far line (RigFadeOf)
             internal int coverFrame = -1, coverSlot = -1;   // the frame and slot the screen-space outline's box was last drawn for (ScreenOutlines.cs)
             public float[] boneRows;   // bones as 12 numbers each, the top three rows (ReadBones), what the meshes are skinned from
             public Matrix4x4[] shownBones, shownWhole;   // bones, whole and pos as the meshes were last posed (Finish)
@@ -3391,7 +3392,9 @@ namespace M3AT
         // after every reach, grip and ragdoll has placed the bones again), in model space (whole left out, as the rig's
         // numbers are the body's own); every deforming bone's matrix taken from the rig and finished again (thinned, cut,
         // dressed). Only whole, bones and dress change: pos and turn stay the clips' and the game's own posing.
-        private void RigOver(Posed p, Matrix4x4 whole, Vector3[] shapedHead)
+        // weight under 1 (fading out with distance, WalkFigures.RigFadeOf): each bone that far from Place's own (helpers at
+        // rest on their limbs) towards the rig's, so the creases and lift ease away instead of snapping off at the line.
+        private void RigOver(Posed p, Matrix4x4 whole, Vector3[] shapedHead, float weight)
         {
             int n = boneOrder.Length;
             if (rigSkin == null || rigSkin.Length != n)
@@ -3404,12 +3407,37 @@ namespace M3AT
                 rigSkin[b] = Matrix4x4.TRS(p.pos[b] - q * shapedHead[b], q, Vector3.one);
             }
             rig.Run(p.shape.rigHead, rigSkin);
+            bool blend = weight < 0.999f;
             for (int i = 0; i < n; i++)
             {
                 int b = boneOrder[i];
-                p.whole[b] = whole * rigSkin[b];
+                Matrix4x4 rigged = whole * rigSkin[b];
+                p.whole[b] = blend ? BlendRigid(p.whole[b], rigged, weight) : rigged;
                 FinishBone(p, b, boneParent[b], shapedHead);
             }
+        }
+
+        // A bone's matrix w of the way from a to b, both a turn, a move and the figure's even scale: the axes and the place
+        // blended straight, then each axis put back to a's length, so a blend between two turns doesn't shrink the bone.
+        // (Two turns about one axis blended so stay square; the rig's are near enough that for any other pair.)
+        private static Matrix4x4 BlendRigid(Matrix4x4 a, Matrix4x4 b, float w)
+        {
+            Matrix4x4 m = Matrix4x4.identity;
+            for (int c = 0; c < 4; c++)
+            {
+                Vector4 from = a.GetColumn(c);
+                Vector4 mixed = Vector4.LerpUnclamped(from, b.GetColumn(c), w);
+                if (c < 3)
+                {
+                    float had = ((Vector3)from).magnitude, now = ((Vector3)mixed).magnitude;
+                    if (now > 1e-6f)
+                    {
+                        mixed *= had / now;
+                    }
+                }
+                m.SetColumn(c, mixed);
+            }
+            return m;
         }
 
         // What Place does to each bone once it is posed (whole): the matrix the meshes are skinned by, a thinned or cut
@@ -3482,7 +3510,7 @@ namespace M3AT
             }
             if (rig != null && p.shape.rigHead != null && !p.rigFar)
             {
-                RigOver(p, p.placedWhole, p.shape.boneHead);
+                RigOver(p, p.placedWhole, p.shape.boneHead, p.rigWeight);
             }
             Array.Copy(p.bones, p.shownBones, p.bones.Length);
             Array.Copy(p.whole, p.shownWhole, p.whole.Length);

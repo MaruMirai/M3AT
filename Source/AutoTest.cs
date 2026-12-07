@@ -375,8 +375,8 @@ namespace M3AT
             public List<float> frames = new List<float>();
             public double drawerMs;
             public long draws, rigFar;
-            public double tallSum;
-            public long tallCount;
+            public double distanceSum;
+            public long distanceCount;
             public long faces, faceChanges, layers;
         }
 
@@ -585,8 +585,8 @@ namespace M3AT
                     WalkFigures.PerfTicks = 0;
                     WalkFigures.PerfDraws = 0;
                     WalkFigures.PerfRigFar = 0;
-                    WalkFigures.PerfTallSum = 0;
-                    WalkFigures.PerfTallCount = 0;
+                    WalkFigures.PerfDistanceSum = 0;
+                    WalkFigures.PerfDistanceCount = 0;
                     long faces = FaceLayers.PerfFaces, changes = FaceLayers.PerfFaceChanges, layers = FaceLayers.PerfLayers;
                     int before = c.frames.Count;
                     yield return FollowFor(followed, seconds, c.frames);
@@ -598,8 +598,8 @@ namespace M3AT
                     c.drawerMs += WalkFigures.PerfTicks * 1000.0 / Stopwatch.Frequency;
                     c.draws += WalkFigures.PerfDraws;
                     c.rigFar += WalkFigures.PerfRigFar;
-                    c.tallSum += WalkFigures.PerfTallSum;
-                    c.tallCount += WalkFigures.PerfTallCount;
+                    c.distanceSum += WalkFigures.PerfDistanceSum;
+                    c.distanceCount += WalkFigures.PerfDistanceCount;
                     c.faces += FaceLayers.PerfFaces - faces;
                     c.faceChanges += FaceLayers.PerfFaceChanges - changes;
                     c.layers += FaceLayers.PerfLayers - layers;
@@ -644,14 +644,14 @@ namespace M3AT
             report.AppendLine();
             foreach (PerfCondition c in conditions)
             {
-                if (c.tallCount > 0)
+                if (c.distanceCount > 0)
                 {
-                    report.AppendLine("- " + c.name + ": chibis on average " + ((float)(c.tallSum / c.tallCount)).ToStringPercent("0.0") + " of the screen's height tall");
+                    report.AppendLine("- " + c.name + ": chibis on average " + (c.distanceSum / c.distanceCount).ToString("0.0") + " cells from the camera");
                 }
                 if (c.rigFar > 0)
                 {
-                    // (the body's rig of helper bones, skipped for figures too small on screen: Settings.rigDetail)
-                    report.AppendLine("- " + c.name + ": the rig's helper bones skipped, too small on screen, in " + ((float)c.rigFar / Math.Max(1, c.draws)).ToStringPercent() + " of chibi draws");
+                    // (the body's rig of helper bones, skipped for figures far from the camera: Settings.rigDistance)
+                    report.AppendLine("- " + c.name + ": the rig's helper bones skipped, too far from the camera, in " + ((float)c.rigFar / Math.Max(1, c.draws)).ToStringPercent() + " of chibi draws");
                 }
             }
             if (conditions.Count == 3 && conditions[1].mode == 1)

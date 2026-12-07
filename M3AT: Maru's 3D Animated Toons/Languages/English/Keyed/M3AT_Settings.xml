@@ -168,9 +168,10 @@
   <M3AT_OutlineDetailFaster>Faster</M3AT_OutlineDetailFaster>
   <M3AT_FewerPoses>Fewer updates with many pawns</M3AT_FewerPoses>
   <M3AT_FewerPosesTip>When many pawns are in view they are animated less often, giving a stop-motion like effect. Reduces M3AT's performance overhead around 6–9%. Off: Pawn animated as normal. (Default)</M3AT_FewerPosesTip>
-  <M3AT_RigDetail>Elbow and shoulder detail from size on screen</M3AT_RigDetail>
+  <M3AT_RigDetail>Elbow and shoulder detail up to camera distance</M3AT_RigDetail>
   <M3AT_RigDetailAlways>always</M3AT_RigDetailAlways>
-  <M3AT_RigDetailTip>Pawns smaller on screen than this share of its height skip the body's helper bones (the folds at the elbows and knees, the raised shoulder, the turning forearm), which cost about 0.045 ms a pawn a frame; far off, nobody can see them. 0: always worked out. Only for a body with these bones. (Default {0})</M3AT_RigDetailTip>
+  <M3AT_RigDetailCells>{0} cells</M3AT_RigDetailCells>
+  <M3AT_RigDetailTip>Pawns farther from the camera than this skip the body's helper bones (the folds at the elbows and knees, the raised shoulder, the turning forearm), which cost about 0.045 ms a pawn a frame. Far off, nobody can see them, but they snap on and off as a pawn crosses the line, so keep it far. Measured from the camera, so the camera's angle makes no difference; with the flat camera, from how far out it is zoomed. All the way right: always worked out. Only for a body with these bones. (Default {0} cells)</M3AT_RigDetailTip>
   <M3AT_BenchmarkButton>Benchmark M3AT impact</M3AT_BenchmarkButton>
   <M3AT_BenchmarkTip>Measures how fast the game runs with M3AT's pawns and with IsoRim's own pawns (as without this mod), on the map you are looking at. Nothing in your game is changed.</M3AT_BenchmarkTip>
   <M3AT_BenchmarkNeedsGame>To measure the frame rate, load a game and turn on IsoRim's 3D view.</M3AT_BenchmarkNeedsGame>

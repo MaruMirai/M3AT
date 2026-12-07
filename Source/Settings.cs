@@ -61,7 +61,10 @@ namespace M3AT
         public const float DefaultShrink = 0f;   // the head shrink the options start at: the full chibi head
         public const float DefaultHeightSpread = 0.02f, DefaultBodySpread = 0.3f;   // the variety sliders' defaults
         public const float DefaultHairDetail = 0.3f;
-        public const float DefaultRigDetail = 0.08f;
+        // Cells from the camera: past this a figure skips the rig's helper bones (WalkFigures.RigFadeOf), which fade out over
+        // the last 30% before it. Far by default, as the creases and lift going shows in the animation; at the slider's top
+        // end, never skipped.
+        public const float DefaultRigDistance = 150f, RigDistanceLeast = 20f, RigDistanceAlways = 300f;
         public const float DefaultGazeStrength = 1f;   // how far the eyes look about, of Facial Animation's own   // the share of its triangles a hairstyle keeps
         // Cells: the screen-space outline's widths, the pawn's about as wide as the shell outline's (SkinnedFigure.OutlineWidth),
         // a held weapon's half that, as a full line round a thin barrel read as heavy.
@@ -196,7 +199,7 @@ namespace M3AT
         public bool clothesOcclusion = true;     // IsoRim's ambient occlusion and screen-space shadows on clothes and hair too, never the skin (SkinnedFigure.ClothesOcclusion)
         public float clothesOcclusionStrength = DefaultClothesOcclusionStrength;   // with it on, the share of that darkening they keep, 0.1 to 1 (SkinnedFigure.ClothesOcclusionStrength)
         public const float DefaultClothesOcclusionStrength = 0.4f;
-        public float rigDetail = DefaultRigDetail;   // a figure shorter on screen than this share of its height skips the rig's helper bones (RigProgram.cs); 0 never skips
+        public float rigDistance = DefaultRigDistance;   // cells: a figure farther from the camera skips the rig's helper bones (RigProgram.cs); RigDistanceAlways never skips
         public bool fewerPoses = false;   // with many pawns on screen, each one's limbs move every second or third frame (SkinnedFigure.FewerPoses)
         public bool gpuSkinning = true;   // pawns' bodies, clothes and hair posed by the graphics card (SkinnedFigure.GpuSkinning); off: on the CPU
         public float hairDetail = DefaultHairDetail;   // the share of its triangles each built hairstyle and its shell keep as they are read (SettingsMod.HairDetail)
@@ -372,7 +375,8 @@ namespace M3AT
             Scribe_Values.Look(ref clothesOcclusion, "clothesOcclusion", true);
             Scribe_Values.Look(ref clothesOcclusionStrength, "clothesOcclusionStrength", DefaultClothesOcclusionStrength);
             Scribe_Values.Look(ref fewerPoses, "fewerPoses", false);
-            Scribe_Values.Look(ref rigDetail, "rigDetail", DefaultRigDetail);
+            // Saved under a new key since it went from size on screen (a share, "rigDetail") to camera distance (cells).
+            Scribe_Values.Look(ref rigDistance, "rigDistance", DefaultRigDistance);
             // Saved under a new key since the option moved to Advanced, so anyone who had turned it off has it back on once.
             Scribe_Values.Look(ref gpuSkinning, "gpuSkinningOn", true);
             Scribe_Values.Look(ref firstPersonEye, "firstPersonEye", true);
@@ -1167,13 +1171,6 @@ namespace M3AT
                 "M3AT_FewerPosesTip".Translate());
             Settings.hairDetail = Mathf.Round(Slider(list, "M3AT_HairDetail".Translate(), Settings.hairDetail.ToStringPercent(), Settings.hairDetail, HairDetailLeast, 1f,
                 "M3AT_HairDetailTip".Translate(Settings.DefaultHairDetail.ToStringPercent())) / HairDetailStep) * HairDetailStep;
-            // Only for a body with a rig of helper bones (the v2 body, rig.txt): the installed one has none, so nothing to set.
-            if (WalkFigures.SkinForAddOns != null && WalkFigures.SkinForAddOns.rig != null)
-            {
-                Settings.rigDetail = Mathf.Round(Slider(list, "M3AT_RigDetail".Translate(),
-                    Settings.rigDetail <= 0f ? "M3AT_RigDetailAlways".Translate().ToString() : Settings.rigDetail.ToStringPercent(),
-                    Settings.rigDetail, 0f, 0.3f, "M3AT_RigDetailTip".Translate(Settings.DefaultRigDetail.ToStringPercent())) / 0.01f) * 0.01f;
-            }
         }
 
         // A report for the Workshop's bug thread (BugReport.cs), and every option back to its default.
@@ -1288,7 +1285,8 @@ namespace M3AT
             }
         }
 
-        // Tools few players need, folded away until its header is clicked: the face tuning (FaceTuning.cs), opened over the
+        // Tools few players need, folded away until its header is clicked: the elbow and shoulder detail's distance (at the
+        // top, only for a body with the rig), the face tuning (FaceTuning.cs), opened over the
         // map with the options closed so the face can be seen, and the face art's restyling (crisper mouths, sharper art).
         private static void AdvancedSection(Listing_Standard list)
         {
@@ -1298,6 +1296,14 @@ namespace M3AT
                 return;
             }
             Text.Font = GameFont.Small;
+            // Only for a body with a rig of helper bones (the v2 body, rig.txt): the installed one has none, so nothing to set.
+            if (WalkFigures.SkinForAddOns != null && WalkFigures.SkinForAddOns.rig != null)
+            {
+                Settings.rigDistance = Mathf.Round(Slider(list, "M3AT_RigDetail".Translate(),
+                    Settings.rigDistance >= Settings.RigDistanceAlways ? "M3AT_RigDetailAlways".Translate().ToString() : "M3AT_RigDetailCells".Translate(Settings.rigDistance.ToString("0")).ToString(),
+                    Settings.rigDistance, Settings.RigDistanceLeast, Settings.RigDistanceAlways,
+                    "M3AT_RigDetailTip".Translate(Settings.DefaultRigDistance.ToString("0"))) / 5f) * 5f;
+            }
             list.Label("M3AT_FaceTuningHeader".Translate());
             list.Label("M3AT_FaceTuningIntro".Translate());
             if (Current.ProgramState == ProgramState.Playing)

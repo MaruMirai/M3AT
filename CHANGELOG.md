@@ -77,7 +77,7 @@ How to keep it:
 - Content menu: an Items button lists a mod's gene parts and clothes one by one, to switch parts off or pick what each garment is drawn as. Support is shown as counts by kind, in plainer words (2026-12-04)
 - Content packs, item by item: each clothing item and each of the pack's own ears, tails and gene parts has a Pack / M3AT choice of its own, as the pack's rows do, and armour and helmets have their own Items list. The Items buttons sit in a column of their own at the left of the table. Races whose ears and tails M3AT draws with its own models (cat-like races, Wolfein) now get a gene parts list too, so each can be turned off (2026-12-06)
 - An "M3AT options" button in the content manager, and the M3AT look button on every person when the tools toggle is on (2026-12-03)
-- New performance option: skip the joint folds on pawns that are small on screen (2026-12-03)
+- New option under Advanced: the elbow and shoulder detail fades out on pawns far from the camera (only when zoomed well out by default) (2026-12-07)
 
 ## Released
 
