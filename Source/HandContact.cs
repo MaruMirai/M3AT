@@ -34,6 +34,10 @@ namespace M3AT
         private const float FingerHalf = 0.006f;   // model units: a finger's palm side from its bone line
         private const float FingerTip = 1.109f;    // the finger's last bone against the first's length (v2 rig)
         private const float UprightAim = 0.5f;     // aimed this far, an upright other hand comes round to the fore grip's side
+        // Degrees an arm the clip has nearly straight has its elbow lifted out from the natural way when its hand is
+        // brought to the model (ReachKeepingSwivel): the aims' own lifts are 30 and 10 on the rifle, 15 and 10 on the
+        // pistol. preview.py's STRAIGHT_LIFT.
+        private const float StraightLiftMain = 30f, StraightLiftOther = 10f;
         // The pawn size the spots were posed at (a grown man's at the default options: the anchors autotest's SizeOf),
         // against which a weapon's size now is measured.
         private const float AnchorPosedSize = 1.118f;
@@ -364,16 +368,19 @@ namespace M3AT
                     Quaternion turnNow = whole.rotation * oTurn;
                     float ohs = skin.HandScaleOf(fig, other);
                     Vector3 fistThen = oWrist + turnNow * Grip(other) * (skin.HandGrip >= 0f ? skin.HandGrip : HandGrip) * ohs;
-                    otherWrist = oWrist + ContactMove(placed, f, parts, size, other, off, fistThen, turnNow, ohs, gun && hold != OffStance);
+                    otherWrist = oWrist + ContactMove(placed, f, parts, size, other, off, fistThen, turnNow, ohs, gun && upright);   // (the nook only held upright round a part: a flat palm was slid off to the side under the gun; preview.py)
                     otherTurn = oTurn;
                     otherOn = true;
                 }
             }
 
-            skin.Reach(fig, whole, side, mainWrist, w);
+            // Each elbow kept at its swivel, not in the plane it bent in (SkinnedFigure.ReachKeepingSwivel): the hands can
+            // be taken far from where the clip put them.
+            skin.ReachKeepingSwivel(fig, whole, side, mainWrist, w, StraightLiftMain);
             if (otherOn)
             {
-                skin.HoldSupport(fig, whole, other, otherWrist, otherTurn, w);
+                skin.HoldSupport(fig, whole, other, otherWrist, otherTurn, w, new Vector2(StraightLiftMain, StraightLiftOther),
+                                 gun && ease.aim >= UprightAim && TypeOf(weapon.def) != "handgun" ? whole.inverse.MultiplyVector(f.sx) : (Vector3?)null);   // (aiming a gun with a stock only: preview.py)
             }
             if (FingerCurlOn)
             {

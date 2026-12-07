@@ -543,8 +543,12 @@ AIMED = {
     'pistol': dict(fist=(-0.0069, -0.5687, 0.7017), elbow=15.0, support=-0.0124, under=0.2469, wrap=-60.0, other_elbow=10.0, hips=-10.0, twist=-5.0, lean=10.0, sight=4.0, kick=0.03, rise=12.0, rock=3.0, body=dict(DROP=0.07, NARROW=0.2, STAGGER=0.12), other_turn=(107.3974, 9.6516, 31.2259)),
     # The launcher on the right shoulder, the head tipped over to the left out of its way, the left hand under its front.
     'launcher': dict(fist=(-0.2518, -0.2091, 0.5769), elbow=30.0, support=0.3151, under=0.1426, wrap=74.3931, other_elbow=10.0, hips=-25.0, twist=-25.0, lean=12.0, sight=6.0, kick=0.04, rise=6.0, rock=4.0, body=dict(DROP=0.08, NARROW=0.15, STAGGER=0.22, HEAD_TILT=35.46), other_turn=(61.0379, -30.1183, 26.6709)),
-    # From the hip: the fist by the right hip, the left hand well up the barrel, leaning into it, turned well to the right.
-    'heavy': dict(fist=(-0.0521, -0.4513, 0.2714), elbow=0.0, support=0.2604, under=0.0494, wrap=-20.0, other_elbow=0.0, hips=-71.14, twist=-37.73, lean=10.0, sight=-4.0, kick=0.05, rise=3.0, rock=5.0, body=dict(DROP=0.07, NARROW=0.05, STAGGER=0.25), other_turn=(-30.4861, -3.7294, 232.7636)),
+    # From the hip, as the drafted stance carries it (2026-12-07, Maru): that stance's hands and its gun swung round whole
+    # about the right fist to point at the target (the gun turned on its side, roll); the left hand where that stance
+    # has it on the gun (other_at, other_turn). Turned a little side on (hips, twist) so the left hand reaches that handle:
+    # square to the target it fell 0.17-0.29 leg lengths short; now it reaches from -15 to +10 degrees of aim, 0.03-0.06
+    # short at the ends (searched over hips, twist and roll). Was side on (hips -71, twist -37.7), the gun top up.
+    'heavy': dict(fist=(-0.1375, -0.2572, 0.3243), roll=-120, elbow=30, other_at=(0.0065, -0.2243, -0.235), other_turn=(-3.2498, -163.337, -83.0225), other_elbow=12, support=0.2604, under=0.0494, wrap=-20.0, hips=-30.0, twist=-15.0, lean=10.0, sight=-4.0, kick=0.05, rise=3.0, rock=5.0, body=dict(DROP=0.07, NARROW=0.05, STAGGER=0.25)),
     # From the hip: the fist by the right hip, the left hand well up the barrel, leaning into it.
     # Side on to the target, the bow arm straight out, drawn to the right of the chin.
     'bow': dict(fist=(0.523, -0.5058, 0.7092), elbow=1.8, hips=-50.58, twist=0.0, lean=10.02, sight=4.0,
@@ -8256,13 +8260,17 @@ def aim_at(t, name, stage='aim'):
         kicked = d * a['kick'] * LEG
         fist = fist - kicked
         d = Matrix.Rotation(math.radians(a['rise']), 3, d.cross(Vector((0, 0, 1)))) @ d
-    R = held_turn(w, d)
+    # The weapon along the aim, its top as near straight up as that lets it, then turned 'roll' degrees about its length
+    # (2026-12-07, Maru: the heavy's aim from its drafted stance, where the gun is turned on its side; before, an aim
+    # couldn't turn the gun about its length at all).
+    roll = a.get('roll', 0.0)
+    R = held_turn(w, d, roll)
     turn = (X[CHEST_BONE].to_quaternion().to_matrix().inverted() @ R.to_3x3()).to_euler('XYZ')
     hn = 'hand.' + side
     wrist = fist - R.to_3x3() @ (tail[hn] - head[hn]).normalized() * HAND_GRIP * LEG / MODEL_LEG
     clamp = arm_to(side, sign, wrist, X, turn=[math.degrees(v) for v in turn], lift=a.get('elbow'))
     grip = held_grip(w, fist, R)
-    up = weapon_top(d, 0.0)
+    up = weapon_top(d, roll)
     right = d.cross(up)
     aim_last.clear()
     aim_last.update(name=name, stage=stage, side=side, other=other, osign=osign, place=place, kicked=kicked, fist=fist,
@@ -8275,7 +8283,13 @@ def aim_at(t, name, stage='aim'):
         held = aim_turn(a, X, d, up, right)
         return X, max(clamp, arm_to(other, osign, wrist, X, pole=Vector(a['draw_pole']), turn=held and held[1],
                                     lift=a.get('other_elbow')))
-    hold = support_hold(X, other, grip, d, up, a)
+    if a.get('other_at') is not None:
+        # the other hand at a set place on the weapon (leg lengths along it, toward its top and to its right, from the
+        # grip), as the drafted stance it was taken from has it (the heavy's, 2026-12-07)
+        o = a['other_at']
+        hold = grip + (d * o[0] + up * o[1] + right * o[2]) * LEG
+    else:
+        hold = support_hold(X, other, grip, d, up, a)
     aim_last['hold'] = hold
     held = aim_turn(a, X, d, up, right)
     if held:

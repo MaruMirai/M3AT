@@ -95,8 +95,13 @@ namespace M3AT
         }
 
         // The other hand put there (SupportOf), w of the way, the hand turned with it. After Chain (and ArmsOut, ArmsClear);
-        // call Reached once the arms are done.
-        public void HoldSupport(Posed p, Matrix4x4 whole, string side, Vector3 wrist, Quaternion turn, float w)
+        // call Reached once the arms are done. lifts (degrees, the holding arm's and this one's): the elbows kept at their
+        // swivel (ReachKeepingSwivel) rather than in the plane they bend in, a straight arm lifted out so far. gunWay (model
+        // units, before the whole move: the way a gun points; given while aiming): the weapon brought toward a short arm
+        // only across, never back along itself, which put the stock through the shoulder (Maru, 2026-12-07; preview.py's
+        // hold_by_spots). Not drafted: there the gun slopes down in front of the body and the lift is mostly back along it.
+        public void HoldSupport(Posed p, Matrix4x4 whole, string side, Vector3 wrist, Quaternion turn, float w, Vector2? lifts = null,
+                                Vector3? gunWay = null)
         {
             int other;
             if (w <= 0f || !boneIndex.TryGetValue("hand." + side, out other))
@@ -129,11 +134,31 @@ namespace M3AT
                 if (lacks > 0f)
                 {
                     Vector3 shift = -to.normalized * (lacks * Mathf.Clamp01(w));
-                    Reach(p, whole, side == "L" ? "R" : "L", whole.MultiplyPoint3x4(p.pos[holding] + shift), 1f);
+                    if (gunWay.HasValue && gunWay.Value.sqrMagnitude > 1e-8f)
+                    {
+                        Vector3 g = gunWay.Value.normalized;
+                        shift -= g * Mathf.Min(0f, Vector3.Dot(shift, g));
+                    }
+                    Vector3 to_ = whole.MultiplyPoint3x4(p.pos[holding] + shift);
+                    if (lifts.HasValue)
+                    {
+                        ReachKeepingSwivel(p, whole, side == "L" ? "R" : "L", to_, 1f, lifts.Value.x);
+                    }
+                    else
+                    {
+                        Reach(p, whole, side == "L" ? "R" : "L", to_, 1f);
+                    }
                     wrist = whole.MultiplyPoint3x4(whole.inverse.MultiplyPoint3x4(wrist) + shift);
                 }
             }
-            Reach(p, whole, side, wrist, w);
+            if (lifts.HasValue)
+            {
+                ReachKeepingSwivel(p, whole, side, wrist, w, lifts.Value.y);
+            }
+            else
+            {
+                Reach(p, whole, side, wrist, w);
+            }
         }
     }
 }

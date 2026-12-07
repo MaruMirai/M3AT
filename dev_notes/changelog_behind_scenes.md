@@ -4,6 +4,9 @@ Work players won't see (tools, scripts, autotests, notes, refactors), kept out o
 
 ## Unreleased
 
+- Preview: a Gun roll slider for aims (`AIMED` `roll`) and `other_at` for the other hand's place; the heavy aim remade from its drafted stance in walk.py, not yet exported (2026-12-07)
+- Preview, Auto spots: aiming, the other hand gets a spot it can reach (slid back along the gun); the other hand's hold picked automatically (magazine when drafted, fore grip or under the gun when aiming; `model_detect.py` tells magazines from fore grips) (2026-12-07)
+- `anim_scripts/grip_detect/learn_places.py` learns where each weapon type is carried and aimed from the preset poses (medians: anchor feature, offset from the shoulder, way, head clearance) into `Models/weapon_places.txt`; the preview's **Auto place** places weapons by it (2026-12-07)
 - GIF takes from the game: the `gifs` autotest (`Source/AutoTestGifs.cs`) films the camp scene, a jog and sprint, mining, a sword at sandbags, a firefight across sandbags, a melee duel and a furnished room (eating, sweeping, sleeping) from a turning perspective camera and IsoRim's isometric one at once, and `anim_scripts/gifs_from_frames.sh` makes the GIFs (2026-12-06)
 - `corpses` autotest (corpse poses with ragdolls off, and falls into them); preview tool offers the `dead` variants; `anim_scripts/deaddolls/` harness drops the ragdoll outside the game for corpse poses (2026-12-06)
 - `anim_scripts/palm_point.py` measures the hand's palm for holding weapons; the grip review page draws models in the game's colours with outlines and spots as pins through the model (`gripsheet` gives each face's colour) (2026-12-06)

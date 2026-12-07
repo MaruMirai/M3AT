@@ -1,0 +1,25 @@
+# M3AT: where a weapon is placed against the body, learnt from the preset poses per weapon type by
+# anim_scripts/grip_detect/learn_places.py (medians, so a few odd presets hardly count). Written, not
+# edited by hand. Each line: stage type anchor  ox oy oz  wx wy wz  tx ty tz  spread n
+# anchor: the feature placed (butt, grip, centre, muzzle: the model's rear end, holding spot, box middle,
+# front end); o: its offset from the holding shoulder in model units, aimed in the weapon's own axes (along
+# it to its front, toward its top, the third), drafted in the figure's; w, t: a drafted weapon's way and top in the figure's axes
+# (Blender's: x its left, y back, z up; an aimed weapon takes the aim's). For a right-handed hold; a
+# left-handed one is mirrored (x negated). spread: the anchor's median distance from the rule over the
+# presets (model units); n: weapons learnt from. clear lines: how far (leg lengths) outside the posed head a
+# stage's presets keep the model (preview.head_gap), its 25-th percentile; a weapon placed by a rule is
+# lowered until it is as clear.
+aim bow grip  0.2449 0.0225 -0.1078  -0.0000 -1.0000 0.0000  -0.0000 0.0000 1.0000  0.0055 4
+aim gun grip  0.1961 -0.0551 0.0002  -0.0000 -1.0000 -0.0000  -0.0000 -0.0000 1.0000  0.0700 27
+aim handgun butt  0.2473 0.0286 -0.0542  0.0000 -1.0000 -0.0000  0.0000 -0.0000 1.0000  0.0159 4
+aim heavy butt  -0.0492 -0.1157 0.2896  -0.0000 -1.0000 -0.0000  0.0000 -0.0000 1.0000  0.0222 1
+aim launcher grip  0.0551 -0.0250 0.0436  0.0000 -1.0000 -0.0000  -0.0000 -0.0000 1.0000  0.0259 6
+aim rifle butt  0.0497 -0.0205 -0.0059  -0.0000 -1.0000 -0.0000  -0.0000 -0.0000 1.0000  0.0410 16
+clear aim 0.0133
+clear drafted 0.0483
+drafted bow grip  -0.0158 -0.1236 -0.2258  -0.1973 -0.4912 -0.8484  0.5574 -0.7681 0.3151  0.0046 5
+drafted gun grip  0.0118 -0.1286 -0.0569  0.7283 -0.2416 -0.6412  0.6767 0.1063 0.7285  0.0411 28
+drafted handgun grip  0.1259 -0.1629 -0.1163  0.7246 -0.4629 -0.5106  0.4414 -0.2573 0.8596  0.0132 4
+drafted heavy centre  0.3138 -0.2184 -0.1105  0.8590 -0.1582 0.4869  -0.2272 -0.9701 0.0858  0.0000 2
+drafted launcher butt  -0.1261 -0.1038 0.1107  0.8590 -0.2166 -0.4640  0.4998 0.1577 0.8517  0.0082 6
+drafted rifle grip  0.0110 -0.1215 -0.0532  0.7282 -0.2416 -0.6413  0.6771 0.1089 0.7278  0.0190 16

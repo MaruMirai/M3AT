@@ -157,6 +157,10 @@ def gun(v, kind, typ):
             k2, f2, under2 = min(ahead, key=lambda hb: hb[1]['x0'])
             y2 = max(min(f2['y1'], under2) - GRIP_DROP * v.fist, f2['y0'] + 0.3 * v.fist)
             v.fore = np.array([(f2['x0'] + f2['x1']) * 0.5, y2])
+            # how far ahead of the grip it starts, in fists: a magazine starts just in front of the grip (trigger
+            # guard), a fore grip well along the gun (the preview's Automatic hold: MAGAZINE_GAP)
+            v.fore_gap = (f2['x0'] - g['x1']) / v.fist
+            v.fore_span = (f2['x0'], f2['x1'])
     if typ == 'handgun' or kind == 'heavy':
         if kind == 'heavy':
             return main, None, ', '.join(how)   # the heavy stance holds it by its own handles

@@ -1133,8 +1133,8 @@ def spot_depth(p, kind, spot):
 # The palm (WeaponAnchors.PalmPointR, PalmFacingR, in this armature's space): a point on its skin from the fist (the HandGrip
 # point on the hand bone's line) and the way it faces, the right hand at rest, model units; the left mirrored (x).
 # Measured by anim_scripts/palm_point.py; kept in step with WeaponAnchors.cs by hand.
-PALM_POINT = (-0.0015, -0.0005, -0.0181)
-PALM_FACING = (-0.0568, -0.2534, -0.9657)
+PALM_POINT = (-0.0033, 0.0034, -0.0117)
+PALM_FACING = (-0.3207, 0.0227, -0.9469)
 # The nook between the thumb (opened as weapon clips open it, walk.THUMB_OPEN) and the index finger, from the fist, the
 # right hand at rest, model units (WeaponAnchors.NookPointR); measured by anim_scripts/nook_point.py. A held model's
 # handle is put with its back against it.
@@ -1205,6 +1205,158 @@ def spot_half(p, kind, spot):
     spot_depth(p, kind, spot)
     return registered.get('spot_halves', {}).get((round(spot[0], 3), round(spot[1], 3), kind), SLAB_THICK / 2)
 
+# ---- Auto place: a weapon placed by the rule learnt for its type from every preset pose (grip_detect/learn_places.py,
+# <mod>/Models/weapon_places.txt) rather than by its own stance (Maru, 2026-12-06: "learn the general idea of where
+# things are placed, so the bad ones average out"). The rule puts one feature of the model (its anchor: the butt, the
+# holding spot, the box's middle or the front end) at an offset from the holding shoulder: aimed, in the weapon's own
+# axes, the aim's way kept (the aim turns the weapon about the shoulder); drafted, in the figure's axes, with the
+# type's own way and top. The holding hand is turned with the weapon (keeping how it holds it), then both hands reach
+# their spots as they do anyway (Both hands reach). Then a weapon nearer the head than the presets keep theirs (the
+# file's clear lines, head_gap) is lowered (drafted: straight down; aimed: toward the weapon's underside) until it is
+# as clear: a bulky one (the beam graser, the nerve spiker) where an ordinary rifle's grip goes reached into the chin.
+# Only ranged weapons drawn as their models, in the drafted and aim clips: a melee weapon's motion-captured blows start
+# and end at its own drafted guard, so moving its carry would make it jump at each swing; thrown ones (walk.AIMED None)
+# are carried their own way.
+PLACE_LOWER_MOST = 0.6   # leg lengths a weapon is lowered at most to clear the head
+
+PLACES_FILE = os.path.join(MOD_MODELS, 'weapon_places.txt')
+PLACE_FAMILY = {'heavy': 'gun', 'launcher': 'gun', 'rifle': 'gun', 'handgun': 'gun', 'melee_1h': 'melee', 'melee_2h': 'melee'}
+PLACE_STAGES = {'drafted': 'drafted', 'aim': 'aim'}
+
+def places():
+    """weapon_places.txt as {(stage, type): (anchor, offset, way, top)} (Vectors), read again when it changes."""
+    try:
+        when = os.path.getmtime(PLACES_FILE)
+    except OSError:
+        return {}
+    got = registered.get('places')
+    if got is None or got[0] != when:
+        table = {}
+        with open(PLACES_FILE) as f:
+            for line in f:
+                bits = line.split('#')[0].split()
+                if len(bits) == 3 and bits[0] == 'clear':
+                    table[('clear', bits[1])] = float(bits[2])
+                elif len(bits) >= 12:
+                    v = [float(b) for b in bits[3:12]]
+                    table[(bits[0], bits[1])] = (bits[2], Vector(v[0:3]), Vector(v[3:6]), Vector(v[6:9]))
+        got = registered['places'] = (when, table)
+    return got[1]
+
+def place_rule(p, kind):
+    """The learnt rule placing this weapon in the clip shown, or None (Auto place off, another clip, none learnt)."""
+    if not getattr(p, 'auto_place', False):
+        return None, None
+    stage = PLACE_STAGES.get(clip_of(p)[0])
+    typ = walk.weapon_type(kind)
+    if stage is None or typ.startswith('melee') or walk.AIMED.get(kind, {}) is None:
+        return None, None
+    table = places()
+    rule = table.get((stage, typ)) or table.get((stage, PLACE_FAMILY.get(typ)))
+    return rule, stage
+
+def head_shape():
+    """The head as posed now: the middle of its ball (world; walk.LOVIN_HEAD_MIDDLE, as walk.strike_holds finds it) and
+    its surface's ways and distances from there (the Head mesh's vertices, unit ways, world units), for head_gap."""
+    pose, mw, H = walk.arm.pose.bones, walk.arm.matrix_world, walk.HEAD
+    mid = mw @ ((pose[H].matrix @ walk.rest[H].inverted()) @ (walk.head[H] + Vector(walk.LOVIN_HEAD_MIDDLE) * walk.LEG))
+    obj = bpy.data.objects.get('Head')
+    if obj is None:
+        return np.array(mid), None, None
+    ev = obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    me = ev.to_mesh()
+    M = np.array(obj.matrix_world)
+    V = np.array([tuple(v.co) for v in me.vertices])
+    ev.to_mesh_clear()
+    V = V @ M[:3, :3].T + M[:3, 3] - np.array(mid)
+    r = np.linalg.norm(V, axis=1)
+    return np.array(mid), V / r[:, None], r
+
+def head_gap(points, shape=None):
+    """How far the nearest of points (world, (n, 3)) is outside the head, leg lengths (less than 0 inside): each point's
+    distance from the head's middle less the head's own surface that way (the vertex whose way is nearest)."""
+    mid, ways, r = head_shape() if shape is None else shape
+    d = np.asarray(points, float) - mid
+    n = np.maximum(np.linalg.norm(d, axis=1), 1e-9)
+    if ways is None:
+        surface = np.full(len(n), 0.41 * walk.LEG)
+    else:
+        surface = r[np.argmax((d / n[:, None]) @ ways.T, axis=1)]
+    return float((n - surface).min() / (walk.LEG * walk.arm.matrix_world.to_scale().y))
+
+def model_feature(tris, name, main):
+    """A feature of the model as a place on the art (u, v), as learn_places.py measures it."""
+    if name == 'grip':
+        return main
+    T = tris.reshape(-1, 3)
+    x, y = T[:, 0] + 0.5, T[:, 1] + 0.5
+    lo, hi = x.min(), x.max()
+    if name == 'centre':
+        return 0.5 * (lo + hi), 0.5 * (y.min() + y.max())
+    end = 0.08 * (hi - lo)   # learn_places.END_SLICE
+    rows = T[x < lo + end] if name == 'butt' else T[x > hi - end]
+    return (lo if name == 'butt' else hi), 0.5 * (rows[:, 1].min() + rows[:, 1].max()) + 0.5
+
+def auto_placed(p, kind, w, xu, yu, dx, dy, cell, main):
+    """Where Auto place puts the weapon: (middle, xu, yu) world, or None to leave it to the stance."""
+    rule, stage = place_rule(p, kind)
+    tris = model_tris(p, kind) if rule is not None else None
+    if tris is None or not isinstance(main, tuple):
+        return None
+    anchor, off, way, top = rule
+    mw, pose = walk.arm.matrix_world, walk.arm.pose.bones
+    F = mw.to_3x3().normalized()
+    def mirror(v):   # the rule is for a right-handed hold
+        return Vector((-v.x, v.y, v.z)) if w['hand'] == 'L' else v.copy()
+    shoulder = mw @ pose['upper_arm.' + w['hand']].head
+    k = 1.0 / model_scale()
+    if stage == 'drafted':
+        xn = (F @ mirror(way)).normalized()
+        tn = F @ mirror(top)
+        yn = (tn - xn * tn.dot(xn)).normalized()
+        at = shoulder + F @ mirror(off) * k
+    else:
+        xn, yn = xu, yu
+        X, Y = mirror(F.inverted() @ xn), mirror(F.inverted() @ yn)
+        at = shoulder + F @ mirror(X * off.x + Y * off.y + X.cross(Y) * off.z) * k
+    u, v = model_feature(tris, anchor, main)
+    middle = at - xn * ((u - 0.5) * dx) - yn * ((v - 0.5) * dy)
+    # lowered clear of the head, as far as the presets keep theirs: the least drop that does it, by halving
+    clear = places().get(('clear', stage))
+    if clear is not None:
+        zn = -xn.cross(yn).normalized()
+        T = tris.reshape(-1, 3)
+        local = np.outer(T[:, 0], xn) * dx + np.outer(T[:, 1], yn) * dy + np.outer(T[:, 2], zn) * cell
+        down = -(F @ Vector((0, 0, 1))) if stage == 'drafted' else -yn
+        down = np.array(down.normalized())
+        shape = head_shape()
+        leg = walk.LEG * mw.to_scale().y
+        def gap(drop):
+            return head_gap(np.array(middle)[None, :] + local + down * drop * leg, shape)
+        if gap(0.0) < clear:
+            lo, hi = 0.0, PLACE_LOWER_MOST
+            if gap(hi) >= clear:
+                for _ in range(20):
+                    mid_ = 0.5 * (lo + hi)
+                    lo, hi = (mid_, hi) if gap(mid_) < clear else (lo, mid_)
+            middle = middle + Vector(down) * hi * leg
+            state['auto_lowered'] = hi   # (for scripts: leg lengths lowered)
+    return middle, xn, yn
+
+def turn_hand_with(side, frm, to):
+    """Turns a hand (about its wrist, fingers and thumb with it) by the turn taking the frame frm to the frame to (each
+    (x, y) world ways)."""
+    def basis(x, y):
+        x = x.normalized()
+        y = (y - x * y.dot(x)).normalized()
+        return Matrix((x, y, x.cross(y))).transposed()
+    mw3 = walk.arm.matrix_world.to_3x3().normalized()
+    D = mw3.inverted() @ basis(*to) @ basis(*frm).inverted() @ mw3
+    pb = walk.arm.pose.bones['hand.' + side]
+    head = pb.head.copy()
+    pb.matrix = Matrix.Translation(head) @ D.to_4x4() @ Matrix.Translation(-head) @ pb.matrix
+    bpy.context.view_layer.update()
+
 def hold_by_spots(p, kind, w, hand, a, top, behind):
     """The slab's middle (world) holding the weapon by its spots (above), and the other arm bent to its own; None if the
     hold has nothing to place."""
@@ -1235,13 +1387,26 @@ def hold_by_spots(p, kind, w, hand, a, top, behind):
     main = spot_set(kind, 'main')
     if not isinstance(main, tuple):
         main = on_art(fist)[:2]
+    # Auto place: the weapon where the learnt rule puts it, the holding hand turned with it; whether the stance's other
+    # hand was on it is read first, against the weapon as the stance holds it.
+    auto = auto_placed(p, kind, w, xu, yu, dx, dy, cell, main) if getattr(p, 'reach_both', True) else None
+    if auto is not None:
+        ox0, oy0, on0 = on_art(hand_fist('L' if w['hand'] == 'R' else 'R'))
+        edge0 = 0.5 + ANCHOR_OVER_ART
+        held_stance = abs(ox0 - 0.5) <= edge0 and abs(oy0 - 0.5) <= edge0 and abs(on0) <= ANCHOR_OFF_FACE / model_scale()
+        turn_hand_with(w['hand'], (xu, yu), (auto[1], auto[2]))
+        xu, yu = auto[1], auto[2]
+        zn = -xu.cross(yu).normalized()
+        fist = hand_fist(w['hand']) + weapon_shift(w['hand'])
     # the fist on the spot across the art's face (as the spots were taken), the weapon's surface there on the palm: its
     # middle half its thickness out along the palm's facing (WeaponAnchors.SpotDepthPlaced, OnPalm)
     palm, facing = palm_world(w['hand'], fist)
     parts = held_parts(p, kind) if CONTACT and getattr(p, 'contact_on', True) else None
     reach = getattr(p, 'reach_both', True)
     side = 'L' if w['hand'] == 'R' else 'R'
-    if reach:
+    if auto is not None:
+        middle = auto[0]
+    elif reach:
         # The weapon kept where the stance's hold puts it (Maru, 2026-12-06), both hands reaching to their spots (below):
         # drawn at another size than the stance was posed for, it is sized about the middle of its two spots (the one
         # holding spot, one-handed), so both hands come in toward it, rather than about the holding fist, which pulled
@@ -1314,6 +1479,9 @@ def hold_by_spots(p, kind, w, hand, a, top, behind):
     ox, oy, on = on_art(other)
     edge = 0.5 + ANCHOR_OVER_ART
     held = abs(ox - 0.5) <= edge and abs(oy - 0.5) <= edge and abs(on) <= ANCHOR_OFF_FACE / model_scale()
+    if auto is not None:
+        # (on_art reads the weapon as placed now; the stance's other hand was measured on it before)
+        held, ox, oy = held_stance, ox0, oy0
     off = spot_set(kind, 'off')
     if off == 'none' or (not held and not isinstance(off, tuple)):
         if reach:
@@ -1322,68 +1490,157 @@ def hold_by_spots(p, kind, w, hand, a, top, behind):
         return middle
     if not isinstance(off, tuple):
         off = (ox, oy)
-    target = middle + xu * ((off[0] - 0.5) * dx) + yu * ((off[1] - 0.5) * dy)
-    gap = other - target
-    palm_o, facing_o = palm_world(side, other)
-    want_o = target.dot(zn) + spot_depth(p, kind, off) * cell - facing_o.dot(zn) * spot_half(p, kind, off) * cell
-    move = -(gap - zn * gap.dot(zn)) + zn * (want_o - palm_o.dot(zn))
-    hold_o = getattr(p, 'off_hold', 'flat')
-    if parts and hold_o != 'stance' and walk.weapon_type(kind) not in NOOK_NOT:   # (guns: a melee weapon's other hand grips its handle as the stance turns it)
-        # On a model, the stance's turn of the hand dropped (Maru, 2026-12-06): 'flat', under the weapon, palm up toward
-        # it, fingers square to its length pointing away from the shoulder (across it); 'upright', on a fore grip or
-        # magazine as the holding hand is on its grip: palm to the weapon's face from the hand's side, fingers along the
-        # weapon, the thumb up. Then brought to the spot as the holding hand is (contact_move: palm on the surface, the
-        # part in the nook), the fingers curled round it as far as they go (curl_fingers).
-        mw_, pose_ = walk.arm.matrix_world, walk.arm.pose.bones
-        pin = pin_of(off)
-        shoulder_o = mw_ @ pose_['upper_arm.' + side].head
-        near = 1.0 if (shoulder_o - pin).dot(zn) > 0 else -1.0   # the side of the weapon the arm comes from, along zn
-        bar_o = bar_axis(parts, to_slab(pin))
-        if hold_o == 'upright' and bar_o is not None and abs(bar_o[1]) > abs(bar_o[0]):   # (only on an upright part)
-            if clip_of(p)[0] == 'drafted':
-                # drafted: in front of it (Maru, 2026-12-06), the palm on its front face (toward the stock), the fingers
-                # round it across the gun, the thumb up
-                set_hand_turn(side, -zn * near, -xu)
-                if thumb_way(side).dot(yu) < 0:
-                    set_hand_turn(side, zn * near, -xu)
+    other0 = other
+    def move_for(off, hold_o):
+        """How far the other hand moves to hold the weapon at off, held hold_o (its turn set on the way, as below)."""
+        other = other0
+        target = middle + xu * ((off[0] - 0.5) * dx) + yu * ((off[1] - 0.5) * dy)
+        gap = other - target
+        palm_o, facing_o = palm_world(side, other)
+        want_o = target.dot(zn) + spot_depth(p, kind, off) * cell - facing_o.dot(zn) * spot_half(p, kind, off) * cell
+        move = -(gap - zn * gap.dot(zn)) + zn * (want_o - palm_o.dot(zn))
+        if parts and hold_o != 'stance' and walk.weapon_type(kind) not in NOOK_NOT:   # (guns: a melee weapon's other hand grips its handle as the stance turns it)
+            # On a model, the stance's turn of the hand dropped (Maru, 2026-12-06): 'flat', under the weapon, palm up toward
+            # it, fingers square to its length pointing away from the shoulder (across it); 'upright', on a fore grip or
+            # magazine as the holding hand is on its grip: palm to the weapon's face from the hand's side, fingers along the
+            # weapon, the thumb up. Then brought to the spot as the holding hand is (contact_move: palm on the surface, the
+            # part in the nook), the fingers curled round it as far as they go (curl_fingers).
+            mw_, pose_ = walk.arm.matrix_world, walk.arm.pose.bones
+            pin = pin_of(off)
+            shoulder_o = mw_ @ pose_['upper_arm.' + side].head
+            near = 1.0 if (shoulder_o - pin).dot(zn) > 0 else -1.0   # the side of the weapon the arm comes from, along zn
+            bar_o = bar_axis(parts, to_slab(pin))
+            nook = hold_o == 'upright' and bar_o is not None and abs(bar_o[1]) > abs(bar_o[0])
+            if nook:   # (only on an upright part)
+                if clip_of(p)[0] == 'drafted':
+                    # drafted: in front of it (Maru, 2026-12-06), the palm on its front face (toward the stock), the fingers
+                    # round it across the gun, the thumb up
+                    set_hand_turn(side, -zn * near, -xu)
+                    if thumb_way(side).dot(yu) < 0:
+                        set_hand_turn(side, zn * near, -xu)
+                else:
+                    # aiming: come round to its side, the palm on the gun's face, fingers along it, the thumb up
+                    set_hand_turn(side, xu, -zn * near)
+                    if thumb_way(side).dot(yu) < 0:
+                        set_hand_turn(side, -xu, -zn * near)
             else:
-                # aiming: come round to its side, the palm on the gun's face, fingers along it, the thumb up
-                set_hand_turn(side, xu, -zn * near)
-                if thumb_way(side).dot(yu) < 0:
-                    set_hand_turn(side, -xu, -zn * near)
-        else:
-            set_hand_turn(side, -zn * near, yu)
-        other = hand_fist(side)
-        dbg_ = state.setdefault('contact_dbg', {})
-        move = contact_move(p, kind, side, off, pin, other, parts, xu, yu, zn, cell, k, to_slab, dbg_, 'off')
-    elif parts:
-        # The weapon resting on the palm (WeaponAnchors.OffShift): the fist to the spot's line through the weapon, then
-        # along the palm's facing until the palm meets the model's surface, which for a palm turned up under a handguard
-        # is its underside (IsoRim leaves that face off; the rebuilt parts have it).
-        pin = pin_of(off)
-        mu = surface_along(parts, to_slab(pin), to_slab(facing_o, False))
-        if mu is not None:
-            move = pin - other
-            step = facing_o * ((pin + facing_o * mu) - (palm_o + move)).dot(facing_o)
-            state.setdefault('contact_dbg', {})['off'] = (to_slab(step, False), step.length / cell, to_slab(facing_o, False))
-            move += step
+                set_hand_turn(side, -zn * near, yu)
+            other = hand_fist(side)
+            dbg_ = state.setdefault('contact_dbg', {})
+            # (into the thumb's nook only held upright round a part: a flat palm under the gun was slid sideways until
+            # the gun's edge was in the nook, the hand off to the side below it (Maru, 2026-12-07, the heavy SMG))
+            move = contact_move(p, kind, side, off, pin, other, parts, xu, yu, zn, cell, k, to_slab, dbg_, 'off', nook)
+        elif parts:
+            # The weapon resting on the palm (WeaponAnchors.OffShift): the fist to the spot's line through the weapon, then
+            # along the palm's facing until the palm meets the model's surface, which for a palm turned up under a handguard
+            # is its underside (IsoRim leaves that face off; the rebuilt parts have it).
+            pin = pin_of(off)
+            mu = surface_along(parts, to_slab(pin), to_slab(facing_o, False))
+            if mu is not None:
+                move = pin - other
+                step = facing_o * ((pin + facing_o * mu) - (palm_o + move)).dot(facing_o)
+                state.setdefault('contact_dbg', {})['off'] = (to_slab(step, False), step.length / cell, to_slab(facing_o, False))
+                move += step
+        return move
     mw, pose = walk.arm.matrix_world, walk.arm.pose.bones
+    shoulder = mw @ pose['upper_arm.' + side].head
+    arm = ((mw @ pose['forearm.' + side].head - shoulder).length
+           + (mw @ pose['hand.' + side].head - mw @ pose['forearm.' + side].head).length) * SUPPORT_REACH
+    def reaches(move_):
+        return (mw @ pose['hand.' + side].head + move_ - shoulder).length <= arm
+    gun_ok = parts and walk.weapon_type(kind) not in NOOK_NOT and isinstance(main, tuple)
+    least = main[0] + walk.MOCAP_GRIP_GAP * walk.LEG * walk.arm.matrix_world.to_scale().y / dx if gun_ok else None
+    v0 = off[1]
+    def spot_at(u):
+        """A place for the other hand at u along the art: at the height the detector put it (under the handguard) where
+        the gun is there, else on the middle of the lowest part there (a drum or deep magazine hanging below would take
+        the hand down with it)."""
+        under = [pt for pt in parts if pt.lo[0] <= u - 0.5 <= pt.hi[0]]
+        if not under or any(pt.lo[1] <= v0 - 0.5 <= pt.hi[1] for pt in under):
+            return (u, v0)
+        low = min(under, key=lambda pt: pt.lo[1])
+        return (u, 0.5 * (low.lo[1] + low.hi[1]) + 0.5)
+    def on_fore(u):
+        return fore is not None and fore[2][0] - 0.02 <= u <= fore[2][1] + 0.02
+    # The Automatic hold (Maru, 2026-12-07: picked by the auto system, and apart for the drafted carry and the aim):
+    # drafted, the hand where the gun passes in line with its shoulder (below); aiming, upright on a fore grip if the
+    # arm reaches it, else flat under the gun (slid back below to where it reaches, and onto the magazine if it comes
+    # to it).
+    hold = getattr(p, 'off_hold', 'flat')
+    fore = auto_fore(p, kind) if hold == 'auto' and walk.weapon_type(kind) not in NOOK_NOT else None
+    aiming = clip_of(p)[0] == 'aim'
+    auto_hold = hold == 'auto'
+    if auto_hold:
+        hold = 'flat'
+        if aiming and fore is not None and fore[1] == 'foregrip' and reaches(move_for(fore[0], 'upright')):
+            off, hold = fore[0], 'upright'
+        state['auto_hold'] = (hold, fore[1] if fore else None)
+    if auto_hold and not aiming and gun_ok:
+        # Drafted: the other hand on the gun in line with its own shoulder, across the figure (its x), where the arm
+        # hangs to it, not pulled across the body to a magazine or the detector's spot (Maru, 2026-12-07); of the places
+        # it reaches, a palm's width ahead of the holding hand to a palm short of the front end. On the magazine or fore
+        # grip if that is where it comes, held upright round it; else flat under the gun.
+        front = max(pt.hi[0] for pt in parts) + 0.5 - (least - main[0])
+        side_way = mw.to_3x3() @ Vector((1, 0, 0))
+        tried = []
+        leg = walk.LEG * walk.arm.matrix_world.to_scale().y
+        for i in range(SLIDE_STEPS + 1):
+            u = least + (front - least) * i / SLIDE_STEPS
+            cand = spot_at(u)
+            pin = middle + xu * ((cand[0] - 0.5) * dx) + yu * ((cand[1] - 0.5) * dy)
+            lack = ((mw @ pose['hand.' + side].head + move_for(cand, 'flat') - shoulder).length - arm) / leg
+            tried.append((abs((pin - shoulder).dot(side_way)), lack, cand))
+        # (the arm may fall a little short, DRAFTED_LIFT_MOST: the gun is lifted to it across itself below, as the
+        # presets' own other hands are reached)
+        near = [t for t in tried if t[1] <= DRAFTED_LIFT_MOST]
+        pick = min(near, key=lambda t: t[0])[2] if near else min(tried, key=lambda t: t[1])[2]
+        state['drafted_tried'] = [(round(l, 3), round(k_, 3), round(c[0], 3)) for l, k_, c in sorted(tried, key=lambda t: t[0])]
+        off, hold = (fore[0], 'upright') if on_fore(pick[0]) else (pick, 'flat')
+        state['auto_hold'] = (hold, fore[1] if fore else None)
+        state['drafted_off'] = off
+    move = move_for(off, hold)
+    if aiming and gun_ok and not reaches(move):
+        # Aiming, the other hand gets a spot of its own that it can reach (Maru, 2026-12-07): the auto spots put it far
+        # along the gun, where the short arm fell short and the gun was pulled back to it, the stock through the
+        # shoulder. Slid back along the gun toward the holding hand to the furthest place it reaches (tried from the front
+        # back, SLIDE_STEPS: the lowest part changes along the gun, so reach doesn't fall off evenly), never
+        # nearer the holding spot than a palm's width (walk.MOCAP_GRIP_GAP), at the detected spot's height (spot_at).
+        if off[0] > least:
+            hold = 'flat' if hold == 'upright' else hold   # (off the fore grip, under the gun)
+            best = spot_at(least)
+            for i in range(1, SLIDE_STEPS + 1):
+                cand = spot_at(off[0] + (least - off[0]) * i / SLIDE_STEPS)
+                if reaches(move_for(cand, hold)):
+                    best = cand
+                    break
+            off = best
+            if on_fore(off[0]):
+                off, hold = fore[0], 'upright'   # come to the magazine: held round it
+            move = move_for(off, hold)   # (again: the hand's turn as for that spot)
+            state['aim_off_slid'] = off
+            state['auto_hold'] = (hold, fore[1] if fore else None)
     wrist = mw @ pose['hand.' + side].head + move
-    shoulder, elbow = mw @ pose['upper_arm.' + side].head, mw @ pose['forearm.' + side].head
-    arm = ((elbow - shoulder).length + (mw @ pose['hand.' + side].head - elbow).length) * SUPPORT_REACH
     lacks = (wrist - shoulder).length - arm
     if lacks > 0.0:   # too short: the holding hand, and the weapon with it, brought toward it (HoldSupport)
         shift = -(wrist - shoulder).normalized() * lacks
-        bend_to(w['hand'], mw @ pose['hand.' + w['hand']].head + shift)
+        if aiming and walk.weapon_type(kind) not in NOOK_NOT and walk.weapon_type(kind) != 'handgun' and shift.dot(xu) < 0.0:
+            # aiming, a gun across toward the arm, never back along itself: that put the stock through the shoulder
+            # (Maru, 2026-12-07); the arm falls short of the rest, stretched straight. Not drafted: the gun hangs
+            # sloping down to the muzzle in front of the body, so the lift toward the other shoulder is mostly back
+            # along it (62% on the heavy SMG), and taken off, the hand stopped under the gun (Maru, the heavy SMG). Nor a
+            # handgun, which has no stock: its other hand fell 0.014-0.038 leg lengths short of the grip
+            shift -= xu * shift.dot(xu)
+        bend_to(w['hand'], mw @ pose['hand.' + w['hand']].head + shift, lift=STRAIGHT_LIFT[0])
         wrist += shift
         middle += shift
-    bend_to(side, wrist)
+    bend_to(side, wrist, lift=STRAIGHT_LIFT[1])
+    state['off_missed'] = (mw @ pose['hand.' + side].head - wrist).length / (walk.LEG * walk.arm.matrix_world.to_scale().y)   # (for scripts: leg lengths the other wrist fell short)
     curl_held((w['hand'], side) if reach else (side,))
     frame['off'] = off
     show_spots(p, frame, middle)
     return middle
 
-def contact_move(p, kind, side, spot, pin, fist, parts, xu, yu, zn, cell, k, to_slab, dbg, tag):
+def contact_move(p, kind, side, spot, pin, fist, parts, xu, yu, zn, cell, k, to_slab, dbg, tag, nook=True):
     """How far to move a hand whose fist is at fist so it holds the weapon at spot (pin: the spot's line's middle through
     the weapon): the fist to the pin, then along its palm's facing until the palm meets the surface (the model's, else
     the slab's along its face), then, on a gun, across the part under the spot until its side is in the nook between
@@ -1401,7 +1658,7 @@ def contact_move(p, kind, side, spot, pin, fist, parts, xu, yu, zn, cell, k, to_
         step = zn * (want - (palm + move).dot(zn))
     dbg[tag + ' palm'] = (to_slab(step, False), step.length / cell, to_slab(facing, False))
     move += step
-    if parts and walk.weapon_type(kind) not in NOOK_NOT:
+    if nook and parts and walk.weapon_type(kind) not in NOOK_NOT:
         nook_at, opens = nook_of(side)
         nook, way = fist + move + q @ nook_at * k, q @ opens
         bar = bar_axis(parts, to_slab(pin))
@@ -1499,19 +1756,69 @@ def reach_main(p, kind, w, main, middle, fist, facing, parts, xu, yu, zn, dx, dy
         wrist += shift
         middle = middle + shift
     dbg['main'] = (to_slab(move, False), move.length / cell)
-    bend_to(side, wrist)
+    bend_to(side, wrist, lift=STRAIGHT_LIFT[0])
     return middle
 
-def bend_to(side, wrist, rounds=4):
-    """The arm of that side bent so its wrist is at wrist (world), the elbow kept in the plane it bends in now and the
-    hand turned as it is (SkinnedFigure.Reach). The rig's own constraints on the arm leave it a little off each time
-    (0.1 of an arm of 5.6 Blender units at once), so done again rounds times."""
+# A held weapon's hands brought to their spots keep each elbow's swivel (its way round the shoulder-to-wrist line) from
+# walk.arm_to's natural way (down, a little back, out by ELBOW_OUT, in the chest's frame), not the plane the arm bent in
+# (Maru, 2026-12-06: aiming with Auto spots, the elbows pointed up or splayed out). The clip's arm is often nearly
+# straight, where that plane has no steady way, and the spots can take the wrist far from where the clip put it (the
+# rifle's trigger wrist 2 units lower and nearer), so the kept plane folded the arm elbow up. The swivel keeps the stance's
+# elbow lift (arm_to's lift is a swivel from the natural way) at any wrist. Kept only as far as the clip's arm is bent:
+# none at SWIVEL_STEADY[0] degrees of bend, all from [1] (SkinnedFigure.Reach's keepSwivel). Where the clip's arm is too
+# straight to tell, the elbow is lifted out from the natural way by STRAIGHT_LIFT (degrees, as arm_to's lift: the aims'
+# own lifts are 30 and 10 on the rifle, 15 and 10 on the pistol), the holding arm's and the other's.
+SWIVEL_STEADY = (5.0, 20.0)
+STRAIGHT_LIFT = (30.0, 10.0)
+
+def natural_pole(side):
+    """walk.arm_to's natural way for that side's elbow (armature space), from the chest as posed now."""
+    pose = walk.arm.pose.bones
+    sign = 1 if side == 'L' else -1
+    chest = (pose[walk.CHEST_BONE].matrix @ walk.rest[walk.CHEST_BONE].inverted()).to_3x3()
+    return chest @ Vector((sign * walk.ELBOW_OUT, 0.25, -1.0))
+
+def signed_about(u, a, b):
+    """The angle (radians) from a to b about the unit u, both taken square to it."""
+    a, b = a - u * a.dot(u), b - u * b.dot(u)
+    return math.atan2(a.cross(b).dot(u), a.dot(b))
+
+def lift_swivel(side, u, lift):
+    """The swivel (radians, as signed_about from natural_pole about u) that swings the elbow out by lift degrees, the
+    way arm_to's lift turns it: whichever way first takes it away from the chest."""
+    pose = walk.arm.pose.bones
+    sign = 1 if side == 'L' else -1
+    chest = (pose[walk.CHEST_BONE].matrix @ walk.rest[walk.CHEST_BONE].inverted()).to_3x3()
+    perp = natural_pole(side)
+    perp = perp - u * perp.dot(u)
+    out = chest @ Vector((sign, 0, 0))
+    return math.radians(lift) * (1.0 if u.cross(perp).dot(out) >= 0 else -1.0)
+
+def bend_to(side, wrist, rounds=4, swivel=True, lift=0.0):
+    """The arm of that side bent so its wrist is at wrist (world), the elbow kept at its swivel from the natural way
+    (swivel, SWIVEL_STEADY) or in the plane it bends in now, and the hand turned as it is (SkinnedFigure.Reach). The rig's
+    own constraints on the arm leave it a little off each time (0.1 of an arm of 5.6 Blender units at once), so done
+    again rounds times; the swivel is the clip's, measured once before."""
+    keep = None
+    if swivel:
+        pose = walk.arm.pose.bones
+        shoulder, elbow, at = pose['upper_arm.' + side].head, pose['forearm.' + side].head, pose['hand.' + side].head
+        u = at - shoulder
+        bent = math.degrees((elbow - shoulder).angle(at - elbow, 0.0))
+        if u.length > 1e-6:
+            u.normalize()
+            share = smooth01((bent - SWIVEL_STEADY[0]) / (SWIVEL_STEADY[1] - SWIVEL_STEADY[0]))
+            keep = signed_about(u, natural_pole(side), elbow - shoulder) * share + lift_swivel(side, u, lift) * (1 - share)
     for _ in range(rounds):
-        bend_once(side, wrist)
+        bend_once(side, wrist, keep)
         if (walk.arm.matrix_world @ walk.arm.pose.bones['hand.' + side].head - wrist).length < 1e-3:
             break
 
-def bend_once(side, wrist):
+def smooth01(x):
+    x = min(1.0, max(0.0, x))
+    return x * x * (3 - 2 * x)
+
+def bend_once(side, wrist, swivel=None):
     pose = walk.arm.pose.bones
     inv = walk.arm.matrix_world.inverted()
     up, fore, hand = pose['upper_arm.' + side], pose['forearm.' + side], pose['hand.' + side]
@@ -1525,6 +1832,11 @@ def bend_once(side, wrist):
     along = line.normalized()
     target = shoulder + along * d
     bend = (elbow - shoulder) - along * (elbow - shoulder).dot(along)
+    if swivel is not None:
+        pole = natural_pole(side)
+        pole = pole - along * pole.dot(along)
+        if pole.length > 1e-6:
+            bend = Matrix.Rotation(swivel, 3, along) @ pole
     if bend.length < 1e-6:
         bend = Vector((0, 0, -1)) - along * along.z
     x = (a * a - b * b + d * d) / (2 * d)
@@ -1700,6 +2012,18 @@ def model_tris(p, kind):
     P = np.asarray(isorim_model(rel)[0], dtype=float).reshape(-1, 3)
     return (np.asarray(fits[key][0]) @ np.c_[P, np.ones(len(P))].T).T[:, :3].reshape(-1, 3, 3)
 
+DRAFTED_LIFT_MOST = 0.08   # leg lengths the gun may be lifted to the other hand when drafted (hold_by_spots)
+SLIDE_STEPS = 16     # places tried, front to back, for the aim's other-hand spot (hold_by_spots)
+MAGAZINE_GAP = 2.5   # fists: a fore part starting nearer the grip than this is a magazine (on IsoRim's rifles they start
+                     # 1.1-2.2 fists ahead of the grip, past the trigger guard and receiver)
+
+def auto_fore(p, kind):
+    """With Auto spots, the model's fore part as (spot, 'magazine' or 'foregrip', (u0, u1) its span along the art), or
+    None (none found, or Auto spots off)."""
+    if auto_spot(kind, 'main') is None:
+        return None
+    return registered.get('auto_fore', {}).get(spot_def(kind))
+
 def detect_spots(p, kind):
     """Both spots found on the model (model_detect.py), as (main, off, how); off 'none' for one hand."""
     tris = model_tris(p, kind)
@@ -1720,6 +2044,13 @@ def detect_spots(p, kind):
     m, o, how, v = model_detect.detect(entry, scale)
     if m is None:
         return None, None, how
+    if getattr(v, 'fore', None) is not None:
+        # for the Automatic hold (auto_fore): the fore part and whether it is a magazine, its span along the art
+        kind_ = 'magazine' if getattr(v, 'fore_gap', 0.0) < MAGAZINE_GAP else 'foregrip'
+        span = tuple(v.uv((x, v.fore[1]))[0] for x in v.fore_span)
+        registered.setdefault('auto_fore', {})[spot_def(kind)] = (tuple(v.uv(v.fore)), kind_, span)
+    else:
+        registered.setdefault('auto_fore', {})[spot_def(kind)] = None
     if getattr(p, 'off_hold', 'flat') == 'upright':
         if getattr(v, 'fore', None) is not None:
             return tuple(v.uv(m)), tuple(v.uv(v.fore)), how + ', other hand on a fore grip or magazine'
@@ -3694,7 +4025,8 @@ def aim_moved(kind, side, loc, q, shifted, turned):
     return shifted or turned
 
 # An aim clip's sliders: AIMED keys (upper case: its 'body' numbers), their names and what they do.
-AIM_NUMBERS = (('elbow', 'Elbow lift', "The holding elbow swung out and up (degrees), the hand kept"),
+AIM_NUMBERS = (('roll', 'Gun roll', "The weapon turned about its own length from top-up (degrees), the hands going with it"),
+               ('elbow', 'Elbow lift', "The holding elbow swung out and up (degrees), the hand kept"),
                ('other_elbow', 'Other elbow lift', "The other hand's elbow swung out and up (degrees)"),
                ('hips', 'Hips turn', "The whole figure turned, feet and all (degrees, + to the left); standing still only"),
                ('twist', 'Trunk twist', "The trunk turned on from the hips (degrees, + to the left)"),
@@ -4435,8 +4767,8 @@ def build_props():
     up on reload."""
     names, run, sections = tuned()
     ann = {'aim_' + key: bpy.props.FloatProperty(name=label, description="%s: AIMED '%s'" % (text, key), update=aim_number_changed(key),
-                                                 soft_min=-90.0 if not key.isupper() else ANGLE_RANGE[0] if key in ANGLE_KEYS else -0.5,
-                                                 soft_max=90.0 if not key.isupper() else ANGLE_RANGE[1] if key in ANGLE_KEYS else 1.0)
+                                                 soft_min=-180.0 if key == 'roll' else -90.0 if not key.isupper() else ANGLE_RANGE[0] if key in ANGLE_KEYS else -0.5,
+                                                 soft_max=180.0 if key == 'roll' else 90.0 if not key.isupper() else ANGLE_RANGE[1] if key in ANGLE_KEYS else 1.0)
            for key, label, text in AIM_NUMBERS}
     ann.update({
         'clip': bpy.props.EnumProperty(name='Clip', items=clip_items(), update=clip_changed),
@@ -4522,6 +4854,10 @@ def build_props():
                                              description="The weapon kept where the stance's hold puts it (sized about the middle "
                                                          "of its spots) and both hands brought to their spots; off: the holding hand "
                                                          "kept as the stance has it and the weapon slid under it. Preview only so far"),
+        'auto_place': bpy.props.BoolProperty(name='Auto place', default=False, update=repose,
+                                             description="Place every weapon drawn as its model by the rule learnt from all the presets "
+                                                         "for its type (weapon_places.txt, grip_detect/learn_places.py), drafted and aiming, "
+                                                         "rather than by its own stance; both hands then reach their spots. Nothing saved"),
         'auto_spots': bpy.props.BoolProperty(name='Auto spots', default=False, update=repose,
                                              description="Hold every weapon drawn as its model by the spots the model detector finds "
                                                          "(grip_detect/model_detect.py), as the game would if it used them: over "
@@ -4529,10 +4865,13 @@ def build_props():
         'step_clips': bpy.props.EnumProperty(name='Step through', items=(
             ('drafted', 'Drafted', "Each weapon's drafted stance"), ('aim', 'Aiming', "Each weapon's aim")), default='drafted'),
         'off_hold': bpy.props.EnumProperty(name='Other hand', items=(
+            ('auto', 'Automatic', "With Auto spots: drafted, upright on the magazine or fore grip the model detector finds, else flat "
+                                  "under it; aiming, upright on a fore grip it reaches, else flat under the gun as far along as it "
+                                  "reaches (on the magazine if that is where it comes to). Without Auto spots: flat"),
             ('flat', 'Flat under it', "On a model: the stance's turn of the hand dropped, the hand flat under the weapon, palm up, fingers square to its length; then into the thumb's nook"),
             ('upright', 'Upright on a fore grip', "On a model: the hand upright on a fore grip or magazine as the holding hand is on its grip (Model detection looks for one)"),
             ('stance', "As the stance turns it", "The stance's turn of the hand kept, only the palm put on the surface")),
-            default='flat', update=repose, description='How the other hand holds a 3D model'),
+            default='auto', update=repose, description='How the other hand holds a 3D model'),
         'finger_curl': bpy.props.BoolProperty(name='Curl fingers', default=True, update=repose,
                                               description="Curl each hand's fingers round the held model as far as they go before going into it: round a narrow part, flat on a wide one"),
         'spot_way': bpy.props.EnumProperty(name='Save for', items=(('this', 'This way only', 'Save for the way it is drawn now (model, or slab with Slab holds)'),
@@ -5712,6 +6051,7 @@ class MARU_PT_gait(bpy.types.Panel):
         row.operator('maru.weapon_step', text='', icon='TRIA_LEFT').step = -1
         row.operator('maru.weapon_step', text='', icon='TRIA_RIGHT').step = 1
         row.prop(p, 'auto_spots', toggle=True)
+        row.prop(p, 'auto_place', toggle=True)
         row = box.row()
         row.label(text='SPOTS %s (%s)' % (spot_def(kind), 'slab' if slab_on() else 'model'))
         row.prop(p, 'spot_edit', text='', icon='HIDE_OFF' if p.spot_edit else 'HIDE_ON', emboss=False)

@@ -276,8 +276,8 @@ namespace M3AT
         // surface on the palm (Maru, 2026-12-06): its middle half its thickness out from the palm along the palm's facing,
         // whatever the fingers do. A hollow fitted to the holds' at instead (where most closed hands had the handle, 0.025 out
         // along the palm's facing) left an open hand's palm off the weapon, the warhammer's haft passing in front of both.
-        private static readonly Vector3 PalmPointR = new Vector3(0.0015f, -0.0181f, 0.0005f);
-        private static readonly Vector3 PalmFacingR = new Vector3(0.0568f, -0.9657f, 0.2534f);
+        private static readonly Vector3 PalmPointR = new Vector3(0.0033f, -0.0117f, -0.0034f);
+        private static readonly Vector3 PalmFacingR = new Vector3(0.3207f, -0.9469f, -0.0227f);
 
         internal static Vector3 PalmPoint(string side)
         {
