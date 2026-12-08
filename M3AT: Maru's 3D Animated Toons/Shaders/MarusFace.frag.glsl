@@ -59,6 +59,7 @@ layout(set = 2, binding = 0) uniform MaterialUniforms
     float _IsoFlash;   // @default = 0.0   per draw (FaceLayers.Flash): how red a hit figure is now, as MarusSmooth.frag.glsl; not on wounds (modes 6, 7)
     float _Recolour;   // @default = 0.0   mode 7: 1 redraws the iris under it (_MaskTex) in its cell's colours rather than drawing the cell's art
     float _MarusFaceSharp;   // global, no default (FaceLayers.SetSharpness): 1 reads the art sharper (FaceArt), 0 as it was, the sharpFaceArt mod option
+    float _MarusShadeLow;    // global, no default (SkinnedFigure.SetFacet): as MarusSmooth.frag.glsl's FigureShade, so the face shades as the head
 } uMaterial;
 
 layout(set = 2, binding = 1) uniform sampler2D _MainTex;
@@ -124,7 +125,8 @@ vec3 BinNormal(vec3 n)
 float ModelShade(vec3 n, vec3 L)
 {
     float d = max(0.0, dot(n, L));
-    return 0.5 + 0.5 * clamp(d / max(0.2, L.y), 0.0, 1.0);
+    float low = uMaterial._MarusShadeLow > 0.0 ? uMaterial._MarusShadeLow : 0.5;
+    return low + (1.0 - low) * clamp(d / max(0.2, L.y), 0.0, 1.0);
 }
 
 // The scar filter's colour for a sprite's colour and the skin's.

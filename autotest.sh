@@ -88,6 +88,10 @@ if [ -f "$mods_kept" ]; then
 fi
 cp "$mods_config" "$mods_kept"
 for m in "${skip_mods[@]}"; do sed -i "/<li>$m<\/li>/d" "$mods_config"; done
+# The test build goes into the local copy, so the run must load that, not the Workshop one: with both installed the game
+# calls the Workshop copy marumirai.m3at_steam (and M3AT Apparel's ..._steam), and a mod list set to it loaded the published
+# DLL, with no autotest in it: the game came up and nothing ran (2026-12-07). Put back with the rest by the trap.
+sed -i 's#<li>marumirai\.m3at_steam</li>#<li>marumirai.m3at</li>#; s#<li>marumirai\.m3atapparel_steam</li>#<li>marumirai.m3atapparel</li>#' "$mods_config"
 # M3AT_ADD_MODS: mods turned on for this run only, each a packageId (lower case) or packageId=folder (a mod not in the
 # Workshop or Mods/, e.g. a dependency fetched from GitHub, linked into Mods/ for the run), in load order, put just
 # before this mod; the links are taken away by the trap.

@@ -15,6 +15,10 @@ How to keep it:
 
 ## Unreleased
 
+### Highlights
+- **More shape to clothes and armour.** Clothes, hair and gear are shaded face by face, as IsoRim lights its buildings, so their shape reads instead of looking flat; armour keeps round helmets round with crisp plate edges. The side away from the sun is shaded deeper, armour most. Skin stays smooth. Options "Faceted clothes" (100%; 0% for the old smooth look), "Armour shading" (smooth, auto smooth, faceted or flat planes; auto smooth by default), "Shading depth" and "Armour shading depth" (50% is the old look)
+- **Metal parts keep their colour.** Zips, buttons, buckles and rivets on the jacket, collared shirt, flak vest, flak jacket, duster and lab coat no longer take the dye or stuff colour. Modders can do the same for their garments with a tint mask in the image's alpha
+
 ### Options
 - New option under the screen-space outline: Outline brightness, from black to each part's own colour (15% by default, a little darker than before's 25%).
 - Self-outlines (lines over a pawn's own body where an arm or hand is in front) are on by default, and have their own width and brightness ("Self-outline width", thinner than the outside line by default; "Self-outline brightness"; "Self-outline close-up width limit", so they stay fine zoomed right in), and no longer blot along an arm or leg that points towards the camera: only parts that really stand out in front get a line, so "Self-outline depth" can be set lower for more detail

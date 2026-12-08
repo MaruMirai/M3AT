@@ -648,7 +648,9 @@ BODY_CUT_BAND = 1.25
 # written as garment_<name>.png, at most TEXTURE_SIZE pixels across, opaque unless the garment has the custom property
 # "cutout" (then cut out below alpha 0.5, as the hair is). In the game it is tinted by the apparel's colour if the apparel
 # is made from stuff or has been dyed, else drawn as it is (power armour); the custom property "tint" (true or false)
-# decides instead.
+# decides instead. With the custom property "tint_mask" (true) the image keeps its alpha, which is then not a cut-out but how
+# much of that colour each pixel takes (0: none, so buttons, zips and buckles keep their painted colour; the tailor writes
+# it, tailor.py's Canvas.keep); the file gets a tint_mask line.
 TEXTURE_SIZE = 1024
 # Hiding whole parts of the body (armour, full helmets): the garment's custom property "hide_groups" names vertex groups
 # of the body (comma separated; bone groups work too). A body triangle whose three corners are all in one of them at
@@ -1506,7 +1508,7 @@ def write_garment(g, path):
                 tri.append(copies[(vi, uv)])
             out_tris.append(tuple(tri))
         uvs = [uv if uv is not None else (0.0, 0.0) for uv in uvs]
-        texture = write_texture(image, os.path.join(os.path.dirname(path), 'garment_%s.png' % g.name), not props.get('cutout', False))
+        texture = write_texture(image, os.path.join(os.path.dirname(path), 'garment_%s.png' % g.name), not (props.get('cutout', False) or props.get('tint_mask', False)))
     # The weights: any on the garment are ignored, but for KEEP_WEIGHTS. They are the body's, blended from the place under
     # each vertex, so the garment bends exactly as the skin under it does and can't sink into it at a bent knee or elbow.
     # A garment with the custom property "bone" (a hat on the head bone) rides that bone whole instead: the skin under
@@ -1587,6 +1589,9 @@ def write_garment(g, path):
             f.write('texture %s\n' % texture)
             if 'tint' in props:
                 f.write('tint %s\n' % ('yes' if props['tint'] else 'no'))
+            if props.get('tint_mask'):
+                f.write('# tint_mask: the image\'s alpha is how much of the apparel\'s colour each pixel takes (0 keeps its own).\n')
+                f.write('tint_mask yes\n')
         for prop in ('hide_hair', 'hide_face'):
             if prop in props:
                 f.write('%s %s\n' % (prop, props[prop] if props[prop] == 'tuck' else 'yes' if props[prop] else 'no'))

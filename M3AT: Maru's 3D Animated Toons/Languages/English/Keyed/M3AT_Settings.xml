@@ -137,6 +137,18 @@
   <M3AT_ClothesOcclusionTip>With IsoRim's ambient occlusion or screen-space shadows on, clothes and hair are darkened in their creases and by shadows as the rest of the world is. It picks out their flat faces, so they look less smooth. Off: pawns are left out of both, though they still cast shadows. Skin and faces are always left out, as it spoils the eyes.</M3AT_ClothesOcclusionTip>
   <M3AT_ClothesOcclusionStrength>Strength on clothes</M3AT_ClothesOcclusionStrength>
   <M3AT_ClothesOcclusionStrengthTip>How much of IsoRim's ambient occlusion and screen-space shadows clothes and hair take. Lower softens the dark patches it leaves in creases and on flat faces; 100% is the same as the rest of the world.</M3AT_ClothesOcclusionStrengthTip>
+  <M3AT_FacetedClothes>Faceted clothes</M3AT_FacetedClothes>
+  <M3AT_FacetedClothesTip>How far clothes, hair and gear are shaded face by face, showing their shape the way IsoRim's buildings are lit, rather than smoothly. 0% is smooth; skin always stays smooth.</M3AT_FacetedClothesTip>
+  <M3AT_ArmourShading>Armour shading</M3AT_ArmourShading>
+  <M3AT_ArmourShadingTip>How armour and armoured helmets are lit. Smooth: round all over. Auto smooth: curves stay round, sharp edges such as plate rims and visors stay crisp. Faceted: every face lit on its own, a low-poly look. Flat planes: faces lit in a few even planes as IsoRim lights its own models; blocky, and patchy on round helmets.</M3AT_ArmourShadingTip>
+  <M3AT_ArmourSmooth>Smooth</M3AT_ArmourSmooth>
+  <M3AT_ArmourAutoSmooth>Auto smooth</M3AT_ArmourAutoSmooth>
+  <M3AT_ArmourFaceted>Faceted</M3AT_ArmourFaceted>
+  <M3AT_ArmourFlat>Flat planes</M3AT_ArmourFlat>
+  <M3AT_ShadeClothes>Shading depth</M3AT_ShadeClothes>
+  <M3AT_ShadeClothesTip>How dark the side away from the sun gets on clothes, hair and skin. Deeper shading gives the figures more volume; 50% matches the rest of IsoRim's world.</M3AT_ShadeClothesTip>
+  <M3AT_ShadeArmour>Armour shading depth</M3AT_ShadeArmour>
+  <M3AT_ShadeArmourTip>The same for armour and armoured helmets, which can take deeper shading than cloth. 50% matches the rest of IsoRim's world.</M3AT_ShadeArmourTip>
   <M3AT_Combat>Combat</M3AT_Combat>
   <M3AT_Ragdolls>Ragdolls</M3AT_Ragdolls>
   <M3AT_RagdollsTip>Pawns knocked down or killed where they stand fall limp under their own weight and lie as they land. Off: they play a set fall instead.</M3AT_RagdollsTip>

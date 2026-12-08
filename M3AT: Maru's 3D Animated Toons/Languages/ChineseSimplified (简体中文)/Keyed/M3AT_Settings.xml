@@ -137,6 +137,18 @@
   <M3AT_ClothesOcclusionTip>开启 IsoRim 的环境光遮蔽或屏幕空间阴影时，衣服和头发会像世界其他部分一样在褶皱处和阴影中变暗。这会凸显平面，使其看起来不那么平滑。关闭：小人不受这两者影响，但仍会投下阴影。皮肤和面部始终不受影响，因为会破坏眼睛的效果。</M3AT_ClothesOcclusionTip>
   <M3AT_ClothesOcclusionStrength>衣服上的强度</M3AT_ClothesOcclusionStrength>
   <M3AT_ClothesOcclusionStrengthTip>衣服和头发受 IsoRim 环境光遮蔽与屏幕空间阴影影响的程度。调低可减轻褶皱处和平面上的暗斑；100% 与世界其他部分相同。</M3AT_ClothesOcclusionStrengthTip>
+  <M3AT_FacetedClothes>衣服分面着色</M3AT_FacetedClothes>
+  <M3AT_FacetedClothesTip>衣服、头发和装备按面着色（而不是平滑着色）的程度，像 IsoRim 的建筑一样显出形状。0% 为平滑；皮肤始终保持平滑。</M3AT_FacetedClothesTip>
+  <M3AT_ArmourShading>护甲着色</M3AT_ArmourShading>
+  <M3AT_ArmourShadingTip>护甲和护甲头盔的光照方式。平滑：整体圆润。自动平滑：曲面保持圆润，甲片边缘、面罩等锐利边缘保持清晰。分面：每个面单独受光，低多边形风格。平面：像 IsoRim 自己的模型一样用少数均匀平面照亮；块面感强，圆形头盔上会显得斑驳。</M3AT_ArmourShadingTip>
+  <M3AT_ArmourSmooth>平滑</M3AT_ArmourSmooth>
+  <M3AT_ArmourAutoSmooth>自动平滑</M3AT_ArmourAutoSmooth>
+  <M3AT_ArmourFaceted>分面</M3AT_ArmourFaceted>
+  <M3AT_ArmourFlat>平面</M3AT_ArmourFlat>
+  <M3AT_ShadeClothes>阴影深度</M3AT_ShadeClothes>
+  <M3AT_ShadeClothesTip>衣服、头发和皮肤背光一侧的暗度。阴影越深，角色越有立体感；50% 与 IsoRim 世界的其他部分一致。</M3AT_ShadeClothesTip>
+  <M3AT_ShadeArmour>护甲阴影深度</M3AT_ShadeArmour>
+  <M3AT_ShadeArmourTip>护甲和护甲头盔的同一设置，可以比布料更深。50% 与 IsoRim 世界的其他部分一致。</M3AT_ShadeArmourTip>
   <M3AT_Combat>战斗</M3AT_Combat>
   <M3AT_Ragdolls>布娃娃物理</M3AT_Ragdolls>
   <M3AT_RagdollsTip>在原地被击倒或击杀的小人会在自身重量下瘫软倒地，落地是什么样就保持什么样。关闭：改为播放固定的倒地动画。</M3AT_RagdollsTip>

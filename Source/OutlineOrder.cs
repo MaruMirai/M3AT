@@ -37,8 +37,135 @@ namespace M3AT
                 slotFrame = frame;
                 figuresLast = slotsUsed;
                 slotsUsed = 0;
+                SetFacet();
             }
             slot = slotsUsed++ % Slots;
+        }
+
+        // Faceting (MarusSmooth.frag.glsl's _MarusFacet): how far the sun's shade goes from the smooth normal to each
+        // triangle's own (0 smooth; 1 faceted, as IsoRim lights its buildings), and whether that is first snapped to IsoRim's
+        // 26 directions (the figure's look before MarusSmooth; development only). On every MarusSmooth draw but the skin's
+        // (_FacetKeep), as globals set once a frame. The facetedClothes option sets it; M3AT_FACET at launch, or the facets
+        // autotest, overrides it.
+        private static float facetOverride = ParseFacet(LaunchEnv.Get("M3AT_FACET"));
+        public static float Facet
+        {
+            get
+            {
+                if (facetOverride >= 0f)
+                {
+                    return facetOverride;
+                }
+                return SettingsMod.Settings == null ? Settings.DefaultFacetedClothes : Mathf.Clamp01(SettingsMod.Settings.facetedClothes);
+            }
+            set { facetOverride = value; }
+        }
+        // Snapping a garment's triangle normal to IsoRim's 26 directions first, as IsoRim lights its own models: big even
+        // planes with hard steps. Armour by its shading option (FlatPlanes); clothes never but by M3AT_FACET_SNAP=1 at
+        // launch, or the autotest, which snap both (null: the option decides).
+        public static bool? FacetSnapOverride = LaunchEnv.Get("M3AT_FACET_SNAP") == "1" ? true : (bool?)null;
+        public static bool FacetSnapClothes
+        {
+            get { return FacetSnapOverride ?? false; }
+        }
+        public static bool FacetSnapArmour
+        {
+            get { return FacetSnapOverride ?? ArmourStyle == ArmourShading.FlatPlanes; }
+        }
+        private static ArmourShading ArmourStyle
+        {
+            get { return SettingsMod.Settings == null ? ArmourShading.AutoSmooth : SettingsMod.Settings.armourShading; }
+        }
+        // Armour's faceting (Faceted and FlatPlanes 1, else 0) and auto smooth's angle (AutoSmooth: ArmourCrease degrees),
+        // unless Facet or Crease are given at launch or by the autotest, which then hold for armour and clothes alike.
+        public const float ArmourCrease = 30f;
+        public static float FacetArmour
+        {
+            get { return facetOverride >= 0f ? facetOverride : ArmourStyle == ArmourShading.Faceted || ArmourStyle == ArmourShading.FlatPlanes ? 1f : 0f; }
+        }
+        public static float CreaseArmour
+        {
+            get { return Crease > 0f ? Crease : ArmourStyle == ArmourShading.AutoSmooth ? ArmourCrease : 0f; }
+        }
+        // The sun's shade facing away from it (IsoRim's 0.5; lower is deeper shade and more volume): clothes, hair, skin and
+        // the face by the shadeClothes option, armour (IsArmour) by shadeArmour. M3AT_SHADE_LOW at launch, or the
+        // autotest, sets both (-1: the options decide). And a trial, launch setting only: a light rim round the figure's
+        // edges, mostly on dark colours (barely showed at 0.6, 2026-12-08).
+        public static float ShadeLow = ParseFacet(LaunchEnv.Get("M3AT_SHADE_LOW")) is float low && low > 0f ? low : -1f;
+        public static float ShadeLowClothes
+        {
+            get { return ShadeLow > 0f ? ShadeLow : SettingsMod.Settings == null ? Settings.DefaultShadeClothes : Mathf.Clamp(SettingsMod.Settings.shadeClothes, 0.3f, 0.5f); }
+        }
+        public static float ShadeLowArmour
+        {
+            get { return ShadeLow > 0f ? ShadeLow : SettingsMod.Settings == null ? Settings.DefaultShadeArmour : Mathf.Clamp(SettingsMod.Settings.shadeArmour, 0.2f, 0.5f); }
+        }
+        // Auto smooth on clothes (development only; armour's is its option, CreaseArmour): faces meeting at more than this
+        // many degrees keep a hard edge, the rest smoothed (Blender's auto smooth, IsoRim's smooth crease); 0 off. M3AT_CREASE
+        // at launch, or the autotest, which sets armour's too.
+        public static float Crease = float.TryParse(LaunchEnv.Get("M3AT_CREASE") ?? "", System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture, out float crease) ? Mathf.Clamp(crease, 0f, 180f) : 0f;
+        private static readonly int creaseId = Shader.PropertyToID("_MarusCrease");
+        private static readonly int creaseArmourId = Shader.PropertyToID("_MarusCreaseArmour");
+        private static readonly int facetArmourId = Shader.PropertyToID("_MarusFacetOnArmour");
+        public static float RimLight = Mathf.Max(0f, ParseFacet(LaunchEnv.Get("M3AT_RIM")));
+        private static readonly int facetId = Shader.PropertyToID("_MarusFacet");
+        private static readonly int facetSnapId = Shader.PropertyToID("_MarusFacetSnap");
+        private static readonly int facetSnapArmourId = Shader.PropertyToID("_MarusFacetSnapArmour");
+        private static readonly int shadeLowId = Shader.PropertyToID("_MarusShadeLow");
+        private static readonly int shadeLowArmourId = Shader.PropertyToID("_MarusShadeLowArmour");
+        private static readonly int rimId = Shader.PropertyToID("_MarusRim");
+
+        private static float ParseFacet(string v)
+        {
+            float f;
+            return v != null && float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out f)
+                ? Mathf.Clamp01(f) : -1f;   // -1: none given, the option decides
+        }
+
+        public static void SetFacet()
+        {
+            Shader.SetGlobalFloat(facetId, Facet);
+            Shader.SetGlobalFloat(facetSnapId, FacetSnapClothes ? 1f : 0f);
+            Shader.SetGlobalFloat(facetSnapArmourId, FacetSnapArmour ? 1f : 0f);
+            Shader.SetGlobalFloat(shadeLowId, ShadeLowClothes);
+            Shader.SetGlobalFloat(shadeLowArmourId, ShadeLowArmour);
+            Shader.SetGlobalFloat(rimId, RimLight);
+            Shader.SetGlobalFloat(creaseId, Crease);
+            Shader.SetGlobalFloat(creaseArmourId, CreaseArmour);
+            Shader.SetGlobalFloat(facetArmourId, FacetArmour);
+        }
+
+        // Whether a garment is armour, for the armourShading and shadeArmour options: worn for apparel the game files under body armour or armour
+        // headgear (ApparelArmor, ArmorHeadgear and their sub-categories), or armour that hides the clothes under it.
+        private static readonly Dictionary<string, bool> armourDefs = new Dictionary<string, bool>();
+        private static bool IsArmour(Piece g)
+        {
+            if (g.hidesClothes)
+            {
+                return true;
+            }
+            if (g.defs == null)
+            {
+                return false;
+            }
+            ThingCategoryDef body = DefDatabase<ThingCategoryDef>.GetNamedSilentFail("ApparelArmor");
+            ThingCategoryDef head = DefDatabase<ThingCategoryDef>.GetNamedSilentFail("ArmorHeadgear");
+            foreach (string name in g.defs)
+            {
+                bool armour;
+                if (!armourDefs.TryGetValue(name, out armour))
+                {
+                    ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(name);
+                    armour = def != null && ((body != null && def.IsWithinCategory(body)) || (head != null && def.IsWithinCategory(head)));
+                    armourDefs[name] = armour;
+                }
+                if (armour)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         // This slot's copy of one of the chibi's own materials, at its step's queue; anything else as it is.
@@ -208,6 +335,9 @@ namespace M3AT
                 m.SetFloat("_LightMode", LightModelCurve);
                 m.SetFloat("_GlowMode", solid.GetFloat("_GlowMode"));
                 m.SetFloat("_Lining", solid.GetFloat("_Lining"));   // an ear's pale inside (EarLining.cs)
+                m.SetFloat("_FacetKeep", solid.GetFloat("_FacetKeep"));   // the body's redraw as smooth as the body
+                m.SetFloat("_FacetArmour", solid.GetFloat("_FacetArmour"));
+                m.SetFloat("_TintMask", solid.GetFloat("_TintMask"));
                 if (soft)
                 {
                     m.SetFloat("_RedrawShare", 1f - ClothesOcclusionStrength);

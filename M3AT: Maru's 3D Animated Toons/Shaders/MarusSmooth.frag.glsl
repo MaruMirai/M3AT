@@ -17,7 +17,7 @@
 // IsoRim.vert.glsl (the same plus wall end lines and moving outlines) for Solid, LitMark and Outline.
 // USE_TEXTURE is defined by the engine for defs with useTexture = true (IsoRimSolidTex).
 //
-// colour = vertex colour * _Color [* texture, cut out below alpha 0.5] * shade
+// colour = vertex colour * _Color [* texture, cut out below alpha 0.5; with _TintMask the alpha is the vertex colour's share instead] * shade
 // shade (_LightMode): 0 unlit; 1 model curve; 2 wall curve; 3 roof slates (model curve * 1.05, at most 1.1).
 // The sun is IsoRim's own (C# R3DMaterials.SunDirAt), pushed every frame as the global _IsoSun.
 // The face normal comes from screen derivatives of the world position in true (unsquashed) space,
@@ -73,6 +73,18 @@ layout(set = 2, binding = 0) uniform MaterialUniforms
     float _OutlineId; // @default = 0.0   the screen-space outline's part pass (defs MarusOutlineId*, ScreenOutlines.cs): above 0, write only this into alpha
     float _RedrawShare; // @default = 0.0   the soft redraw after IsoRim's occlusion (defs Marus*SoftAfterAO, alpha blended): above 0, the alpha written
     float _Lining;    // @default = 0.0   an ear's pale inside (EarLining.cs): above 0, the texture's alpha is how far each pixel goes from the vertex colour toward LiningPale, times this; drawn opaque
+    float _MarusFacet;     // global, no default (SkinnedFigure.SetFacet, the facetedClothes option): 0 the smooth normal, 1 each triangle's own (faceted), between a blend
+    float _FacetKeep; // @default = 1.0   the share of _MarusFacet this material takes: 0 on the body's (SolidMaterial, BodyMaterial), which stays smooth
+    float _MarusFacetSnap; // global, no default (SkinnedFigure.SetFacet): 1 snaps a garment's triangle normal to IsoRim's 26 directions first (IsoRim's own look; development only on clothes)
+    float _MarusFacetSnapArmour; // global, no default (SkinnedFigure.SetFacet): the same for armour (_FacetArmour 1; the armourShading option's Flat planes)
+    float _TintMask;  // @default = 0.0   1: a garment's texture alpha says how much of the apparel's colour (the vertex colour) each pixel takes, 0 none (buttons, zips, buckles keep their painted colour); no cut-out (SkinnedFigure.Piece.tintMask, its garment file's tint_mask line)
+    float _FacetArmour; // @default = 0.0   1: this material is armour (SkinnedFigure.IsArmour), lit by the armour globals (_MarusFacetOnArmour, _MarusCreaseArmour, _MarusFacetSnapArmour, _MarusShadeLowArmour)
+    float _MarusShadeLow;  // global, no default (SkinnedFigure.SetFacet): the sun's shade facing away from it (IsoRim's 0.5; lower is deeper shade, more volume) on clothes, hair, skin (the shadeClothes option)
+    float _MarusShadeLowArmour; // global, no default (SkinnedFigure.SetFacet): the same on armour (_FacetArmour 1; the shadeArmour option)
+    float _MarusCrease;    // global, no default (SkinnedFigure.SetFacet): auto smooth's angle on clothes, degrees; 0 off. Where faces meet at more than it the edge stays hard (not on the skin, _FacetKeep)
+    float _MarusCreaseArmour; // global, no default (SkinnedFigure.SetFacet): the same on armour (_FacetArmour 1; the armourShading option's Auto smooth)
+    float _MarusFacetOnArmour; // global, no default (SkinnedFigure.SetFacet): _MarusFacet's place on armour (Faceted and Flat planes 1, else 0)
+    float _MarusRim;       // global, no default (SkinnedFigure.SetFacet): a light rim round the figure's edges, strongest on dark colours; 0 none
 } uMaterial;
 
 layout(set = 2, binding = 1) uniform sampler2D _MainTex;
@@ -297,6 +309,16 @@ float ModelShade(vec3 n, vec3 L)
     return 0.5 + 0.5 * clamp(d / max(0.2, L.y), 0.0, 1.0);
 }
 
+// The figure's own sun shade: ModelShade's curve from _MarusShadeLow, or _MarusShadeLowArmour on armour (0.5 as IsoRim's,
+// unset or 0 read as that), to 1.
+float FigureShade(vec3 n, vec3 L)
+{
+    float low = uMaterial._FacetArmour > 0.5 ? uMaterial._MarusShadeLowArmour : uMaterial._MarusShadeLow;
+    low = low > 0.0 ? low : 0.5;
+    float d = max(0.0, dot(n, L));
+    return low + (1.0 - low) * clamp(d / max(0.2, L.y), 0.0, 1.0);
+}
+
 // R3DMaterials.WallShadeFor (curve 1): 1 on top and underneath, 0.52 to 0.80 round the sides.
 float WallShade(vec3 n, vec3 L)
 {
@@ -374,7 +396,34 @@ void main()
     // The smooth sun shade, in true space (the squash undone). The face normal stands in if the mesh has no normals.
     vec3 sn = vec3(vSmoothNormal.x, vSmoothNormal.y * squash, vSmoothNormal.z);
     float snLen = length(sn);
-    float smoothShade = Banded(ModelShade(snLen > 1e-6 ? sn / snLen : n, uMaterial._IsoSun.xyz), uMaterial._ShadeBands);
+    // Faceting (_MarusFacet, the facetedClothes option): the smooth normal blended toward the triangle's own, which shows the low-poly shape
+    // as IsoRim's buildings do; snapped first to IsoRim's 26 directions with _MarusFacetSnap (as the figure was lit before
+    // MarusSmooth). The triangle's normal is turned to the smooth one's side, so the blend never passes through zero.
+    vec3 lightN = snLen > 1e-6 ? sn / snLen : n;
+    // Auto smooth (_MarusCrease): along an edge whose faces meet at more than the crease, the smooth normal there leans
+    // half that angle off each face's own; where it leans more than half the crease, the face's own is used, so the
+    // edge stays hard and gentle curves stay smooth. Per pixel, eased over a few degrees so the change doesn't alias.
+    bool armour = uMaterial._FacetArmour > 0.5;
+    float crease = armour ? uMaterial._MarusCreaseArmour : uMaterial._MarusCrease;
+    if (crease > 0.0 && uMaterial._FacetKeep > 0.0 && snLen > 1e-6)
+    {
+        vec3 fn = dot(n, lightN) < 0.0 ? -n : n;
+        float lean = degrees(acos(clamp(dot(fn, lightN), -1.0, 1.0)));
+        float half_ = crease * 0.5;
+        lightN = normalize(mix(lightN, fn, smoothstep(half_ - 3.0, half_ + 3.0, lean)));
+    }
+    float facet = clamp((armour ? uMaterial._MarusFacetOnArmour : uMaterial._MarusFacet) * uMaterial._FacetKeep, 0.0, 1.0);
+    if (facet > 0.0)
+    {
+        vec3 fn = dot(n, lightN) < 0.0 ? -n : n;
+        if ((armour ? uMaterial._MarusFacetSnapArmour : uMaterial._MarusFacetSnap) > 0.5)
+            fn = BinNormal(fn);
+        vec3 mixed = mix(lightN, fn, facet);
+        lightN = dot(mixed, mixed) > 1e-8 ? normalize(mixed) : fn;
+    }
+    float smoothShade = Banded(FigureShade(lightN, uMaterial._IsoSun.xyz), uMaterial._ShadeBands);
+    // The rim (_MarusRim): how edge-on this pixel is to the camera, for a light edge that keeps a dark figure's shape.
+    float rim = pow(1.0 - clamp(abs(dot(lightN, normalize(ToEye(p)))), 0.0, 1.0), 3.0) * max(uMaterial._MarusRim, 0.0);
     if (FadeDrop())
         discard;
 
@@ -407,6 +456,12 @@ void main()
     vec4 color = vColor * uMaterial._Color;
 #ifdef USE_TEXTURE
     vec4 texel = texture(_MainTex, vUv * uMaterial._MainTex_ST.zw + uMaterial._MainTex_ST.xy);
+    if (uMaterial._TintMask > 0.5)
+    {
+        // Material separation: the vertex colour (the apparel's stuff or dye colour) only where the alpha asks for it.
+        color = vec4(mix(vec3(1.0), vColor.rgb, texel.a), vColor.a) * uMaterial._Color;
+        texel.a = 1.0;
+    }
     if (uMaterial._Lining > 0.0)
     {
         // An ear's lining, blended per pixel: the mesh is too coarse to fade it by vertex colour (every vertex of the
@@ -493,6 +548,12 @@ void main()
             shade = min(1.1, ModelShade(n, L) * 1.05);
     }
     color.rgb *= shade;
+    if (mode > 0.5 && mode < 1.5 && rim > 0.0 && uMaterial._OutlinePush == 0.0)
+    {
+        // Lifts the edges toward a pale grey, more on dark colours (which the shade barely changes), by the light there is.
+        float lum = dot(color.rgb, vec3(0.299, 0.587, 0.114));
+        color.rgb += vec3(0.42, 0.44, 0.48) * rim * mix(1.0, 0.25, clamp(lum * 2.0, 0.0, 1.0)) * smoothShade;
+    }
 
     if (glowMode > 1.5)
     {

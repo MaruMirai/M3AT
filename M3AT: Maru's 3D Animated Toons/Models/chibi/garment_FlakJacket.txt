@@ -6,6 +6,8 @@ defs Apparel_FlakJacket
 stands_for Wolfein_HeavyFlakJacket MR_GadaboutClo
 # texture: its image (t lines, a place on it per vertex); tint: whether the apparel's colour tints it.
 texture garment_FlakJacket.png
+# tint_mask: the image's alpha is how much of the apparel's colour each pixel takes (0 keeps its own).
+tint_mask yes
 # hide k ...: body triangles (skin.txt's f lines, from 0) left out while it is worn.
 hide 2 3 4 6 10 11 13 18 21 25 29 31 33 34 37 39 40 41 42 43 44 46 47 50 58 59 61 67 68 74 76 77
 hide 78 80 81 82 84 87 89 90 91 96 100 104 108 111 113 115 119 122 123 125 127 131 137 139 142 143 145 149 152 159 160 175

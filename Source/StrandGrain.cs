@@ -315,6 +315,10 @@ namespace M3AT
                     bodyGrain = new Piece { name = "Body_Grain", texture = StrandTexture() };
                 }
                 t = TexturedMaterial(bodyGrain);
+                if (t != null)
+                {
+                    t.SetFloat("_FacetKeep", 0f);   // skin stays smooth when faceting (Facet)
+                }
             }
             if (t != null && m.grainMarkAt < 0 && bodyGrain.mark != null)
             {

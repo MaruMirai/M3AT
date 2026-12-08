@@ -19,6 +19,17 @@ namespace M3AT
     // (stencil bit 64), the same shell over the body too as IsoRim draws its figures', or found on screen from each part's
     // edge (ScreenOutlines.cs), which also goes round open meshes and thin parts and round a held weapon over the body.
     // Kept in this order, as the menu lists them.
+    // How armour is lit (Settings.armourShading; SkinnedFigure.SetFacet): smooth; auto smooth (faces meeting at more than
+    // ArmourCrease degrees keep a hard edge, the rest smooth); faceted (each face lit on its own); flat planes (faces
+    // snapped to IsoRim's 26 directions, as IsoRim lights its own models).
+    public enum ArmourShading
+    {
+        Smooth,
+        AutoSmooth,
+        Faceted,
+        FlatPlanes,
+    }
+
     public enum OutlineMode
     {
         Silhouette,
@@ -231,6 +242,13 @@ namespace M3AT
         public bool clothesOcclusion = true;     // IsoRim's ambient occlusion and screen-space shadows on clothes and hair too, never the skin (SkinnedFigure.ClothesOcclusion)
         public float clothesOcclusionStrength = DefaultClothesOcclusionStrength;   // with it on, the share of that darkening they keep, 0.1 to 1 (SkinnedFigure.ClothesOcclusionStrength)
         public const float DefaultClothesOcclusionStrength = 0.5f;
+        public float facetedClothes = DefaultFacetedClothes;   // 0 to 1: how far clothes, hair and gear are lit per triangle rather than smoothly (SkinnedFigure.Facet); the skin never
+        public const float DefaultFacetedClothes = 1f;
+        public ArmourShading armourShading = ArmourShading.AutoSmooth;   // how armour and armoured helmets are lit (SkinnedFigure.SetFacet); chosen 2026-12-08 over all 30 armours: domes stay round, plate edges crisp
+        public float shadeClothes = DefaultShadeClothes;   // the sun's shade on the side away from it, on clothes, hair, skin and the face: 0.3 to 0.5 (IsoRim's 0.5); lower gives more volume (SkinnedFigure.ShadeLowClothes)
+        public const float DefaultShadeClothes = 0.35f;
+        public float shadeArmour = DefaultShadeArmour;     // the same on armour, 0.2 to 0.5 (SkinnedFigure.ShadeLowArmour)
+        public const float DefaultShadeArmour = 0.25f;
         public float rigDistance = DefaultRigDistance;   // cells: a figure farther from the camera skips the rig's helper bones (RigProgram.cs); RigDistanceAlways never skips
         public bool fewerPoses = false;   // with many pawns on screen, each one's limbs move every second or third frame (SkinnedFigure.FewerPoses)
         public bool gpuSkinning = true;   // pawns' bodies, clothes and hair posed by the graphics card (SkinnedFigure.GpuSkinning); off: on the CPU
@@ -424,6 +442,10 @@ namespace M3AT
             Scribe_Values.Look(ref selfOutlineReach, "selfOutlineReach", DefaultSelfOutlineReach);
             Scribe_Values.Look(ref clothesOcclusion, "clothesOcclusion", true);
             Scribe_Values.Look(ref clothesOcclusionStrength, "clothesOcclusionStrength", DefaultClothesOcclusionStrength);
+            Scribe_Values.Look(ref facetedClothes, "facetedClothes", DefaultFacetedClothes);
+            Scribe_Values.Look(ref armourShading, "armourShading", ArmourShading.AutoSmooth);
+            Scribe_Values.Look(ref shadeClothes, "shadeClothes", DefaultShadeClothes);
+            Scribe_Values.Look(ref shadeArmour, "shadeArmour", DefaultShadeArmour);
             Scribe_Values.Look(ref fewerPoses, "fewerPoses", false);
             // Saved under a new key since it went from size on screen (a share, "rigDetail") to camera distance (cells).
             Scribe_Values.Look(ref rigDistance, "rigDistance", DefaultRigDistance);
@@ -929,6 +951,12 @@ namespace M3AT
                 : mode == HelmetStow.Hidden ? "M3AT_HelmetsHidden".Translate() : "M3AT_HelmetsAlwaysHidden".Translate();
         }
 
+        private static string ArmourShadingName(ArmourShading style)
+        {
+            return style == ArmourShading.Smooth ? "M3AT_ArmourSmooth".Translate() : style == ArmourShading.AutoSmooth ? "M3AT_ArmourAutoSmooth".Translate()
+                : style == ArmourShading.Faceted ? "M3AT_ArmourFaceted".Translate() : "M3AT_ArmourFlat".Translate();
+        }
+
         private static string OutlineModeName(OutlineMode mode)
         {
             return mode == OutlineMode.Silhouette ? "M3AT_OutlineSilhouette".Translate() : mode == OutlineMode.Lines
@@ -1115,6 +1143,25 @@ namespace M3AT
                     Settings.clothesOcclusionStrength.ToStringPercent(), Settings.clothesOcclusionStrength, 0.1f, 1f,
                     "M3AT_ClothesOcclusionStrengthTip".Translate()) * 20f) / 20f;
             }
+            Settings.facetedClothes = Mathf.Round(Slider(list, "M3AT_FacetedClothes".Translate(),
+                Settings.facetedClothes.ToStringPercent(), Settings.facetedClothes, 0f, 1f,
+                "M3AT_FacetedClothesTip".Translate()) * 20f) / 20f;
+            if (list.ButtonTextLabeledPct("M3AT_ArmourShading".Translate(), ArmourShadingName(Settings.armourShading), SliderLabelShare, TextAnchor.MiddleLeft, null,
+                "M3AT_ArmourShadingTip".Translate()))
+            {
+                List<FloatMenuOption> styles = new List<FloatMenuOption>();
+                foreach (ArmourShading style in new[] { ArmourShading.Smooth, ArmourShading.AutoSmooth, ArmourShading.Faceted, ArmourShading.FlatPlanes })
+                {
+                    ArmourShading picked = style;
+                    styles.Add(new FloatMenuOption(ArmourShadingName(style), () => Settings.armourShading = picked));
+                }
+                Find.WindowStack.Add(new FloatMenu(styles));
+            }
+            // Shown as how dark the shaded side gets (1 - the shade there): 50% is IsoRim's own.
+            Settings.shadeClothes = 1f - Mathf.Round(Slider(list, "M3AT_ShadeClothes".Translate(), (1f - Settings.shadeClothes).ToStringPercent(),
+                1f - Settings.shadeClothes, 0.5f, 0.7f, "M3AT_ShadeClothesTip".Translate()) * 100f) / 100f;
+            Settings.shadeArmour = 1f - Mathf.Round(Slider(list, "M3AT_ShadeArmour".Translate(), (1f - Settings.shadeArmour).ToStringPercent(),
+                1f - Settings.shadeArmour, 0.5f, 0.8f, "M3AT_ShadeArmourTip".Translate()) * 100f) / 100f;
         }
 
         // Falls, flings and weapons.

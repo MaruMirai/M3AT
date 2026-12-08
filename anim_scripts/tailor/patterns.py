@@ -331,11 +331,13 @@ def zip_front(f, c, top_z, low_z, teeth=0.09, half=0.07, tape=0.13, stitched=Tru
     tooth = (np.abs(x) < half) & (ph < 0.6)
     c.g = np.where((span > 0.5) & tooth, c.g * 0.25, c.g)
     c.g = np.where((span > 0.5) & tooth & (np.abs(ph - 0.15) < 0.08), c.g + 0.22, c.g)   # each tooth's lit edge
+    c.metal(span * (np.abs(x) < half))
     if stitched:   # (the Parka leaves them out: its tape's edges pucker into the padding instead)
         c.stitches(np.abs(x), z, tape + 0.1, mask=span)
     pull = rounded_rect(x, z, -0.08, 0.08, top_z - 0.55, top_z - 0.1, 0.06)
     m = front * (np.abs(x) < 0.4) * (z > top_z - 0.9) * (z < top_z + 0.1)
     c.g = np.where((pull < 0) & (m > 0.5), c.g * 0.35, c.g)
+    c.metal(m * smooth(-pull / 0.01 + 0.5))
     ink(c, pull, m)
     c.light(m * 0.5 * line(np.hypot(x, z - (top_z - 0.48)) - 0.04, 0.02))
 
@@ -536,6 +538,7 @@ def open_zip(f, c, ops, low_z, high_z, teeth=0.11, half=0.1, tape=0.16):
         tooth = (d < half) & (ph < 0.6)
         c.g = np.where((m > 0.5) & tooth, c.g * 0.25, c.g)
         c.g = np.where((m > 0.5) & tooth & (np.abs(ph - 0.15) < 0.08), c.g + 0.22, c.g)
+        c.metal(m * (d < half))
         c.stitches(d, along, tape + 0.1, mask=m)
 
 

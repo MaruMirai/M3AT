@@ -216,6 +216,7 @@ def back_zip(c, f, top_z, low_z):
     pull = rounded_rect(x, z, -0.06, 0.06, top_z - 0.42, top_z - 0.12, 0.04)
     m = bk * (np.abs(x) < 0.3) * (np.abs(z - top_z) < 0.8)
     c.g = np.where((pull < 0) & (m > 0.5), c.g * 0.45, c.g)
+    c.metal(m * smooth(-pull / 0.01 + 0.5))
     ink(c, pull, m, width=0.014)
 
 
@@ -404,6 +405,7 @@ def lacing(c, f, P, sx, half=0.3, step=0.36, eyelet=0.06, mask=None, hooks_from=
             r = np.hypot(u - e * half, v - v0)
             m = span * (r < 0.3)
             c.g = np.where((r < eyelet) & (m > 0.5), c.g * 0.35, c.g)
+            c.metal(m * smooth((eyelet + 0.025 - r) / 0.01))
             ink(c, r - eyelet - 0.025, m, width=0.012, tone=0.35)
     # The laces: from each eyelet to the opposite one a step up, both ways, the upper strand drawn last.
     for k in range(len(holes) - 1):
@@ -1146,6 +1148,7 @@ def buckle(c, du, dv, m, w=0.32, h=0.24):
     inner = rounded_rect(du, dv, -w / 2 + 0.06, w / 2 - 0.06, -h / 2 + 0.06, h / 2 - 0.06, 0.03)
     frame = np.maximum(sd, -inner)
     c.g = np.where((frame < 0) & (m > 0.5), c.g * 0.55, c.g)
+    c.metal(m * smooth(-frame / 0.01 + 0.5))
     ink(c, sd, m, width=0.014)
     ink(c, inner, m, width=0.01)
     c.light(m * 0.3 * line(dv - h / 4, 0.02) * (frame < 0))
@@ -1474,6 +1477,7 @@ def hard_plate(c, f, sd, m, v, v_mid, v_half, rivets=(), wear_seed=0, tone=0.97)
         r = np.hypot(du, dv)
         c.shade(m * 0.3 * bump(np.hypot(du, dv + 0.025) - 0.06, 0.025) * (r > 0.06))
         c.g = np.where((r < 0.06) & (m > 0.5), BASE * (0.62 + 0.3 * smooth(dv / 0.04 + 0.3)), c.g)
+        c.metal(m * smooth((0.06 - r) / 0.01 + 0.5))
         ink(c, r - 0.06, m, width=0.011)
 
 

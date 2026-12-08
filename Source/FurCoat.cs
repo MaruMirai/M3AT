@@ -369,6 +369,10 @@ namespace M3AT
             Piece look = art != null && TexturedMaterial(art.holder) != null ? art.holder : g;
             Color mean = look == g ? g.mean : art.mean;
             Material textured = TexturedMaterial(look);
+            if (textured != null)
+            {
+                textured.SetFloat("_FacetKeep", 0f);   // fur is skin: smooth when faceting (Facet)
+            }
             if (textured == null)
             {
                 DrawMeshes(p, m, g.rest.Length, SolidMaterial(), position, yaw, size, tint * mean, null, default(Color), null, default(Color), null, CoatPaintOf(PaintOf(p.limbs)));

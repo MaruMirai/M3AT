@@ -284,6 +284,7 @@ def rivet(c, du, dv, m, r=0.13):
     rr = np.hypot(du, dv)
     c.shade(m * 0.35 * bump(np.hypot(du, dv + 0.05) - r, 0.05) * (rr > r))
     c.g = np.where((rr < r) & (m > 0.5), BASE * (0.6 + 0.35 * smooth(dv / (0.6 * r) + 0.3)), c.g)
+    c.metal(m * smooth((r - rr) / 0.01 + 0.5))
     c.light(m * 0.5 * smooth((r * 0.35 - np.hypot(du + 0.25 * r, dv - 0.3 * r)) / 0.02))
     ink(c, rr - r, m, width=0.016)
 

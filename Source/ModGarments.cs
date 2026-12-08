@@ -324,6 +324,7 @@ namespace M3AT
                 standsFor = file.standsFor ?? b.standsFor,
                 textureFile = file.textureFile,
                 tint = file.tint >= 0 ? file.tint : b.tint,
+                tintMask = file.textureFile != null ? file.tintMask : b.tintMask,   // the mask is in the image's alpha: the file's own image's, else the base's
                 hideHair = file.hideHair >= 0 ? file.hideHair : b.hideHair,
                 hideFace = file.hideFace >= 0 ? file.hideFace : b.hideFace,
                 overHair = b.overHair || file.overHair,

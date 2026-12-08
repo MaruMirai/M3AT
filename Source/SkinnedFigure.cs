@@ -116,6 +116,7 @@ namespace M3AT
             public string[] standsFor;   // apparel it is drawn for as a stand-in whatever the scoring says (a two-piece set as two garments)
             public string textureFile;   // a garment's image, next to its file; null: none, drawn in the apparel's colour
             public int tint = -1;        // a textured garment's: 1 tinted by the apparel's colour, 0 not, -1 as the apparel is (Tinted)
+            public bool tintMask;        // and its tint_mask line: its image's alpha is how much of that colour each pixel takes (buttons, zips and buckles none), not a cut-out
             public Color mean = Color.white;   // a textured garment's mean colour, which its outline is drawn in (times the tint)
             public float lining;        // ears with a lining texture (EarLining.cs): how pale their inside goes, the shader's _Lining; 0 none
             public int hideHair = -1, hideFace = -1;   // a garment's: 1 the hair (the face layers) left off while it is worn, 0 not, -1 if it hides most of the scalp (face); the hair's also 2, cut at its rim (HairUnderHat)
@@ -1374,6 +1375,9 @@ namespace M3AT
                         break;
                     case "tint":
                         piece.tint = p[1] == "yes" ? 1 : 0;
+                        break;
+                    case "tint_mask":
+                        piece.tintMask = p.Length < 2 || p[1] == "yes";
                         break;
                     case "hide_hair":
                         piece.hideHair = p[1] == "tuck" ? 2 : p[1] == "yes" ? 1 : 0;
@@ -5261,6 +5265,7 @@ namespace M3AT
             Material m = new Material(shader);
             m.name = "Marus_Smooth";
             m.SetFloat("_ShadeBands", ShadeBands);
+            m.SetFloat("_FacetKeep", 0f);   // the body (and any untextured garment) stays smooth when faceting (Facet)
             if (!Api.ConfigureFigureMaterial(m, FigureMaterialKind.Solid, SkinMarkShader()))
             {
                 return null;   // IsoRim's materials aren't made yet: again next time
@@ -6017,6 +6022,8 @@ namespace M3AT
             m.mainTexture = hair.texture;
             m.SetFloat("_ShadeBands", ShadeBands);
             m.SetFloat("_Lining", hair.lining);
+            m.SetFloat("_FacetArmour", IsArmour(hair) ? 1f : 0f);   // lit by the armour shading option rather than the clothes' (SetFacet)
+            m.SetFloat("_TintMask", hair.tintMask ? 1f : 0f);   // the image's alpha as the tint's share (material separation)
             if (!Api.ConfigureFigureMaterial(m, FigureMaterialKind.Unlit))
             {
                 return null;   // IsoRim's materials aren't made yet: again next time

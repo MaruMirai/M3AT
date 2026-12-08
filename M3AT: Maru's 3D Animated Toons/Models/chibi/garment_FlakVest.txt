@@ -6,6 +6,8 @@ defs Apparel_FlakVest
 stands_for CG_HFA Wolfein_FlakJacket Milian_LightArmor Kiiro_ChestPlate Kiiro_SimpleLeatherArmor Miho_Apparel_Middle_Militia Miho_Apparel_Middle_MilitiaMedic Miho_Apparel_Middle_Militia_Tan Miho_Apparel_Middle_Powered
 # texture: its image (t lines, a place on it per vertex); tint: whether the apparel's colour tints it.
 texture garment_FlakVest.png
+# tint_mask: the image's alpha is how much of the apparel's colour each pixel takes (0 keeps its own).
+tint_mask yes
 # hide k ...: body triangles (skin.txt's f lines, from 0) left out while it is worn.
 hide 2 3 6 37 42 47 59 67 81 82 84 89 100 108 113 122 123 127 143 145 149 185 188 190 205 206 207 208 209 210 211 212
 hide 213 214 215 216 217 218 223 226 231 232 233 234 235 236 237 238 239 240 241 242 243 244 245 246 247 352 355 361 364 374 385 392

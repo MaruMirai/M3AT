@@ -137,6 +137,18 @@
   <M3AT_ClothesOcclusionTip>IsoRim のアンビエントオクルージョンやスクリーンスペースシャドウがオンのとき、服と髪も周りの世界と同じように、しわや影で暗くなります。平らな面が目立つので、滑らかさは少し損なわれます。オフ：ポーンはどちらからも除外されますが、影は落とします。肌と顔は目が台無しになるので常に除外されます。</M3AT_ClothesOcclusionTip>
   <M3AT_ClothesOcclusionStrength>服への強さ</M3AT_ClothesOcclusionStrength>
   <M3AT_ClothesOcclusionStrengthTip>服と髪が IsoRim のアンビエントオクルージョンとスクリーンスペースシャドウをどれだけ受けるか。低くすると、しわや平らな面に残る暗い部分が和らぎます。100% で周りの世界と同じになります。</M3AT_ClothesOcclusionStrengthTip>
+  <M3AT_FacetedClothes>服の面の陰影</M3AT_FacetedClothes>
+  <M3AT_FacetedClothesTip>服・髪・装備を、なめらかではなく面ごとに陰影をつける度合い。IsoRim の建物と同じように形が見えます。0% でなめらか。肌は常になめらかです。</M3AT_FacetedClothesTip>
+  <M3AT_ArmourShading>鎧の陰影</M3AT_ArmourShading>
+  <M3AT_ArmourShadingTip>鎧と防具の兜の照らし方。なめらか: 全体を丸く。オートスムーズ: 曲面は丸いまま、板の縁やバイザーなどの鋭い角ははっきり。ファセット: 面ごとに照らすローポリ風。平面: IsoRim の自前モデルのように少数の均一な面で照らす。ブロック状で、丸い兜ではまだらになります。</M3AT_ArmourShadingTip>
+  <M3AT_ArmourSmooth>なめらか</M3AT_ArmourSmooth>
+  <M3AT_ArmourAutoSmooth>オートスムーズ</M3AT_ArmourAutoSmooth>
+  <M3AT_ArmourFaceted>ファセット</M3AT_ArmourFaceted>
+  <M3AT_ArmourFlat>平面</M3AT_ArmourFlat>
+  <M3AT_ShadeClothes>陰影の深さ</M3AT_ShadeClothes>
+  <M3AT_ShadeClothesTip>服・髪・肌で、太陽と反対側がどれだけ暗くなるか。深いほど立体感が増します。50% で IsoRim の世界と同じです。</M3AT_ShadeClothesTip>
+  <M3AT_ShadeArmour>鎧の陰影の深さ</M3AT_ShadeArmour>
+  <M3AT_ShadeArmourTip>鎧と防具の兜について同じ設定。布より深い陰影が合います。50% で IsoRim の世界と同じです。</M3AT_ShadeArmourTip>
   <M3AT_Combat>戦闘</M3AT_Combat>
   <M3AT_Ragdolls>ラグドール</M3AT_Ragdolls>
   <M3AT_RagdollsTip>その場で倒れたり殺されたりしたポーンは、自分の重みで力なく倒れ、着地したままの姿で横たわります。オフ：決まった倒れる動作を再生します。</M3AT_RagdollsTip>

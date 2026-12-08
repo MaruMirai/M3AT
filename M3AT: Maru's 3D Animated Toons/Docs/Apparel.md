@@ -41,7 +41,7 @@ Gene parts (spikes, scales, crests and so on drawn for a gene) are made the same
 
   Because of this, your garment keeps fitting when a M3AT update changes the body.
 - Garments over garments: an outer layer hides what is under it in the same way. A shell coat hides the shirt under it.
-- Colour: an untextured garment is drawn in the apparel's colour. A textured garment's image is multiplied by the apparel's colour if the apparel is made from stuff or dyed. Paint it light grey for that, or turn tint off.
+- Colour: an untextured garment is drawn in the apparel's colour. A textured garment's image is multiplied by the apparel's colour if the apparel is made from stuff or dyed. Paint it light grey for that, or turn tint off. To keep some parts their own colour (metal zips, buttons, buckles) while the cloth takes the apparel's, add `tint_mask yes` and paint the image's alpha as a mask: 255 takes the colour, 0 keeps the painted colour, values between mix the two.
 - The look: flat-shaded, toon-like, with a dark outline round the figure. Plain colours and simple painted detail suit it better than photo-real textures. M3AT's own garments are painted in an inked style by a script, the tailor, which you can run on yours too: see [AGENTS.md](AGENTS.md#painting-the-image-the-tailor).
 
 ## Where the files go
@@ -297,6 +297,7 @@ The kit's panel writes these as lines in the garment's file. You can also write 
 | | `like A` | When none of its defs is loaded: the apparel whose kind (tech level, stuff, armour) it is scored as for stand-ins. |
 | (the image) | `texture file.png` | Its image, beside the file. It needs `t` lines. |
 | Tint | `tint yes` / `tint no` | Tinted by the apparel's colour always or never. Left out: only if the apparel is made from stuff or dyed. |
+| Tint mask | `tint_mask yes` | The image's alpha says how much of the apparel's colour each pixel takes: 255 all of it, 0 none (the painted colour kept, for metal parts), between a mix. The image then has no see-through pixels. Left out: the alpha is a cut-out (below half see-through), as before. A `base` garment with its own `texture` takes the mask from its own file, else the base's. |
 | Cut out | (written into the image) | Off: the image is written opaque. On: its alpha is kept and cut out below 0.5. |
 | Own colour | `colour r g b` | Drawn in this colour (0 to 1), not the apparel's. |
 | Hair | `hide_hair yes/no/tuck` | Leave the hair off, keep it, or tuck it under the rim. Left out: off if it covers most of the scalp. |

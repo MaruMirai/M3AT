@@ -1012,6 +1012,10 @@ namespace M3AT
                 case "openfront": return OpenFrontTest();
                 case "dmsvest": return DmsVestTest();
                 case "sleeve": return SleeveTest();
+                case "facets": return FacetsTest();
+                case "facetgrid": return FacetGridTest();
+                case "tintmask": return TintMaskTest();
+                case "armourgrid": return ArmourGridTest();
                 case "underwear": return UnderwearTest();
                 case "raceclothes": return RaceClothesTest();
                 case "clothesdevlog": return ClothesDevlogTest(DevlogOutfits, "clothesdevlog");
@@ -7656,6 +7660,335 @@ namespace M3AT
             lookHeight = LookHeight;
             lookPitch = LookPitch;
             Note("Look: into the right cuff: the wrist (or the collared shirt's cuff) fills it, no dark hole into the hand; no skin through the parka.");
+        }
+
+        // Faceting, a trial (OutlineOrder.cs Facet, MarusSmooth.frag.glsl _MarusFacet): one pawn in cloth (a collared shirt,
+        // trousers, a jacket) and then in plate armour, standing close and then walking east and back, lit smooth (as now),
+        // half faceted, faceted, and faceted on IsoRim's 26 snapped directions (the old look), to judge which reads best.
+        private static IEnumerator FacetsTest()
+        {
+            Rand.PushState(20261207);
+            Pawn pawn;
+            try
+            {
+                pawn = NewPawn(middle, null);
+            }
+            finally
+            {
+                Rand.PopState();
+            }
+            bool? snap = SkinnedFigure.FacetSnapOverride;
+            string[][] outfits =
+            {
+                new[] { "cloth", "Apparel_Pants", "Apparel_CollarShirt", "Apparel_Jacket" },
+                new[] { "plate", "Apparel_Pants", "Apparel_BasicShirt", "Apparel_PlateArmor", "Apparel_SimpleHelmet" },
+            };
+            var variants = new[] { ("smooth", 0f, false), ("half", 0.5f, false), ("faceted", 1f, false), ("snapped", 1f, true) };
+            foreach (string[] outfit in outfits)
+            {
+                pawn.apparel.DestroyAll();
+                for (int i = 1; i < outfit.Length; i++)
+                {
+                    ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(outfit[i]);
+                    if (def != null)
+                    {
+                        pawn.apparel.Wear((Apparel)ThingMaker.MakeThing(def, GenStuff.DefaultStuffFor(def)), false);
+                    }
+                }
+                // Standing, drafted (so it holds still and faces south): every variant on the same pose, a few frames apart.
+                pawn.jobs.StopAll();
+                pawn.drafter.Drafted = true;
+                pawn.Position = middle;
+                pawn.Notify_Teleported();
+                pawn.Rotation = Rot4.South;
+                lookDistance = 1.8f;
+                lookHeight = 0.6f;
+                Look(pawn, 30f);
+                yield return Ticks(40, "facets_" + outfit[0], pawn);
+                foreach (var (name, amount, snapped) in variants)
+                {
+                    SkinnedFigure.Facet = amount;
+                    SkinnedFigure.FacetSnapOverride = snapped;
+                    yield return Ticks(1, "facets_" + outfit[0] + "_" + name, pawn);
+                    yield return Shot(outfit[0] + "_" + name);
+                }
+                // Then walking east and back in each, for the shimmer (video runs).
+                foreach (var (name, amount, snapped) in variants)
+                {
+                    SkinnedFigure.Facet = amount;
+                    SkinnedFigure.FacetSnapOverride = snapped;
+                    foreach (IntVec3 to in new[] { middle + new IntVec3(5, 0, 0), middle })
+                    {
+                        Job walk = JobMaker.MakeJob(JobDefOf.Goto, to);
+                        walk.playerForced = true;
+                        pawn.jobs.StartJob(walk, JobCondition.InterruptForced);
+                        for (int i = 0; i < 30 && (i == 0 || pawn.pather.Moving); i++)
+                        {
+                            yield return Ticks(4, "facets_" + outfit[0] + "_" + name + "_walk", pawn);
+                            lookAt = pawn.DrawPos;
+                        }
+                    }
+                }
+            }
+            SkinnedFigure.Facet = -1f;   // back to the option
+            SkinnedFigure.FacetSnapOverride = snap;
+            lookDistance = LookDistance;
+            lookHeight = LookHeight;
+            Note("Look: smooth is today's shading; half and faceted show the triangles; snapped is the figure as IsoRim lit it before MarusSmooth. Judge cloth and plate, standing and walking (shimmer).");
+        }
+
+        // A grid of outfits at faceting 0, 50% and 100% (the facetedClothes option's range), one view each at 11:00 in clear
+        // weather, the pawn drafted and still, so the three of an outfit are the same pose: anim_scripts' grid is made from
+        // the pictures afterwards. An item not loaded is noted and left out.
+        private static IEnumerator FacetGridTest()
+        {
+            bool oneWas = oneView;
+            oneView = true;
+            int hour = GenLocalDate.HourOfDay(map);
+            Find.TickManager.DebugSetTicksGame(Find.TickManager.TicksGame + ((11 - hour + 24) % 24) * GenDate.TicksPerHour);
+            map.weatherManager.curWeather = WeatherDefOf.Clear;
+            map.weatherManager.lastWeather = WeatherDefOf.Clear;
+            Rand.PushState(20261208);
+            Pawn pawn;
+            try
+            {
+                pawn = NewPawn(middle, null);
+            }
+            finally
+            {
+                Rand.PopState();
+            }
+            string[][] outfits =
+            {
+                new[] { "shirt", "Apparel_BasicShirt", "Apparel_Pants" },
+                new[] { "dark", "Apparel_BasicShirt", "Apparel_Pants", "Apparel_Jacket" },   // dyed near black (below)
+                new[] { "jacket", "Apparel_CollarShirt", "Apparel_Pants", "Apparel_Jacket", "Apparel_CowboyHat" },
+                new[] { "duster", "Apparel_BasicShirt", "Apparel_Pants", "Apparel_Duster", "Apparel_BowlerHat" },
+                new[] { "parka", "Apparel_BasicShirt", "Apparel_Pants", "Apparel_Parka", "Apparel_Tuque" },
+                new[] { "tribal", "Apparel_TribalA", "Apparel_WarMask" },
+                new[] { "robe", "Apparel_Robe", "Apparel_HatHood" },
+                new[] { "flak", "Apparel_BasicShirt", "Apparel_FlakPants", "Apparel_FlakVest", "Apparel_AdvancedHelmet" },
+                new[] { "plate", "Apparel_BasicShirt", "Apparel_Pants", "Apparel_PlateArmor", "Apparel_SimpleHelmet" },
+                new[] { "marine", "Apparel_PowerArmor", "Apparel_PowerArmorHelmet" },
+                new[] { "cataphract", "Apparel_ArmorCataphract", "Apparel_ArmorHelmetCataphract" },
+            };
+            // Each column: its name, faceting, snapping (null: the options, armour only by default), the shade facing away from
+            // the sun (IsoRim's 0.5; -1 the options) and the rim light. By default: the old smooth look, faceted at IsoRim's shade, and
+            // the options as set. M3AT_FACETGRID=amounts shoots faceting 0, 50%, 100% and all snapped; =contrast the 2026-12-08 shade trials; =crease
+            // auto smooth at 30, 45 and 60 degrees (the last value the crease there), unfaceted, against smooth and the options.
+            var columns = LaunchEnv.Get("M3AT_FACETGRID") == "amounts"
+                ? new[] { ("0", 0f, (bool?)null, 0.5f, 0f), ("50", 0.5f, (bool?)null, 0.5f, 0f), ("100", 1f, (bool?)null, 0.5f, 0f), ("snapped", 1f, (bool?)true, 0.5f, 0f) }
+                : LaunchEnv.Get("M3AT_FACETGRID") == "contrast"
+                ? new[] { ("now", 1f, (bool?)null, 0.5f, 0f), ("low35", 1f, (bool?)null, 0.35f, 0f), ("low25", 1f, (bool?)null, 0.25f, 0f),
+                    ("rim", 1f, (bool?)null, 0.5f, 0.6f), ("low35rim", 1f, (bool?)null, 0.35f, 0.6f) }
+                : LaunchEnv.Get("M3AT_FACETGRID") == "crease"
+                ? new[] { ("smooth", 0f, (bool?)false, -1f, 0f), ("crease30", 0f, (bool?)false, -1f, 30f), ("crease45", 0f, (bool?)false, -1f, 45f),
+                    ("crease60", 0f, (bool?)false, -1f, 60f), ("options", -1f, (bool?)null, -1f, -1f) }
+                : new[] { ("smooth", 0f, (bool?)false, 0.5f, 0f), ("isorim", 1f, (bool?)null, 0.5f, 0f), ("options", -1f, (bool?)null, -1f, 0f) };
+            Note("facetgrid columns: " + string.Join(", ", columns.Select(c => c.Item1)));
+            string play = Path.Combine(outDir, "facetgrid_play");
+            Directory.CreateDirectory(play);
+            float isoPitch = Mathf.Clamp(IsoRim.IsoRimMod.Settings.isoPitch, 1f, 89f);
+            foreach (string[] outfit in outfits)
+            {
+                pawn.apparel.DestroyAll();
+                List<string> missing = new List<string>();
+                for (int i = 1; i < outfit.Length; i++)
+                {
+                    ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(outfit[i]);
+                    if (def == null)
+                    {
+                        missing.Add(outfit[i]);
+                        continue;
+                    }
+                    Apparel worn = (Apparel)ThingMaker.MakeThing(def, GenStuff.DefaultStuffFor(def));
+                    if (outfit[0] == "dark")
+                    {
+                        worn.SetColor(new Color(0.13f, 0.13f, 0.14f), false);
+                    }
+                    pawn.apparel.Wear(worn, false);
+                }
+                if (missing.Count > 0)
+                {
+                    Note("facetgrid " + outfit[0] + ": not loaded: " + string.Join(", ", missing));
+                }
+                pawn.jobs.StopAll();
+                pawn.drafter.Drafted = true;
+                pawn.Position = middle;
+                pawn.Notify_Teleported();
+                pawn.Rotation = Rot4.South;
+                lookDistance = 2.0f;
+                lookHeight = 0.6f;
+                Look(pawn, 30f);
+                yield return Ticks(40, "facetgrid_" + outfit[0], pawn);
+                foreach (var (tag, amount, snapped, low, rim) in columns)
+                {
+                    SkinnedFigure.Facet = amount;
+                    SkinnedFigure.FacetSnapOverride = snapped;
+                    SkinnedFigure.ShadeLow = low;
+                    bool creaseRun = LaunchEnv.Get("M3AT_FACETGRID") == "crease";
+                    SkinnedFigure.RimLight = creaseRun ? 0f : rim;
+                    SkinnedFigure.Crease = creaseRun ? Mathf.Max(0f, rim) : 0f;
+                    yield return Ticks(1, "facetgrid_" + outfit[0], pawn);
+                    yield return Shot(outfit[0] + "_" + tag);
+                    // And as the game shows it: IsoRim's isometric camera at the player's pitch, looking north, at play zoom
+                    // (3.5 cells from the picture's middle to its top).
+                    Vector3 f = pawn.DrawPos;
+                    yield return Photo(Path.Combine(play, outfit[0] + "_" + tag + ".png"),
+                        IsoRim.ViewPose.Orbit(new Vector3(f.x, 0f, f.z + 0.4f), 0f, isoPitch, false, 3.5f));
+                }
+            }
+            SkinnedFigure.FacetSnapOverride = null;
+            SkinnedFigure.ShadeLow = -1f;   // back to the options
+            SkinnedFigure.RimLight = 0f;
+            SkinnedFigure.Crease = 0f;
+            SkinnedFigure.Facet = -1f;   // back to the option
+            oneView = oneWas;
+            lookDistance = LookDistance;
+            lookHeight = LookHeight;
+        }
+
+        // Every armour with a garment of its own (the game's body armour and armour headgear, SkinnedFigure.IsArmour's rule),
+        // one at a time over a shirt and trousers, in each way of lighting it: smooth, auto smooth at 30 and 45 degrees,
+        // faceted, and faceted in IsoRim's flat planes; the shading depth as the options have it. For choosing armour's
+        // lighting. One picture of each from the front three quarters and one 90 degrees round, at 11:00 in clear weather.
+        private static IEnumerator ArmourGridTest()
+        {
+            int hour = GenLocalDate.HourOfDay(map);
+            Find.TickManager.DebugSetTicksGame(Find.TickManager.TicksGame + ((11 - hour + 24) % 24) * GenDate.TicksPerHour);
+            map.weatherManager.curWeather = WeatherDefOf.Clear;
+            map.weatherManager.lastWeather = WeatherDefOf.Clear;
+            Rand.PushState(20261208);
+            Pawn pawn;
+            try
+            {
+                pawn = NewPawn(middle, null);
+            }
+            finally
+            {
+                Rand.PopState();
+            }
+            Look(pawn, 30f);
+            for (int i = 0; i < 40 && WalkFigures.Skin == null; i++)
+            {
+                yield return Ticks(3, "armourgrid", pawn);   // the models load on the first figure drawn
+            }
+            SkinnedFigure skin = WalkFigures.Skin;
+            Note("armourgrid: models " + (skin != null ? "loaded" : "NOT loaded") + "; body armour defs "
+                + DefDatabase<ThingDef>.AllDefsListForReading.Count(d => d.IsApparel && d.thingCategories != null && d.thingCategories.Any(c => c.defName == "ApparelArmor")));
+            ThingCategoryDef body = DefDatabase<ThingCategoryDef>.GetNamedSilentFail("ApparelArmor");
+            ThingCategoryDef head = DefDatabase<ThingCategoryDef>.GetNamedSilentFail("ArmorHeadgear");
+            List<ThingDef> armours = new List<ThingDef>();
+            HashSet<int> seen = new HashSet<int>();
+            foreach (ThingDef def in DefDatabase<ThingDef>.AllDefsListForReading.OrderBy(d => d.defName))
+            {
+                if (!def.IsApparel || skin == null || !((body != null && def.IsWithinCategory(body)) || (head != null && def.IsWithinCategory(head))))
+                {
+                    continue;
+                }
+                int g = skin.GarmentOf(def);
+                if (g >= 0 && seen.Add(g))
+                {
+                    armours.Add(def);
+                }
+            }
+            Note("armourgrid: " + armours.Count + " armours: " + string.Join(", ", armours.Select(d => d.defName + "=" + skin.PieceName(skin.GarmentOf(d)))));
+            var columns = new[] { ("smooth", 0f, false, 0f), ("auto30", 0f, false, 30f), ("auto45", 0f, false, 45f), ("faceted", 1f, false, 0f), ("flat", 1f, true, 0f) };
+            ThingDef shirt = DefDatabase<ThingDef>.GetNamed("Apparel_BasicShirt"), pants = DefDatabase<ThingDef>.GetNamed("Apparel_Pants");
+            foreach (ThingDef def in armours)
+            {
+                pawn.apparel.DestroyAll();
+                foreach (ThingDef under in new[] { shirt, pants })
+                {
+                    pawn.apparel.Wear((Apparel)ThingMaker.MakeThing(under, GenStuff.DefaultStuffFor(under)), false);
+                }
+                pawn.apparel.Wear((Apparel)ThingMaker.MakeThing(def, GenStuff.DefaultStuffFor(def)), false);
+                pawn.jobs.StopAll();
+                pawn.drafter.Drafted = true;
+                pawn.Position = middle;
+                pawn.Notify_Teleported();
+                pawn.Rotation = Rot4.South;
+                bool helmet = head != null && def.IsWithinCategory(head);
+                lookDistance = helmet ? 1.3f : 2.0f;
+                lookHeight = helmet ? 1.0f : 0.6f;
+                Look(pawn, 30f);
+                yield return Ticks(30, "armourgrid_" + def.defName, pawn);
+                foreach (var (tag, amount, snapped, crease) in columns)
+                {
+                    SkinnedFigure.Facet = amount;
+                    SkinnedFigure.FacetSnapOverride = snapped;
+                    SkinnedFigure.Crease = crease;
+                    yield return Ticks(1, "armourgrid_" + def.defName, pawn);
+                    yield return Shot(def.defName + "_" + tag);
+                }
+            }
+            SkinnedFigure.Facet = -1f;
+            SkinnedFigure.FacetSnapOverride = null;
+            SkinnedFigure.Crease = 0f;
+            lookDistance = LookDistance;
+            lookHeight = LookHeight;
+        }
+
+        // Material separation (a garment's tint_mask: its image's alpha as the apparel colour's share): outfits whose zips,
+        // pulls, rivets, buckles and buttons keep their own colour, each dyed a strong red and then a blue so the cloth
+        // shows the colour and the hardware doesn't, close from the front and side at 11:00 in clear weather.
+        private static IEnumerator TintMaskTest()
+        {
+            int hour = GenLocalDate.HourOfDay(map);
+            Find.TickManager.DebugSetTicksGame(Find.TickManager.TicksGame + ((11 - hour + 24) % 24) * GenDate.TicksPerHour);
+            map.weatherManager.curWeather = WeatherDefOf.Clear;
+            map.weatherManager.lastWeather = WeatherDefOf.Clear;
+            Rand.PushState(20261208);
+            Pawn pawn;
+            try
+            {
+                pawn = NewPawn(middle, null);
+            }
+            finally
+            {
+                Rand.PopState();
+            }
+            string[][] outfits =
+            {
+                new[] { "jacket", "Apparel_CollarShirt", "Apparel_Pants", "Apparel_Jacket" },
+                new[] { "shirt", "Apparel_CollarShirt", "Apparel_Pants" },
+                new[] { "flak", "Apparel_BasicShirt", "Apparel_FlakPants", "Apparel_FlakVest" },
+                new[] { "flakjacket", "Apparel_BasicShirt", "Apparel_Pants", "Apparel_FlakJacket" },
+                new[] { "duster", "Apparel_BasicShirt", "Apparel_Pants", "Apparel_Duster" },
+            };
+            Color[] dyes = { new Color(0.75f, 0.12f, 0.1f), new Color(0.15f, 0.3f, 0.75f) };
+            foreach (string[] outfit in outfits)
+            {
+                for (int k = 0; k < dyes.Length; k++)
+                {
+                    pawn.apparel.DestroyAll();
+                    for (int i = 1; i < outfit.Length; i++)
+                    {
+                        ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(outfit[i]);
+                        if (def == null)
+                        {
+                            Note("tintmask " + outfit[0] + ": not loaded: " + outfit[i]);
+                            continue;
+                        }
+                        Apparel worn = (Apparel)ThingMaker.MakeThing(def, GenStuff.DefaultStuffFor(def));
+                        worn.SetColor(dyes[k], false);
+                        pawn.apparel.Wear(worn, false);
+                    }
+                    pawn.jobs.StopAll();
+                    pawn.drafter.Drafted = true;
+                    pawn.Position = middle;
+                    pawn.Notify_Teleported();
+                    pawn.Rotation = Rot4.South;
+                    lookDistance = 1.6f;
+                    lookHeight = 0.55f;
+                    Look(pawn, 20f);
+                    yield return Ticks(30, "tintmask_" + outfit[0], pawn);
+                    yield return Shot(outfit[0] + (k == 0 ? "_red" : "_blue"));
+                }
+            }
+            lookDistance = LookDistance;
+            lookHeight = LookHeight;
+            Note("Look: the cloth in the dye's colour; zip teeth and pulls, rivets, buckles and snaps grey; buttons a pale mix.");
         }
 
         // UnderWhere's underwear and Kiiro's (Kiiro_Race) light clothes on the new garments (briefs, bandeau, crop top,

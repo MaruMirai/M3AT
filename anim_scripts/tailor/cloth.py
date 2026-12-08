@@ -240,6 +240,14 @@ class Canvas:
         self.f = f
         self.g = np.full(len(f.p), BASE)
         self.hi = None   # glints added over the colours (tailor.py --colour)
+        # How much of each texel keeps its own painted tone rather than taking the apparel's colour in the game (0 cloth,
+        # 1 metal: zip teeth, pulls, rivets, buckles, eyelets, snaps; buttons part way). Written as the image's alpha
+        # inverted (alpha = the colour's share) when anything is kept, with the garment's tint_mask (tailor.py).
+        self.keep = np.zeros(len(f.p))
+
+    def metal(self, amount):
+        """Marks texels as hardware that keeps its own tone (amount 0..1, the share kept)."""
+        self.keep = np.maximum(self.keep, np.clip(amount, 0, 1))
 
     def glint(self, amount):
         """A highlight added on top of the part's own colour, which light() can't give a near-black part."""
@@ -323,6 +331,7 @@ class Canvas:
         m = np.ones(len(du)) if mask is None else mask
         r = np.hypot(du, dv)
         inside = smooth((radius - r) / 0.02)
+        self.metal(m * inside * (1.0 if holes == 0 else 0.6))   # a snap is metal; a sewn button keeps a little of the cloth's colour
         self.shade(m * 0.25 * bump(np.hypot(du, dv + 0.04) - radius, 0.04) * (r > radius))  # its shadow below
         face = 0.82 + 0.12 * np.clip(dv / radius, -1, 1)
         self.g = np.where(m * inside > 0.01, self.g * (1 - m * inside) + m * inside * face * BASE, self.g)
@@ -345,11 +354,11 @@ class Canvas:
         self.shade(m * inside * 0.5 * line(b, 0.022))
         self.shade(m * 0.25 * smooth((length / 2 + 0.05 - np.abs(a)) / 0.02) * line(np.abs(b) - 0.04, 0.03))
 
-    def image(self, size, fill=BASE):
-        """The tones as a size-square image (rows down), grown a few texels past each island."""
+    def image(self, size, fill=BASE, values=None):
+        """The tones (or values given per texel) as a size-square image (rows down), grown a few texels past each island."""
         tx = self.f.tx
         img = np.full((size, size), np.nan)
-        img[tx.rows, tx.cols] = np.clip(self.g, 0, 1)
+        img[tx.rows, tx.cols] = np.clip(self.g if values is None else values, 0, 1)
         have = ~np.isnan(img)
         for _ in range(8):
             acc = np.zeros_like(img)

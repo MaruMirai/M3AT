@@ -5,9 +5,13 @@ crotch seam), hems and bands at the garment's own open edges (each named by the 
 laid along each piece, and details (pockets, plackets, buttons, zips) drawn on top in a chart of the body.
 
     python3 anim_scripts/tailor/tailor.py <garment.glb> [...] [--out folder] [--size 1024] [--into folder]
-        [--design name] [--colour]
+        [--design name] [--colour] [--no-mask] [--mask-only]
 
-Writes <out>/<name>.png (default Models/unused/tailor/out). --into writes the garment's .glb with the new image into
+Writes <out>/<name>.png (default Models/unused/tailor/out); where the design marks hardware (Canvas.metal: zip teeth and
+pulls, rivets, buckles, eyelets, snaps, buttons part way) the image's alpha is a tint mask (the apparel colour's share),
+and --into gives the .glb the tint_mask property (export_frames.py writes it into the garment file). --no-mask leaves it out;
+--mask-only keeps the garment's own image as it is and only adds the mask (for installed garments whose images were
+painted before, or touched up since). --into writes the garment's .glb with the new image into
 that folder (swap_image's way: nothing else in the file changes). Each garment's design is its entry in patterns.py; a garment with none (another mod's,
 made on M3AT's body) is painted by its openings ('auto': trousers, a top with or without sleeves), or --design names one.
 Needs dump_rig.py's npz (Models/unused/tailor/rig.npz): run it again when the rig or loops.json changes.
@@ -219,6 +223,8 @@ def grain(f, c, kind, sleeves=None, legs=False, scale=1.0):
 
 # -------------------------------------------------------------------------------------------------------- painting
 DESIGN = None   # --design <name>: paint every garment given with that entry of patterns.py
+NO_MASK = False   # --no-mask: no tint mask in the image's alpha, all of it tinted as before
+MASK_ONLY = False   # --mask-only: the garment's own image kept, only the tint mask worked out and put in its alpha (--size its image's size)
 def own_image(path, size):
     """The garment's own image as size square RGB 0..1 (unwrap_gear.py's starting colours), rows down."""
     import io
@@ -263,7 +269,12 @@ def paint(path, size=1024, rig=None, colour=False):
             img = img + c.image(size, fill=0.0)[:, :, None]
             c.g = tones
     print('TAILOR %s: %d texels (%.3f units each), openings %s, %.1f s' % (g.name, len(tx), tx.unit, ops, time.time() - t0))
-    return img
+    # The tint mask (Canvas.keep): alpha is the apparel colour's share, written only if any hardware keeps its own tone.
+    alpha = None
+    if c.keep.max() > 0.01:
+        alpha = 1.0 - c.image(size, fill=0.0, values=c.keep)
+        print('TAILOR %s: tint mask, %.2f%% of texels keep their own tone' % (g.name, 100.0 * (c.keep > 0.5).mean()))
+    return img, alpha
 
 
 def main():
@@ -281,6 +292,12 @@ def main():
             DESIGN = a[i + 1]; i += 2
         elif a[i] == '--colour':
             colour = True; i += 1
+        elif a[i] == '--mask-only':
+            global MASK_ONLY
+            MASK_ONLY = True; i += 1
+        elif a[i] == '--no-mask':
+            global NO_MASK
+            NO_MASK = True; i += 1
         elif a[i] == '--into':
             into = a[i + 1]; i += 2
         else:
@@ -289,18 +306,27 @@ def main():
     from PIL import Image
     rig = Rig()
     for path in files:
-        img = paint(path, size, rig, colour)
-        if img is None:
+        painted = paint(path, size, rig, colour)
+        if painted is None:
             continue
+        img, alpha = painted
         name = os.path.splitext(os.path.basename(path))[0]
         png = os.path.join(out, name + '.png')
-        Image.fromarray((np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8), 'L' if img.ndim == 2 else 'RGB') \
-            .convert('RGB').save(png)
+        picture = Image.fromarray((np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8), 'L' if img.ndim == 2 else 'RGB').convert('RGB')
+        if MASK_ONLY:
+            if alpha is None:
+                print('TAILOR %s: no hardware marked, left as it is' % name)
+                continue
+            picture = Image.fromarray((own_image(path, size) * 255 + 0.5).astype(np.uint8), 'RGB')   # its own image, as installed
+        if alpha is not None and not NO_MASK:
+            picture.putalpha(Image.fromarray((np.clip(alpha, 0, 1) * 255 + 0.5).astype(np.uint8), 'L'))
+        picture.save(png)
         if into:
             import subprocess
             os.makedirs(into, exist_ok=True)
             subprocess.check_call([sys.executable, os.path.join(os.path.dirname(HERE), 'v2_main', 'swap_image.py'),
-                                   path, png, os.path.join(into, name + '.glb')])
+                                   path, png, os.path.join(into, name + '.glb')]
+                                  + (['--tint-mask'] if alpha is not None and not NO_MASK else []))
 
 
 if __name__ == '__main__':
