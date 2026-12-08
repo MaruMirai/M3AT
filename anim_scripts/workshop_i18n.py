@@ -82,9 +82,25 @@ def has_words(line):
     return re.search(r'\w', bare) is not None
 
 
+# Steam's BBCode tags. Anything else in square brackets ("[early]") is shown as written, so it is text, not a tag.
+STEAM_TAGS = {'b', 'i', 'u', 's', 'strike', 'h1', 'h2', 'h3', 'url', 'list', 'olist', '*', 'hr', 'quote', 'code',
+              'spoiler', 'noparse', 'img', 'table', 'tr', 'td', 'th', 'previewyoutube'}
+
+
 def tags(line):
     """A line's BBCode tags and links, which a translation must keep (in any order)."""
-    return sorted(re.findall(r'\[/?[a-z*0-9]+(?:=[^\]]*)?\]', line))
+    found = re.findall(r'\[(/?)([a-z*0-9]+)((?:=[^\]]*)?)\]', line)
+    return sorted('[' + a + n + v + ']' for a, n, v in found if n in STEAM_TAGS)
+
+
+def tags_kept(translation, english):
+    """The translation keeps the English line's tags and links. It may leave out every link of a line (the names kept
+    as plain text), to fit a language under Steam's limit (Russian's mod list, 2026-12-08), but not some of them."""
+    have, want = tags(translation), tags(english)
+    if have == want:
+        return True
+    unlinked = [t for t in want if not t.startswith('[url') and t != '[/url]']
+    return have == unlinked
 
 
 def memory_path(lang):
@@ -144,7 +160,7 @@ def build():
                 problems.append(f'{lang}: no translation for: {line}')
                 out.append(line)
             elif memory[line] != '':
-                if tags(memory[line]) != tags(line):
+                if not tags_kept(memory[line], line):
                     problems.append(f'{lang}: tags or links differ from the English in: {memory[line]}')
                 out.append(memory[line])
         text = '\n'.join(out) + '\n'
