@@ -347,11 +347,14 @@ def publish_check(folder):
     pfid = int(open(pfid_file).read().strip()) if os.path.isfile(pfid_file) else None
     preview = os.path.join(folder, 'About', 'Preview.png')
     problems = []
-    if pfid != item_id():
-        problems.append(f'its PublishedFileId is {pfid}, not this item {item_id()}')
+    # M3AT itself is held to its own title and DLL; another of our mods (M3AT Apparel, defs only) is published to the
+    # item its own PublishedFileId names.
+    m3at = pfid == item_id()
+    if pfid is None:
+        problems.append('it has no About/PublishedFileId.txt (make its item first: create)')
     if not name or not version or not supported:
         problems.append('About.xml lacks a name, modVersion or supportedVersions')
-    if name != TITLE:
+    if m3at and name != TITLE:
         problems.append(f'its name "{name}" is not the Workshop title "{TITLE}" (TITLE here)')
     if not os.path.isfile(preview):
         problems.append('there is no About/Preview.png')
@@ -374,16 +377,16 @@ def publish_check(folder):
     if dev:
         problems.append('development-only or linked files in it: ' + ', '.join(sorted(dev)[:12]) + (' ...' if len(dev) > 12 else ''))
     dll = os.path.join(folder, '1.7', 'Assemblies', 'M3AT.dll')
-    if not os.path.isfile(dll):
+    if m3at and not os.path.isfile(dll):
         problems.append('there is no 1.7/Assemblies/M3AT.dll')
-    elif b'AutoTest' in open(dll, 'rb').read():
+    elif os.path.isfile(dll) and b'AutoTest' in open(dll, 'rb').read():
         problems.append('M3AT.dll is an autotest build (rebuild: dotnet build Source/M3AT.csproj)')
     if problems:
         raise SystemExit('Not publishing ' + folder + ':\n  - ' + '\n  - '.join(problems))
     files.sort(reverse=True)
-    return {'folder': folder, 'name': name, 'version': version, 'tags': ['Mod'] + supported, 'preview': preview,
+    return {'folder': folder, 'item': pfid, 'name': name, 'version': version, 'tags': ['Mod'] + supported, 'preview': preview,
             'files': len(files), 'bytes': total, 'largest': files[:3],
-            'dll_time': time.strftime('%Y-%m-%d %H:%M', time.localtime(os.path.getmtime(dll)))}
+            'dll_time': time.strftime('%Y-%m-%d %H:%M', time.localtime(os.path.getmtime(dll))) if os.path.isfile(dll) else None}
 
 
 def publish(args):
@@ -400,7 +403,8 @@ def publish(args):
     if not said or said.group(1) != facts['version']:
         raise SystemExit(f'The note is for {said.group(1) if said else "no version"}, the folder is {facts["version"]}.')
     print(f'Publishing {facts["folder"]}')
-    print(f'  {facts["name"]} {facts["version"]}, tags {facts["tags"]}, M3AT.dll built {facts["dll_time"]}')
+    print(f'  {facts["name"]} {facts["version"]}, item {facts["item"]}, tags {facts["tags"]}'
+          + (f', M3AT.dll built {facts["dll_time"]}' if facts['dll_time'] else ', no DLL'))
     print(f'  {facts["files"]} files, {facts["bytes"] / 1e6:.1f} MB; largest: '
           + ', '.join(f'{r} ({b / 1e6:.1f} MB)' for b, r in facts['largest']))
     confirm_note(text, args)
@@ -410,7 +414,7 @@ def publish(args):
     steam = Steam()
     api = steam.api
     try:
-        item = item_id()
+        item = facts['item']
         handle = api.SteamAPI_ISteamUGC_StartItemUpdate(steam.ugc, APP_ID, item)
         if handle == 0xFFFFFFFFFFFFFFFF:
             raise SystemExit('Steam would not start an update of the item.')
