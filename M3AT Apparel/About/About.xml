@@ -20,18 +20,16 @@
     <li>GhostData.lifelessons</li>
   </loadAfter>
   <description>
-Clothes for M3AT's 3D toons that the base game doesn't have, to wear and make at the tailoring bench: skirts and dresses in five lengths (with and without sleeves), crop tops, tank tops, short shorts, a leotard, tights, stockings, socks, shoes, boots, sandals, gloves, glasses, sunglasses, goggles, hairbands, hair ribbons, a maid headdress, a scarf and a gorget.
+Enables the extra apparel models M3AT uses to help draw models for mod clothing as their own items:
+Skirts and dresses in five lengths (with and without sleeves), crop tops, tank tops, short shorts, a leotard, tights, stockings, socks, shoes, boots, sandals, gloves, glasses, sunglasses, goggles, hairbands, hair ribbons, a maid headdress, a scarf and a gorget.
 
-Each is drawn on the 3D figure as its own garment. They're made from cloth or leather (the eyewear and gorget from steel) and work like the game's own clothes, with no special abilities. Some show up on people the game makes, now and then.
+Individual settings to disable or adjust spawn odds on each in M3AT options - Apparel tab.
+Footwear is disabled by default, if enabled it spawns most of the time and toggles the auto-drawn shoe model off. Works around Boots and Stuff fine.
 
-With Life Lessons, making them calls on its tailoring, knitting and metalworking proficiencies, much as the game's own clothes do.
+Tights, stockings and the leotard go on an underwear layer.
+Intended for 3D Exclusive play so the 2D sprites are currently vanilla placeholders.
 
-Tights, stockings and the leotard go on a new layer under the skin layer, so they can be worn under skirts, dresses and trousers.
-
-Choose which items are in the game in M3AT's options, on the Apparel tab, item by item or a group at a time (the game needs restarting after). The footwear starts turned off, as Boots and Stuff has more of it and M3AT draws its footwear in 3D: turn it on there if you'd like the pack's. Then it takes the place of M3AT's plain shoes (turned off for you): most people wear the pack's shoes or boots and socks, tribals sandals.
-
-Without the 3D view the clothes are not drawn on pawns (the game's flat pawns have no art for them).
-
-Needs M3AT: Maru's 3D Animated Toons.
+Patched for CE and Life Lessons
+Requires M3AT
   </description>
 </ModMetaData>
