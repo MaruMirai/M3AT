@@ -374,11 +374,11 @@
   <M3AT_GripTurn>手の中での角度：{0}°</M3AT_GripTurn>
   <M3AT_GripAuto>グリップをリセット</M3AT_GripAuto>
   <M3AT_GripResetTurn>角度をリセット</M3AT_GripResetTurn>
-  <M3AT_GripHelp>変更はすぐに入植者に反映されます（徴兵中なので武器を構えます）。この種類のすべての武器に、どのゲームでも保持され、MOD 設定で消去できます。正の角度で武器の先端が上がります。もう一方の手は腕が届く範囲で添えられ、手がふさがっている間（リロード、盾、攻撃）は離れます。</M3AT_GripHelp>
+  <M3AT_GripHelp>変更はすぐに入植者に反映されます（徴兵中なので武器を構えます）。この種類のすべての武器に、どのゲームでも保持され、MOD 設定で消去できます。正の角度で武器の先端が上がります。もう一方の手は設定した位置に添えられ（固定しなければ、届かないときは武器に沿って手前に滑ります）、手がふさがっている間（リロード、盾、攻撃）は離れます。</M3AT_GripHelp>
   <M3AT_GripMainHand>利き手</M3AT_GripMainHand>
   <M3AT_GripOffHand>もう一方の手</M3AT_GripOffHand>
   <M3AT_GripOffOwn>あなたが設定したもう一方の手の位置。</M3AT_GripOffOwn>
-  <M3AT_GripOffAuto>もう一方の手：構えで決まる位置。「もう一方の手」を選んでクリックすると設定できます。</M3AT_GripOffAuto>
+  <M3AT_GripOffAuto>もう一方の手：自動で配置。「もう一方の手」を選んでクリックすると自分で設定できます。</M3AT_GripOffAuto>
   <M3AT_GripOffSeen>現在のもう一方の手の位置。</M3AT_GripOffSeen>
   <M3AT_GripOffUsual>もう一方の手をリセット</M3AT_GripOffUsual>
   <M3AT_GripRestoreDefault>この武器を初期値に戻す</M3AT_GripRestoreDefault>
@@ -390,6 +390,7 @@
   <M3AT_LookAutomatic>自動</M3AT_LookAutomatic>
   <M3AT_LookOwn>独自</M3AT_LookOwn>
   <M3AT_LookPistol>拳銃</M3AT_LookPistol>
+  <M3AT_LookPistol1h>拳銃（片手）</M3AT_LookPistol1h>
   <M3AT_LookRifle>ライフル</M3AT_LookRifle>
   <M3AT_LookMinigun>重火器の腰だめ撃ち（ミニガン）</M3AT_LookMinigun>
   <M3AT_LookRocketLauncher>肩撃ちランチャー</M3AT_LookRocketLauncher>
@@ -720,10 +721,19 @@
   <M3AT_RaceStatus_Partial>部分的</M3AT_RaceStatus_Partial>
   <M3AT_RaceStatus_Untested>未テスト</M3AT_RaceStatus_Untested>
   <M3AT_GripOffHold>3Dモデルでのもう一方の手：</M3AT_GripOffHold>
-  <M3AT_GripOffHoldTip>この銃を3Dモデルで描くときのもう一方の手の持ち方。下から平らに：手のひらを上にして銃の下に添える。フォアグリップ：フォアグリップかマガジンを手を立てて握る。普段は前から、狙うときは横から。構えのまま：徴兵アニメーションの向きのまま。</M3AT_GripOffHoldTip>
+  <M3AT_GripOffHoldTip>この銃を3Dモデルで描くときのもう一方の手の向き。自動：銃に合わせて選びます（届くフォアグリップがあれば手を立てて握り、なければ下から平らに）。下から平らに：手のひらを上にして銃の下に添える。フォアグリップ：フォアグリップかマガジンを手を立てて握る。普段は前から、狙うときは横から。手の位置は固定しない限り自動で決まります。</M3AT_GripOffHoldTip>
   <M3AT_GripOffHoldAuto>自動</M3AT_GripOffHoldAuto>
   <M3AT_GripOffHoldFlat>下から平らに</M3AT_GripOffHoldFlat>
   <M3AT_GripOffHoldUpright>フォアグリップ</M3AT_GripOffHoldUpright>
-  <M3AT_GripOffHoldStance>構えのまま</M3AT_GripOffHoldStance>
   <M3AT_GripOffHoldNoFore>このモデルにはフォアグリップもマガジンも見つかりません。上でもう一方の手の位置を設定すると、持つ場所を選べます。</M3AT_GripOffHoldNoFore>
+  <M3AT_GripTabDrafted>徴兵時</M3AT_GripTabDrafted>
+  <M3AT_GripTabAiming>照準時</M3AT_GripTabAiming>
+  <M3AT_GripTabTip>どの構えでのもう一方の手を設定するか：照準時は手の位置が普段と違うことがよくあります。「照準時」を選ぶと、徴兵中の入植者が向いている方向に構えて見せます。利き手の位置と角度は共通です。</M3AT_GripTabTip>
+  <M3AT_GripOffPin>もう一方の手を固定する</M3AT_GripOffPin>
+  <M3AT_GripOffPinTip>オフ：設定した位置はもう一方の手の出発点で、腕が届かないとき（体格が大きい、長い銃など）は届く所まで武器に沿って手前に滑ります。オン：手は常に設定した位置に置かれ、武器がその手に引き寄せられます。</M3AT_GripOffPinTip>
+  <M3AT_GripViewModel>3Dモデル</M3AT_GripViewModel>
+  <M3AT_GripViewSprite>スプライト</M3AT_GripViewSprite>
+  <M3AT_GripSeenLast>前回の手の位置。</M3AT_GripSeenLast>
+  <M3AT_GripOffSeenLast>前回のもう一方の手の位置。</M3AT_GripOffSeenLast>
+  <M3AT_GripNotSeenAiming>入植者を徴兵すると、照準時の手の位置が見られます。</M3AT_GripNotSeenAiming>
 </LanguageData>

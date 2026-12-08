@@ -1866,7 +1866,8 @@ def write_anim(path, clips):
             d = (rig.matrix_world.to_3x3() @ (bone.tail_local - bone.head_local)).normalized()
             f.write('weapon_grip %s %.4f %.4f %.4f\n' % (side, -d.x + 0.0, d.z + 0.0, -d.y + 0.0))
         for kind, w in walk.WEAPONS.items():
-            a, at = w.get('aim', (0.0, 0.0, 0.0)), w.get('at', (0.0, 0.0, 0.0))
+            # (A melee weapon's handle laid through the fist: walk.weapon_at, MELEE_AT_ON_FIST.)
+            a, at = w.get('aim', (0.0, 0.0, 0.0)), tuple(walk.weapon_at(w, kind)) if hasattr(walk, 'weapon_at') else w.get('at', (0.0, 0.0, 0.0))
             f.write('weapon %s %s %s %.4f %.4f %.3f %.4f %.4f %.4f %.4f %.4f %.4f %.4f\n'
                     % (kind, w['hand'], w['line'], w['behind'], w['drop'], w['roll'], -a[0] + 0.0, a[2] + 0.0, -a[1] + 0.0,
                        -at[0] + 0.0, at[2] + 0.0, -at[1] + 0.0, walk.weapon_scale(kind)))
@@ -1874,7 +1875,7 @@ def write_anim(path, clips):
         for kind, w in getattr(walk, 'SLAB_WEAPONS', {}).items():
             if w == walk.WEAPONS.get(kind):
                 continue
-            a, at = w.get('aim', (0.0, 0.0, 0.0)), w.get('at', (0.0, 0.0, 0.0))
+            a, at = w.get('aim', (0.0, 0.0, 0.0)), tuple(walk.weapon_at(w, kind)) if hasattr(walk, 'weapon_at') else w.get('at', (0.0, 0.0, 0.0))
             f.write('weapon %s %s %s %.4f %.4f %.3f %.4f %.4f %.4f %.4f %.4f %.4f %.4f\n'
                     % (kind + walk.SLAB, w['hand'], w['line'], w['behind'], w['drop'], w['roll'], -a[0] + 0.0, a[2] + 0.0,
                        -a[1] + 0.0, -at[0] + 0.0, at[2] + 0.0, -at[1] + 0.0, walk.weapon_scale(kind)))
@@ -2202,7 +2203,7 @@ if getattr(walk, 'SLAB_DRAFTED', None) is not None:
 # blow's timing, not on the clock.
 strikes = walk.strike_names()
 for clip in strikes:
-    aim_worst = max(aim_worst, export_loop(clip, lambda t, c=clip: walk.strike_at(t, c), walk.STRIKE_FRAMES, 0.0))
+    aim_worst = max(aim_worst, export_loop(clip, lambda t, c=clip: walk.strike_at(t, c), getattr(walk, 'STRIKE_BAKE_FRAMES', walk.STRIKE_FRAMES), 0.0))
     masks[clip] = upper_mask('LR', walk.STRIKE_UPPER)
 # Drawing from each holster slot, for each type of weapon that goes in it, laid on from the waist up with only the hand
 # that draws taken (the fingers of the other are its own too). The game plays each by how far through the draw it is, and
@@ -2667,7 +2668,7 @@ print('STAND idle over %.1f s; drafted %s over %.1f s each, laid over the gait f
       % (walk.IDLE_SECONDS, ', '.join(drafted_clips), walk.DRAFT_SECONDS, ', '.join('%s %.1f' % kv for kv in walk.UPPER.items())))
 print('AIM %s, %d pitches %.0f .. %.0f degrees; overreach %.4f' % (', '.join(walk.aimed_names()), walk.AIM_PITCHES,
                                                                  -walk.AIM_PITCH, walk.AIM_PITCH, aim_worst))
-print('STRIKE %s, %d frames each, the hit at %.2f; overreach (with the aim) %.4f' % (', '.join(strikes), walk.STRIKE_FRAMES,
+print('STRIKE %s, %d frames each, the hit at %.2f; overreach (with the aim) %.4f' % (', '.join(strikes), getattr(walk, 'STRIKE_BAKE_FRAMES', walk.STRIKE_FRAMES),
                                                                                   walk.STRIKE_AT[1], aim_worst))
 for clip in draws:
     g = walk.draw_keys(clip)

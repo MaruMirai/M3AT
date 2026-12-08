@@ -188,10 +188,17 @@ namespace M3AT
         // The player's own grips, by weapon defName (GripTool.cs, WalkFigures.GripOverrideOf): x and y the fist's place on
         // the weapon's art (0..1, y up; x below 0 for the grip left as it was), z degrees the weapon is turned in the fist.
         public Dictionary<string, Vector3> gripOverrides = new Dictionary<string, Vector3>();
-        // Where the other hand holds a weapon on its art (0..1, y up), by weapon defName (GripTool.cs, GripOffHand).
+        // Where the other hand holds a weapon on its art (0..1, y up), by weapon defName (GripTool.cs, GripOffHand): in its
+        // drafted stance (offHandGrips; before 2026-12-08 the one point for aiming too) and aiming (aimOffHandGrips; none: the
+        // automatic spot, not the drafted one, as the two usually differ). A place the automatic hold starts from, slid back
+        // where the arm can't reach it, unless the weapon is in offHandPins.
         public Dictionary<string, Vector2> offHandGrips = new Dictionary<string, Vector2>();
+        public Dictionary<string, Vector2> aimOffHandGrips = new Dictionary<string, Vector2>();
+        // Weapons, by defName, whose other hand is held exactly on the player's point, never slid (the grip tool's Pin exactly).
+        public List<string> offHandPins = new List<string>();
         // How the other hand holds a gun drawn as its 3D model, by weapon defName (GripTool.cs, WalkFigures.OffHoldOf):
-        // "flat" (under it, the default, so left out), "upright" (on a fore grip or magazine) or "stance".
+        // "auto" (the default, so left out), "flat" (under it) or "upright" (on a fore grip or magazine). "stance", from
+        // before 2026-12-08, is read as the default.
         public Dictionary<string, string> offHolds = new Dictionary<string, string>();
         // Whose animations a weapon borrows, by weapon defName (GripTool.cs, WalkFigures.LookOf): "kind:<kind>" for a
         // generic drafted kind (pistol, rifle, bow, melee), else another weapon's name in the export. Set in the grip tool.
@@ -483,6 +490,16 @@ namespace M3AT
             if (offHandGrips == null)
             {
                 offHandGrips = new Dictionary<string, Vector2>();
+            }
+            Scribe_Collections.Look(ref aimOffHandGrips, "aimOffHandGrips", LookMode.Value, LookMode.Value);
+            if (aimOffHandGrips == null)
+            {
+                aimOffHandGrips = new Dictionary<string, Vector2>();
+            }
+            Scribe_Collections.Look(ref offHandPins, "offHandPins", LookMode.Value);
+            if (offHandPins == null)
+            {
+                offHandPins = new List<string>();
             }
             Scribe_Collections.Look(ref weaponLooks, "weaponLooks", LookMode.Value, LookMode.Value);
             if (weaponLooks == null)
@@ -812,6 +829,7 @@ namespace M3AT
             {
                 if (field.IsInitOnly || field.Name == nameof(Settings.freecamOn) || field.Name == nameof(Settings.freecam3D)
                     || field.Name == nameof(Settings.gripOverrides) || field.Name == nameof(Settings.offHandGrips) || field.Name == nameof(Settings.weaponLooks)
+                    || field.Name == nameof(Settings.aimOffHandGrips) || field.Name == nameof(Settings.offHandPins)
                     || field.Name == nameof(Settings.offHolds) || field.Name == nameof(Settings.clothingChoices) || field.Name == nameof(Settings.plainClothes)
                     || field.Name == nameof(Settings.paintedPackClothes) || field.Name == nameof(Settings.contentNoticeShown) || field.Name == nameof(Settings.packCosts)
                     || field.Name == nameof(Settings.packItems)   // (taking items out of the game, at the next start: not with the rest)
@@ -1189,13 +1207,16 @@ namespace M3AT
                 "M3AT_HitFlashTip".Translate());
             list.CheckboxLabeled("M3AT_AutoGrips".Translate(), ref Settings.autoGrips,
                 "M3AT_AutoGripsTip".Translate());
-            int adjusted = Settings.gripOverrides.Keys.Union(Settings.offHandGrips.Keys).Union(Settings.weaponLooks.Keys).Union(Settings.offHolds.Keys).Count();
+            int adjusted = Settings.gripOverrides.Keys.Union(Settings.offHandGrips.Keys).Union(Settings.aimOffHandGrips.Keys).Union(Settings.offHandPins)
+                .Union(Settings.weaponLooks.Keys).Union(Settings.offHolds.Keys).Count();
             if (adjusted > 0 && list.ButtonText("M3AT_GripClearAll".Translate(adjusted)))
             {
                 Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation("M3AT_GripClearAllConfirm".Translate(adjusted), () =>
                 {
                     Settings.gripOverrides.Clear();
                     Settings.offHandGrips.Clear();
+                    Settings.aimOffHandGrips.Clear();
+                    Settings.offHandPins.Clear();
                     Settings.weaponLooks.Clear();
                     Settings.offHolds.Clear();
                     WalkFigures.ForgetWeaponLooks();

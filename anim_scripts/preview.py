@@ -148,7 +148,7 @@ GAME_DLCS = ('Core', 'Royalty', 'Ideology', 'Biotech', 'Anomaly', 'Odyssey')
 SPRITE_ROOTS = [os.path.join(os.path.dirname(HERE), 'weapon_sprites', dlc) for dlc in GAME_DLCS]
 SPRITE_PREFIX = 'Things/Item/Equipment/'
 KIND_LOOK = {'rifle': 'Gun_AssaultRifle', 'pistol': 'Gun_Autopistol', 'bow': 'Bow_Recurve', 'melee': 'MeleeWeapon_Knife',
-             'launcher': 'Gun_TripleRocket', 'heavy': 'Gun_Minigun'}
+             'launcher': 'Gun_TripleRocket', 'heavy': 'Gun_Minigun', 'OneHandedPistol': 'Gun_Autopistol'}
 # Entries for another mod's weapon (not in the game's Defs): its sprite in that mod's installed folder, draw size, angle offset.
 WORKSHOP = os.path.expanduser('~/.local/share/Steam/steamapps/workshop/content/294100')
 MOD_LOOKS = {'CE_DisposableRocketLauncher': (os.path.join(WORKSHOP, '3495749827', 'Textures', 'Things', 'Weapons', 'CE_M72.png'), (1.0, 1.0), 0.0)}
@@ -1460,9 +1460,12 @@ def hold_by_spots(p, kind, w, hand, a, top, behind):
     # weapon's low ready and the Automatic hold pulled the shield hand onto it (Maru, 2026-12-07: "pistol with shield
     # looks broken/floating").
     shielded = clip_of(p)[0] in ('drafted', 'cover') and walk.shield_weapon(clip_of(p)[1]) is not None
+    # The one-handed pistol (walk.ONE_HAND) likewise keeps the other hand off the gun, as the game does
+    # (WalkFigures.OneHanded): its clips leave that arm free.
+    one_hand = kind == getattr(walk, 'ONE_HAND', None)
     # Auto place: the weapon where the learnt rule puts it, the holding hand turned with it; whether the stance's other
     # hand was on it is read first, against the weapon as the stance holds it.
-    auto = auto_placed(p, kind, w, xu, yu, dx, dy, cell, main) if getattr(p, 'reach_both', True) and not shielded else None
+    auto = auto_placed(p, kind, w, xu, yu, dx, dy, cell, main) if getattr(p, 'reach_both', True) and not shielded and not one_hand else None
     # Drafted with the Automatic hold, a long gun's other hand takes its detected spot (the receiver's middle between the
     # magazine and the barrel, model_detect.receiver_middle; held upright if that is on the magazine or fore grip), and
     # the gun is centred between the shoulders by the two spots (below).
@@ -1582,7 +1585,7 @@ def hold_by_spots(p, kind, w, hand, a, top, behind):
     if auto is not None:
         # (on_art reads the weapon as placed now; the stance's other hand was measured on it before)
         held, ox, oy = held_stance, ox0, oy0
-    off = 'none' if shielded else spot_set(kind, 'off')
+    off = 'none' if shielded or one_hand else spot_set(kind, 'off')
     if off == 'none' or (not held and not isinstance(off, tuple)):
         if reach:
             curl_held((w['hand'],))
@@ -4487,8 +4490,9 @@ def repose(_self=None, _context=None):
     state['others'] = None
     # A hand holding a weapon keeps the clip's turn, as the export bakes it (walk.HANDS_HELD, HELD_CLIPS). (Only the
     # export takes each arm angle on from the frame before, so scrubbing a clip here can still show one wrap round.)
-    walk.HANDS_HELD = what in ('drafted', 'aim', 'strike', 'draw', 'holster', 'reload', 'gear') or bool(
-        game_clip(what, kind) and walk.hands_held(game_clip(what, kind)))
+    # (A tracker take's tool, walk.HELD_TOOL_CLIPS, 'tool': its hand kept but its thumb not opened.)
+    walk.HANDS_HELD = True if what in ('drafted', 'aim', 'strike', 'draw', 'holster', 'reload', 'gear') else (
+        (walk.hands_held(game_clip(what, kind)) or False) if game_clip(what, kind) else False)
     if what == 'aim':
         entry = walk.aimed_entry(kind.partition('/')[0]) or {}
         for key, _, _ in AIM_NUMBERS:

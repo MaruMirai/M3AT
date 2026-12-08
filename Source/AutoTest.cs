@@ -984,6 +984,7 @@ namespace M3AT
                 case "masks": return MasksTest();
                 case "tailorgear": return TailorGearTest();
                 case "wrapaim": return WrapAimTest();
+                case "griptool": return GripToolTest();
                 case "shieldbelt": return ShieldBeltTest();
                 case "keptheight": return KeptHeightTest();
                 case "heightconvert": return HeightConvertTest();
@@ -3597,6 +3598,12 @@ namespace M3AT
                     }
                     before = clip != null ? phase : 0f;
                     windLand = WalkFigures.AutoWindLand(pawn);
+                    if (landed == 2 && LaunchEnv.Get("M3AT_MELEE_FISTS") == "1")
+                    {
+                        // Where the fists are on the weapon each tick of the second blow (2026-12-08: the weapon sat off the hands, toward the body, in blows).
+                        Note("meleetiming (" + name + ") fists t" + t + " " + (clip ?? "-") + "@" + phase.ToString("F2") + ": "
+                            + (WalkFigures.AutoFistArt.TryGetValue(pawn.thingIDNumber, out string fa) ? fa : "-"));
+                    }
                     if ((down || LaunchEnv.Get("M3AT_MELEE_WHY") == "1") && landed == 2 && (t % 10 == 0 || LaunchEnv.Get("M3AT_MELEE_WHY") == "1" && t >= 85))
                     {
                         Note("meleetiming (" + name + ") wind t" + t + ": " + WalkFigures.AutoWindWhy(pawn));
@@ -12012,6 +12019,165 @@ namespace M3AT
             lookYaw = 0f;
         }
 
+        // The grip tool (2026-12-08, Maru): each game weapon's 3D model as the window pictures it (griptool_pictures/), the
+        // window's Aiming tab showing a drafted pawn aiming with no target (ToolAim), and the other hand's point as a start
+        // for the automatic hold: on a Male and a Hulk, with an assault rifle and an LMG, drafted and aiming, none set (the
+        // automatic spot), a point near the front (slid back where the arm can't reach it) and the same point pinned (held
+        // on it). Notes each hold (AutoContact); checks the pinned point is kept.
+        private static IEnumerator GripToolTest()
+        {
+            string pics = Path.Combine(outDir, "griptool_pictures");
+            Directory.CreateDirectory(pics);
+            int drawn = 0;
+            foreach (ThingDef def in DefDatabase<ThingDef>.AllDefs.Where(d => d.IsRangedWeapon && d.equipmentType == EquipmentType.Primary
+                && d.graphicData != null && d.modContentPack != null && d.modContentPack.IsOfficialMod).OrderBy(d => d.defName))
+            {
+                try
+                {
+                    Thing w = ThingMaker.MakeThing(def, def.MadeFromStuff ? GenStuff.DefaultStuffFor(def) : null);
+                    byte[] png = WalkFigures.AutoModelPicturePng(w, def.graphicData.drawSize);
+                    if (png != null)
+                    {
+                        File.WriteAllBytes(Path.Combine(pics, def.defName + ".png"), png);
+                        drawn++;
+                    }
+                }
+                catch (Exception e)
+                {
+                    Note(def.defName + ": its picture failed (" + e.Message + ")");
+                }
+            }
+            Check("griptool_pictures", drawn > 0, drawn + " model pictures in griptool_pictures/");
+
+            Rand.PushState(20261208);
+            Pawn pawn;
+            try
+            {
+                pawn = NewPawn(middle, null);
+            }
+            finally
+            {
+                Rand.PopState();
+            }
+            pawn.apparel.DestroyAll();
+            foreach (string name in new[] { "Apparel_BasicShirt", "Apparel_Pants" })
+            {
+                ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(name);
+                if (def != null)
+                {
+                    pawn.apparel.Wear((Apparel)ThingMaker.MakeThing(def, GenStuff.DefaultStuffFor(def)));
+                }
+            }
+            pawn.drafter.Drafted = true;
+            pawn.Rotation = Rot4.South;
+            Settings set = SettingsMod.Settings;
+            Dictionary<string, Vector2> offs = set.offHandGrips, aimOffs = set.aimOffHandGrips;
+            List<string> pins = set.offHandPins;
+            Dictionary<string, string> holds = set.offHolds;
+            set.offHandGrips = new Dictionary<string, Vector2>();
+            set.aimOffHandGrips = new Dictionary<string, Vector2>();
+            set.offHandPins = new List<string>();
+            set.offHolds = new Dictionary<string, string>();
+            GripToolWindow.Open(pawn);
+            GripToolWindow tool = Find.WindowStack.WindowOfType<GripToolWindow>();
+            lookDistance = 1.3f;
+            lookHeight = 0.85f;
+            lookPitch = 15f;
+            System.Text.RegularExpressions.Regex otherAt = new System.Text.RegularExpressions.Regex(@"other (\w+) \(([-0-9.]+), ([-0-9.]+)\)");
+            try
+            {
+                foreach (string gun in new[] { "Gun_AssaultRifle", "Gun_LMG" })
+                {
+                    ThingDef gunDef = DefDatabase<ThingDef>.GetNamedSilentFail(gun);
+                    if (gunDef == null)
+                    {
+                        Note(gun + ": not loaded, skipped.");
+                        continue;
+                    }
+                    pawn.equipment.DestroyAllEquipment();
+                    pawn.equipment.AddEquipment((ThingWithComps)ThingMaker.MakeThing(gunDef));
+                    foreach (BodyTypeDef body in new[] { BodyTypeDefOf.Male, BodyTypeDefOf.Hulk })
+                    {
+                        if (pawn.story != null)
+                        {
+                            pawn.story.bodyType = body;
+                        }
+                        pawn.Drawer.renderer.SetAllGraphicsDirty();
+                        foreach (bool aiming in new[] { false, true })
+                        {
+                            if (tool != null)
+                            {
+                                tool.AimTab = aiming;
+                            }
+                            set.offHandGrips.Clear();
+                            set.aimOffHandGrips.Clear();
+                            set.offHandPins.Clear();
+                            string label = gun + "_" + body.defName + "_" + (aiming ? "aiming" : "drafted");
+                            yield return Ticks(40, "griptool_" + label, pawn);
+                            float aim = Field<float>(pawn, "aim");
+                            Check("griptool_" + label + "_pose", aiming ? aim >= 0.99f : aim <= 0.01f, "aim " + aim.ToString("F2")
+                                + (aiming ? " (the window's Aiming tab, no target)" : ""));
+                            float autoY = 0.45f;
+                            foreach (string kind in new[] { "auto", "far", "pinned" })
+                            {
+                                if (kind != "auto")
+                                {
+                                    (aiming ? set.aimOffHandGrips : set.offHandGrips)[gunDef.defName] = new Vector2(0.97f, autoY);
+                                }
+                                if (kind == "pinned")
+                                {
+                                    set.offHandPins.Add(gunDef.defName);
+                                }
+                                yield return Ticks(20, "griptool_" + label + "_" + kind, pawn);
+                                string contact;
+                                if (!WalkFigures.AutoContact.TryGetValue(pawn.thingIDNumber, out contact))
+                                {
+                                    contact = "none";
+                                }
+                                System.Text.RegularExpressions.Match m = otherAt.Match(contact);
+                                float ox = -1f, oy = -1f;
+                                if (m.Success)
+                                {
+                                    float.TryParse(m.Groups[2].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out ox);
+                                    float.TryParse(m.Groups[3].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out oy);
+                                }
+                                if (kind == "auto" && m.Success)
+                                {
+                                    autoY = oy;
+                                }
+                                Note(label + " " + kind + ": " + contact);
+                                if (kind == "pinned")
+                                {
+                                    Check("griptool_" + label + "_pinned_kept", m.Success && Mathf.Abs(ox - 0.97f) < 0.002f, "other hand at u " + ox.ToString("F3"));
+                                }
+                                else if (kind == "far")
+                                {
+                                    Note(label + " far: " + (m.Success && ox < 0.965f ? "slid back to u " + ox.ToString("F3") : "kept at u " + ox.ToString("F3")));
+                                }
+                                Look(pawn, 45f);
+                                yield return Shot(label + "_" + kind);
+                            }
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                if (tool != null)
+                {
+                    tool.Close(false);
+                }
+                set.offHandGrips = offs;
+                set.aimOffHandGrips = aimOffs;
+                set.offHandPins = pins;
+                set.offHolds = holds;
+                lookDistance = LookDistance;
+                lookHeight = LookHeight;
+                lookPitch = LookPitch;
+                lookYaw = 0f;
+            }
+        }
+
         private static IEnumerator HatsTest()
         {
             Note(SkinnedFigure.Legacy ? "Legacy rims (M3AT_LEGACY_HATS=1)." : "Current rims.");
@@ -17011,7 +17177,8 @@ namespace M3AT
         // The last grip slide DrawWeapon gave this pawn's weapon (GripSlide, in cells of the art's own axes, before the
         // figure's size), and the grips found in its art and the kind's.
         internal static readonly Dictionary<int, Vector2> AutoGripSlide = new Dictionary<int, Vector2>();
-        internal static readonly Dictionary<int, string> AutoHandGap = new Dictionary<int, string>();   // PlaceWeapon's fist and slab against the hand's skin (SkinnedFigure.HandGapOf)
+        internal static readonly Dictionary<int, string> AutoHandGap = new Dictionary<int, string>();
+        internal static readonly Dictionary<int, string> AutoFistArt = new Dictionary<int, string>();   // DrawWeapon's fists on the art (meleetiming)   // PlaceWeapon's fist and slab against the hand's skin (SkinnedFigure.HandGapOf)
         internal static readonly Dictionary<int, float> AutoHandScale = new Dictionary<int, float>();   // the holding hand's size against the base body's, as PlaceWeapon last placed it
         // The other hand's fist on the drawn slab's sprite (x, y as uv; z model units off its face), DrawWeapon's.
         internal static readonly Dictionary<int, Vector3> AutoOffFist = new Dictionary<int, Vector3>();

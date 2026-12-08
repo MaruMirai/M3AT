@@ -55,6 +55,30 @@ namespace M3AT
         internal static GripToolWindow gripTool;   // the open window, if any: DrawWeapon notes the fist for its pawn
         internal static Vector2 GripSeen;          // where that pawn's fist was last drawn on its weapon's art (0..1, y up)
         internal static int gripSeenFrame = -1000;
+        internal static bool gripSeenAiming;       // whether it was drawn aiming then (the window's Aiming marks)
+        internal static ThingDef gripSeenWeapon;   // the weapon it was drawn holding then
+
+        // Whether a weapon can be aimed (so the grip tool sets its other hand aiming apart): not melee, not thrown.
+        internal static bool CanAimWith(ThingDef def)
+        {
+            return def != null && !def.IsMeleeWeapon && !Thrown(def);
+        }
+
+        // The grip tool's pawn shown aiming while its Aiming tab is open (Maru, 2026-12-08), drafted on its feet with a gun in
+        // its hands, along the way it faces, so the hands can be set as they are aiming without a fight. Read into IsoRim's
+        // placing before anything goes by it (SawAim and the draw's own aim), so it aims as it would at a target there.
+        private static void ToolAim(Pawn pawn, ref IsoRim.FigurePlacement placed)
+        {
+            GripToolWindow tool = gripTool;
+            if (tool == null || tool.pawn != pawn || !tool.AimTab || placed.Aiming || placed.Situation != IsoRim.FigureSituation.Standing
+                || !pawn.Drafted || pawn.equipment == null || pawn.equipment.Primary == null || !CanAimWith(pawn.equipment.Primary.def)
+                || (pawn.carryTracker != null && pawn.carryTracker.CarriedThing != null))
+            {
+                return;
+            }
+            placed.Aiming = true;
+            placed.AimGame = placed.AimDrawn = placed.Yaw;
+        }
 
         // The player's grip for this weapon: x, y the fist's place on its art (x below 0: the grip left as it was), z the
         // turn in degrees. False for none.
@@ -95,20 +119,39 @@ namespace M3AT
 
         internal static Vector2 OffSeen = new Vector2(-1f, -1f);   // that pawn's other fist on the art, as last drawn; x below 0: none
 
-        // Where the player set the other hand on this weapon's art (0..1, y up); false for none.
-        internal static bool OffHandOf(ThingDef def, out Vector2 off)
+        // Where the player set the other hand on this weapon's art (0..1, y up), in its drafted stance or aiming; false for
+        // none. Aiming has its own point (Maru, 2026-12-08: the two "often differ now"); with none set it is the automatic
+        // spot, not the drafted point.
+        internal static bool OffHandOf(ThingDef def, bool aiming, out Vector2 off)
         {
             off = Vector2.zero;
 #if AUTOTEST
-            if (OffHandTest.HasValue && def != null)
+            if (def != null && (aiming ? AimOffHandTest : OffHandTest).HasValue)
             {
-                off = OffHandTest.Value;   // M3AT_OFFHAND_TEST=u,v: every weapon so held for the run, nothing saved
+                // M3AT_OFFHAND_TEST=u,v (drafted) and M3AT_AIM_OFFHAND_TEST=u,v (aiming): every weapon so held for the
+                // run, nothing saved
+                off = (aiming ? AimOffHandTest : OffHandTest).Value;
                 return true;
             }
 #endif
             Settings s = SettingsMod.Settings;
-            return def != null && s != null && s.offHandGrips != null && s.offHandGrips.Count > 0
-                && s.offHandGrips.TryGetValue(def.defName, out off);
+            Dictionary<string, Vector2> points = s == null ? null : aiming ? s.aimOffHandGrips : s.offHandGrips;
+            return def != null && points != null && points.Count > 0 && points.TryGetValue(def.defName, out off);
+        }
+
+        // Whether the player's other-hand point on this weapon is held exactly (the grip tool's Pin exactly): the hand put on
+        // it whether or not the arm reaches, the weapon brought to the hand where it doesn't, as before 2026-12-08. Else it
+        // is where the automatic hold starts from, slid back along the gun to where the arm reaches.
+        internal static bool OffPinned(ThingDef def)
+        {
+#if AUTOTEST
+            if (OffPinTest)
+            {
+                return true;   // M3AT_OFFPIN_TEST=1
+            }
+#endif
+            Settings s = SettingsMod.Settings;
+            return def != null && s != null && s.offHandPins != null && s.offHandPins.Count > 0 && s.offHandPins.Contains(def.defName);
         }
 
         // A hand's fist (model units, the whole move in): HandGrip along the hand bone from the wrist, as a hold on the hand
@@ -153,7 +196,11 @@ namespace M3AT
             {
                 return;   // both hands onto the 3D model (HandContact.cs), the player's other-hand point among the spots
             }
-            if (OffHandOf(weapon.def, out off))
+            if (OneHanded(weapon.def))
+            {
+                return;   // the one-handed pistol: the other hand stays where its clips put it, off the gun
+            }
+            if (OffHandOf(weapon.def, ease.aim >= UprightAim, out off))
             {
                 ReachOffHand(pawn, weapon, off, ease.stance, fig, whole, size, ease, w);
             }
@@ -495,7 +542,7 @@ namespace M3AT
             skin.Add(fig, stance, 0f, 1f);
             skin.Chain(fig, Matrix4x4.identity);
             Vector2 off;
-            if (OffHandOf(weapon.def, out off))
+            if (OffHandOf(weapon.def, false, out off))
             {
                 ReachOffHand(pawn, weapon, off, stance, fig, Matrix4x4.identity, size, null, 1f);
             }
@@ -514,11 +561,13 @@ namespace M3AT
         }
 
 #if AUTOTEST
-        private static readonly Vector2? OffHandTest = ReadOffHandTest();
+        private static readonly Vector2? OffHandTest = ReadOffHandTest("M3AT_OFFHAND_TEST");
+        private static readonly Vector2? AimOffHandTest = ReadOffHandTest("M3AT_AIM_OFFHAND_TEST");
+        private static readonly bool OffPinTest = LaunchEnv.Get("M3AT_OFFPIN_TEST") == "1";
 
-        private static Vector2? ReadOffHandTest()
+        private static Vector2? ReadOffHandTest(string name)
         {
-            string[] v = (LaunchEnv.Get("M3AT_OFFHAND_TEST") ?? "").Split(',');
+            string[] v = (LaunchEnv.Get(name) ?? "").Split(',');
             float u, w;
             if (v.Length == 2 && float.TryParse(v[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out u)
                 && float.TryParse(v[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out w))
@@ -634,15 +683,28 @@ namespace M3AT
         private bool dragging;
         private bool changed;
         private bool offHand;   // a click places the other hand
+        private bool aimTab;    // the Aiming tab: the other hand's point when aiming, and the pawn shown aiming (ToolAim)
+        private bool showSprite;   // the sprite shown though the weapon is drawn as its 3D model
         private int virtualFrame = -1;   // VirtualGrips' answer, kept for the frame
         private Pawn virtualPawn;
         private bool virtualSeen;
         private Vector2 virtualMain, virtualOff;
+        // Each tab's marks as last drawn (0 drafted, 1 aiming), for the tab the pawn isn't in now.
+        private readonly Vector2[] lastMain = new Vector2[2], lastOff = new Vector2[2];
+        private readonly bool[] lastSeen = new bool[2];
+        private ThingDef lastWeapon;
+        private Pawn lastPawn;
+
+        internal bool AimTab
+        {
+            get { return aimTab; }
+            set { aimTab = value; }   // (the griptool autotest)
+        }
 
         private const float ArtBox = 320f;
         private const float TurnMost = 90f;   // degrees either way
 
-        public override Vector2 InitialSize => new Vector2(380f, 820f);
+        public override Vector2 InitialSize => new Vector2(380f, Mathf.Min(930f, UI.screenHeight - 100f));
 
         public static void Open(Pawn pawn)
         {
@@ -724,8 +786,13 @@ namespace M3AT
                 list.End();
                 return;
             }
+            bool canAim = WalkFigures.CanAimWith(weapon.def);
+            if (!canAim)
+            {
+                aimTab = false;
+            }
             Dictionary<string, Vector3> grips = SettingsMod.Settings.gripOverrides;
-            Dictionary<string, Vector2> offs = SettingsMod.Settings.offHandGrips;
+            Dictionary<string, Vector2> offs = aimTab ? SettingsMod.Settings.aimOffHandGrips : SettingsMod.Settings.offHandGrips;
             string key = weapon.def.defName;
             Vector3 own;
             if (!grips.TryGetValue(key, out own))
@@ -752,6 +819,22 @@ namespace M3AT
                 list.Gap(4f);
             }
 
+            // Drafted or aiming: which other-hand point a click sets and which marks show (the main hand's place and the
+            // angle are the same for both); aiming, the pawn is shown aiming (ToolAim).
+            if (canAim)
+            {
+                Rect tabs = list.GetRect(30f);
+                if (Widgets.ButtonText(tabs.LeftHalf().ContractedBy(2f), (aimTab ? "" : "> ") + "M3AT_GripTabDrafted".Translate()))
+                {
+                    aimTab = false;
+                }
+                if (Widgets.ButtonText(tabs.RightHalf().ContractedBy(2f), (aimTab ? "> " : "") + "M3AT_GripTabAiming".Translate()))
+                {
+                    aimTab = true;
+                }
+                TooltipHandler.TipRegion(tabs, "M3AT_GripTabTip".Translate());
+            }
+
             // Which hand a click places.
             Rect hands = list.GetRect(30f);
             if (Widgets.ButtonText(hands.LeftHalf().ContractedBy(2f), (offHand ? "" : "> ") + "M3AT_GripMainHand".Translate()))
@@ -762,8 +845,8 @@ namespace M3AT
             {
                 offHand = true;
             }
-            // How the other hand holds a gun drawn as its 3D model (HandContact.cs): flat under it, upright on a fore grip or
-            // magazine, or as the stance turns it.
+            // How the other hand holds a gun drawn as its 3D model (HandContact.cs): picked by the Automatic hold, flat under it,
+            // or upright on a fore grip or magazine. Only the hand's turn: where it goes is the Automatic hold's.
             if (WalkFigures.ModelGunHeld(weapon))
             {
                 string hold = WalkFigures.OffHoldOf(weapon.def);
@@ -777,8 +860,8 @@ namespace M3AT
                     names.Add(WalkFigures.OffAuto);
                     labels.Add("M3AT_GripOffHoldAuto");
                 }
-                names.AddRange(new[] { WalkFigures.OffFlat, WalkFigures.OffUpright, WalkFigures.OffStance });
-                labels.AddRange(new[] { "M3AT_GripOffHoldFlat", "M3AT_GripOffHoldUpright", "M3AT_GripOffHoldStance" });
+                names.AddRange(new[] { WalkFigures.OffFlat, WalkFigures.OffUpright });
+                labels.AddRange(new[] { "M3AT_GripOffHoldFlat", "M3AT_GripOffHoldUpright" });
                 float part = holds.width / names.Count;
                 for (int i = 0; i < names.Count; i++)
                 {
@@ -805,32 +888,84 @@ namespace M3AT
                     GUI.color = Color.white;
                 }
             }
+            // The player's other-hand point held exactly, never slid back to where the arm reaches (WalkFigures.OffPinned).
+            if (!WalkFigures.OneHanded(weapon.def))
+            {
+                List<string> pins = SettingsMod.Settings.offHandPins;
+                bool pinned = pins.Contains(key), was = pinned;
+                list.CheckboxLabeled("M3AT_GripOffPin".Translate(), ref pinned, "M3AT_GripOffPinTip".Translate());
+                if (pinned != was)
+                {
+                    if (pinned)
+                    {
+                        pins.Add(key);
+                    }
+                    else
+                    {
+                        pins.Remove(key);
+                    }
+                    changed = true;
+                }
+            }
 
-            // The art, as wide as it is drawn (its drawSize), in a box; each fist where it was last drawn and the places set.
+            // The weapon as the game draws it (its 3D model, else its sprite), as wide as it is drawn (its drawSize), in a
+            // box; each fist where it was last drawn and the places set.
+            Vector2 shape = g.drawSize.x > 0f && g.drawSize.y > 0f ? g.drawSize : Vector2.one;
+            bool asModel = WalkFigures.DrawnAsModel(weapon);
+            if (asModel)
+            {
+                Rect views = list.GetRect(28f);
+                if (Widgets.ButtonText(views.LeftHalf().ContractedBy(2f), (showSprite ? "" : "> ") + "M3AT_GripViewModel".Translate()))
+                {
+                    showSprite = false;
+                }
+                if (Widgets.ButtonText(views.RightHalf().ContractedBy(2f), (showSprite ? "> " : "") + "M3AT_GripViewSprite".Translate()))
+                {
+                    showSprite = true;
+                }
+            }
+            Texture picture = asModel && !showSprite ? WalkFigures.ModelPicture(weapon, shape) : null;
             Rect box = list.GetRect(ArtBox);
             box.width = ArtBox;
             box.x = inRect.x + (inRect.width - ArtBox) * 0.5f;
-            Widgets.DrawBoxSolidWithOutline(box, new Color(0.12f, 0.12f, 0.12f), new Color(0.35f, 0.35f, 0.35f));
-            Vector2 shape = g.drawSize.x > 0f && g.drawSize.y > 0f ? g.drawSize : Vector2.one;
+            Widgets.DrawBoxSolidWithOutline(box, picture != null ? new Color(0.42f, 0.44f, 0.47f) : new Color(0.12f, 0.12f, 0.12f), new Color(0.35f, 0.35f, 0.35f));
             float fit = (ArtBox - 8f) / Mathf.Max(shape.x, shape.y);
             Rect art = new Rect(0f, 0f, shape.x * fit, shape.y * fit);
             art.center = box.center;
-            GUI.DrawTexture(art, mat.mainTexture);
-            // Where the fists are: as drawn while the weapon is in the hands, else where its drafted stance would put them.
-            bool live = Time.frameCount - WalkFigures.gripSeenFrame <= 5 && WalkFigures.gripTool == this;
-            Vector2 mainAt = WalkFigures.GripSeen, offAt = WalkFigures.OffSeen;
-            if (!live && (virtualFrame != Time.frameCount || virtualPawn != pawn))
+            GUI.DrawTexture(art, picture ?? mat.mainTexture);
+            // Where the fists are: as drawn while the weapon is in the hands (in the tab's way, drafted or aiming), else
+            // where they were last drawn so, else (drafted) where its drafted stance would put them.
+            int tab = aimTab ? 1 : 0;
+            if (lastPawn != pawn || lastWeapon != weapon.def)
+            {
+                lastSeen[0] = lastSeen[1] = false;
+                lastPawn = pawn;
+                lastWeapon = weapon.def;
+            }
+            bool drawnNow = Time.frameCount - WalkFigures.gripSeenFrame <= 5 && WalkFigures.gripTool == this && WalkFigures.gripSeenWeapon == weapon.def;
+            if (drawnNow)
+            {
+                int seenTab = WalkFigures.gripSeenAiming ? 1 : 0;
+                lastMain[seenTab] = WalkFigures.GripSeen;
+                lastOff[seenTab] = WalkFigures.OffSeen;
+                lastSeen[seenTab] = true;
+            }
+            bool live = drawnNow && WalkFigures.gripSeenAiming == aimTab;
+            bool remembered = !live && lastSeen[tab];
+            Vector2 mainAt = lastMain[tab], offAt = lastOff[tab];
+            if (!live && !remembered && !aimTab && (virtualFrame != Time.frameCount || virtualPawn != pawn))
             {
                 virtualSeen = WalkFigures.VirtualGrips(pawn, out virtualMain, out virtualOff);   // once a frame, not per GUI event
                 virtualFrame = Time.frameCount;
                 virtualPawn = pawn;
             }
-            if (!live)
+            bool stance = !live && !remembered && !aimTab && virtualSeen;
+            if (stance)
             {
                 mainAt = virtualMain;
                 offAt = virtualOff;
             }
-            bool seen = live || virtualSeen;
+            bool seen = live || remembered || stance;
             if (seen)
             {
                 if (mainAt.x > -0.5f)
@@ -877,12 +1012,12 @@ namespace M3AT
             Text.Font = GameFont.Tiny;
             if (seen)
             {
-                Legend(list, MainSeen, live ? "M3AT_GripSeen".Translate() : "M3AT_GripSeenStance".Translate());
-                Legend(list, OffSeenColour, live ? "M3AT_GripOffSeen".Translate() : "M3AT_GripOffSeenStance".Translate());
+                Legend(list, MainSeen, live ? "M3AT_GripSeen".Translate() : remembered ? "M3AT_GripSeenLast".Translate() : "M3AT_GripSeenStance".Translate());
+                Legend(list, OffSeenColour, live ? "M3AT_GripOffSeen".Translate() : remembered ? "M3AT_GripOffSeenLast".Translate() : "M3AT_GripOffSeenStance".Translate());
             }
             else
             {
-                Legend(list, MainSeen, "M3AT_GripNotSeen".Translate());
+                Legend(list, MainSeen, aimTab ? "M3AT_GripNotSeenAiming".Translate() : "M3AT_GripNotSeen".Translate());
             }
             Legend(list, MainSet, own.x >= 0f ? "M3AT_GripStateOwn".Translate() : "M3AT_GripStateAuto".Translate());
             Legend(list, OffSet, hasOff ? "M3AT_GripOffOwn".Translate() : "M3AT_GripOffAuto".Translate());
@@ -931,7 +1066,8 @@ namespace M3AT
             }
             if (list.ButtonText("M3AT_GripRestoreDefault".Translate()))
             {
-                changed |= grips.Remove(key) | offs.Remove(key) | SettingsMod.Settings.offHolds.Remove(key);
+                changed |= grips.Remove(key) | SettingsMod.Settings.offHandGrips.Remove(key) | SettingsMod.Settings.aimOffHandGrips.Remove(key)
+                    | SettingsMod.Settings.offHandPins.Remove(key) | SettingsMod.Settings.offHolds.Remove(key);
                 if (SettingsMod.Settings.weaponLooks.ContainsKey(key))
                 {
                     WalkFigures.SetLook(weapon.def, null);

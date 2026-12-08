@@ -74,20 +74,27 @@ namespace M3AT
         private static readonly string OffHoldTest = LaunchEnv.Get("M3AT_OFFHOLD_TEST");
 #endif
 
-        // How the other hand holds a gun drawn as its model (the grip tool's choice, Settings.offHolds by defName).
+        // How the other hand holds a gun drawn as its model (the grip tool's choice, Settings.offHolds by defName): Automatic,
+        // flat or upright. Only the hand's turn: where it goes is the Automatic hold's in every case (AutoOffHold). The
+        // stance's own turn (OffStance) is a melee weapon's alone; offered for guns until 2026-12-08 (Maru: "we're doing
+        // everything with the auto system now"), a choice of it saved since is read as Automatic.
         internal const string OffFlat = "flat", OffUpright = "upright", OffStance = "stance";
 
         internal static string OffHoldOf(ThingDef def)
         {
-            string hold;
+            string hold = null;
 #if AUTOTEST
             if (OffHoldTest != null)
             {
-                return OffHoldTest;   // M3AT_OFFHOLD_TEST=flat|upright|stance: every gun so held for the run, nothing saved
+                hold = OffHoldTest;   // M3AT_OFFHOLD_TEST=auto|flat|upright: every gun so held for the run, nothing saved
             }
 #endif
             Settings s = SettingsMod.Settings;
-            return def != null && s != null && s.offHolds != null && s.offHolds.TryGetValue(def.defName, out hold) ? hold : OffDefault;
+            if (hold == null && (def == null || s == null || s.offHolds == null || !s.offHolds.TryGetValue(def.defName, out hold)))
+            {
+                hold = null;
+            }
+            return hold == OffFlat || hold == OffUpright || (hold == OffAuto && AutoHoldsOn) ? hold : OffDefault;
         }
 
         // A weapon's art laid where it is placed (PlaceWeapon's space: model units, the whole move in): its middle, its
@@ -224,15 +231,42 @@ namespace M3AT
         {
             public int frame;
             public WeaponPlaced placed;
+            public float w;   // how far the hands were brought onto it (ContactGrip's w)
         }
 
         // The weapon as ContactGrip placed it this frame, by pawn, for DrawWeapon.
         private static readonly Dictionary<int, ContactHold> contactHeld = new Dictionary<int, ContactHold>();
 
-        private static WeaponPlaced ContactPlaced(Pawn pawn)
+        private static WeaponPlaced ContactPlaced(Pawn pawn, out float w)
         {
             ContactHold h;
-            return contactHeld.TryGetValue(pawn.thingIDNumber, out h) && h.frame == Time.frameCount ? h.placed : null;
+            bool now = contactHeld.TryGetValue(pawn.thingIDNumber, out h) && h.frame == Time.frameCount;
+            w = now ? h.w : 0f;
+            return now ? h.placed : null;
+        }
+
+        // The weapon w of the way from where the holding hand's clip hold puts it (plain) to where ContactGrip placed it
+        // (contact): its place, its way and top, its slide. The hands are brought onto the model only w of the way (as a
+        // blow eases back into the stance, HeldWeight), so drawn wholly at the contact place the weapon jumped in the
+        // hands on the tick the hold took over again, eight ticks after every two-handed hit (2026-12-08, Maru: the
+        // weapon "jumps/jiggles in the hands just after the swing hits"; the meleetiming film's outline changed 2.8 times
+        // as much on that tick as on the one before).
+        private static WeaponPlaced BlendPlaced(WeaponPlaced plain, WeaponPlaced contact, float w)
+        {
+            if (plain == null || plain.weapon != contact.weapon || w >= 1f)
+            {
+                return contact;
+            }
+            w = Mathf.Clamp01(w);
+            Quaternion from = Quaternion.LookRotation(plain.a, plain.top), to = Quaternion.LookRotation(contact.a, contact.top);
+            Quaternion turn = Quaternion.Slerp(from, to, w);
+            return new WeaponPlaced
+            {
+                weapon = contact.weapon, hold = contact.hold, left = contact.left,
+                hand = Vector3.Lerp(plain.hand, contact.hand, w), closed = Vector3.Lerp(plain.closed, contact.closed, w),
+                a = turn * Vector3.forward, top = turn * Vector3.up, slide = Vector2.Lerp(plain.slide, contact.slide, w),
+                fist = contact.fist, handTurn = contact.handTurn
+            };
         }
 
         // Both hands to a held model (above), between Chain and Finish, w of the way; false where it doesn't apply (drawn
@@ -280,21 +314,20 @@ namespace M3AT
             string side = placed.left ? "L" : "R", other = placed.left ? "R" : "L";
             bool gun = GunHeld(weapon.def);
 
-            // The other hand's spot likewise (the player's first); the found ones say "one hand" by having none.
+            // The other hand's spot likewise (the player's first, drafted or aiming); the found ones say "one hand" by having
+            // none. The player's is where the Automatic hold starts from, unless pinned (OffPinned).
             string hold = gun ? OffHoldOf(weapon.def) : OffStance;
             Vector2 off = Vector2.zero;
-            bool two = !SpotSetNone(weapon.def, slab, "off");
-            bool playerOff = false;
+            bool two = !SpotSetNone(weapon.def, slab, "off") && !OneHanded(weapon.def);   // (the one-handed pistol: none)
+            bool playerOff = false, pinned = false;
+            bool aiming = ease.aim >= UprightAim;
             Vector2 fore = Vector2.zero, foreSpan = Vector2.zero;
             bool magazine = true;
             bool hasFore = gun && ForeOf(weapon.def, found, out fore, out magazine, out foreSpan);
             bool exactOff = gun && OffPalmExact(weapon.def, slab, ease.aim >= UprightAim);
             bool handgun = gun && TypeOf(weapon.def) == "handgun";
-            if (two && OffHandOf(weapon.def, out off))
-            {
-                playerOff = true;
-            }
-            else if (two && hold == OffUpright && hasFore)
+            bool twoAsked = two;
+            if (two && hold == OffUpright && hasFore)
             {
                 off = fore;
             }
@@ -310,24 +343,43 @@ namespace M3AT
             {
                 two = two && OffAnchorOf(weapon.def, slab, out off);
             }
+            // The player's point over it (one set makes the weapon two-handed though the model's spots say one hand); the
+            // spot it would have had kept, for the Automatic hold to fall back on where no place reaches (AutoOffHold).
+            Vector2 autoOff = off;
+            bool autoTwo = two;
+            Vector2 point;
+            if (twoAsked && OffHandOf(weapon.def, aiming, out point))
+            {
+                off = point;
+                two = true;
+                playerOff = true;
+                pinned = OffPinned(weapon.def);
+            }
 
             // Placed by the learnt rule (AutoHolds.cs), the holding hand turned with it; else sized about the middle of
             // its spots: as placed, the holding spot is in the fist at the size drawn now; moved so the middle is where it
             // was at the size the spots were posed at.
-            // Drafted with the Automatic hold, a long gun's other hand takes its spot (on the magazine or fore grip if it is
-            // there), and the gun is placed centred between the shoulders by the two spots (AutoPlace; preview.py's
-            // drafted_off).
+            // Drafted, a long gun's other hand takes its spot (on the magazine or fore grip if it is there; a point the
+            // player set is where it starts, AutoOffHold), and the gun is placed centred between the shoulders by the two spots (AutoPlace; preview.py's
+            // drafted_off). Whatever the hold's turn: until 2026-12-08 a point set in the grip tool, or a hold other than
+            // Automatic, left all this out and the hand went for the spot whether or not the arm reached it, the gun dragged
+            // to the hand where it didn't.
+            // The gun is centred by the automatic spot even with a point set: centred by a point at the front (u 0.97),
+            // a Hulk's rifle was thrown up over its shoulder (griptool autotest, 2026-12-08). The point then only says
+            // where on the gun so placed the hand goes.
             Vector2? draftedOff = null;
-            if (auto && gun && two && !playerOff && hold == OffAuto && TypeOf(weapon.def) != "handgun")
+            if (auto && gun && autoTwo && TypeOf(weapon.def) != "handgun")
             {
-                draftedOff = hasFore && foreSpan.x - 0.02f <= off.x && off.x <= foreSpan.y + 0.02f ? fore : off;
+                draftedOff = hasFore && foreSpan.x - 0.02f <= autoOff.x && autoOff.x <= foreSpan.y + 0.02f ? fore : autoOff;
             }
             Quaternion turnBy = Quaternion.identity;
             Vector3 keepOut = Vector3.zero;
 #if AUTOTEST
             AutoWeaponClear = 0f;
 #endif
-            bool autoPlaced = auto && AutoPlace(placed, fig, whole, size, main, draftedOff, ease.aim, parts,
+            // (not the one-handed pistol: the learnt rule is the two-handed pistol's, and laid the gun across the belly in
+            // its low ready by the hip; its own hold puts it in the fist as its clips were posed)
+            bool autoPlaced = auto && !OneHanded(weapon.def) && AutoPlace(placed, fig, whole, size, main, draftedOff, ease.aim, parts,
                 ArmsOutOn ? ease.armsOut : 0f, out turnBy, out keepOut);
             if (!autoPlaced)
             {
@@ -383,7 +435,6 @@ namespace M3AT
             bool otherOn = false;
             Vector3 otherWrist = Vector3.zero;
             Quaternion otherTurn = Quaternion.identity;
-            bool aiming = ease.aim >= UprightAim;
             if (two)
             {
                 Vector3 aim = (placed.hold.aim.normalized + Vector3.down * placed.hold.drop).normalized;
@@ -447,7 +498,7 @@ namespace M3AT
                     };
 
                     string how = hold;
-                    if (hold == OffAuto)
+                    if (gun)
                     {
                         // Drafted, a long gun is let down until the other arm is only just bent (Maru, 2026-12-07: "shift
                         // the weapon down until the offhand is just barely bent"): straight down the figure, the least drop
@@ -480,9 +531,9 @@ namespace M3AT
                                 + " stance wrist " + ((oWrist - shoulder).magnitude / sc).ToString("F3") + " now " + ((oWristNow - shoulder).magnitude / sc).ToString("F3");
                         }
 #endif
-                        AutoOffHold(pawn, weapon.def, fig, whole, f, parts, main, gun && !playerOff, aiming, hasFore, fore, magazine, foreSpan,
-                                    shoulder, other, stanceTurn, otherAt, reachesRaised, exactOff, ref off, out how);
-                        if (handgun && aiming && !playerOff)
+                        AutoOffHold(pawn, weapon.def, fig, whole, f, parts, main, gun, aiming, hasFore, fore, magazine, foreSpan,
+                                    shoulder, other, stanceTurn, otherAt, reachesRaised, exactOff || pinned, hold, playerOff, autoTwo ? autoOff : off, ref off, out how);
+                        if (handgun && aiming)
                         {
                             // Aiming a handgun, held out along itself as far as both arms reach (Maru, 2026-12-07: "hold
                             // the weapon as far outwards as it can as the arms can reach"), the other hand kept on its own
@@ -624,7 +675,7 @@ namespace M3AT
                 skin.CurlFingers(fig, whole, other, PalmFacing(other), FingerHalf * skin.HandScaleOf(fig, other), FingerTip, inside, w);
             }
             skin.Reached(fig, whole);
-            contactHeld[pawn.thingIDNumber] = new ContactHold { frame = Time.frameCount, placed = placed };
+            contactHeld[pawn.thingIDNumber] = new ContactHold { frame = Time.frameCount, placed = placed, w = w };
 #if AUTOTEST
             AutoContact[pawn.thingIDNumber] = "main (" + main.x.ToString("F3") + ", " + main.y.ToString("F3") + ") moved " + move.magnitude.ToString("F3")
                 + (otherOn ? ", other " + hold + " (" + off.x.ToString("F3") + ", " + off.y.ToString("F3") + ")" : ", one hand")
@@ -637,19 +688,34 @@ namespace M3AT
         // it. Drafted, a long gun on its own spot (AutoPlace centres the gun on it), a handgun in line with its own shoulder
         // where the arm hangs to it; aiming, upright on a real fore
         // grip it reaches, else flat, slid back to where it reaches. Kept AutoHoldKeep frames per pawn.
+        // want: the grip tool's choice of the hand's turn (OffHoldOf); Automatic picks it as above, flat or upright keep it
+        // wherever the hand goes. own: off is the player's point (drafted or aiming), kept where the arm reaches it and slid
+        // back along the gun from it where it doesn't, never moved onto the found fore grip (Maru, 2026-12-08: a point set
+        // is a start, the automatic rules still mend one the arm can't reach). exact: the palm set exactly, or the player's
+        // point pinned: never slid. autoOff: the spot the hand would have had with no point set; drafted, where no place from
+        // the player's point back reaches, the hand goes there rather than staying on the point with the gun dragged to it
+        // (a Hulk's rifle pulled 0.10 model units with a point at its front, the griptool autotest 2026-12-08).
         private static void AutoOffHold(Pawn pawn, ThingDef def, SkinnedFigure.Posed fig, Matrix4x4 whole, ArtFrame f, List<ModelSolids.Part> parts,
             Vector2 main, bool gun, bool aiming, bool hasFore, Vector2 fore, bool magazine, Vector2 foreSpan, Vector3 shoulder, string other,
             Quaternion stanceTurn, System.Func<Vector2, string, Quaternion, Vector3> otherAt, System.Func<Vector2, string, bool> reachesRaised,
-            bool exact, ref Vector2 off, out string how)
+            bool exact, string want, bool own, Vector2 autoOff, ref Vector2 off, out string how)
         {
-            how = OffFlat;
+            bool picks = want != OffFlat && want != OffUpright;   // the turn is the Automatic hold's to pick
+            how = picks ? OffFlat : want;
             if (!gun || exact)
             {
-                return;   // (a palm set exactly: flat on its spot, never slid)
+                // (a palm set exactly, or the player's point pinned: on its spot, never slid; a pinned point on the fore
+                // grip or magazine held upright round it, as the Automatic hold would)
+                if (gun && picks && hasFore && foreSpan.x - 0.02f <= off.x && off.x <= foreSpan.y + 0.02f)
+                {
+                    how = OffUpright;
+                }
+                return;
             }
+            Vector2 start = off;
             AutoHoldKept kept;
-            if (autoHoldsKept.TryGetValue(pawn.thingIDNumber, out kept) && kept.def == def && kept.aiming == aiming
-                && Time.frameCount - kept.frame < AutoHoldKeep && Time.frameCount >= kept.frame)
+            if (autoHoldsKept.TryGetValue(pawn.thingIDNumber, out kept) && kept.def == def && kept.aiming == aiming && kept.want == want
+                && kept.start == start && Time.frameCount - kept.frame < AutoHoldKeep && Time.frameCount >= kept.frame)
             {
                 off = kept.off;
                 how = kept.hold;
@@ -663,11 +729,12 @@ namespace M3AT
                 // the holding hand's fingers; on the upright part (a short magazine's spot came where it meets the body,
                 // read as a bar along the gun, and the hand went flat: stepped down it by a hundredth of the art, at most
                 // PistolSpotDown). preview.py's pistol.
-                if (hasFore)
+                // (the player's point kept as set)
+                if (hasFore && !own)
                 {
                     off = fore;
                 }
-                for (int i = 0; i <= Mathf.RoundToInt(PistolSpotDown / 0.01f); i++)
+                for (int i = 0; !own && i <= Mathf.RoundToInt(PistolSpotDown / 0.01f); i++)
                 {
                     Vector2 bar;
                     if (ModelSolids.BarAxis(parts, new Vector3(off.x - 0.5f, off.y - 0.01f * i - 0.5f, 0f), out bar) && Mathf.Abs(bar.y) > Mathf.Abs(bar.x))
@@ -676,8 +743,8 @@ namespace M3AT
                         break;
                     }
                 }
-                how = OffUpright;
-                autoHoldsKept[pawn.thingIDNumber] = new AutoHoldKept { frame = Time.frameCount, def = def, aiming = aiming, off = off, hold = how };
+                how = picks ? OffUpright : want;
+                autoHoldsKept[pawn.thingIDNumber] = new AutoHoldKept { frame = Time.frameCount, def = def, aiming = aiming, want = want, start = start, off = off, hold = how };
                 return;
             }
             System.Func<Vector3, bool> reaches = wr => skin.ArmLack(fig, whole, other, wr) <= 0f;
@@ -702,7 +769,8 @@ namespace M3AT
                 return low == null || atHeight ? new Vector2(u, v0) : new Vector2(u, 0.5f * (low.lo.y + low.hi.y) + 0.5f);
             };
             System.Func<float, bool> onFore = u => hasFore && foreSpan.x - 0.02f <= u && u <= foreSpan.y + 0.02f;
-            if (aiming && hasFore && !magazine && reaches(otherAt(fore, OffUpright, stanceTurn)))
+            bool slid = false;   // moved off the player's point (own) to where the arm reaches
+            if (aiming && !own && want != OffFlat && hasFore && !magazine && reaches(otherAt(fore, OffUpright, stanceTurn)))
             {
                 off = fore;
                 how = OffUpright;
@@ -725,17 +793,24 @@ namespace M3AT
                     for (int i = 1; i <= SlideSteps; i++)
                     {
                         Vector2 cand = spotAt(from + (least - from) * i / SlideSteps);
-                        if (reaches(otherAt(cand, OffFlat, stanceTurn)))
+                        if (reaches(otherAt(cand, picks ? OffFlat : want, stanceTurn)))
                         {
                             off = cand;
-                            how = OffFlat;
+                            how = picks ? OffFlat : want;
+                            slid = true;
                             break;
                         }
                     }
+                    if (own && !slid && autoOff.x < off.x)
+                    {
+                        off = autoOff;
+                        how = picks ? OffFlat : want;
+                        slid = true;
+                    }
                 }
-                if (onFore(off.x))
+                if (want != OffFlat && onFore(off.x))
                 {
-                    off = fore;
+                    off = own && !slid ? off : fore;   // (the player's point on it kept as set)
                     how = OffUpright;
                 }
             }
@@ -784,7 +859,7 @@ namespace M3AT
             else if (!reaches(otherAt(off, how, stanceTurn)) && off.x > least)
             {
                 // aiming, a spot of its own it can reach: slid back along the gun to the furthest place it reaches
-                string h = how == OffUpright ? OffFlat : how;
+                string h = !picks ? want : how == OffUpright ? OffFlat : how;
                 Vector2 best = spotAt(least);
                 float from = off.x;
                 for (int i = 1; i <= SlideSteps; i++)
@@ -798,13 +873,18 @@ namespace M3AT
                 }
                 off = best;
                 how = h;
-                if (onFore(off.x))
+                slid = true;
+                if (want != OffFlat && onFore(off.x))
                 {
                     off = fore;
                     how = OffUpright;
                 }
             }
-            autoHoldsKept[pawn.thingIDNumber] = new AutoHoldKept { frame = Time.frameCount, def = def, aiming = aiming, off = off, hold = how };
+            else if (aiming && own && picks && onFore(off.x))
+            {
+                how = OffUpright;   // the player's point on the fore grip or magazine it reaches: held upright round it
+            }
+            autoHoldsKept[pawn.thingIDNumber] = new AutoHoldKept { frame = Time.frameCount, def = def, aiming = aiming, want = want, start = start, off = off, hold = how };
             if (autoHoldsKept.Count > 400)
             {
                 autoHoldsKept.Clear();

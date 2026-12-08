@@ -655,6 +655,8 @@ namespace M3AT
             public int frame;
             public ThingDef def;
             public bool aiming;
+            public string want;    // the grip tool's choice of turn it was picked for
+            public Vector2 start;  // the spot it started from (the player's point, or the found one)
             public Vector2 off;
             public string hold;
         }

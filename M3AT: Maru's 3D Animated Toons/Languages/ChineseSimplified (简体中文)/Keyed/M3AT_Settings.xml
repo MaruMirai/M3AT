@@ -374,11 +374,11 @@
   <M3AT_GripTurn>在手中的角度：{0}°</M3AT_GripTurn>
   <M3AT_GripAuto>重置握把</M3AT_GripAuto>
   <M3AT_GripResetTurn>重置角度</M3AT_GripResetTurn>
-  <M3AT_GripHelp>更改会立即显示在殖民者身上（需征召，使其手持武器）。设置对所有同种武器、所有存档都有效，可在模组设置中清除。正角度使武器前端上抬。另一只手会尽量伸到设定位置，忙于其他动作（装弹、举盾、攻击）时会松开。</M3AT_GripHelp>
+  <M3AT_GripHelp>更改会立即显示在殖民者身上（需征召，使其手持武器）。设置对所有同种武器、所有存档都有效，可在模组设置中清除。正角度使武器前端上抬。另一只手会放在你设定的点上（未固定时，手臂够不到就沿武器向后滑），忙于其他动作（装弹、举盾、攻击）时会松开。</M3AT_GripHelp>
   <M3AT_GripMainHand>主手</M3AT_GripMainHand>
   <M3AT_GripOffHand>另一只手</M3AT_GripOffHand>
   <M3AT_GripOffOwn>你为另一只手设置的位置。</M3AT_GripOffOwn>
-  <M3AT_GripOffAuto>另一只手：按姿势默认的位置。选择"另一只手"后点击即可设置。</M3AT_GripOffAuto>
+  <M3AT_GripOffAuto>另一只手：自动放置。选择"另一只手"后点击即可自行设置。</M3AT_GripOffAuto>
   <M3AT_GripOffSeen>另一只手当前的位置。</M3AT_GripOffSeen>
   <M3AT_GripOffUsual>重置另一只手</M3AT_GripOffUsual>
   <M3AT_GripRestoreDefault>将此武器恢复默认</M3AT_GripRestoreDefault>
@@ -390,6 +390,7 @@
   <M3AT_LookAutomatic>自动</M3AT_LookAutomatic>
   <M3AT_LookOwn>自身的</M3AT_LookOwn>
   <M3AT_LookPistol>手枪</M3AT_LookPistol>
+  <M3AT_LookPistol1h>手枪（单手）</M3AT_LookPistol1h>
   <M3AT_LookRifle>步枪</M3AT_LookRifle>
   <M3AT_LookMinigun>重型腰射（转管机枪）</M3AT_LookMinigun>
   <M3AT_LookRocketLauncher>肩扛式发射器</M3AT_LookRocketLauncher>
@@ -736,10 +737,19 @@
   <M3AT_PackPartsAllM3ATTip>下方所有部件都用M3AT的。</M3AT_PackPartsAllM3ATTip>
   <M3AT_PackPartsBuiltHead>M3AT为该内容包种族绘制的部件（取消勾选可关闭）</M3AT_PackPartsBuiltHead>
   <M3AT_GripOffHold>另一只手在3D模型上：</M3AT_GripOffHold>
-  <M3AT_GripOffHoldTip>这把枪以3D模型显示时另一只手的握法。平托在下：手平放在枪下，掌心朝上。握前握把：手竖直握住前握把或弹匣，平时在它前面，瞄准时绕到侧面。按姿势：手按征召动画的方向转动。</M3AT_GripOffHoldTip>
+  <M3AT_GripOffHoldTip>这把枪以3D模型显示时另一只手的朝向。自动：按枪自动选择（够得到前握把时竖直握住，否则平托）。平托在下：手平放在枪下，掌心朝上。握前握把：手竖直握住前握把或弹匣，平时在它前面，瞄准时绕到侧面。手的位置仍会自动计算，除非你将其固定。</M3AT_GripOffHoldTip>
   <M3AT_GripOffHoldAuto>自动</M3AT_GripOffHoldAuto>
   <M3AT_GripOffHoldFlat>平托在下</M3AT_GripOffHoldFlat>
   <M3AT_GripOffHoldUpright>握前握把</M3AT_GripOffHoldUpright>
-  <M3AT_GripOffHoldStance>按姿势</M3AT_GripOffHoldStance>
   <M3AT_GripOffHoldNoFore>此模型上没有找到前握把或弹匣：在上方设置另一只手的位置来选择它握住的部位。</M3AT_GripOffHoldNoFore>
+  <M3AT_GripTabDrafted>征召时</M3AT_GripTabDrafted>
+  <M3AT_GripTabAiming>瞄准时</M3AT_GripTabAiming>
+  <M3AT_GripTabTip>设置哪种持枪方式下另一只手的位置：瞄准时双手的位置常常与平时不同。选择"瞄准时"后，被征召的殖民者会朝面向的方向瞄准。主手的位置和角度两者共用。</M3AT_GripTabTip>
+  <M3AT_GripOffPin>精确固定另一只手</M3AT_GripOffPin>
+  <M3AT_GripOffPinTip>关闭：你设定的点是另一只手的起点，手臂够不到时（体型宽大、长枪），手会沿武器向后滑到够得到的地方。开启：手总是放在你设定的点上，武器被拉向手。</M3AT_GripOffPinTip>
+  <M3AT_GripViewModel>3D模型</M3AT_GripViewModel>
+  <M3AT_GripViewSprite>贴图</M3AT_GripViewSprite>
+  <M3AT_GripSeenLast>手上一次的位置。</M3AT_GripSeenLast>
+  <M3AT_GripOffSeenLast>另一只手上一次的位置。</M3AT_GripOffSeenLast>
+  <M3AT_GripNotSeenAiming>征召殖民者即可看到瞄准时双手的位置。</M3AT_GripNotSeenAiming>
 </LanguageData>

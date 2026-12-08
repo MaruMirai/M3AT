@@ -374,11 +374,11 @@ Before you start, point the camera at your colonists the way you usually play an
   <M3AT_GripTurn>Angle in the hand: {0}°</M3AT_GripTurn>
   <M3AT_GripAuto>Reset grip</M3AT_GripAuto>
   <M3AT_GripResetTurn>Reset angle</M3AT_GripResetTurn>
-  <M3AT_GripHelp>Changes show at once on the colonist (drafted, so it holds the weapon). They are kept for every weapon of this kind in every game, and can be cleared in the mod options. A positive angle tips the weapon's front up. The other hand reaches as far as the arm allows, and lets go while it is busy (reloading, a shield, a blow).</M3AT_GripHelp>
+  <M3AT_GripHelp>Changes show at once on the colonist (drafted, so it holds the weapon). They are kept for every weapon of this kind in every game, and can be cleared in the mod options. A positive angle tips the weapon's front up. The other hand goes to your point where the arm can reach it (unless pinned, it slides back along the weapon where it can't), and lets go while it is busy (reloading, a shield, a blow).</M3AT_GripHelp>
   <M3AT_GripMainHand>Main hand</M3AT_GripMainHand>
   <M3AT_GripOffHand>Other hand</M3AT_GripOffHand>
   <M3AT_GripOffOwn>Where you set the other hand.</M3AT_GripOffOwn>
-  <M3AT_GripOffAuto>Other hand: where its stance puts it. Pick "Other hand" and click to set it.</M3AT_GripOffAuto>
+  <M3AT_GripOffAuto>Other hand: placed automatically. Pick "Other hand" and click to set your own.</M3AT_GripOffAuto>
   <M3AT_GripOffSeen>Where the other hand is now.</M3AT_GripOffSeen>
   <M3AT_GripOffUsual>Reset other hand</M3AT_GripOffUsual>
   <M3AT_GripRestoreDefault>Restore default for this weapon</M3AT_GripRestoreDefault>
@@ -390,6 +390,7 @@ Before you start, point the camera at your colonists the way you usually play an
   <M3AT_LookAutomatic>Automatic</M3AT_LookAutomatic>
   <M3AT_LookOwn>its own</M3AT_LookOwn>
   <M3AT_LookPistol>Pistol</M3AT_LookPistol>
+  <M3AT_LookPistol1h>Pistol, one-handed</M3AT_LookPistol1h>
   <M3AT_LookRifle>Rifle</M3AT_LookRifle>
   <M3AT_LookMinigun>Heavy hip fire (minigun)</M3AT_LookMinigun>
   <M3AT_LookRocketLauncher>Shoulder-fired launcher</M3AT_LookRocketLauncher>
@@ -736,10 +737,19 @@ Before you start, point the camera at your colonists the way you usually play an
   <M3AT_PackPartsAllM3ATTip>Every part below drawn as M3AT's.</M3AT_PackPartsAllM3ATTip>
   <M3AT_PackPartsBuiltHead>M3AT's own parts for the pack's races (untick to leave one off)</M3AT_PackPartsBuiltHead>
   <M3AT_GripOffHold>Other hand on the 3D model:</M3AT_GripOffHold>
-  <M3AT_GripOffHoldTip>How the other hand holds this gun when it is drawn as its 3D model. Flat under: the hand flat beneath the gun, palm up. On a foregrip: the hand upright on a foregrip or magazine, in front of it at rest and round to its side when aiming. As the stance: the hand turned as the drafted animation has it.</M3AT_GripOffHoldTip>
+  <M3AT_GripOffHoldTip>How the other hand is turned on this gun when it is drawn as its 3D model. Automatic: picked for the gun (upright on a foregrip it can reach, else flat). Flat under: the hand flat beneath the gun, palm up. On a foregrip: the hand upright on a foregrip or magazine, in front of it at rest and round to its side when aiming. Where the hand goes is still worked out for you, unless you pin it.</M3AT_GripOffHoldTip>
   <M3AT_GripOffHoldAuto>Automatic</M3AT_GripOffHoldAuto>
   <M3AT_GripOffHoldFlat>Flat under</M3AT_GripOffHoldFlat>
   <M3AT_GripOffHoldUpright>On a foregrip</M3AT_GripOffHoldUpright>
-  <M3AT_GripOffHoldStance>As the stance</M3AT_GripOffHoldStance>
   <M3AT_GripOffHoldNoFore>No foregrip or magazine found on this model: set the other hand's place above to choose what it holds.</M3AT_GripOffHoldNoFore>
+  <M3AT_GripTabDrafted>Drafted</M3AT_GripTabDrafted>
+  <M3AT_GripTabAiming>Aiming</M3AT_GripTabAiming>
+  <M3AT_GripTabTip>Which way of holding the weapon you are setting the other hand for: its hands often sit differently when aiming. With Aiming chosen, a drafted colonist is shown aiming the way it faces. The main hand's place and the angle are the same for both.</M3AT_GripTabTip>
+  <M3AT_GripOffPin>Pin the other hand exactly</M3AT_GripOffPin>
+  <M3AT_GripOffPinTip>Off: your point is where the other hand starts, and where the arm can't reach it (a broad build, a long gun) the hand slides back along the weapon to where it can. On: the hand always goes to your point, and the weapon is pulled toward it.</M3AT_GripOffPinTip>
+  <M3AT_GripViewModel>3D model</M3AT_GripViewModel>
+  <M3AT_GripViewSprite>Sprite</M3AT_GripViewSprite>
+  <M3AT_GripSeenLast>Where the hand was last time.</M3AT_GripSeenLast>
+  <M3AT_GripOffSeenLast>Where the other hand was last time.</M3AT_GripOffSeenLast>
+  <M3AT_GripNotSeenAiming>Draft the colonist to see where the hands go when aiming.</M3AT_GripNotSeenAiming>
 </LanguageData>

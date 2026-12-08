@@ -594,60 +594,6 @@ namespace M3AT
             return j.ToString();
         }
 
-        // A model's faces' colours, in WeaponFit.SoupOf's order (its solid parts, three corners a face): the corners' own
-        // colours times the material's, and the material's texture at the face's middle where it has one it can read.
-        private static List<Color32> FaceColours(IsoRim.ModelHandle m)
-        {
-            List<Color32> out_ = new List<Color32>();
-            List<IsoRim.FigureMeshPart> parts = new List<IsoRim.FigureMeshPart>();
-            IsoRim.Api.ModelParts(m, Color.white, null, parts);
-            foreach (IsoRim.FigureMeshPart part in parts)
-            {
-                if (part.Outline || part.Mesh == null)
-                {
-                    continue;
-                }
-                Mesh mesh = part.Mesh;
-                int[] tris = mesh.triangles;
-                Color32[] corner = null;
-                Vector2[] uv = null;
-                try
-                {
-                    corner = mesh.colors32;
-                    uv = mesh.uv;
-                }
-                catch (System.Exception)
-                {
-                }
-                Color tint = part.Material != null ? part.Material.color : Color.white;
-                Texture2D tex = part.Material != null ? part.Material.mainTexture as Texture2D : null;
-                for (int k = 0; k + 2 < tris.Length; k += 3)
-                {
-                    Color c = Color.white;
-                    if (corner != null && corner.Length == mesh.vertexCount)
-                    {
-                        c = ((Color)corner[tris[k]] + (Color)corner[tris[k + 1]] + (Color)corner[tris[k + 2]]) / 3f;
-                    }
-                    if (tex != null && uv != null && uv.Length == mesh.vertexCount)
-                    {
-                        try
-                        {
-                            Vector2 mid = (uv[tris[k]] + uv[tris[k + 1]] + uv[tris[k + 2]]) / 3f;
-                            c *= tex.GetPixelBilinear(mid.x, mid.y);
-                        }
-                        catch (System.Exception)
-                        {
-                            tex = null;   // not readable: the colours alone
-                        }
-                    }
-                    c *= tint;
-                    out_.Add(new Color32((byte)Mathf.Clamp(Mathf.RoundToInt(c.r * 255f), 0, 255), (byte)Mathf.Clamp(Mathf.RoundToInt(c.g * 255f), 0, 255),
-                        (byte)Mathf.Clamp(Mathf.RoundToInt(c.b * 255f), 0, 255), 255));
-                }
-            }
-            return out_;
-        }
-
         internal static bool AutoAsSlab(Thing weapon)
         {
             return AsSlab(weapon);

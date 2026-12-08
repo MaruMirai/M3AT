@@ -181,7 +181,15 @@ DRAFTED = {
     'MeleeWeapon_Zeushammer': {'kind': 'melee', 'R': (-0.0774, -0.4246, 0.5413), 'R_turn': (-118.8841, 27.3673, 95.7416), 'R_elbow': 27.0, 'L': (0.0089, -0.4096, 0.4631), 'L_turn': (-30.5078, -7.7199, -114.7806), 'L_elbow': 10.0},
     'MeleeWeapon_PlasmaSword': {'kind': 'melee', 'R': (-0.0774, -0.4246, 0.5413), 'R_turn': (-119.8854, 27.3668, 95.7384), 'R_elbow': 18.0, 'L': (0.0091, -0.4098, 0.4767), 'L_turn': (-39.1953, 2.6949, -114.2364), 'L_elbow': 54.0},
     'MeleeWeapon_PsyfocusStaff': {'kind': 'melee', 'R': (-0.0774, -0.4246, 0.5413), 'R_turn': (-114.9787, 13.8721, 97.1356), 'R_elbow': 20.0, 'L': (0.0181, -0.4107, 0.4600), 'L_turn': (-39.1684, 0.3046, -123.2471)},
+    # The one-handed pistol (ONE_HAND): a one-handed low ready, the hand out to the right of the hip, the elbow bent (72
+    # degrees) and lifted out (2026-12-08, Maru: out to the side more, bent more), the muzzle at the ground ahead (the
+    # turn worked out by held_turn for a gun pointing (0, -0.75, -1), its top as near up as that lets it); the
+    # left hand off the gun, hanging free with the walk's swing. Not a weapon of the game's: the player picks it in the
+    # grip tool ("Animate as another weapon type...", WalkFigures.LookPresets) for any handgun, which then plays these
+    # clips; the game keeps the other hand off the gun (WalkFigures.OneHanded).
+    'OneHandedPistol': {'kind': 'pistol', 'R': (-0.4, -0.2, 0.24), 'R_turn': (-83.7544, -37.2267, 104.9922), 'R_elbow': 25.0, 'L': None, 'L_turn': None},
 }
+ONE_HAND = 'OneHandedPistol'
 SHIELD = 'shield_'   # the shield stances' names: SHIELD + a one-handed kind (DRAFTED), or + a weapon's defName (derived)
 ONE_HANDED = ('handgun', 'melee_1h', 'grenade')   # the weapon types (WEAPON_TYPES) that take the shield stances
 
@@ -415,6 +423,7 @@ WEAPONS = {
     'MeleeWeapon_PlasmaSword': dict(hand='R', line='hand', aim=(-0.9368, 0.0571, 0.3451), drop=0.0, behind=0.03, roll=79.3857, at=(-0.0864, -0.171, 0.0438)),
     'MeleeWeapon_PsyfocusStaff': dict(hand='R', line='hand', aim=(0.766, -0.6423, 0.0266), drop=0.0, behind=0.03, roll=-68.4701, at=(-0.0576, -0.0978, 0.0159)),
 }
+WEAPONS[ONE_HAND] = dict(WEAPONS['pistol'])   # held as the pistol is, only without the other hand (DRAFTED's ONE_HAND)
 
 # Holstered weapons (WalkFigures.DrawHolstered): a weapon the pawn has but is not holding (the equipped one while it is
 # not drafted or aiming, and any in its inventory, such as sidearms) is drawn on the body, the same slab of its sprite at
@@ -546,6 +555,11 @@ AIMED = {
     'rifle': dict(fist=(0.2197, -0.4411, 0.5682), elbow=30.0, support=0.067, under=0.1137, wrap=74.3931, other_elbow=10.0, hips=-25.0, twist=-25.0, lean=12.0, sight=6.0, kick=0.04, rise=6.0, rock=4.0, body=dict(DROP=0.08, NARROW=0.15, STAGGER=0.22), other_turn=(38.2819, -52.8616, 56.0577)),
     # Both arms out in front at chest height, the left hand cupping the right, turned a little to the right (Weaver).
     'pistol': dict(fist=(-0.0069, -0.5687, 0.7017), elbow=15.0, support=-0.0124, under=0.2469, wrap=-60.0, other_elbow=10.0, hips=-10.0, twist=-5.0, lean=10.0, sight=4.0, kick=0.03, rise=12.0, rock=3.0, body=dict(DROP=0.07, NARROW=0.2, STAGGER=0.12), other_turn=(107.3974, 9.6516, 31.2259)),
+    # One-handed (ONE_HAND): the right arm straight out from the shoulder at the target, the figure turned to the left so
+    # the right shoulder leads (bladed), the head turned back to the target; no support hand ('support' None), the left
+    # arm as 'other' holds it (else hanging). The fist was worked out so the arm reaches its full length along the aim at pitch 0 (straight; aimed up, a little short).
+    'OneHandedPistol': dict(kind='pistol', fist=(-0.6182, -0.4182, 0.6237), elbow=5.0, support=None, hips=30.0, twist=15.0,
+                            lean=6.0, sight=2.0, kick=0.03, rise=16.0, rock=3.0, body=dict(DROP=0.06, NARROW=0.25, STAGGER=-0.1)),
     # The launcher on the right shoulder, the head tipped over to the left out of its way, the left hand under its front.
     'launcher': dict(fist=(-0.2518, -0.2091, 0.5769), elbow=30.0, support=0.3151, under=0.1426, wrap=74.3931, other_elbow=10.0, hips=-25.0, twist=-25.0, lean=12.0, sight=6.0, kick=0.04, rise=6.0, rock=4.0, body=dict(DROP=0.08, NARROW=0.15, STAGGER=0.22, HEAD_TILT=35.46), other_turn=(61.0379, -30.1183, 26.6709)),
     # From the hip, as the drafted stance carries it (2026-12-07, Maru): that stance's hands and its gun swung round whole
@@ -750,6 +764,14 @@ def slab_numbers():
 #   back STRIKE_LOOK of both, or its own 'look'), 'lunge' (the hips and all above them moved forward, leg lengths, the lead foot stepping in with it, STRIKE_STEP) and
 #   'drop' (lowered, leg lengths, knees bent).
 STRIKE_FRAMES = 24
+# Frames each strike clip is baked at (export_frames.py; STRIKE_FRAMES stays the keyed blows' search grid, strike_holds).
+# The game plays a blow's first half over WindTicks (12) and its second over RecoverTicks (36) and blends each bone's turn
+# straight between the two frames either side, so at 24 frames the follow-through and the way back ran a third of a
+# frame a tick: the weapon moved in straight runs at an even speed, its speed jumping every three ticks (after the
+# two-handed hit 0.046 -> 0.022 -> 0.094 leg lengths a tick at the tip, where the motion itself slows smoothly to a stop
+# and turns back), which read as the weapon jiggling in the hands just after the hit (Maru, 2026-12-08). At 72 the way
+# back is a frame a tick, as the motion itself (anim_scripts/mocap/strike_jitter.py; 2026-12-08 night, not exported).
+STRIKE_BAKE_FRAMES = 72
 STRIKE_AT = (0.4, 0.5, 0.6)
 STRIKE_LOOK = 0.7
 STRIKE_UPPER = {'spine.001': 1.0}   # in place of UPPER: on the move, the blow is from the waist up
@@ -772,16 +794,38 @@ MELEE = {
                  hit=dict(hand=(-0.094, -0.391, 0.39), blade=(0.146, -0.729, 0.669), roll=40.0, lean=8.0, twist=-10.0, lunge=0.16, drop=0.06),
                  through=dict(hand=(-0.097, -0.377, 0.377), blade=(0.146, -0.729, 0.669), roll=40.0, lean=8.0, twist=-11.0, lunge=0.15, drop=0.06)),
     # Bare-handed, a straight punch from the guard, the shoulder turned into it (fist_R; fist_L is it mirrored).
+    # Tempered 2026-12-08 night (Maru: "shoulder distorts a little due to large follow-through to the opposite side"; not
+    # yet seen by Maru, the keys before are MELEE_FIST_BEFORE): the trunk turned 22 degrees into the hit with the fist at
+    # the chest's middle took the right arm level and 18 degrees across the chest, held through the follow-through, the
+    # fist ending in front of the left breast and the shoulder cap folding into a groove on top. Now the trunk turns 12,
+    # the fist lands nearer in front of its own shoulder (x -0.12) and a little shorter and lower, and the collar comes
+    # 12 degrees forward with it ('collar', strike_base), so the shoulder carries the reach.
     'fist': dict(raised=dict(hand=(-0.2, -0.2, 0.5), fingers=(0.0, -1.0, 0.3), palm=(0.3, 0.0, -1.0), other=(0.19, -0.3, 0.5),
-                             lean=2.0, twist=-12.0, lunge=-0.02, drop=0.0),
-                 hit=dict(hand=(-0.05, -0.56, 0.55), fingers=(0.0, -1.0, 0.0), palm=(0.0, 0.0, -1.0), other=(0.18, -0.22, 0.48),
-                          lean=10.0, twist=22.0, lunge=0.12, drop=0.04),
-                 through=dict(hand=(-0.05, -0.53, 0.53), fingers=(0.0, -1.0, 0.0), palm=(0.0, 0.0, -1.0),
-                              other=(0.18, -0.22, 0.48), lean=10.0, twist=20.0, lunge=0.11, drop=0.04)),
+                             lean=2.0, twist=-12.0, lunge=-0.02, drop=0.0, straight=True),
+                 hit=dict(hand=(-0.12, -0.52, 0.52), fingers=(0.0, -1.0, 0.0), palm=(0.0, 0.0, -1.0), other=(0.18, -0.22, 0.48),
+                          lean=10.0, twist=12.0, lunge=0.12, drop=0.04, collar=12.0),
+                 through=dict(hand=(-0.12, -0.50, 0.50), fingers=(0.0, -1.0, 0.0), palm=(0.0, 0.0, -1.0),
+                              other=(0.18, -0.22, 0.48), lean=10.0, twist=11.0, lunge=0.11, drop=0.04, collar=12.0)),
 }
+# The punch's keys before 2026-12-08 night, to compare (render_strike.py ... MELEE="dict(MELEE, fist=MELEE_FIST_BEFORE)").
+MELEE_FIST_BEFORE = dict(
+    raised=MELEE['fist']['raised'],
+    hit=dict(hand=(-0.05, -0.56, 0.55), fingers=(0.0, -1.0, 0.0), palm=(0.0, 0.0, -1.0), other=(0.18, -0.22, 0.48),
+             lean=10.0, twist=22.0, lunge=0.12, drop=0.04),
+    through=dict(hand=(-0.05, -0.53, 0.53), fingers=(0.0, -1.0, 0.0), palm=(0.0, 0.0, -1.0),
+                 other=(0.18, -0.22, 0.48), lean=10.0, twist=20.0, lunge=0.11, drop=0.04))
 # Blows at a body already on the ground (melee_down_<type>, melee_down_<type>_<weapon>, melee_down_fist_<side>;
 # WalkFigures.StrikeOf, for a target down before the blow): the same keys, but bent and sunk well down to reach it (the hand's place is in the chest's frame, so it goes down with the lean).
 # 'look' in a key is its own STRIKE_LOOK: a smaller share of the lean taken back, so the head looks down at the target.
+STRIKE_COLLAR = True    # keys' 'collar' (strike_base) used: False plays every blow as before 2026-12-08
+STRIKE_STRAIGHT = True  # keys' 'straight' (strike_keyed_at) used: False leaves the fist as its 'fingers' turn it
+# How a blow closes a hand round a melee weapon's handle (close_hand's amounts), and the other hand too where both hold
+# it: the tools' curl (TOOL_CURL, fitted round handles on the v2 hand). The whole FIST folds the v2 fingers flat onto the
+# palm, leaving no room for a handle, so through every blow the handle lay outside the shut fingers, by the palm, and
+# the weapon looked to sit off the hands toward the body (2026-12-08, Maru, in the game; the guard looked right as the
+# game curls the fingers round the 3D model there, ContactGrip, but not in a blow). The fists' places on the weapon were
+# the same in guard and blow (the meleetiming autotest's M3AT_MELEE_FISTS notes). None: the whole fist, as before.
+STRIKE_CURL = 'tool'   # (TOOL_CURL, defined further down; or close_hand amounts; None: the whole fist)
 STRIKE_PIN_TURNS = 24   # turns about the shaft a pinned other hand is tried at (strike_keyed_at)
 # Melee weapons that play a keyed MELEE blow of their own in place of their type's take: {defName: MELEE key}.
 MELEE_OWN_BLOW = {'MeleeWeapon_Spear': 'stab'}
@@ -898,9 +942,19 @@ DRAW_UPPER = {'spine.001': 1.0}   # in place of UPPER: the trunk from the waist 
 # or its far end goes through the trunk).
 DRAW_SIZES = {
     'small': dict(seconds=0.55, approach=0.08, out=0.06, along=0.2, slide=0.08, turn_from=0.25),
-    'big': dict(seconds=0.95, approach=0.15, out=0.25, along=0.0, slide=0.2, turn_from=0.55),
+    'big': dict(seconds=0.95, approach=0.15, out=0.4, along=0.0, slide=0.2, turn_from=0.55, wide=True),
     'grenade': dict(seconds=0.5, approach=0.08, out=0.12, along=0.0, slide=0.08, turn_from=0.25),
 }
+# A big slot's weapon ('wide' in DRAW_SIZES) is brought round the outside of the body: pulled out of the slot, then
+# carried out to the drawing hand's side with its line upright, up or down (leant 'tilt' degrees out, clear of the head),
+# turned there to the guard's way with the hand still out ('ready'), and only then brought in to the guard. Turned in one
+# go from the slot's slant to the guard's, the rifle from the back lay across the chest halfway and the longsword went
+# through the head (2026-12-08, Maru: "just clip the hand and weapon straight through the torso"). 'out' and 'forward'
+# (leg lengths, the chest's frame: out from the middle, + forward) place the wrist at the side, at the guard's height;
+# 'ready_out' how much further out than the guard it is when turned; 'at' the share of the way from the handle at which
+# it is at the side; 'keep' the share of the way there it keeps the slot's slant; 'turned' the share of the rest by which
+# it has the guard's turn.
+DRAW_WIDE = dict(out=0.55, forward=0.05, tilt=35.0, ready_out=0.12, at=0.5, keep=0.35, turned=0.4)
 # The weapon each type's clips are posed for, whose handle the hand goes to and whose guard it ends in.
 HOLSTER_WEAPON = {'handgun': 'Gun_Autopistol', 'rifle': 'Gun_AssaultRifle', 'bow': 'Bow_Recurve', 'grenade': 'Weapon_GrenadeFrag',
                   'melee_1h': 'MeleeWeapon_Gladius', 'melee_2h': 'MeleeWeapon_LongSword'}
@@ -1480,6 +1534,11 @@ GATHER_CLIP = clip_file('gather')
 # change of pace doesn't show); not with 'hit'.
 # 'head_turn' (degrees, + to the left) turns the head and neck back by that much all through (TOOL_HEAD_SHARES).
 # 'plant' (a kind) sets the feet where that kind's stroke starts in every frame, the legs reaching by IK (take_plant).
+# 'hips_ahead' (leg lengths) sets the planted feet that far back under the body, and 'sink' (leg lengths) lowers the
+# body and tool with the feet kept on the floor (take_stance, take_place), so the knees bend forward. Give a take and the
+# kind it plants on ('plant') the same. The pickaxe's: 0.07 and 0.03 (2026-12-08, Maru: its front leg looked bent
+# backwards: as recorded both legs were all but straight, the front ankle 0.25 to 0.33 ahead of its hip, the front knee
+# bent 2 to 3 degrees; now about 35 and the back 15 to 20 in the ready hold).
 # Each entry: 'clip' (the json), 'blow' (seconds into the take of the blow), 'hit', 'pace', 'swing', 'place', 'holds_of', 'head_turn', 'grip', 'other', 'head'
 # (model units up the handle to the head) and 'blade' (model units out from the handle to each end of the head that may
 # be the point: both ends of a pick, the edge alone of an axe, both edges of a spade), 'face', 'lands', 'holds', 'edge'.
@@ -1509,9 +1568,10 @@ GATHER_CLIP = clip_file('gather')
 #   the right hand at the top by the T grip and the left nearer the blade: imported with --swap (--hands 0.19 0.17). The wands were 0.29 m apart on it rather than 0.26, so the hands' places on the stick are a guess.
 TOOL_TAKES = {
     'pickaxe': dict(clip='pick3', blow=10.90, pace=1.0, plant='pickaxe_idle', grip=0.15, other=-0.035, head=0.53,
-                    blade=(0.25, -0.25), face='trunk', lands=0.75),
+                    blade=(0.25, -0.25), face='trunk', lands=0.75, hips_ahead=0.07, sink=0.03),
     'pickaxe_idle': dict(clip='pick3_idle', blow=10.90, plant='pickaxe_idle', pace=1.0, grip=0.15, other=-0.035, head=0.53,
-                         blade=(0.25, -0.25), face='trunk', lands=0.75, place='pickaxe', holds_of='pickaxe'),
+                         blade=(0.25, -0.25), face='trunk', lands=0.75, place='pickaxe', holds_of='pickaxe',
+                         hips_ahead=0.07, sink=0.03),
     'axe': dict(clip='chop_take', blow=11.98, pace=1.3, swing=(11.30, 12.03, 1.6), grip=0.151, other=-0.034, head=0.481, blade=(0.11,), face=None,
                 lands=0.85),
     'dig': dict(clip='dig', blow=15.6, pace=1.3, grip=-0.034, other=0.151, head=0.637, blade=(0.065, -0.065), face=None,
@@ -3641,9 +3701,21 @@ HANDS_HELD = False
 # at 76 the thumb still pulled away from a gun's side, so closed in a little, twice (Maru, 2026-12-06): 66, then 56.
 THUMB_OPEN = 56.0
 
+# Work strokes from tracker takes whose tool rides the right hand (the export's tool line: walk.take_held), held the same
+# way by limit_arms, their thumbs left as the take grips the handle (not opened as for a weapon: HANDS_HELD 'tool').
+# Turned to a real wrist's limits, the felling axe went with the hand, up to 56 degrees off where the take placed it at
+# the top of the backswing, its handle swung onto the right shoulder and upper back (Maru, 2026-12-08: "the axe clips
+# into the shoulder at the most extreme draw back"; anim_scripts/mocap/tool_clearance.py). The take already picks holds
+# that keep the wrists within GRIP_FLEX/GRIP_DEVIATE (take_holds). 2026-12-08 night, not exported; () for as before.
+HELD_TOOL_CLIPS = ('work_axe',)
+
 def hands_held(name):
-    """Whether the clip name's hands hold a weapon whose way the hand's turn sets (HELD_CLIPS)."""
-    return name.partition('~')[0].startswith(HELD_CLIPS)
+    """Whether the clip name's hands hold a weapon whose way the hand's turn sets (HELD_CLIPS): True, or 'tool' for a
+    tracker take's tool (HELD_TOOL_CLIPS), False for neither."""
+    base = name.partition('~')[0]
+    if base.startswith(HELD_CLIPS):
+        return True
+    return 'tool' if HELD_TOOL_CLIPS and base.startswith(HELD_TOOL_CLIPS) else False
 
 # Each arm's angles limit_arms measured on the frame before, while a clip is baked (bake, bake_loop clear it at the start):
 # {(side, which): degrees}. Each angle limit_arms eases is measured round a circle, -180 to 180, so a clip whose hand turns
@@ -3768,7 +3840,7 @@ def apply_pose(X, frame=None):
     for name in FINGERS:
         if name not in X and bones[name].parent.name in X:
             X[name] = posed_parent(bones[name], X)
-    if HANDS_HELD:
+    if HANDS_HELD is True:   # (a weapon's; not a take's tool, HANDS_HELD 'tool')
         open_thumbs(X)
     clip = clip_bones()
     for pb in arm.pose.bones:
@@ -7672,7 +7744,7 @@ def take_place(kind):
     take = TOOL_TAKES[kind]
     if take.get('place') is not None:
         return take_place(take['place'])   # placed as another kind's stroke of the same take (the pick held ready)
-    key = (kind, take['face'], take['lands'], take['blow'], take['grip'], TOOL_RAW[kind]['action'], TOOL_RAW[kind]['first'])
+    key = (kind, take['face'], take['lands'], take['blow'], take['grip'], take.get('sink'), TOOL_RAW[kind]['action'], TOOL_RAW[kind]['first'])
     if key not in take_placed:
         raw, blow = TOOL_RAW[kind], take_raw_blow(kind)
         X = kneel_at(raw, blow)
@@ -7689,6 +7761,7 @@ def take_place(kind):
             _, fist, way, edge, _ = take_base(raw, blow, M)
             moved = take['lands'] - pick_cells(take_point(kind, fist, way, edge))[0]
             M = T(FWD * moved * LEG / (MODEL_LEG * GAME_SCALE)) @ M
+        M = T(Vector((0, 0, -take.get('sink', 0.0) * LEG))) @ M
         take_placed[key] = (M, face, moved)
     return take_placed[key][0]
 
@@ -7698,7 +7771,15 @@ def take_stance(kind):
     """Where a kind's stroke has the feet at its start (each foot's and toe's matrix, armature space), unplanted."""
     if kind not in take_planted:
         X = take_targets(kind, 0.0, plant=False)[0]
-        take_planted[kind] = {s: (X['foot.' + s].copy(), X['toe.' + s].copy()) for s in 'LR'}
+        # 'hips_ahead' (leg lengths): the feet set that far back along the way the figure faces, so the body stands
+        # further over them and the knees bend forward (the tool's place is the body's, so it lands where it did).
+        # 'sink' (leg lengths, take_place) lowers the body with the tool, and the feet are put back on the floor, so the
+        # back leg bends too.
+        take = TOOL_TAKES[kind]
+        ahead = take_place(kind).to_3x3().normalized() @ FWD
+        ahead.z = 0.0
+        S = T((-ahead.normalized() * take.get('hips_ahead', 0.0) + Vector((0, 0, take.get('sink', 0.0)))) * LEG)
+        take_planted[kind] = {s: (S @ X['foot.' + s], S @ X['toe.' + s]) for s in 'LR'}
     return take_planted[kind]
 
 def take_plant(X, stance):
@@ -7751,6 +7832,10 @@ def take_targets(kind, t, clip=None, plant=True):
     size = take_size(kind)
     along = {'R': 0.0, 'L': (take['other'] - take['grip']) * size}
     middle = X[HEAD] @ (head[HEAD] + Vector(LOVIN_HEAD_MIDDLE) * LEG)   # the middle of the head's ball
+    if clip is None and TOOL_SHOULDER_CLEAR.get(kind):
+        # Moved off the shoulder and back (clear_shift), before the hands' reach slides it. (While the moves are being
+        # searched, the frame's move found so far.)
+        fist = fist + (clear_pass.get((kind, t), Vector()) if clear_turn_busy else clear_shift(kind, t))
     for _ in range(4):
         for side in 'LR':
             at = fist + way * along[side]
@@ -7765,7 +7850,195 @@ def take_targets(kind, t, clip=None, plant=True):
         off = butt + span * u - middle
         if off.length < TOOL_HEAD_CLEAR * LEG:
             fist += off.normalized() * (TOOL_HEAD_CLEAR * LEG - off.length)
+
     return X, fist, way, edge, poles, along
+
+# The tool's own model kept at least TOOL_SHOULDER_CLEAR (leg lengths, by kind) off the skin of the trunk (2026-12-08
+# night, Maru: "the axe clips into the shoulder at the most extreme draw back"): at the top of the backswing, the loop's
+# start and end, the felling axe is held behind the back, its handle down across it from above the right shoulder, and
+# came within 0.004 leg lengths of the bare skin over the collar (anim_scripts/mocap/tool_clearance.py), so any shirt,
+# jacket or armour put it through. The tool is swung about the right fist (clear_turn: the right arm is already as far
+# back as it reaches there, and moved off the back the tool left the fist), the left hand following it on the handle
+# (take_grip); nothing is shrunk, and only frames where the tool comes that near are touched. An empty dict (or the kind
+# left out) plays the stroke as before.
+TOOL_SHOULDER_CLEAR = {'axe': 0.03}
+TOOL_CLEAR_BONES = ('spine.002', 'spine.003', 'spine.004', 'spine.005', 'shoulder.R', 'shoulder.L')
+TOOL_SHOULDER_PIVOT = 0.06   # leg lengths: the tool's parts this near either fist are the hands' (not counted)
+TOOL_CLEAR_MOST = 0.08       # leg lengths the tool is moved at most
+TOOL_CLEAR_PASSES = 3        # times the moves are searched again from the last (clear_shift)
+TOOL_CLEAR_SMOOTH = 2.0      # frames of the take the swings are smoothed over round the loop (a Gaussian's spread)
+tool_point_cache = {}
+clear_skin_cache = []
+clear_turn_cache = {}
+clear_turn_busy = False
+clear_pass = {}   # (kind, t): the move found so far for a frame, while clear_shift searches
+clear_turn_log = []   # (frame, leg lengths moved, gap reached) of the last search, to check it
+
+def tool_points(model):
+    """A tool model's corners (this mod's Models/<model>.obj) and points spread over its faces, in Blender's axes as
+    preview.py reads it, in its own units."""
+    import os
+    if model not in tool_point_cache:
+        here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        path = os.path.join(here, "M3AT: Maru's 3D Animated Toons", 'Models', model + '.obj')
+        vs, fs = [], []
+        with open(path) as f:
+            for line in f:
+                q = line.split()
+                if q and q[0] == 'v':
+                    x, y, z = map(float, q[1:4])
+                    vs.append(Vector((-x, z, y)))
+                elif q and q[0] == 'f':
+                    fs.append([int(i.split('/')[0]) - 1 for i in q[1:]])
+        # (A grid on each triangle of a fan, no two points further apart than about a twentieth of the model, so a long
+        # handle with corners only at its ends is seen along its length.)
+        span = max((a - b).length for a in vs[:200] for b in vs[:200]) if vs else 1.0
+        pts = {tuple(round(c, 5) for c in v) for v in vs}
+        for face in fs:
+            for i in range(1, len(face) - 1):
+                a, b, c = vs[face[0]], vs[face[i]], vs[face[i + 1]]
+                n = max(1, int(math.ceil(max((b - a).length, (c - a).length) / (span * 0.05))))
+                for u in range(n + 1):
+                    for v in range(n + 1 - u):
+                        pts.add(tuple(round(x, 5) for x in a + (b - a) * (u / n) + (c - a) * (v / n)))
+        tool_point_cache[model] = [Vector(p) for p in pts]
+    return tool_point_cache[model]
+
+def clear_skin():
+    """The body's vertex numbers whose heaviest bone is one of TOOL_CLEAR_BONES, or a rig helper under one (the shoulder
+    blade's blade.R, carried by its nearest ancestor a clip keys)."""
+    if not clear_skin_cache:
+        body = max((o for o in body_parts() if o.type == 'MESH'), key=lambda o: len(o.data.vertices))
+        names = {g.index: g.name for g in body.vertex_groups if g.name in bones}
+        keyed = clip_bones()
+        def carrier(name):
+            b = bones[name]
+            while b is not None and b.name not in keyed:
+                b = b.parent
+            return b.name if b is not None else None
+        for v in body.data.vertices:
+            best = max((g for g in v.groups if g.group in names), key=lambda g: g.weight, default=None)
+            if best is not None and carrier(names[best.group]) in TOOL_CLEAR_BONES:
+                clear_skin_cache.append(v.index)
+    return clear_skin_cache
+
+def clear_posed(kind, t, held):
+    """A take's frame posed on the rig as the export bakes it (apply_pose, its drivers and helpers too): the trunk's skin
+    there (clear_skin's vertices, read off the posed body), the right fist and the tool's points as the hand carries it
+    (held: the tool in the hand's rest frame), leaving out its parts by the fist."""
+    global HANDS_HELD
+    X, _ = take_at(kind, t)
+    was = HANDS_HELD
+    HANDS_HELD = hands_held('work_' + kind)
+    try:
+        apply_pose(X)
+    finally:
+        HANDS_HELD = was
+    bpy.context.view_layer.update()
+    body = max((o for o in body_parts() if o.type == 'MESH'), key=lambda o: len(o.data.vertices))
+    dg = bpy.context.evaluated_depsgraph_get()
+    ev = body.evaluated_get(dg)
+    me = ev.to_mesh()
+    to_arm = arm.matrix_world.inverted() @ body.matrix_world
+    keep = set(clear_skin())
+    V = [to_arm @ v.co for v in me.vertices]
+    me.calc_loop_triangles()
+    tris = [tuple(tr.vertices) for tr in me.loop_triangles if any(i in keep for i in tr.vertices)]
+    ev.to_mesh_clear()
+    from mathutils.bvhtree import BVHTree
+    skin = BVHTree.FromPolygons(V, tris)   # (the skin's faces: its vertices alone are up to 0.03 leg lengths further)
+    K = (arm.pose.bones['hand.R'].matrix) @ arm.data.bones['hand.R'].matrix_local.inverted()
+    fist = K @ (head['hand.R'] + (tail['hand.R'] - head['hand.R']).normalized() * HAND_GRIP * LEG / MODEL_LEG)
+    pts = [K @ held @ p for p in tool_points(WORK[kind]['tool'])]
+    KL = (arm.pose.bones['hand.L'].matrix) @ arm.data.bones['hand.L'].matrix_local.inverted()
+    other = KL @ (head['hand.L'] + (tail['hand.L'] - head['hand.L']).normalized() * HAND_GRIP * LEG / MODEL_LEG)
+    # (The handle in either fist is the hands' to keep clear: a swing about the right fist can't move it off.)
+    pts = [w for w in pts if (w - fist).length >= TOOL_SHOULDER_PIVOT * LEG and (w - other).length >= TOOL_SHOULDER_PIVOT * LEG]
+    left = arm.pose.bones['upper_arm.L'].head.copy()
+    return skin, fist, pts, other, left
+
+def clear_gap(skin_tree, pts, shift=None):
+    """The least distance from the tool's points (moved by shift) to the skin (a BVHTree of its faces)."""
+    gap = 1e9
+    for w in pts:
+        hit = skin_tree.find_nearest(w + shift if shift is not None else w)
+        if hit[0] is not None:
+            gap = min(gap, hit[3])
+    return gap
+
+def clear_shift(kind, t):
+    """How far a take's tool (and both hands with it) is moved at t (armature space) to keep it TOOL_SHOULDER_CLEAR off
+    the upper trunk's skin as the rig poses it: at each frame of the take the least move that does (or gets nearest),
+    searched over directions and lengths up to TOOL_CLEAR_MOST leg lengths, the left fist kept within TOOL_REACH of its
+    shoulder (it is at full stretch at the top of the backswing); smoothed round the loop over TOOL_CLEAR_SMOOTH frames
+    and eased between frames, so the tool never jumps. (A swing about the right fist was tried first: the handle lies
+    along the curved back there, so lifting one end lowered the other, and the right fist is on the shoulder itself.)"""
+    global clear_turn_busy
+    n = TOOL_CLIPS[kind]['frames']
+    key = (kind, TOOL_CLIPS[kind]['action'], TOOL_SHOULDER_CLEAR[kind], TOOL_CLEAR_BONES, TOOL_SHOULDER_PIVOT,
+           TOOL_CLEAR_MOST, TOOL_CLEAR_SMOOTH, TOOL_REACH, TOOL_HEAD_CLEAR, ARM_LIMITS, HELD_TOOL_CLIPS)
+    if key not in clear_turn_cache:
+        clear = TOOL_SHOULDER_CLEAR[kind] * LEG
+        ways = [Vector(a).normalized() for a in
+                [(x, y, z) for x in (-1, -0.5, 0, 0.5, 1) for y in (-1, -0.5, 0, 0.5, 1) for z in (-1, -0.5, 0, 0.5, 1)
+                 if (x, y, z) != (0, 0, 0)]]
+        raw = [Vector() for _ in range(n)]
+        del clear_turn_log[:]
+        bases = [(pb, pb.matrix_basis.copy()) for pb in arm.pose.bones]
+        clear_turn_busy = True
+        clear_pass.clear()
+        try:
+          held = take_held(kind)
+          # A few passes: each frame posed with the move found so far, and what is still short searched on from there,
+          # as the rig's collar and shoulder blade rise with the hands (its shoulder lift) and meet the tool again.
+          for _ in range(TOOL_CLEAR_PASSES):
+            del clear_turn_log[:]
+            for f in range(n):
+                clear_pass[(kind, f / n)] = raw[f]
+                tree, fist, pts, other, left = clear_posed(kind, f / n, held)
+                best = Vector()
+                if clear_gap(tree, pts) < clear:
+                    found = None
+                    steps = int(round(TOOL_CLEAR_MOST / 0.01))
+                    for k in range(1, steps + 1):
+                        for w in ways:
+                            d = w * (0.01 * k * LEG)
+                            if (other + d - left).length > TOOL_REACH * LEG + 1e-6 and (other + d - left).length > (other - left).length:
+                                continue
+                            g = clear_gap(tree, pts, d)
+                            if found is None or g > found[0]:
+                                found = (g, d)
+                        if found is not None and found[0] >= clear:
+                            break
+                    if found is not None:
+                        best = found[1]
+                        clear_turn_log.append((f, (raw[f] + best).length / LEG, found[0] / LEG))
+                raw[f] = raw[f] + best
+        finally:
+            clear_pass.clear()
+            clear_turn_busy = False
+            for pb, m in bases:
+                pb.matrix_basis = m
+            bpy.context.view_layer.update()
+        sigma = TOOL_CLEAR_SMOOTH
+        reach = int(3 * sigma) + 1
+        smooth_ = []
+        for f in range(n):
+            total, weight = Vector(), 0.0
+            for d in range(-reach, reach + 1):
+                w = math.exp(-0.5 * (d / sigma) ** 2)
+                total += raw[(f + d) % n] * w
+                weight += w
+            smooth_.append(total / weight)
+        # (Smoothing spreads a move but lowers its peak: scaled back up so each frame moves at least as far as found.)
+        for f in range(n):
+            if raw[f].length > 1e-9 and smooth_[f].length < raw[f].length:
+                smooth_[f] = smooth_[f] * (raw[f].length / max(smooth_[f].length, 1e-9))
+        clear_turn_cache[key] = smooth_
+    shifts = clear_turn_cache[key]
+    at = (t % 1.0) * n
+    i = int(math.floor(at)) % n
+    return shifts[i].lerp(shifts[(i + 1) % n], at - math.floor(at))
 
 def take_raw_frame(raw, f):
     """A tracker clip's body and recorded tool at frame f (fractional, eased between the frames either side)."""
@@ -8233,13 +8506,46 @@ def held_turn(w, d, roll=0.0):
     u = weapon_top(d, roll)
     return Matrix((d, u, d.cross(u))).transposed() @ Matrix((ra, rt, ra.cross(rt)))
 
+# A melee weapon's handle laid through the closed fist (2026-12-08, Maru, in the game: the weapon "doesn't seem to sit
+# correctly in the hands but further towards the body"). The holds' 'at' (posed by eye on the old mitten hand and sprites)
+# moved a weapon across its own line as well as along it: the longsword's handle passed 0.092 leg lengths from the fist,
+# about the v2 hand's width, below and beside both hands through every blow (the guard hid some of it, the game bringing
+# the hands onto the 3D model there, ContactGrip; the fists' places along the weapon were right, its GripSlide). With
+# this on, a melee weapon's 'at' keeps its part along the blade (where on the weapon the hand holds it) and the part
+# across is replaced so the handle's line runs through the point the tools' handles were fitted to in the v2 fist
+# (tool_fist), round which STRIKE_CURL closes the fingers. Used by held_grip and the export's weapon lines (weapon_at).
+# False: the holds as posed.
+MELEE_AT_ON_FIST = True
+weapon_names_by_id = {}
+
+def weapon_at(w, name=None):
+    """A hold's 'at' as used (MELEE_AT_ON_FIST): for a melee weapon on the hand line, its handle's line laid through the
+    fist's handle point (tool_fist), its place along the blade kept; else as written."""
+    at = Vector(w.get('at', (0.0, 0.0, 0.0)))
+    if name is None:
+        if not weapon_names_by_id:
+            weapon_names_by_id.update({id(v): k for k, v in WEAPONS.items()})
+            weapon_names_by_id.update({id(v): k for k, v in globals().get('SLAB_WEAPONS', {}).items()})
+        name = weapon_names_by_id.get(id(w))
+    if not MELEE_AT_ON_FIST or name is None or w.get('line') != 'hand' or not is_melee(name):
+        return at
+    size = LEG / MODEL_LEG
+    side = w['hand']
+    sign = 1 if side == 'L' else -1
+    hn = 'hand.' + side
+    blade = blade_rest(name)[0].normalized()
+    point, _ = tool_fist(side, sign)   # the handle's point in the fist, from the wrist (rest, armature units)
+    fist = (tail[hn] - head[hn]).normalized() * HAND_GRIP * size
+    off = at + (fist - point) / size   # the hold's grip from that point (model units)
+    return at - (off - blade * off.dot(blade))
+
 def held_grip(w, fist, R):
     """Where the weapon's grip is (armature space) when the hand turned R holding it as w closes at fist (on along the hand
-    from the wrist by HAND_GRIP): moved from there by its 'at' and WEAPON_LIFT and the rest, as WalkFigures.DrawWeapon
-    moves it."""
+    from the wrist by HAND_GRIP): moved from there by its 'at' (weapon_at) and WEAPON_LIFT and the rest, as
+    WalkFigures.DrawWeapon moves it."""
     size = LEG / MODEL_LEG   # armature units per model unit
     shift = Vector((0, 0, WEAPON_LIFT)) + Vector((1 if w['hand'] == 'L' else -1, 0, 0)) * WEAPON_OUT + FWD * WEAPON_FORWARD
-    return fist + (R.to_3x3() @ Vector(w.get('at', (0.0, 0.0, 0.0))) + shift) * size
+    return fist + (R.to_3x3() @ weapon_at(w) + shift) * size
 
 aim_last = {}   # where aim_at last put the hands and in what frame, for preview.py's handles to set AIMED from
 
@@ -8302,6 +8608,14 @@ def aim_at(t, name, stage='aim'):
         held = aim_turn(a, X, d, up, right)
         return X, max(clamp, arm_to(other, osign, wrist, X, pole=Vector(a['draw_pole']), turn=held and held[1],
                                     lift=a.get('other_elbow')))
+    if 'support' in a and a['support'] is None:
+        # One-handed (the one-handed pistol): the other arm held where 'other' puts it (a DRAFTED-style hand place and
+        # turn in the chest's frame), else left hanging as the standing pose has it.
+        o = a.get('other')
+        if o is None:
+            return X, clamp
+        wrist = X[CHEST_BONE] @ T(head[HIPS]) @ (Vector(o['at']) * LEG)
+        return X, max(clamp, arm_to(other, osign, wrist, X, turn=o.get('turn'), lift=o.get('elbow')))
     if a.get('other_at') is not None:
         # the other hand at a set place on the weapon (leg lengths along it, toward its top and to its right, from the
         # grip), as the drafted stance it was taken from has it (the heavy's, 2026-12-07)
@@ -8631,6 +8945,14 @@ def strike_base(t, clip):
     a, b = strike_keys(clip)[i:i + 2]
     k = {n: a[n] + (b[n] - a[n]) * u for n in ('lean', 'twist', 'lunge', 'drop', 'look', 'elbow', 'other_elbow')}
     X, clamp = strike_body(guard, k, GUN_STANCE if clip.startswith(('melee_butt_', 'melee_down_butt_')) else None)
+    collar = a.get('collar', 0.0) + (b.get('collar', 0.0) - a.get('collar', 0.0)) * u
+    if collar and STRIKE_COLLAR:
+        # A key's 'collar': the striking side's collar bone brought forward (degrees about the chest's up, the shoulder
+        # joint moving toward the target), so the shoulder carries some of a reach across the front and the arm less
+        # (2026-12-08 night, the punch; the arm is placed after, from the moved shoulder).
+        sh = 'shoulder.' + side
+        up = X[CHEST_BONE].to_3x3().normalized() @ Vector((0, 0, 1))
+        turn_branch(X, sh, about(X[sh] @ head[sh], up, collar * (-1 if side == 'L' else 1)))
     return a, b, u, k, X, clamp
 
 def strike_turn(a, b, u, pre):
@@ -9081,8 +9403,16 @@ def mocap_strike_at(t, clip):
                 return P[n] @ head[n] + Rn @ (tail[n] - head[n]).normalized() * HAND_GRIP * size
             Rw = X[hn].to_3x3().normalized()
             down = -(Rw @ blade_rest(guard)[0])
-            below = fist_of(hn, X, Rw) + down * MOCAP_GRIP_GAP * LEG
-            below -= R @ (tail[on] - head[on]).normalized() * HAND_GRIP * size
+            if MELEE_AT_ON_FIST and is_melee(hold):
+                # (The handle laid through each fist's handle point, tool_fist, as weapon_at lays it through the weapon
+                # hand's: the other hand's point MOCAP_GRIP_GAP down the handle's line from the weapon hand's.)
+                pw, _ = tool_fist(side, -1 if side == 'R' else 1)
+                po, _ = tool_fist(other, osign)
+                below = X[hn] @ (head[hn] + pw) + down * MOCAP_GRIP_GAP * LEG
+                below -= R @ po
+            else:
+                below = fist_of(hn, X, Rw) + down * MOCAP_GRIP_GAP * LEG
+                below -= R @ (tail[on] - head[on]).normalized() * HAND_GRIP * size
             wrist = wrist.lerp(below, smooth(min(max(ease, 0.0), 1.0)))
         turn = [math.degrees(v) for v in (X[CHEST_BONE].to_quaternion().to_matrix().inverted() @ R).to_euler('XYZ')]
         clamp = max(clamp, arm_to(other, osign, wrist, X, turn=turn, lift=drafted_entry(guard).get(other + '_elbow')))
@@ -9095,8 +9425,17 @@ def mocap_strike_at(t, clip):
         pivot = X[fn] @ head[fn]
         turn = (want @ X[fn].to_3x3().normalized().inverted()).to_4x4()
         turn_branch(X, fn, T(pivot) @ turn @ T(-pivot))
-    close_hand(X, side, 1 if side == 'L' else -1)
+    strike_close(X, side, hold, mocap_take(clip) in MOCAP_BOTH)
     return X, clamp
+
+def strike_close(X, side, hold, both):
+    """Closes a blow's hands: the striking one round its weapon by STRIKE_CURL (a fist without one), and with both the
+    other hand round it too (a two-handed hold)."""
+    curl = (TOOL_CURL if STRIKE_CURL == 'tool' else STRIKE_CURL) if hold is not None and STRIKE_CURL is not None and is_melee(hold) else 1.0
+    close_hand(X, side, 1 if side == 'L' else -1, curl)
+    if both and curl != 1.0:
+        other = 'L' if side == 'R' else 'R'
+        close_hand(X, other, 1 if other == 'L' else -1, curl)
 
 def strike_at(t, clip):
     """A strike clip (strike_names) at t (0 .. 1 through it, the guard at both ends): from its type's take (mocap_strike) if it
@@ -9167,7 +9506,17 @@ def strike_keyed_at(t, clip):
         d, up = R @ ra, R @ rt
         where = support_hold(X, other, held_grip(w, fist, R), d, up, e)
         clamp = max(clamp, grip_handle(other, osign, where, d, up, e['wrap'] * osign, X, lift=e.get('other_elbow')))
-    close_hand(X, side, 1 if side == 'L' else -1)   # round the weapon, or a fist
+    if STRIKE_STRAIGHT and any(isinstance(v, dict) and v.get('straight') for v in keys.values()):
+        # A key's 'straight': the striking fist kept in line with its forearm all through the blow (turned the least
+        # way that does, so it keeps its roll), as a punch is thrown. Placed by its keys' 'fingers' alone, the punch's
+        # wrist folded 60 degrees toward the palm and 29 to the side as it drew back, and stayed 36-42 to the side
+        # through the hit (2026-12-08, Maru: "the floppy wrist during the drawback"). The guard's own is within 2.
+        hn, fa, sign = 'hand.' + side, 'forearm.' + side, 1 if side == 'L' else -1
+        h = X[hn].to_3x3().normalized() @ (tail[hn] - head[hn]).normalized()
+        f = X[fa].to_3x3().normalized() @ (tail[fa] - head[fa]).normalized()
+        pivot = X[hn] @ head[hn]
+        turn_branch(X, hn, T(pivot) @ h.rotation_difference(f).to_matrix().to_4x4() @ T(-pivot))
+    strike_close(X, side, hold, bool(keys.get('both') or keys.get('pinned')))   # round the weapon, or a fist
     return X, clamp
 
 def draw_names():
@@ -9265,7 +9614,8 @@ def draw_keys(clip):
     name, h = HOLSTER_WEAPON[kind], HOLSTERS[slot]
     size = DRAW_SIZES[h['size']]
     cache = (clip, repr(h), repr(WEAPONS[name]), repr(size), repr(drafted_entry(name)), DRAW_TWIST, DRAW_LEAN, DRAW_SIDE,
-             DRAW_SHOULDER, DRAW_BEND_COST, DRAW_LOOK, TYPE_SCALE.get(kind), STRIKE_LOOK, DRAFT_DROP, DRAFT_LEAN, DRAFT_NARROW)
+             DRAW_SHOULDER, DRAW_BEND_COST, DRAW_LOOK, TYPE_SCALE.get(kind), STRIKE_LOOK, DRAFT_DROP, DRAFT_LEAN, DRAFT_NARROW,
+             repr(DRAW_WIDE))
     if cache in draw_key_cache:
         return draw_key_cache[cache]
     side = WEAPONS[name]['hand']
@@ -9310,6 +9660,34 @@ def draw_keys(clip):
     keys['hang'], keys['hang_turn'] = held(hanging)
     keys['end'], keys['end_turn'] = held(stand_at(0.0, name)[0])
     keys['elbow'] = drafted_entry(name).get(side + '_elbow') or 0.0
+    if size.get('wide'):
+        # The wrist out at the side ('wide', the weapon's line upright there, 'via_turn') and out beside the guard
+        # ('ready'). Of the ways the upright weapon could face about its line, the one that turns the hand least from
+        # the handle to the guard by way of it.
+        sign = 1 if side == 'L' else -1
+        tilt = math.radians(DRAW_WIDE['tilt'])
+        across = Vector((0.0, 1.0, 0.0))
+        w = WEAPONS[name]
+        la, lt = blade_rest(name) if is_melee(name) else hold_rest(w)
+        rest = Matrix((la, lt, la.cross(lt))).transposed()
+        q0, q1 = keys['grab_turn'], keys['end_turn']
+        best = None
+        # Up or down as the guard points it: the rifle's guard is a low ready, muzzle down across the body, so stood
+        # muzzle up at the side it swung across the belly to get there; it hangs muzzle down instead, as a rifle hangs
+        # from a hand. (Left to the least turn of the hand, it was stood up.)
+        for z in ((1.0,) if (q1 @ la).z >= 0.0 else (-1.0,)):
+            up = Vector((sign * math.sin(tilt), 0.0, z * math.cos(tilt)))
+            for deg in range(0, 360, 5):
+                r = math.radians(deg)
+                top = across * math.cos(r) + up.cross(across) * math.sin(r)
+                q = (Matrix((up, top, up.cross(top))).transposed() @ rest.transposed()).to_quaternion()
+                cost = q0.rotation_difference(q).angle + q.rotation_difference(q1).angle
+                if best is None or cost < best[0]:
+                    best = (cost, q)
+        keys['via_turn'] = best[1]
+        end = keys['end']
+        keys['wide'] = Vector((sign * DRAW_WIDE['out'], -DRAW_WIDE['forward'], end.z))
+        keys['ready'] = end + Vector((sign * DRAW_WIDE['ready_out'], 0.0, 0.0))
     draw_key_cache[cache] = keys
     return keys
 
@@ -9342,9 +9720,22 @@ def draw_at(t, clip):
     else:
         u = smooth((t - DRAW_AT) / (1.0 - DRAW_AT))
         share = 1.0 - u
-        place = round_body(g['grab'], g['go'], g['end'], u, side)
-        keep = DRAW_SIZES[HOLSTERS[draw_names()[clip][0]]['size']]['turn_from']
-        q0, q1, v = g['grab_turn'], g['end_turn'], smooth(max(0.0, (u - keep) / (1.0 - keep)))
+        if 'wide' in g:
+            # Round the outside (DRAW_WIDE): out to the side, the weapon stood up, turned there, then in to the guard.
+            at = DRAW_WIDE['at']
+            if u < at:
+                s = u / at
+                place = round_body(g['grab'], g['go'], g['wide'], 1.0 - (1.0 - s) ** 2, side)   # slowing into the side
+                keep = DRAW_WIDE['keep']
+                q0, q1, v = g['grab_turn'], g['via_turn'], smooth(max(0.0, (s - keep) / (1.0 - keep)))
+            else:
+                s = (u - at) / (1.0 - at)
+                place = round_body(g['wide'], g['ready'], g['end'], s * s, side)   # the hand kept out while it turns
+                q0, q1, v = g['via_turn'], g['end_turn'], smooth(min(1.0, s / DRAW_WIDE['turned']))
+        else:
+            place = round_body(g['grab'], g['go'], g['end'], u, side)
+            keep = DRAW_SIZES[HOLSTERS[draw_names()[clip][0]]['size']]['turn_from']
+            q0, q1, v = g['grab_turn'], g['end_turn'], smooth(max(0.0, (u - keep) / (1.0 - keep)))
         fist = 1.0 - smooth(max(0.0, (u - 0.7) / 0.3))
         lift = g['elbow'] * u
     X, clamp = draw_body(g['guard'], {n: x * share for n, x in g['body'].items()})

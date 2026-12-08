@@ -18,6 +18,18 @@ namespace M3AT
     {
         internal const string LookKindPrefix = "kind:";
 
+        // The one-handed pistol (walk.ONE_HAND): not a weapon of the game's but a name in the export with clips of its own
+        // (drafted_, aim_, fire_: the low ready by the right hip, the arm straight out at the target), of the pistol kind,
+        // so everything else (holster, blows, reload, shield stance) is the pistol's. Offered for handguns only.
+        internal const string OneHandPistol = "OneHandedPistol";
+
+        // Whether this weapon plays the one-handed pistol: its other hand is kept off it (ContactGrip, GripOffHand), as
+        // its clips leave that arm free.
+        internal static bool OneHanded(ThingDef def)
+        {
+            return def != null && WeaponName(def) == OneHandPistol;
+        }
+
         // The generic choices the grip tool offers first, each a drafted kind or the game's weapon whose animations stand
         // for that sort of weapon, with its label key. Ranged and melee apart: a weapon is offered only its own sort's.
         internal struct LookPreset
@@ -30,6 +42,7 @@ namespace M3AT
         internal static readonly LookPreset[] LookPresets =
         {
             new LookPreset { look = LookKindPrefix + "pistol", label = "M3AT_LookPistol" },
+            new LookPreset { look = OneHandPistol, label = "M3AT_LookPistol1h" },
             new LookPreset { look = LookKindPrefix + "rifle", label = "M3AT_LookRifle" },
             new LookPreset { look = LookKindPrefix + "heavy", label = "M3AT_LookMinigun" },
             new LookPreset { look = LookKindPrefix + "launcher", label = "M3AT_LookRocketLauncher" },
@@ -104,6 +117,12 @@ namespace M3AT
             if (def == null || look == null || look == OwnName(def))
             {
                 return false;
+            }
+            if (look == OneHandPistol)
+            {
+                // a handgun: of the pistol kind by the export (the game's own) or by its own signs, and not thrown (a grenade)
+                string own = skin != null ? skin.WeaponKindOf(OwnName(def)) : null;
+                return (own ?? OwnKindOf(def)) == "pistol" && !Thrown(def);
             }
             return LookMelee(look) == def.IsMeleeWeapon;
         }

@@ -7332,7 +7332,11 @@ namespace M3AT
         {
             // Where both hands were brought onto it this frame (ContactGrip, HandContact.cs), the weapon stays as placed
             // there: placed again from the moved holding hand, its spot would be put back in the fist.
-            WeaponPlaced placed = ContactPlaced(pawn) ?? PlaceWeapon(pawn, stance, fig, size, drawing);
+            // (Brought only part of the way on, as a blow eases back into the stance: between the two, BlendPlaced.)
+            float contactW;
+            WeaponPlaced placed = ContactPlaced(pawn, out contactW);
+            placed = placed == null ? PlaceWeapon(pawn, stance, fig, size, drawing)
+                : contactW < 1f ? BlendPlaced(PlaceWeapon(pawn, stance, fig, size, drawing), placed, contactW) : placed;
             if (placed == null)
             {
                 return;
@@ -7345,6 +7349,36 @@ namespace M3AT
 #if AUTOTEST
             Vector3 fist = placed.fist;
             Matrix4x4 handTurn = placed.handTurn;
+            {
+                // Where each fist is on the weapon's art as drawn (0..1, y up), against its spot (AutoFistArt, for meleetiming).
+                Vector3 fm, fo;
+                Vector2 spotMain;
+                string note = "contact " + contactW.ToString("F2");
+                if (FistOf(fig, left ? "L" : "R", out fm))
+                {
+                    Vector2 onM = FistOnArt(weapon, fm, hand, a, top, hold.behind, size, slide);
+                    Vector3 sxM, syM;
+                    SpriteAxes(a, top, weapon.def.equippedAngleOffset, out sxM, out syM);
+                    Vector3 nM = Vector3.Cross(sxM, syM).normalized;
+                    Vector3 chestM;
+                    float depthM = Vector3.Dot(fm - hand, nM);   // the fist out of the art's plane through the hold (model units)
+                    string toBody = skin.JointOf(fig, "spine.003", out chestM)
+                        ? ", the weapon " + (Vector3.Dot(chestM - fm, nM) * depthM < 0f ? "behind the fist toward the body" : "in front of the fist") : "";
+                    note += ", holding fist (" + onM.x.ToString("F3") + ", " + onM.y.ToString("F3") + ") depth " + depthM.ToString("F3") + toBody;
+                }
+                if (FistOf(fig, left ? "R" : "L", out fo))
+                {
+                    Vector2 onO = FistOnArt(weapon, fo, hand, a, top, hold.behind, size, slide);
+                    Vector3 sxO, syO;
+                    SpriteAxes(a, top, weapon.def.equippedAngleOffset, out sxO, out syO);
+                    note += ", other fist (" + onO.x.ToString("F3") + ", " + onO.y.ToString("F3") + ") depth " + Vector3.Dot(fo - hand, Vector3.Cross(sxO, syO).normalized).ToString("F3");
+                }
+                if (MainAnchorOf(weapon.def, slab, out spotMain))
+                {
+                    note += ", main spot (" + spotMain.x.ToString("F3") + ", " + spotMain.y.ToString("F3") + ")";
+                }
+                AutoFistArt[pawn.thingIDNumber] = note;
+            }
 #endif
             float behind = hold.behind;
             // Coming out of its holster or going back: on its way from the slot to the hand, which closes the gap to whatever
@@ -7376,6 +7410,8 @@ namespace M3AT
                 OffSeen = FistOf(fig, left ? "R" : "L", out offFist)
                     ? FistOnArt(weapon, offFist, placed.hand, a, top, behind, size, slide) : new Vector2(-1f, -1f);
                 gripSeenFrame = Time.frameCount;
+                gripSeenAiming = drawing != null && drawing.aim >= UprightAim;   // (the tool's Drafted or Aiming marks)
+                gripSeenWeapon = weapon.def;
             }
 
             Vector3 tip;
@@ -9305,6 +9341,7 @@ namespace M3AT
             {
                 return DrawTied(ctx, placed, size, tiedTo, restraint);
             }
+            ToolAim(pawn, ref placed);
             SawAim(pawn, placed);
             // Posed by another mod (ExpansionApi): its clips at its place, none of the rules below.
             if (ExpansionApi.Any)
