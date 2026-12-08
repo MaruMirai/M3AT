@@ -891,7 +891,7 @@ namespace M3AT
             // The turn in the fist.
             list.Gap(4f);
             list.Label("M3AT_GripTurn".Translate(own.z.ToString("0")));
-            float turned = Widgets.HorizontalSlider(list.GetRect(22f), own.z, -TurnMost, TurnMost, true, null, null, null, 1f);
+            float turned = SettingsMod.RowSlider(list.GetRect(22f), own.z, -TurnMost, TurnMost, 1f);
             Rect nudge = list.GetRect(28f);
             if (Widgets.ButtonText(nudge.LeftHalf().ContractedBy(2f), "-1°"))
             {

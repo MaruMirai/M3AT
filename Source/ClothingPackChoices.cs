@@ -512,8 +512,8 @@ namespace M3AT
             float valueRight = line.xMax - right - (right > 0f ? 6f : 0f);
             Widgets.Label(new Rect(valueRight - ValueColumn, line.y, ValueColumn, line.height), shown);
             Text.Anchor = TextAnchor.UpperLeft;
-            Rect bar = new Rect(name.xMax, line.y + 7f, valueRight - ValueColumn - 8f - name.xMax, line.height - 7f);
-            float result = Widgets.HorizontalSlider(bar, value, 0f, MostShare, middleAlignment: true);
+            Rect bar = new Rect(name.xMax, line.y, valueRight - ValueColumn - 8f - name.xMax, line.height);
+            float result = SettingsMod.RowSlider(bar, value, 0f, MostShare);
             return Mathf.Round(result * 20f) / 20f;
         }
 
@@ -623,10 +623,10 @@ namespace M3AT
             Widgets.Label(new Rect(valueRight - ValueColumn - 20f, line.y, ValueColumn + 20f, line.height), shown);
             GUI.color = Color.white;
             Text.Anchor = TextAnchor.UpperLeft;
-            Rect bar = new Rect(line.x, line.y + 7f, Mathf.Max(40f, valueRight - ValueColumn - 8f - line.x), line.height - 7f);
+            Rect bar = new Rect(line.x, line.y, Mathf.Max(40f, valueRight - ValueColumn - 8f - line.x), line.height);
             if (byAllow)
             {
-                float now = Mathf.Round(Widgets.HorizontalSlider(bar, own, 0f, 1f, middleAlignment: true) * 100f) / 100f;
+                float now = Mathf.Round(SettingsMod.RowSlider(bar, own, 0f, 1f) * 100f) / 100f;
                 if (Mathf.Abs(now - own) > 0.0001f)
                 {
                     PackRarity.SetItemValue(item, now);
@@ -635,7 +635,7 @@ namespace M3AT
             else
             {
                 float at = WeightToSlider(own);
-                float t = Widgets.HorizontalSlider(bar, at, 0f, 1f, middleAlignment: true);
+                float t = SettingsMod.RowSlider(bar, at, 0f, 1f);
                 if (Mathf.Abs(t - at) > 0.0001f)
                 {
                     PackRarity.SetItemValue(item, SliderToWeight(t));

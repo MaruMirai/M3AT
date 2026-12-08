@@ -855,11 +855,21 @@ namespace M3AT
             Rect nameRect = new Rect(label.x, label.y, Mathf.Max(0f, label.width - valueWidth - 12f), label.height);
             Widgets.Label(nameRect, name.Truncate(nameRect.width));
             Text.Anchor = TextAnchor.UpperLeft;
-            Rect bar = rect.RightPart(1f - SliderLabelShare);
-            bar.y += 6f;   // the slider's bar is drawn at the top of its rect, so it is set down to the label's middle
-            float result = Widgets.HorizontalSlider(bar, value, least, most, middleAlignment: true);
+            float result = RowSlider(rect.RightPart(1f - SliderLabelShare), value, least, most);
             list.Gap(list.verticalSpacing);
             return result;
+        }
+
+        // A slider drawn across the middle of a row, taking clicks only inside the row. The game's slider draws its rail and
+        // handle in the top 12 px of the rect it is given but takes clicks over all of it; with middleAlignment it moves the
+        // drawing down by half the rect's height and not the place it takes clicks, which then hung over the row below (a click
+        // on the button under "Faceted clothes" moved its slider). So it is given a rect that starts 6 px above the row's middle
+        // (the handle's top) and ends at the row's bottom.
+        internal static float RowSlider(Rect row, float value, float least, float most, float roundTo = -1f)
+        {
+            float top = Mathf.Round(row.center.y) - 6f;
+            Rect bar = new Rect(row.x, top, row.width, Mathf.Max(12f, row.yMax - top));
+            return Widgets.HorizontalSlider(bar, value, least, most, roundTo: roundTo);
         }
 
         // A key binding's keys as the keyboard options show them, or a word if it has none.

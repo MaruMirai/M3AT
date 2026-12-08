@@ -15,6 +15,9 @@ How to keep it:
 
 ## Unreleased
 
+### Fixes
+- In the mod options, clicking a button or tick just under a slider no longer moves the slider; sliders sit level with their names
+
 ## 0.5.0 (2026-12-07)
 
 ### Highlights
