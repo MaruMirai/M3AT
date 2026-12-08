@@ -15,6 +15,9 @@ How to keep it:
 
 ## Unreleased
 
+### Options
+- Shadows on clothes are a little stronger by default ("Strength on clothes" 50%, was 40%)
+
 ### Fixes
 - In the mod options, clicking a button or tick just under a slider no longer moves the slider; sliders sit level with their names
 

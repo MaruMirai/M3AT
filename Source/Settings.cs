@@ -215,7 +215,7 @@ namespace M3AT
         public bool firstPersonEye = true;   // IsoRim's first person looks out from the chibi's eyes (WalkFigures.FirstPersonEye); off: IsoRim's eye height option
         public bool clothesOcclusion = true;     // IsoRim's ambient occlusion and screen-space shadows on clothes and hair too, never the skin (SkinnedFigure.ClothesOcclusion)
         public float clothesOcclusionStrength = DefaultClothesOcclusionStrength;   // with it on, the share of that darkening they keep, 0.1 to 1 (SkinnedFigure.ClothesOcclusionStrength)
-        public const float DefaultClothesOcclusionStrength = 0.4f;
+        public const float DefaultClothesOcclusionStrength = 0.5f;
         public float rigDistance = DefaultRigDistance;   // cells: a figure farther from the camera skips the rig's helper bones (RigProgram.cs); RigDistanceAlways never skips
         public bool fewerPoses = false;   // with many pawns on screen, each one's limbs move every second or third frame (SkinnedFigure.FewerPoses)
         public bool gpuSkinning = true;   // pawns' bodies, clothes and hair posed by the graphics card (SkinnedFigure.GpuSkinning); off: on the CPU
