@@ -16,6 +16,8 @@ How to keep it:
 ## Unreleased
 
 ### Options
+- New option under the screen-space outline: Outline brightness, from black to each part's own colour (15% by default, a little darker than before's 25%).
+- Self-outlines (lines over a pawn's own body where an arm or hand is in front) are on by default, and have their own width and brightness ("Self-outline width", thinner than the outside line by default; "Self-outline brightness"; "Self-outline close-up width limit", so they stay fine zoomed right in), and no longer blot along an arm or leg that points towards the camera: only parts that really stand out in front get a line, so "Self-outline depth" can be set lower for more detail
 - Shadows on clothes are a little stronger by default ("Strength on clothes" 50%, was 40%)
 
 ### Fixes

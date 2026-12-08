@@ -68,10 +68,21 @@ namespace M3AT
         public const float DefaultGazeStrength = 1f;   // how far the eyes look about, of Facial Animation's own   // the share of its triangles a hairstyle keeps
         // Cells: the screen-space outline's widths, the pawn's about as wide as the shell outline's (SkinnedFigure.OutlineWidth),
         // a held weapon's half that, as a full line round a thin barrel read as heavy.
+        // The screen-space outline's brightness by default: IsoRim's own outlines are their part's colour times 0.25
+        // (its ModelBaker.OutlineShade); Maru's pick (2026-12-08) is a little darker, 15%.
+        public const float DefaultOutlineBrightness = 0.15f;
         public const float DefaultPawnOutlineWidth = 0.03f, DefaultWeaponOutlineWidth = 0.015f;
         // Cells a part of a pawn must stand in front of the rest of it for the screen-space self-outline: an arm across the
-        // chest is about 0.1 to 0.2 in front, a curve of the body seen side on gains far less over a line's width.
-        public const float DefaultSelfOutlineStep = 0.08f;
+        // chest is about 0.1 to 0.2 in front. Measured from the surface behind at its slope, a curve of the body never gains
+        // any, so the step can be low: Maru's pick (2026-12-08), 0.04.
+        public const float DefaultSelfOutlineStep = 0.04f;
+        // The self-outline's own width (cells) and brightness: well under the line round the pawn, so the lines inside it
+        // read as detail and the outside as its edge, and a little softer than it (Maru's picks, 2026-12-08).
+        public const float DefaultSelfOutlineWidth = 0.0125f, DefaultSelfOutlineBrightness = 0.25f;
+        public const bool DefaultSelfOutlines = true;   // on since 2026-12-08, with the slope-measured step
+        // Pixels at 1080 rows: the widest the self-outline is drawn close up, under the line round the outside's 10, so zoomed
+        // right in the lines inside stay finer. Never past outlineReach, which bounds the whole search.
+        public const float DefaultSelfOutlineReach = 6f;
         // The screen-space outline's edge pass (MarusEdge.frag.glsl's _EdgeShape and _EdgeTune.x): the widest line in pixels
         // at 1080 rows, the quick look's points a ring and its rings, the full search's most rings. The defaults are 10.3.3 at
         // 10 pixels (the old Detailed 8.2.10 at 16 cost more and looked no better); FasterOutline* is 6.2.3 at 8. Measured on
@@ -210,8 +221,12 @@ namespace M3AT
         public int outlineProbeDirs = DefaultOutlineProbeDirs;   // the edge pass's quick look: points on each ring
         public int outlineProbeRings = DefaultOutlineProbeRings;   // and its rings
         public int outlineRings = DefaultOutlineRings;   // the full search's most rings, finer steps across a wide line
-        public bool screenSelfOutlines = false;   // the screen-space outline also over the pawn's own body, where a part is well in front of the rest
+        public float outlineBrightness = DefaultOutlineBrightness;   // 0..1: the screen-space outline's colour as a share of the outlined part's, 0 black (ScreenOutlines.cs)
+        public bool screenSelfOutlines = DefaultSelfOutlines;   // the screen-space outline also over the pawn's own body, where a part is well in front of the rest
         public float selfOutlineStep = DefaultSelfOutlineStep;   // cells: how far in front a part must be for that line (ScreenOutlines.cs)
+        public float selfOutlineWidth = DefaultSelfOutlineWidth;   // cells: that line's width (MarusEdge.frag.glsl's _EdgeSelf.x)
+        public float selfOutlineBrightness = DefaultSelfOutlineBrightness;   // 0..1: and its colour as a share of the part's, 0 black (_EdgeSelf.y)
+        public float selfOutlineReach = DefaultSelfOutlineReach;   // pixels at 1080 rows: and its widest close up (_EdgeSelf.w)
         public bool firstPersonEye = true;   // IsoRim's first person looks out from the chibi's eyes (WalkFigures.FirstPersonEye); off: IsoRim's eye height option
         public bool clothesOcclusion = true;     // IsoRim's ambient occlusion and screen-space shadows on clothes and hair too, never the skin (SkinnedFigure.ClothesOcclusion)
         public float clothesOcclusionStrength = DefaultClothesOcclusionStrength;   // with it on, the share of that darkening they keep, 0.1 to 1 (SkinnedFigure.ClothesOcclusionStrength)
@@ -397,12 +412,16 @@ namespace M3AT
             }
             Scribe_Values.Look(ref pawnOutlineWidth, "pawnOutlineWidth", DefaultPawnOutlineWidth);
             Scribe_Values.Look(ref weaponOutlineWidth, "weaponOutlineWidth", DefaultWeaponOutlineWidth);
-            Scribe_Values.Look(ref screenSelfOutlines, "screenSelfOutlines", false);
+            Scribe_Values.Look(ref screenSelfOutlines, "screenSelfOutlines", DefaultSelfOutlines);
+            Scribe_Values.Look(ref outlineBrightness, "outlineBrightness", DefaultOutlineBrightness);
             Scribe_Values.Look(ref outlineReach, "outlineReach", DefaultOutlineReach);
             Scribe_Values.Look(ref outlineProbeDirs, "outlineProbeDirs", DefaultOutlineProbeDirs);
             Scribe_Values.Look(ref outlineProbeRings, "outlineProbeRings", DefaultOutlineProbeRings);
             Scribe_Values.Look(ref outlineRings, "outlineRings", DefaultOutlineRings);
             Scribe_Values.Look(ref selfOutlineStep, "selfOutlineStep", DefaultSelfOutlineStep);
+            Scribe_Values.Look(ref selfOutlineWidth, "selfOutlineWidth", DefaultSelfOutlineWidth);
+            Scribe_Values.Look(ref selfOutlineBrightness, "selfOutlineBrightness", DefaultSelfOutlineBrightness);
+            Scribe_Values.Look(ref selfOutlineReach, "selfOutlineReach", DefaultSelfOutlineReach);
             Scribe_Values.Look(ref clothesOcclusion, "clothesOcclusion", true);
             Scribe_Values.Look(ref clothesOcclusionStrength, "clothesOcclusionStrength", DefaultClothesOcclusionStrength);
             Scribe_Values.Look(ref fewerPoses, "fewerPoses", false);
@@ -1186,11 +1205,20 @@ namespace M3AT
                     // Beside the widths, as close up it is the width: the widths above stop growing at it.
                     Settings.outlineReach = Mathf.Round(Slider(list, "M3AT_OutlineReach".Translate(), Settings.outlineReach.ToString("0"),
                         Settings.outlineReach, 4f, 32f, "M3AT_OutlineReachTip".Translate(Settings.DefaultOutlineReach.ToString("0"))));
+                    Settings.outlineBrightness = Mathf.Round(Slider(list, "M3AT_OutlineBrightness".Translate(), Settings.outlineBrightness.ToStringPercent(),
+                        Settings.outlineBrightness, 0f, 1f, "M3AT_OutlineBrightnessTip".Translate(Settings.DefaultOutlineBrightness.ToStringPercent())) / 0.05f) * 0.05f;
                     list.CheckboxLabeled("M3AT_SelfOutlines".Translate(), ref Settings.screenSelfOutlines, "M3AT_SelfOutlinesTip".Translate());
                     if (Settings.screenSelfOutlines)
                     {
                         Settings.selfOutlineStep = Mathf.Round(Slider(list, "M3AT_SelfOutlineStep".Translate(), OutlineWidthName(Settings.selfOutlineStep),
-                            Settings.selfOutlineStep, 0.04f, 0.3f, "M3AT_SelfOutlineStepTip".Translate(OutlineWidthName(Settings.DefaultSelfOutlineStep))) / 0.01f) * 0.01f;
+                            Settings.selfOutlineStep, 0.02f, 0.3f, "M3AT_SelfOutlineStepTip".Translate(OutlineWidthName(Settings.DefaultSelfOutlineStep))) / 0.01f) * 0.01f;
+                        Settings.selfOutlineWidth = Mathf.Round(Slider(list, "M3AT_SelfOutlineWidth".Translate(), OutlineWidthName(Settings.selfOutlineWidth),
+                            Settings.selfOutlineWidth, OutlineWidthLeast, OutlineWidthMost,
+                            "M3AT_SelfOutlineWidthTip".Translate(OutlineWidthName(Settings.DefaultSelfOutlineWidth))) / OutlineWidthStep) * OutlineWidthStep;
+                        Settings.selfOutlineReach = Mathf.Round(Slider(list, "M3AT_SelfOutlineReach".Translate(), Settings.selfOutlineReach.ToString("0"),
+                            Settings.selfOutlineReach, 1f, 32f, "M3AT_SelfOutlineReachTip".Translate(Settings.DefaultSelfOutlineReach.ToString("0"))));
+                        Settings.selfOutlineBrightness = Mathf.Round(Slider(list, "M3AT_SelfOutlineBrightness".Translate(), Settings.selfOutlineBrightness.ToStringPercent(),
+                            Settings.selfOutlineBrightness, 0f, 1f, "M3AT_SelfOutlineBrightnessTip".Translate(Settings.DefaultSelfOutlineBrightness.ToStringPercent())) / 0.05f) * 0.05f;
                     }
                     OutlineDetail(list);
                     if (!SkinnedFigure.ScreenOutlinesAvailable)

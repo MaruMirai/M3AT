@@ -10901,6 +10901,7 @@ namespace M3AT
             Settings st = SettingsMod.Settings;
             OutlineMode modeWas = st.outlineMode;
             float pawnWas = st.pawnOutlineWidth, weaponWas = st.weaponOutlineWidth, stepWas = st.selfOutlineStep;
+            float selfWidthWas = st.selfOutlineWidth, selfShadeWas = st.selfOutlineBrightness, selfReachWas = st.selfOutlineReach;
             bool outlinesWas = st.outlines, selfWas = st.screenSelfOutlines;
             string[] guns = { "Gun_AssaultRifle", "Gun_AssaultRifle", "Gun_Autopistol" };
             Pawn[] pawns = new Pawn[guns.Length];
@@ -10964,6 +10965,23 @@ namespace M3AT
                 yield return OutlineShots(pawns, "self", true);
                 st.selfOutlineStep = 0.04f;
                 yield return OutlineShots(pawns, "self_shallow");
+                // The same, the step measured from the pixel's depth as before the slope: lines along limbs facing the camera.
+                SkinnedFigure.SelfSlope = false;
+                yield return OutlineShots(pawns, "self_shallow_noslope");
+                SkinnedFigure.SelfSlope = true;
+                st.selfOutlineStep = Settings.DefaultSelfOutlineStep;
+                st.selfOutlineWidth = 0.04f;
+                st.selfOutlineBrightness = 0.6f;
+                yield return OutlineShots(pawns, "self_wide_soft");
+                st.selfOutlineWidth = 0.01f;
+                st.selfOutlineBrightness = 0f;
+                yield return OutlineShots(pawns, "self_thin_black");
+                // Wide self-lines held to 2 pixels close up, then let out to 32 (the outside line's own limit still bounds them).
+                st.selfOutlineWidth = 0.06f;
+                st.selfOutlineReach = 2f;
+                yield return OutlineShots(pawns, "self_wide_capped");
+                st.selfOutlineReach = 32f;
+                yield return OutlineShots(pawns, "self_wide_uncapped");
             }
             finally
             {
@@ -10973,6 +10991,10 @@ namespace M3AT
                 st.outlines = outlinesWas;
                 st.screenSelfOutlines = selfWas;
                 st.selfOutlineStep = stepWas;
+                st.selfOutlineWidth = selfWidthWas;
+                st.selfOutlineBrightness = selfShadeWas;
+                st.selfOutlineReach = selfReachWas;
+                SkinnedFigure.SelfSlope = true;
                 SkinnedFigure.EdgeFullSearch = false;
             }
             lookDistance = LookDistance;

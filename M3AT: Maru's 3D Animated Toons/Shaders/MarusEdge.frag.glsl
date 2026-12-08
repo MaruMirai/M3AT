@@ -10,7 +10,10 @@
 // another part (another figure, or the weapon over the body, or the body over the weapon) nearer the camera than this
 // pixel: so the line goes round the outside of each part, open meshes and thin ones too, with no shell to push out, and
 // over the part's own faces only with the self-outline on (_EdgeTune.z), where one place of it is that much nearer than
-// the one beside it (an arm across the chest), as IsoRim's outlines go over its figures. Its width is the part's kind's (cells, as many pixels as a cell is at that part's
+// the one beside it (an arm across the chest), as IsoRim's outlines go over its figures. That step is measured from the
+// surface this pixel lies on carried on at its own slope (_EdgeSelf.z), not from this pixel's depth: a forearm pointing
+// at the camera gets nearer all along itself, and measured from the pixel it outlined itself in a blot; carried on, only a
+// real step (or a fold) is. The self-outline has its own width and shade (_EdgeSelf.x, .y). Its width is the part's kind's (cells, as many pixels as a cell is at that part's
 // depth), inside one figure the thinner of the two kinds', and at least one pixel. Its colour is those nearer pixels' mean
 // colour times the line's shade, as the shell outline's is the part's colour times it; off the figure its depth theirs, so
 // what is drawn later behind the figure (a plant card, a sprite) stays behind its line, and over a part that part's own,
@@ -27,12 +30,29 @@ layout(set = 2, binding = 0) uniform MaterialUniforms
     vec4 _EdgeWidth;  // @default = vec4(0.03, 0.015, 1.0, 0.3)   cells: the figure's line, a weapon's; perspective (1); the line's shade
     vec4 _EdgeShape;  // @default = vec4(8.0, 2.0, 10.0, 1.0)   the quick look's points a ring and rings; the full search's most rings; 1: the quick look counts only nearer parts
     vec4 _EdgeTune;   // @default = vec4(10.0, 0.01, 0.0, 0.0)   the most pixels looked round; cells nearer a part must be to draw over another; cells nearer a part must be to draw over itself (0: never, the silhouette); 1: no quick look first
+    vec4 _EdgeSelf;   // @default = vec4(0.03, 0.3, 1.0, 0.0)   the self-outline's width (cells) and shade; 1: its step measured from this pixel's surface carried on at its slope, 0: from this pixel's depth; its widest in pixels at 1080 rows (0: only the reach's limit)
 } u;
 
 layout(set = 2, binding = 1) uniform sampler2D _GrabMarusEdge;
 layout(set = 2, binding = 2) uniform sampler2D _IsoSceneDepth;
 
 ivec2 gSize;
+ivec2 gHere;
+float gDepthHere;
+vec2 gSlope;   // the scene depth's change a pixel across and up on this pixel's own surface (0 with no slope used)
+
+// This pixel's surface's slope in the scene depth, which is even across the screen on a flat face in either projection.
+// Each way the gentler of the two one-sided steps is taken, so a pixel at the edge of a part takes its slope from its own
+// side, not from the step to what is beside it.
+float SlopeOf(ivec2 a, ivec2 b)
+{
+    float da = texelFetch(_IsoSceneDepth, clamp(a, ivec2(0), gSize - 1), 0).r;
+    float db = texelFetch(_IsoSceneDepth, clamp(b, ivec2(0), gSize - 1), 0).r;
+    float back = da > 0.0 ? gDepthHere - da : 1e9;
+    float on = db > 0.0 ? db - gDepthHere : 1e9;
+    float s = abs(back) <= abs(on) ? back : on;
+    return abs(s) < 1e8 ? s : 0.0;
+}
 
 // The part a pixel's alpha names: 0 none, else its code (2..129).
 int PartOf(float a)
@@ -72,6 +92,18 @@ float WidthOf(int code)
     return IsWeapon(code) ? u._EdgeWidth.y : u._EdgeWidth.x;
 }
 
+// Cells the same part at pixel q (at camera-space z) stands in front of this pixel's surface carried on to q.
+float SelfStep(ivec2 q, float z, float zHere)
+{
+    if (u._EdgeSelf.z < 0.5)
+    {
+        return z - zHere;
+    }
+    // Kept in the depth's range: a surface seen nearly edge on would be carried behind the far plane or past the camera.
+    float d = clamp(gDepthHere + dot(gSlope, vec2(q - gHere)), 1e-6, 1.0);
+    return z - ViewZ(d);
+}
+
 void main()
 {
     gSize = textureSize(_GrabMarusEdge, 0);
@@ -80,6 +112,14 @@ void main()
     float depthHere = texelFetch(_IsoSceneDepth, p, 0).r;
     int partHere = PartOf(here.a);
     float zHere = ViewZ(depthHere);
+    gHere = p;
+    gDepthHere = depthHere;
+    gSlope = vec2(0.0);
+    bool selfOn = u._EdgeTune.z > 0.0;
+    if (selfOn && partHere != 0 && u._EdgeSelf.z > 0.5)
+    {
+        gSlope = vec2(SlopeOf(p - ivec2(1, 0), p + ivec2(1, 0)), SlopeOf(p - ivec2(0, 1), p + ivec2(0, 1)));
+    }
 
     // How far round to look: the wider kind's width at the box's middle, with room for parts nearer than that.
     float boxPixels = u._EdgeWidth.z > 0.5 ? 0.5 * float(gSize.y) * abs(u._EdgeProj.y) / max(vBoxW, 0.05)
@@ -89,7 +129,8 @@ void main()
     // close up, but a pixel never looks at more than about Rings * 32 others.
     int Rings = max(1, int(u._EdgeShape.z + 0.5));
     float most = u._EdgeTune.x * max(1.0, float(gSize.y) / 1080.0);
-    int reach = int(clamp(ceil(max(u._EdgeWidth.x, u._EdgeWidth.y) * boxPixels * 1.25), 1.0, most));
+    float widest = max(max(u._EdgeWidth.x, u._EdgeWidth.y), selfOn ? u._EdgeSelf.x : 0.0);
+    int reach = int(clamp(ceil(widest * boxPixels * 1.25), 1.0, most));
     int step = max(1, (reach + Rings - 1) / Rings);
 
     // Most pixels of a box are well inside one part or well clear of every part, and the full search below (up to
@@ -121,7 +162,7 @@ void main()
                     if (part != 0 && (part != partHere || u._EdgeTune.z > 0.0))
                     {
                         float z = ViewZ(texelFetch(_IsoSceneDepth, q, 0).r);
-                        look = part != partHere ? z > zHere : z - zHere >= 0.5 * u._EdgeTune.z;
+                        look = part != partHere ? z > zHere : SelfStep(q, z, zHere) >= 0.5 * u._EdgeTune.z;
                     }
                 }
                 else if (part != partHere)
@@ -129,7 +170,7 @@ void main()
                     look = true;
                 }
                 else if (part != 0 && u._EdgeTune.z > 0.0
-                    && abs(ViewZ(texelFetch(_IsoSceneDepth, q, 0).r) - zHere) >= 0.5 * u._EdgeTune.z)
+                    && abs(SelfStep(q, ViewZ(texelFetch(_IsoSceneDepth, q, 0).r), zHere)) >= 0.5 * u._EdgeTune.z)
                 {
                     look = true;   // a step a self-outline may be drawn for
                 }
@@ -160,20 +201,29 @@ void main()
             }
             float d = texelFetch(_IsoSceneDepth, q, 0).r;
             float z = ViewZ(d);
-            if (z < zHere + (self ? u._EdgeTune.z : u._EdgeTune.y))
+            if (self ? SelfStep(q, z, zHere) < u._EdgeTune.z : z < zHere + u._EdgeTune.y)
             {
                 continue;   // not in front of this pixel (a part over itself by the self-outline's step): its own line is drawn on the other side
             }
             float width = WidthOf(part);
-            if (partHere != 0 && (partHere >> 1) == (part >> 1))
+            if (self)
+            {
+                width = IsWeapon(part) ? min(width, u._EdgeSelf.x) : u._EdgeSelf.x;   // a weapon over itself: no wider than its line
+            }
+            else if (partHere != 0 && (partHere >> 1) == (part >> 1))
             {
                 width = min(width, WidthOf(partHere));   // inside one figure: the thinner kind's
             }
-            if (float(r) > max(width * PixelsPerCell(z), 1.0) + 0.5 * float(step - 1) + 0.25)
+            float pixels = width * PixelsPerCell(z);
+            if (self && u._EdgeSelf.w > 0.0)
+            {
+                pixels = min(pixels, u._EdgeSelf.w * max(1.0, float(gSize.y) / 1080.0));   // the self-outline's own close-up limit
+            }
+            if (float(r) > max(pixels, 1.0) + 0.5 * float(step - 1) + 0.25)
             {
                 continue;
             }
-            sum += there.rgb;
+            sum += there.rgb * (self ? u._EdgeSelf.y : u._EdgeWidth.w);   // each line's own shade
             count += 1.0;
             if (z > nearest)
             {
@@ -184,7 +234,7 @@ void main()
     }
     if (count > 0.0)
     {
-        outColor = vec4(sum / count * u._EdgeWidth.w, 1.0);
+        outColor = vec4(sum / count, 1.0);
         // Over a part (a weapon's line over the body, a self-outline) the pixel keeps its own depth, so what is drawn on
         // that part later (the face layers, wounds) still goes over the line; outside the figure the line takes the depth
         // of the part it outlines, so what is drawn later behind it stays behind.

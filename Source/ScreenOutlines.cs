@@ -57,6 +57,10 @@ namespace M3AT
         public static bool EdgeShapeForced;   // the autotest sets the fields above for a run, whatever the option says
         public static bool EdgeNearerOnly = true;   // the quick look starts the full search only for a part nearer than the pixel (the autotest's perf: off as before)
         public static bool EdgePartsOnly;   // the parts' codes drawn but no edge pass (the autotest's perf, to measure what the rest costs)
+        // The self-outline's step measured from the pixel's own surface carried on at its slope (MarusEdge.frag.glsl's
+        // _EdgeSelf.z); off, from the pixel's depth as before, which outlined a forearm pointing at the camera with itself
+        // (the autotest's outlines compares the two).
+        public static bool SelfSlope = true;
         public static bool EdgeWeaponBoxes;   // a weapon's own box even inside its figure's (as before; the autotest's perf)
         public static int WeaponBoxesSkipped;   // weapon boxes left out as inside their figure's (the autotest's checks)
         // Each figure slot's box this frame, true space, so a weapon it holds inside it needn't have its own, which went over
@@ -156,7 +160,9 @@ namespace M3AT
             float pawn = s != null ? s.pawnOutlineWidth : Settings.DefaultPawnOutlineWidth;
             float weapon = s != null ? s.weaponOutlineWidth : Settings.DefaultWeaponOutlineWidth;
             edge.SetVector("_EdgeProj", new Vector4(p.m00, p.m11, p.m22, p.m23));
-            edge.SetVector("_EdgeWidth", new Vector4(pawn, weapon, perspective ? 1f : 0f, LineShade));
+            // The line is the nearer pixels' mean colour times this: the option's brightness (0 black), IsoRim's shade without options.
+            float shade = s != null ? Mathf.Clamp01(s.outlineBrightness) : LineShade;
+            edge.SetVector("_EdgeWidth", new Vector4(pawn, weapon, perspective ? 1f : 0f, shade));
             float self = s != null && s.screenSelfOutlines ? Mathf.Max(s.selfOutlineStep, EdgeNearer) : 0f;
             bool forced = EdgeShapeForced || s == null;
             float most = forced ? EdgeMostPixels : s.outlineReach;
@@ -165,6 +171,10 @@ namespace M3AT
             int rings = forced ? EdgeRings : s.outlineRings;
             edge.SetVector("_EdgeTune", new Vector4(most, EdgeNearer, self, EdgeFullSearch ? 1f : 0f));
             edge.SetVector("_EdgeShape", new Vector4(dirs, probeRings, rings, EdgeNearerOnly ? 1f : 0f));
+            float selfWidth = s != null ? s.selfOutlineWidth : Settings.DefaultSelfOutlineWidth;
+            float selfShade = s != null ? Mathf.Clamp01(s.selfOutlineBrightness) : Settings.DefaultSelfOutlineBrightness;
+            float selfMost = s != null ? s.selfOutlineReach : Settings.DefaultSelfOutlineReach;
+            edge.SetVector("_EdgeSelf", new Vector4(selfWidth, selfShade, SelfSlope ? 1f : 0f, selfMost));
             return true;
         }
 
@@ -294,6 +304,10 @@ namespace M3AT
             }
             Settings s = SettingsMod.Settings;
             float wide = s != null ? Mathf.Max(s.pawnOutlineWidth, s.weaponOutlineWidth) : Settings.DefaultPawnOutlineWidth;
+            if (s != null && s.screenSelfOutlines)
+            {
+                wide = Mathf.Max(wide, s.selfOutlineWidth);   // never past the outside line in fact, but the box stays on the safe side
+            }
             Vector3 grow = Vector3.one * (wide + 0.01f);
             min -= grow;
             max += grow;

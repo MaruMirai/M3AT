@@ -118,10 +118,18 @@
   <M3AT_WeaponOutlineWidth>武器の輪郭線の太さ</M3AT_WeaponOutlineWidth>
   <M3AT_WeaponOutlineWidthTip>手に持った武器を囲む、また武器とそれを持つ手や体の間のスクリーンスペース輪郭線の太さ（1/100 マス単位）。近くでは下の「クローズアップでの太さ上限」で止まります。初期値：{0}。</M3AT_WeaponOutlineWidthTip>
   <M3AT_OutlineWidthValue>{0}</M3AT_OutlineWidthValue>
+  <M3AT_OutlineBrightness>輪郭線の明るさ</M3AT_OutlineBrightness>
+  <M3AT_OutlineBrightnessTip>スクリーンスペース輪郭線の、輪郭を取るパーツに対する明るさ：0% は黒、100% はパーツそのままの色。既定：{0}。IsoRim 自身の輪郭線は 25%。</M3AT_OutlineBrightnessTip>
   <M3AT_SelfOutlines>自己輪郭線</M3AT_SelfOutlines>
   <M3AT_SelfOutlinesTip>腕や手などのパーツが他の部分よりかなり手前にあるところでは、スクリーンスペース輪郭線をポーン自身の体の上にも描きます。オフ：ポーンの外側と、ポーンと持っている物の間だけ。</M3AT_SelfOutlinesTip>
   <M3AT_SelfOutlineStep>自己輪郭線の深さ</M3AT_SelfOutlineStep>
-  <M3AT_SelfOutlineStepTip>パーツの上に線を描くには、体の他の部分よりどれだけ手前にある必要があるか（1/100 マス単位）。小さいほど線が増え、しわにまで描かれます。初期値：{0}。</M3AT_SelfOutlineStepTip>
+  <M3AT_SelfOutlineStepTip>パーツの上に線を描くには、体の他の部分よりどれだけ手前にある必要があるか（1/100 マス単位）。後ろの面の傾きに沿って測るので、こちらに向いた腕がそれ自体に沿って縁取られることはありません。小さいほど線が増え、しわにまで描かれます。初期値：{0}。</M3AT_SelfOutlineStepTip>
+  <M3AT_SelfOutlineWidth>自己輪郭線の太さ</M3AT_SelfOutlineWidth>
+  <M3AT_SelfOutlineWidthTip>ポーン自身の体の上に描く線の太さ。外側の輪郭線とは別に設定します。初期値：{0}。</M3AT_SelfOutlineWidthTip>
+  <M3AT_SelfOutlineReach>自己輪郭線のクローズアップでの太さ上限（ピクセル）</M3AT_SelfOutlineReach>
+  <M3AT_SelfOutlineReachTip>ポーン自身の体の上に描く線の最大の太さ（1080 行の画面でのピクセル数。より高い画面では多くなります）。最大まで拡大しても細いままになります。下の「クローズアップでの太さ上限」より太くはなりません。初期値：{0}。</M3AT_SelfOutlineReachTip>
+  <M3AT_SelfOutlineBrightness>自己輪郭線の明るさ</M3AT_SelfOutlineBrightness>
+  <M3AT_SelfOutlineBrightnessTip>ポーン自身の体の上に描く線の色（パーツ自身の色に対する割合）。0% は黒、高いほど柔らかくなります。初期値：{0}。</M3AT_SelfOutlineBrightnessTip>
   <M3AT_ScreenOutlinesUnavailable>このセッションではスクリーンスペース輪郭線を描けないため（IsoRim がシーン深度を読めないか、シェーダーが見つかりません）、シルエットで描きます。</M3AT_ScreenOutlinesUnavailable>
   <M3AT_FirstPersonEye>ポーンの目から一人称視点</M3AT_FirstPersonEye>
   <M3AT_FirstPersonEyeTip>IsoRim の一人称視点を、ポーンの目が描かれている位置から見るようにします。子供なら低く、背の高い大人なら高く、座ったり横になったり泳いだりしているときは低くなります。オフ：全員に IsoRim 自身の目の高さ設定を使います。新しい IsoRim が必要です。</M3AT_FirstPersonEyeTip>

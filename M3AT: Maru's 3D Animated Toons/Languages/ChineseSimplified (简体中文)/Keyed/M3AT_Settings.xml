@@ -118,10 +118,18 @@
   <M3AT_WeaponOutlineWidth>武器描边宽度</M3AT_WeaponOutlineWidth>
   <M3AT_WeaponOutlineWidthTip>屏幕空间描边围绕手持武器的宽度，以及武器与握持它的手或身体之间的描边宽度，单位为百分之一格。近距离时最宽不超过下方的近距离宽度上限。默认：{0}。</M3AT_WeaponOutlineWidthTip>
   <M3AT_OutlineWidthValue>{0}</M3AT_OutlineWidthValue>
+  <M3AT_OutlineBrightness>描边亮度</M3AT_OutlineBrightness>
+  <M3AT_OutlineBrightnessTip>屏幕空间描边相对于所描部位的亮度：0% 为黑色，100% 为部位本身的颜色。默认：{0}。IsoRim 自己的描边为 25%。</M3AT_OutlineBrightnessTip>
   <M3AT_SelfOutlines>自身内描边</M3AT_SelfOutlines>
   <M3AT_SelfOutlinesTip>屏幕空间描边也绘制在小人自己的身体上，当手臂或手等部位明显位于身体前方时。关闭：只围绕小人外轮廓，以及小人与手持物品之间。</M3AT_SelfOutlinesTip>
   <M3AT_SelfOutlineStep>自身内描边深度</M3AT_SelfOutlineStep>
-  <M3AT_SelfOutlineStepTip>部位需要比身体其余部分靠前多少才会绘制线条，单位为百分之一格。越小：线条越多，直至褶皱处。默认：{0}。</M3AT_SelfOutlineStepTip>
+  <M3AT_SelfOutlineStepTip>部位需要比身体其余部分靠前多少才会绘制线条，单位为百分之一格。按其后方表面的倾斜来测量，因此朝向你的手臂不会沿着自身被描边。越小：线条越多，直至褶皱处。默认：{0}。</M3AT_SelfOutlineStepTip>
+  <M3AT_SelfOutlineWidth>自身内描边宽度</M3AT_SelfOutlineWidth>
+  <M3AT_SelfOutlineWidthTip>绘制在小人自己身体上的线条粗细，与外轮廓线分开设置。默认：{0}。</M3AT_SelfOutlineWidthTip>
+  <M3AT_SelfOutlineReach>自身内描边近距离宽度上限（像素）</M3AT_SelfOutlineReach>
+  <M3AT_SelfOutlineReachTip>绘制在小人自己身体上的线条最宽的像素数，以1080行屏幕计（更高的屏幕相应更多），放大时线条仍保持纤细。不会超过下方的近距离宽度上限。默认：{0}。</M3AT_SelfOutlineReachTip>
+  <M3AT_SelfOutlineBrightness>自身内描边亮度</M3AT_SelfOutlineBrightness>
+  <M3AT_SelfOutlineBrightnessTip>绘制在小人自己身体上的线条颜色，占部位自身颜色的比例：0% 为黑色，越高越柔和。默认：{0}。</M3AT_SelfOutlineBrightnessTip>
   <M3AT_ScreenOutlinesUnavailable>本次游戏无法绘制屏幕空间描边（IsoRim 无法读取场景深度，或缺少着色器），因此改为绘制轮廓。</M3AT_ScreenOutlinesUnavailable>
   <M3AT_FirstPersonEye>从小人眼睛处第一人称</M3AT_FirstPersonEye>
   <M3AT_FirstPersonEyeTip>IsoRim 的第一人称从小人眼睛绘制的位置看出去：儿童更低，高个子成人更高，坐下、躺下或游泳时也会更低。关闭：所有人都使用 IsoRim 自己的视线高度设置。需要较新版本的 IsoRim。</M3AT_FirstPersonEyeTip>

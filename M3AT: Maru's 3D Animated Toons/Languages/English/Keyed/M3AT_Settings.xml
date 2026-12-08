@@ -118,10 +118,18 @@
   <M3AT_WeaponOutlineWidth>Weapon outline width</M3AT_WeaponOutlineWidth>
   <M3AT_WeaponOutlineWidthTip>How wide the screen-space outline round a held weapon is, and between a weapon and the hands or body holding it, in hundredths of a cell. Close up it stops growing at the close-up width limit below. Default: {0}.</M3AT_WeaponOutlineWidthTip>
   <M3AT_OutlineWidthValue>{0}</M3AT_OutlineWidthValue>
+  <M3AT_OutlineBrightness>Outline brightness</M3AT_OutlineBrightness>
+  <M3AT_OutlineBrightnessTip>How bright a screen-space line is against the part it outlines: 0% black, 100% the part's own colour. Default: {0}. IsoRim's own outlines are 25%.</M3AT_OutlineBrightnessTip>
   <M3AT_SelfOutlines>Self-outlines</M3AT_SelfOutlines>
   <M3AT_SelfOutlinesTip>Screen-space outlines also over the pawn's own body, where a part such as an arm or a hand is well in front of the rest. Off: only round the outside of the pawn and between it and what it holds.</M3AT_SelfOutlinesTip>
   <M3AT_SelfOutlineStep>Self-outline depth</M3AT_SelfOutlineStep>
-  <M3AT_SelfOutlineStepTip>How far in front of the rest of the body a part must be for a line over it, in hundredths of a cell. Smaller: more lines, down to creases. Default: {0}.</M3AT_SelfOutlineStepTip>
+  <M3AT_SelfOutlineStepTip>How far in front of the rest of the body a part must be for a line over it, in hundredths of a cell. It is measured from the surface behind it as that surface slopes, so an arm pointing towards you is not outlined along itself. Smaller: more lines, down to creases. Default: {0}.</M3AT_SelfOutlineStepTip>
+  <M3AT_SelfOutlineWidth>Self-outline width</M3AT_SelfOutlineWidth>
+  <M3AT_SelfOutlineWidthTip>How thick the lines over the pawn's own body are, separately from the line round the outside. Default: {0}.</M3AT_SelfOutlineWidthTip>
+  <M3AT_SelfOutlineReach>Self-outline close-up width limit (pixels)</M3AT_SelfOutlineReach>
+  <M3AT_SelfOutlineReachTip>The widest the lines over the pawn's own body can be drawn, in pixels on a 1080-row screen (more on a taller one), so they stay fine when zoomed right in. They are never wider than the close-up width limit below. Default: {0}.</M3AT_SelfOutlineReachTip>
+  <M3AT_SelfOutlineBrightness>Self-outline brightness</M3AT_SelfOutlineBrightness>
+  <M3AT_SelfOutlineBrightnessTip>The colour of the lines over the pawn's own body, as a share of the part's own colour: 0% is black, higher is softer. Default: {0}.</M3AT_SelfOutlineBrightnessTip>
   <M3AT_ScreenOutlinesUnavailable>Screen-space outlines can't be drawn this session (IsoRim can't read the scene depth, or a shader is missing), so the silhouette is drawn.</M3AT_ScreenOutlinesUnavailable>
   <M3AT_FirstPersonEye>First person from the pawn's eyes</M3AT_FirstPersonEye>
   <M3AT_FirstPersonEyeTip>IsoRim's first person looks out from where the pawn's eyes are drawn, so lower for a child and higher for a tall adult, and lower when sitting, lying or swimming. Off: IsoRim's own eye height setting is used for everyone. Needs a recent IsoRim.</M3AT_FirstPersonEyeTip>
