@@ -157,6 +157,10 @@ vec3 ToEye(vec3 p)
     return uMaterial._IsoView.xyz;
 }
 
+// Mode 11's sheen: of the way from the hair colour to white its highlights go, plus this much more for black hair.
+const float BeardSheenLift = 0.18;
+const float BeardSheenDark = 0.22;
+
 // Mode 7's recolouring cells (make_prosthetic_decals.py's RAMPS; keep in step): the iris's radius over the art's cell,
 // FaceGaze.cs's IrisArtShare, and the blur in iris radii at a settings red of 1.
 const float IrisArtShare = 34.0 / 128.0;
@@ -286,8 +290,9 @@ void main()
         discard;
 
     int mode = int(uMaterial._FaceMode + 0.5);
-    // The wounds' sheet (modes 6 and 7) is read as it was; Facial Animation's art by FaceArt.
-    vec4 t = mode == 6 || mode == 7 ? texture(_MainTex, uv) : FaceArt(_MainTex, uv, uvDx, uvDy);
+    // A painted beard (mode 11, already sharp, whose faint stubble FaceArt's sharpening broke into a checker) is read as
+    // it is, as the wounds' sheet (modes 6 and 7) is; Facial Animation's art by FaceArt.
+    vec4 t = mode == 6 || mode == 7 || mode == 11 ? texture(_MainTex, uv) : FaceArt(_MainTex, uv, uvDx, uvDy);
     vec4 tint = uMaterial._Color * vColor;
     vec4 c;
     if (mode == 1)
@@ -374,6 +379,18 @@ void main()
                 c.rgb = ScarColour(sprite.rgb, tint.rgb);
         }
         c.a *= onEye;
+    }
+    else if (mode == 11)
+    {
+        // A painted beard (FlatBeards.cs): red its tone, multiplied into the hair colour (shadows, strokes, the rim at the
+        // ends); green its sheen, the hair colour lifted toward white, more for dark hair than light, so its highlights
+        // show on black and dark brown hair, where a multiply alone left the beard one dark mass. Cut only where clear:
+        // the stubble's shadow fades in from nothing, and a cut at 0.1 drew its edge as a line.
+        if (t.a < 0.01)
+            discard;
+        float dark = 1.0 - dot(tint.rgb, vec3(0.299, 0.587, 0.114));
+        vec3 lighter = tint.rgb + (vec3(1.0) - tint.rgb) * (BeardSheenLift + BeardSheenDark * dark);
+        c = vec4(mix(tint.rgb * t.r, lighter, t.g), t.a * tint.a);
     }
     else if (mode == 4)
     {

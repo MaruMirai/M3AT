@@ -418,6 +418,7 @@ namespace M3AT
             internal readonly Dictionary<string, TailState> modelTails = new Dictionary<string, TailState>();   // its race's model tail's, by file (PartUsers.Races)
             internal readonly Dictionary<string, EarState> modelEars = new Dictionary<string, EarState>();     // and model ears'
             public FaceLayers.Patch face;   // null without a face patch
+            internal PaintedBeardPatch paintedBeard;   // its painted flat beard's patch (FlatBeards.cs), null: none drawn yet
             public Vector3[] faceVerts;
             public Vector3[] faceNormals;
             internal bool[] faceScalp;   // the scalp its face patch's triangles leave out (DrawBody), null: none
@@ -2363,6 +2364,7 @@ namespace M3AT
                     Api.RetireMesh(p.face.mouth);
                     Api.RetireMesh(p.face.mouthLow);
                 }
+                RetirePaintedBeard(p);
                 if (p.wounds != null)
                 {
                     Api.RetireMesh(p.wounds.mesh);
@@ -5496,6 +5498,11 @@ namespace M3AT
         public void DrawFlatBeard(Posed p, BeardDef style, Vector3 position, float yaw, float size, Color tint)
         {
             if (p.face == null)
+            {
+                return;
+            }
+            // Painted on a patch of its own round the jaw (FlatBeards.cs); as the sprite on the face patch if it can't be.
+            if (DrawPaintedBeard(p, style, position, yaw, size, Shade(Rounded(tint), 1f)))
             {
                 return;
             }

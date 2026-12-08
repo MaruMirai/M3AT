@@ -24,6 +24,11 @@ namespace M3AT
 {
     public sealed partial class SkinnedFigure
     {
+        internal Vector3[] BodyRestForHarness()
+        {
+            return pieces[0].rest;
+        }
+
         // A builder for the chibi in folder, as Builder makes it in the game.
         internal static HairBuilder HarnessBuilder(string folder, bool beard, out SkinnedFigure figure)
         {
@@ -272,7 +277,7 @@ namespace M3AT
             {
                 string style = args[k], path = Path.Combine(outDir, style);
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
-                foreach (string old in new[] { ".txt", ".shell.txt", ".full.txt", ".full.shell.txt", ".png", ".flat.png", ".none" })
+                foreach (string old in new[] { ".txt", ".shell.txt", ".full.txt", ".full.shell.txt", ".png", ".flat.png", ".painted.png", ".none" })
                 {
                     File.Delete(path + old);
                 }
@@ -289,6 +294,15 @@ namespace M3AT
                         if (flat != null)
                         {
                             File.WriteAllBytes(path + ".flat.png", Png(flat, flatSize, flatSize));
+                        }
+                        // Painted on its own patch round the jaw (FlatBeards.cs), and the patch once, for the preview
+                        // (anim_scripts/beard_paint/beard_look.py, WRAP).
+                        HairBuilder.BeardSurface surface = builder.Surface();
+                        if (surface != null)
+                        {
+                            Color32[] painted = builder.PaintedBeard(Sprites(args[k + 1], beard), surface, style);
+                            File.WriteAllBytes(path + ".painted.png", Png(painted, surface.width, surface.height));
+                            WriteSurface(Path.Combine(outDir, "beard_surface.json"), surface, figure);
                         }
                     }
                 }
@@ -371,6 +385,32 @@ namespace M3AT
         }
 
         // An RGBA PNG of pixels given rows bottom first (as Texture2D.SetPixels32 takes them, and EncodeToPNG writes them).
+        // The painted beard's patch as anim_scripts/beard_paint/wrap.py writes it: body places (rest), triangles, texture places.
+        private static void WriteSurface(string path, HairBuilder.BeardSurface s, SkinnedFigure figure)
+        {
+            System.Text.StringBuilder b = new System.Text.StringBuilder();
+            System.Globalization.CultureInfo inv = System.Globalization.CultureInfo.InvariantCulture;
+            Vector3[] rest = figure.BodyRestForHarness();
+            b.Append("{\"v\": [");
+            for (int i = 0; i < s.from.Length; i++)
+            {
+                Vector3 p = rest[s.from[i]];
+                b.Append(i > 0 ? ", " : "").Append(string.Format(inv, "[{0}, {1}, {2}]", p.x, p.y, p.z));
+            }
+            b.Append("], \"f\": [");
+            for (int k = 0; k + 2 < s.tris.Length; k += 3)
+            {
+                b.Append(k > 0 ? ", " : "").Append(string.Format(inv, "[{0}, {1}, {2}]", s.tris[k], s.tris[k + 1], s.tris[k + 2]));
+            }
+            b.Append("], \"uv\": [");
+            for (int i = 0; i < s.uvs.Length; i++)
+            {
+                b.Append(i > 0 ? ", " : "").Append(string.Format(inv, "[{0}, {1}]", s.uvs[i].x, s.uvs[i].y));
+            }
+            b.Append("]}");
+            File.WriteAllText(path, b.ToString());
+        }
+
         private static byte[] Png(Color32[] px, int w, int h)
         {
             MemoryStream raw = new MemoryStream();

@@ -1044,6 +1044,8 @@ namespace M3AT
                 case "faceab": return FaceAbTest();
                 case "beard": return BeardTest();
                 case "stubble": return StubbleTest();
+                case "paintedbeard": return PaintedBeardTest();
+                case "beardcolours": return BeardColoursTest();
                 case "fringe": return FringeTest();
                 case "beardhair": return FringeTest("beardhair", new[] { "wolf2", "wolf", "loss2", "allback2", "allback3", "Smith" },
                     "Look: no beard, moustache or goatee on the face from the hair (wolf2, loss2, allback2, allback3, Smith draw one into the hair's sprites, HairBuilder.Beardless), the side locks ending in points; wolf, which has none, as before.");
@@ -12319,6 +12321,158 @@ namespace M3AT
             lookPitch = pitch;
             lookHeight = height;
             Note("Look: the mouth (shut, then open) in the gap between the moustache and the chin beard of Circle and Anchor, under Moustache, the same in _flat and _3d and in _open and _open_layers.");
+        }
+
+        // Flat beards painted on their own patch round the jaw (FlatBeards.cs) against the sprite laid on the face patch as
+        // before (SkinnedFigure.OldFlatBeards) and the 3D beard: a man with nothing on, bald and then in a short
+        // hairstyle, in each beard from the front, 45 degrees and the side close up, and from further off at a play-like
+        // pitch. M3AT_BEARDS: other defNames, comma separated.
+        private static IEnumerator PaintedBeardTest()
+        {
+            Rand.PushState(20261208);
+            Pawn pawn;
+            try
+            {
+                pawn = NewPawn(middle, null);
+            }
+            finally
+            {
+                Rand.PopState();
+            }
+            pawn.apparel.DestroyAll();
+            Hold(pawn);
+            Note("Pawn: " + pawn.gender + ", head " + pawn.story.headType?.defName + ", body " + pawn.story.bodyType?.defName);
+            BeardMode mode = SettingsMod.Settings.beardMode;
+            bool old = SkinnedFigure.OldFlatBeards;
+            float distance = lookDistance, pitch = lookPitch, height = lookHeight;
+            string only = LaunchEnv.Get("M3AT_BEARDS");
+            string[] names = string.IsNullOrEmpty(only)
+                ? new[] { "Full", "MuttonChops", "SideWhiskers", "Stubble", "Circle", "Anchor", "Moustache", "Boxed", "Wizard" }
+                : only.Split(',');
+            HairDef bald = DefDatabase<HairDef>.GetNamedSilentFail("Bald");
+            HairDef hair = DefDatabase<HairDef>.GetNamedSilentFail("Mop") ?? pawn.story.hairDef;
+            foreach (HairDef h in new[] { bald, hair })
+            {
+                if (h == null)
+                {
+                    continue;
+                }
+                pawn.story.hairDef = h;
+                foreach (string name in names)
+                {
+                    BeardDef def = DefDatabase<BeardDef>.GetNamedSilentFail(name);
+                    if (def == null)
+                    {
+                        Note("no " + name);
+                        continue;
+                    }
+                    pawn.style.beardDef = def;
+                    pawn.Drawer.renderer.SetAllGraphicsDirty();
+                    foreach (string how in new[] { "old", "painted", "3d" })
+                    {
+                        SettingsMod.Settings.beardMode = how == "3d" ? BeardMode.ThreeD : BeardMode.Flat;
+                        SkinnedFigure.OldFlatBeards = how == "old";
+                        yield return Ticks(3, "paintedbeard", pawn);
+                        if (how == "3d")
+                        {
+                            yield return WaitReal(3f);   // the 3D beard built
+                            yield return Ticks(3, "paintedbeard", pawn);
+                        }
+                        string tag = h.defName + "_" + name + "_" + how;
+                        lookDistance = 1.0f;
+                        lookHeight = 0.95f;
+                        lookPitch = 10f;
+                        foreach (float yaw in new[] { 0f, 45f })   // each Shot also takes one 90 degrees round
+                        {
+                            Look(pawn, yaw);
+                            yield return Ticks(1, "paintedbeard", pawn);
+                            yield return Shot(tag + "_" + (int)yaw);
+                        }
+                        lookDistance = 3f;
+                        lookHeight = 0.8f;
+                        lookPitch = 45f;
+                        Look(pawn, 20f);
+                        yield return Ticks(1, "paintedbeard", pawn);
+                        yield return Shot(tag + "_play");
+                    }
+                }
+            }
+            SettingsMod.Settings.beardMode = mode;
+            SkinnedFigure.OldFlatBeards = old;
+            lookDistance = distance;
+            lookPitch = pitch;
+            lookHeight = height;
+            lookYaw = 0f;
+            Note("Look: _painted against _old: no black band under the jaw, no smear or slicing at the sides, sideburns running past the ear to the hair (MuttonChops, SideWhiskers, Boxed), stubble as specks not a black shape; _play: the beard still reads at play distance.");
+        }
+
+        // The painted flat beard's texturing (its tone and sheen, FlatBeards.cs) in a range of hair colours: a bald man in
+        // Full, MuttonChops, Moustache, Circle and Stubble (M3AT_BEARDS), black, dark brown, brown, auburn, blonde and grey,
+        // close from the front and 45 degrees and from 3 cells at 45 degrees pitch.
+        private static IEnumerator BeardColoursTest()
+        {
+            Rand.PushState(20261208);
+            Pawn pawn;
+            try
+            {
+                pawn = NewPawn(middle, null);
+            }
+            finally
+            {
+                Rand.PopState();
+            }
+            pawn.apparel.DestroyAll();
+            Hold(pawn);
+            pawn.story.hairDef = DefDatabase<HairDef>.GetNamedSilentFail("Bald") ?? pawn.story.hairDef;
+            BeardMode mode = SettingsMod.Settings.beardMode;
+            SettingsMod.Settings.beardMode = BeardMode.Flat;
+            float distance = lookDistance, pitch = lookPitch, height = lookHeight;
+            Color hairWas = pawn.story.HairColor;
+            string only = LaunchEnv.Get("M3AT_BEARDS");
+            string[] names = string.IsNullOrEmpty(only) ? new[] { "Full", "MuttonChops", "Moustache", "Circle", "Stubble" } : only.Split(',');
+            var colours = new[]
+            {
+                ("black", new Color(0.12f, 0.1f, 0.09f)), ("darkbrown", new Color(0.28f, 0.17f, 0.1f)), ("brown", new Color(0.5f, 0.28f, 0.14f)),
+                ("auburn", new Color(0.6f, 0.27f, 0.12f)), ("blonde", new Color(0.85f, 0.7f, 0.45f)), ("grey", new Color(0.72f, 0.72f, 0.72f)),
+            };
+            foreach (string name in names)
+            {
+                BeardDef def = DefDatabase<BeardDef>.GetNamedSilentFail(name);
+                if (def == null)
+                {
+                    Note("no " + name);
+                    continue;
+                }
+                pawn.style.beardDef = def;
+                foreach (var (label, colour) in colours)
+                {
+                    pawn.story.HairColor = colour;
+                    pawn.Drawer.renderer.SetAllGraphicsDirty();
+                    yield return Ticks(3, "beardcolours", pawn);
+                    lookDistance = 1.0f;
+                    lookHeight = 0.95f;
+                    lookPitch = 10f;
+                    Look(pawn, 0f);
+                    yield return Ticks(1, "beardcolours", pawn);
+                    yield return Shot(name + "_" + label + "_0");   // and from 90 degrees round
+                    Look(pawn, 45f);
+                    yield return Ticks(1, "beardcolours", pawn);
+                    yield return Shot(name + "_" + label + "_45");
+                    lookDistance = 3f;
+                    lookHeight = 0.8f;
+                    lookPitch = 45f;
+                    Look(pawn, 20f);
+                    yield return Ticks(1, "beardcolours", pawn);
+                    yield return Shot(name + "_" + label + "_play");
+                }
+            }
+            pawn.story.HairColor = hairWas;
+            SettingsMod.Settings.beardMode = mode;
+            lookDistance = distance;
+            lookPitch = pitch;
+            lookHeight = height;
+            lookYaw = 0f;
+            Note("Look: the beard's sheen (a band of light strands near the top of each mass) and its darker ends show on black and dark brown hair as on the lighter ones; no patch of it reads as a smudge.");
         }
 
         // Facial Animation skin types drawn round the mouth and jaw (Wanted: A facial anim. Extension's stubble, run with
