@@ -29,7 +29,7 @@ for a in args:
         setattr(walk, k, eval(v, vars(walk)))
     else:
         cols.append(a)
-n_frames = walk.DRAW_FRAMES
+n_frames = max(walk.draw_frames(c) for c in cols) if cols and hasattr(walk, 'draw_frames') else walk.DRAW_FRAMES
 phases = still or [f / n_frames for f in range(n_frames)] + [1.0] * 6
 
 if walk.arm.animation_data:
@@ -72,12 +72,29 @@ def weapon_line(clip, t):
     Rs = Matrix((sa, st, sa.cross(st))).transposed() @ Matrix((ra, rt, ra.cross(rt))).transposed().inverted()
     sm = at + sa * n * h.get('behind', 0.0)
     sa, st = Rs @ la, Rs @ lt
-    slide = walk.DRAW_SIZES[h['size']]['slide']
-    t = min(1.0, t * n_frames / (n_frames - 1))
-    d = walk.smooth(min(1.0, max(0.0, (t - (walk.DRAW_AT - slide)) / slide))) if slide > 0 else float(t >= walk.DRAW_AT)
+    slide = walk.draw_slide(clip)
+    grab, _, pass_from, pass_to = walk.draw_shares(clip)
+    nf = walk.draw_frames(clip)
+    t = min(1.0, t * nf / (nf - 1))
+    d = walk.smooth(min(1.0, max(0.0, (t - (grab - slide)) / slide))) if slide > 0 else float(t >= grab)
+    if pass_from is not None:
+        # Drawn by the left hand: the right hand's hold mirrored onto it (WalkFigures.DrawPass), passed to the right
+        # hand from pass_from to pass_to.
+        s = walk.smooth(min(1.0, max(0.0, (t - pass_from) / (pass_to - pass_from))))
+        M = posed('hand.L') @ Matrix.Scale(-1.0, 4, Vector((1, 0, 0))) @ posed('hand.R').inverted()
+        la_, lt_ = (M.to_3x3() @ ha).normalized(), (M.to_3x3() @ ht).normalized()
+        qa = Matrix((la_, lt_, la_.cross(lt_))).transposed().to_quaternion().slerp(
+            Matrix((ha, ht, ha.cross(ht))).transposed().to_quaternion(), s).to_matrix()
+        hm = (M @ hm).lerp(hm, s)
+        ha, ht = qa.col[0], qa.col[1]
     q = Matrix((sa, st, sa.cross(st))).transposed().to_quaternion().slerp(
         Matrix((ha, ht, ha.cross(ht))).transposed().to_quaternion(), d).to_matrix()
     return sm.lerp(hm, d), q, n
+
+def drawing_side(clip):
+    """The hand that draws: the holding hand's, the left for a mirrored take draw (walk.DRAW_TAKE_SLOTS)."""
+    take = walk.draw_take(clip) if hasattr(walk, 'draw_take') else None
+    return 'L' if take and take[1] else walk.WEAPONS[walk.HOLSTER_WEAPON[walk.draw_names()[clip][1]]]['hand']
 
 ARM_BONES = ('upper_arm', 'forearm', 'hand', 'f_', 'thumb', 'palm', 'arm_', 'elbow_', 'fore_', 'wrist_')
 bones = set(walk.arm.data.bones.keys())
@@ -115,7 +132,7 @@ def depths(clip):
             return 0.0
         loc, nrm, _, _ = tree.find_nearest(p)
         return (p - loc).length if loc is not None else 0.0
-    side = walk.WEAPONS[walk.HOLSTER_WEAPON[walk.draw_names()[clip][1]]]['hand']
+    side = drawing_side(clip)
     hn = 'hand.' + side
     wrist = posed(hn) @ walk.head[hn]
     knuck = posed(hn) @ walk.tail[hn]
@@ -147,7 +164,7 @@ if measure:
     for clip in cols:
         print('DRAW', clip)
         walk.HANDS_HELD = walk.hands_held(clip)
-        total = []
+        total, pasts = [], []
         for p in phases:
             X = walk.draw_at(p, clip)[0]
             walk.apply_pose(X)
@@ -162,10 +179,15 @@ if measure:
             where = ('trunk ' if max(trunk) > 0 else '') + ('head' if max(heads) > 0 else '')
             inside = sum(d > 0 for d in ds) / len(ds)
             total.append(inside)
-            print('DRAW  t %.3f wrist %.3f knuckles %.3f weapon deepest %.3f, %2d%% of its length in the body %s' % (
-                p, dw / walk.LEG, dk / walk.LEG, max(ds) / walk.LEG, round(inside * 100), where))
-        print('DRAW %s: weapon in the body over the clip, mean %.1f%% of its length, %d frames with any' % (
-            clip, 100 * sum(total) / len(total), sum(v > 0 for v in total)))
+            side = drawing_side(clip)
+            ua, fa = 'upper_arm.' + side, 'forearm.' + side
+            X_ = {b: posed(b) for b in ('spine.003', ua, fa)}
+            past = max(0.0, walk.shoulder_over(X_, side, X_[fa] @ walk.head[fa] - X_[ua] @ walk.head[ua]))
+            pasts.append(past)
+            print('DRAW  t %.3f wrist %.3f knuckles %.3f weapon deepest %.3f, %2d%% of its length in the body %-10s shoulder past %.0f' % (
+                p, dw / walk.LEG, dk / walk.LEG, max(ds) / walk.LEG, round(inside * 100), where, past))
+        print('DRAW %s: weapon in the body over the clip, mean %.1f%% of its length, %d frames with any; shoulder past the map on %d frames, most %.0f' % (
+            clip, 100 * sum(total) / len(total), sum(v > 0 for v in total), sum(v > 0 for v in pasts), max(pasts)))
     sys.exit(0)
 
 scene.render.engine = 'BLENDER_WORKBENCH'
@@ -199,7 +221,7 @@ for f, p in enumerate(phases):
         bpy.context.view_layer.update()
         m, q, n = weapon_line(clip, p)
         box.matrix_world = W @ Matrix.Translation(m) @ q.to_4x4() @ Matrix.Diagonal((n, n * 0.12, n * 0.05, 1))
-        side = walk.WEAPONS[walk.HOLSTER_WEAPON[walk.draw_names()[clip][1]]]['hand']
+        side = drawing_side(clip)
         col = []
         # The figure faces -y, its left +x: behind the hand's shoulder, then from above, then from the front.
         for view, yaw, up in (('back', 145 if side == 'R' else -145, 0.4), ('side', -90 if side == 'R' else 90, 0.2),

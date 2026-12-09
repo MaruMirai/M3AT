@@ -1,0 +1,2342 @@
+# Procedural Rimbody workouts (2026-12-08 night, a prototype: renders only, not exported, not in the game), and the plank
+# and push-up laid on what the 2026-12-07 takes gave. Each clip is a function of t (0 .. 1 round its loop) returning the
+# pose (walk.py's bone moves, armature space, the figure on the floor at the origin facing -y as walk's) and where each
+# moving prop is, for render_gym.py to render with the Iso Rim - Rimbody Meshes pack's models. Everything here imports
+# walk.py and changes nothing in it; what would move into walk.py for the game is listed in RIMBODY_TODO.md.
+#
+# Sizes are in cells (the game's units): CELL is Blender units a cell for the game's standard grown pawn (1.35 cells
+# tall, walk.GAME_SCALE), as render_video.py --game-scale draws the deadlift. Props are placed in cells, Blender axes
+# (x the figure's left, y behind it, z up); an OBJ's own (x, y, z) is Blender's (-x, z, y), as the exporter writes.
+import bpy, math, os, sys
+from mathutils import Vector, Matrix, Quaternion
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+sys.path.insert(0, HERE)
+import walk
+from walk import head, tail, LEG, HIPS, SPINE, CHEST_BONE, NECK, HEAD, FWD, T, rot, place, aim, about, turn_branch
+import gym_fit
+
+PACK = os.path.expanduser('~/.local/share/Steam/steamapps/workshop/content/294100/3852012310/Models')
+UP = Vector((0, 0, 1))
+
+
+def _cell():
+    """Blender units a cell: the standing mesh's top is FIGURE_HEIGHT (1.25) model units, drawn GAME_SCALE times that."""
+    body = walk.body_parts()
+    walk.apply_pose(walk.stand_pose())
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    top = max((o.matrix_world @ v.co).z for o in body for v in o.evaluated_get(dg).to_mesh().vertices)
+    return top / 1.25 / walk.GAME_SCALE
+
+
+CELL = _cell()
+
+
+def C(*v):
+    """A place in cells as Blender units."""
+    return Vector(v) * CELL
+
+
+# ---- the body's skin, roughly: each vertex carried rigidly by its strongest bone, for clearances (the head on the
+# floor, the knees under a bar). Good to a hundredth of a cell or so away from the joints.
+
+def _skin_points():
+    out = {}
+    walk.apply_pose(walk.stand_pose())   # (the rest mesh is read unposed below: the shape keys' basis)
+    for o in walk.body_parts():
+        names = {g.index: g.name for g in o.vertex_groups}
+        for v in o.data.vertices:
+            best = max(((g.weight, names[g.group]) for g in v.groups if names[g.group] in walk.bones), default=None)
+            if best is None:
+                continue
+            out.setdefault(best[1], []).append(o.matrix_world @ v.co)
+    return out
+
+
+SKIN = _skin_points()
+
+
+def _mover(name, X):
+    b = walk.bones[name]
+    while b is not None and b.name not in X:
+        b = b.parent
+    return X[b.name] if b is not None else Matrix.Identity(4)
+
+
+def skin(X, only=None, skip=()):
+    """The skin's points posed by X (Blender units), from the bones whose names start with one of only (all if None),
+    leaving out those starting with one of skip."""
+    pts = []
+    for name, vs in SKIN.items():
+        if only is not None and not name.startswith(only):
+            continue
+        if skip and name.startswith(skip):
+            continue
+        M = _mover(name, X)
+        pts += [M @ v for v in vs]
+    return pts
+
+
+def lowest(X, only=None, skip=()):
+    return min(p.z for p in skin(X, only, skip))
+
+
+# ---- small helpers
+
+def ease(u):
+    u = min(max(u, 0.0), 1.0)
+    return u * u * (3 - 2 * u)
+
+
+def wave(t, n=1, at=0.0):
+    """0 .. 1 .. 0, n times round the loop."""
+    return 0.5 - 0.5 * math.cos(2 * math.pi * n * (t - at))
+
+
+def stance(breath=0.0, **params):
+    """Standing still (walk's STILL), with these walk numbers changed."""
+    X, _ = walk.posed_with(dict(walk.STILL, DROP=0.01, **params), 0.29, breath=breath)
+    return X
+
+
+def shoulder(X, side):
+    return X['shoulder.' + side] @ head['upper_arm.' + side]
+
+
+def reach_of(side='L'):
+    ua, fa = 'upper_arm.' + side, 'forearm.' + side
+    return (tail[ua] - head[ua]).length + (tail[fa] - head[fa]).length
+
+
+def palm_down(X, side, at, fingers, pole, curl=0.0):
+    """The palm laid flat at at (Blender units), facing the floor, the fingers along fingers. Returns the overreach."""
+    sign = 1 if side == 'L' else -1
+    over = gym_fit.hand_on_measured(side, sign, at, fingers, Vector((0, 0, -1)), X, pole=pole)
+    if curl:
+        walk.close_hand(X, side, sign, curl)
+    return over
+
+
+def grip(X, side, at, fingers, facing, pole, curl=0.6):
+    """The palm at at facing facing (round a handle or a bar), the fingers along fingers, curled curl of walk.FIST.
+    Returns the overreach."""
+    sign = 1 if side == 'L' else -1
+    over = gym_fit.hand_on_measured(side, sign, at, fingers, facing, X, pole=pole)
+    walk.close_hand(X, side, sign, curl)
+    return over
+
+
+def elbow_bend(X, side):
+    """The elbow's bend in degrees (0 straight)."""
+    ua, fa = 'upper_arm.' + side, 'forearm.' + side
+    a = X[ua].to_3x3() @ (tail[ua] - head[ua])
+    b = X[fa].to_3x3() @ (tail[fa] - head[fa])
+    return math.degrees(a.angle(b))
+
+
+def foot_flat_to(X, side, ankle_pitch):
+    """The foot turned about its ankle by ankle_pitch degrees about the figure's side line (+ toes up)."""
+    ft = 'foot.' + side
+    a = X[ft] @ head[ft]
+    X[ft] = about(a, Vector((1, 0, 0)), ankle_pitch) @ X[ft]
+    X['toe.' + side] = X[ft]
+    X['heel.02.' + side] = X[ft]
+
+
+# ===================================================================================== plank and push-ups
+# Face down on the toes and hands (Rimbody_DoBodyWeightPlank, Rimbody_DoStrengthPushUps; on the exercise mat when
+# there is one, 0.05 cells high). Built as a stiff board: the standing pose tipped forward about the balls of the feet
+# until the shoulders are where the arms want them, the feet kept square to the shins (the heels up, the balls on the
+# floor), the palms flat on the floor under the shoulders, a little forward and out, and the head lifted so its big
+# sphere clears the floor and the face reads from above. The chibi's arms are short (0.31 cells from shoulder to palm,
+# against a head 0.4 across), so only the straight-arm (high) plank works: on the forearms its head would be in the
+# floor. The 2026-12-07 plank take (plank_02.csv) gives the hold's slow sag and its small shake (PLANK_TAKE); the
+# push-up take (pushup_04.csv: one slow rep, the head, chest and left hand lost through it) gives nothing usable, so
+# the push-up is procedural.
+
+PLANK_HANDS_FWD = 0.03      # cells the palms are ahead of the shoulders (a real plank: under them or just ahead)
+PLANK_HANDS_OUT = 0.03      # cells each palm is out past its shoulder
+PLANK_REACH = 0.995         # the straight arm's wrist this share of its reach from the shoulder (Maru: arms straight)
+PLANK_HEAD_UP = 32.0        # degrees the neck and head are turned up from the trunk's line (half each)
+PLANK_ELBOW_WAY = (0.25, 1.0, 0.0)   # world (x by the side's sign): back along the body and a little out
+PLANK_FINGERS = (0.25, -1.0, 0.0)    # the fingers' way on the floor: forward, turned a little out (x by side's sign)
+PLANK_FEET_APART = 0.035    # cells each foot is in from the standing stance (feet nearly together)
+FLOOR = [0.05]              # cells: the floor under the hands and toes (the exercise mat's top, 0.05)
+PLANK_BREATHS = 3           # breaths a loop (a 6 s loop: one every 2 s, holding hard)
+PLANK_SECONDS = 6.0
+
+
+def _board(tilt, lift_head=PLANK_HEAD_UP, breath=0.0, sag=0.0, pike=0.0):
+    """The stiff board: standing, tipped forward tilt degrees about the balls of the feet on the floor, sag degrees
+    let down at the waist (hips toward the floor, + sags) and pike lifted at the hips. Returns the pose (arms left as
+    they hang)."""
+    X = stance(breath=breath, NARROW=1.0, LEAN=0.0, ARM=0.0)
+    # The balls of the feet: the toe joints, at rest 0.037 cells up inside the shoe's sole.
+    ball = (X['toe.L'] @ head['toe.L'] + X['toe.R'] @ head['toe.R']) / 2
+    M = T(Vector((0, 0, FLOOR[0] * CELL))) @ about(ball, Vector((1, 0, 0)), tilt)
+    X = walk.moved_all(M, X)
+    # The feet: square to the shins as standing, which the tilt has already left them, so the balls stay down; turned a
+    # touch further (heels up) so the soles' fronts and not the toe tips rest.
+    # The waist: the trunk let down (sag) about the spine's base, the head and arms with it.
+    if sag or pike:
+        sp = X[SPINE] @ head[SPINE]
+        turn_branch(X, SPINE, about(sp, Vector((1, 0, 0)), -(sag - pike)))
+    # The head lifted from the trunk's line, half at the neck, half at the head.
+    for bone in (NECK, HEAD):
+        pv = X[bone] @ head[bone]
+        turn_branch(X, bone, about(pv, Vector((1, 0, 0)), -lift_head * 0.5))
+    for name, leader in walk.FOLLOW.items():
+        X[name] = X[leader]
+    return X
+
+
+def _board_arms(X, palms=None, reach=PLANK_REACH):
+    """The palms flat on the floor (palms: their places, else under the shoulders), the elbows back along the body.
+    Returns (overreach, the palms' places)."""
+    over = 0.0
+    out = {}
+    for side, sign in (('L', 1), ('R', -1)):
+        sh = shoulder(X, side)
+        at = palms[side] if palms else Vector((sh.x + sign * PLANK_HANDS_OUT * CELL, sh.y - PLANK_HANDS_FWD * CELL,
+                                               FLOOR[0] * CELL))
+        out[side] = at
+        f = Vector((sign * PLANK_FINGERS[0], PLANK_FINGERS[1], PLANK_FINGERS[2]))
+        pole = Vector((sign * PLANK_ELBOW_WAY[0], PLANK_ELBOW_WAY[1], PLANK_ELBOW_WAY[2]))
+        pole = X[CHEST_BONE].to_3x3().inverted() @ pole      # arm_to takes the pole in the chest's frame
+        over = max(over, palm_down(X, side, at, f, pole, curl=0.08))
+    return over, out
+
+
+def _wrist_share(X, side, at):
+    """The wrist's distance from the shoulder over the arm's reach, for a palm flat at at."""
+    hn = 'hand.' + side
+    sign = 1 if side == 'L' else -1
+    f = Vector((sign * PLANK_FINGERS[0], PLANK_FINGERS[1], 0)).normalized()
+    wrist = at + UP * walk.HAND_HALF * LEG - f * (tail[hn] - head[hn]).length * 0.5
+    return (wrist - shoulder(X, side)).length / reach_of(side)
+
+
+def plank_tilt(share=PLANK_REACH, **board):
+    """The board's tilt (degrees) that leaves the straight arms' wrists share of their reach from the shoulders."""
+    lo, hi = 40.0, 89.0
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        X = _board(mid, **board)
+        sh = shoulder(X, 'L')
+        at = Vector((sh.x + PLANK_HANDS_OUT * CELL, sh.y - PLANK_HANDS_FWD * CELL, FLOOR[0] * CELL))
+        if _wrist_share(X, 'L', at) > share:
+            lo = mid      # too far: tip further toward the floor
+        else:
+            hi = mid
+    return (lo + hi) / 2
+
+
+# The hold from the take: plank_02.csv, the hips tracker's height (metres) over a 6 s stretch of the 90 s hold, less its
+# straight-line drift, read by take_signal(); scaled to the chibi by PLANK_SHAKE_SCALE (the take's performer, 1.55 m, is
+# 1.35 cells: a metre is 0.87 cells) and laid on as the waist's sag. Read in Blender from the CSV, once.
+PLANK_TAKE = os.path.join(os.path.dirname(os.path.dirname(HERE)), 'animDLs', 'mocap', '2026-12-07', 'plank_02.csv')
+PLANK_TAKE_FROM = 40.0      # seconds into the take: well into the hold, before the tiring sag of the last 20 s
+PLANK_SHAKE_SCALE = 1.0     # the take's hips move about 1 cm (rms) in the hold; grown this many times on the chibi
+PLANK_SAG_DEG = 200.0       # degrees of sag at the waist a cell of the hips' drop (about 0.3 cells from the waist to the hips' tracker)
+_take_cache = {}
+
+
+def take_signal(path, part, start, seconds, fps=30):
+    """A tracker's height (metres) at fps over seconds from start, the straight line through its ends taken out so the
+    loop closes, and blended round the seam over 0.3 s."""
+    key = (path, part, start, seconds)
+    if key in _take_cache:
+        return _take_cache[key]
+    import numpy as np
+    from take import read
+    header, devices = read(path)
+    serial = next(s for s, (k, p) in header['devices'].items() if p == part)
+    t, xyz, q, ok = devices[serial]
+    n = int(seconds * fps)
+    ts = start + np.arange(n + 1) / fps
+    y = np.interp(ts, t[ok], xyz[ok][:, 1])
+    y = y - (y[0] + (y[-1] - y[0]) * np.arange(n + 1) / n)    # the drift out, so both ends are 0
+    y = y[:n] - y[:n].mean()
+    _take_cache[key] = list(y)
+    return _take_cache[key]
+
+
+def plank_at(t):
+    """The plank held at t (0 .. 1 round the loop, PLANK_SECONDS long): the board on straight arms, breathing, with the
+    take's small shake and drift at the waist. Returns (pose, props)."""
+    shake = take_signal(PLANK_TAKE, 'hips', PLANK_TAKE_FROM, PLANK_SECONDS)
+    f = t * len(shake)
+    i = int(f) % len(shake)
+    u = f - math.floor(f)
+    h = shake[i] * (1 - u) + shake[(i + 1) % len(shake)] * u      # metres, + = the hips up
+    sag = -h * 0.87 * PLANK_SHAKE_SCALE * PLANK_SAG_DEG     # degrees, + = the hips let down
+    breath = wave(t, PLANK_BREATHS)
+    tilt = PLANK_TILT[0]
+    X = _board(tilt, breath=breath, sag=sag)
+    _board_arms(X)
+    return X, {}
+
+
+PLANK_TILT = [None]
+
+
+MAT_AT = [(0.0, -0.45, 0.0)]   # cells: the mat's middle, set between the toes and the palms by plank_setup
+
+
+def plank_setup():
+    PLANK_TILT[0] = plank_tilt()
+    X = _board(PLANK_TILT[0])
+    _, palms = _board_arms(X)
+    toes = (X['toe.L'] @ head['toe.L']).y
+    MAT_AT[0] = (0.0, (toes + palms['L'].y) / 2 / CELL, 0.0)
+    shake = take_signal(PLANK_TAKE, 'hips', PLANK_TAKE_FROM, PLANK_SECONDS)
+    print('GYM plank tilt %.1f degrees; the take\'s hips move %.1f mm either way (%.1f mm rms)'
+          % (PLANK_TILT[0], 1000 * max(abs(v) for v in shake), 1000 * (sum(v * v for v in shake) / len(shake)) ** 0.5))
+
+
+# ---- the plank from the take (2026-12-08, Maru: the feet and hips looked too still; use more of the take, and its
+# start and end to get down and up; and the hands sometimes rose off the floor).
+# The hold: plank_02.csv retargeted as it is (gym_plank_hold_clip.json: import_take.py ... plank_02.csv 12 90 --as
+# gym_plank_hold --loop 7 12, 12.50 .. 19.70 s, ends 0.018 m apart) has the performer's whole motion but the chibi's
+# hands short of the floor; so the board is kept and the take's motion laid over it as each bone's turn away from its
+# own average over the loop (the hips' place too), PLANK_MOTION of it: the hips' sag, sway and roll, the spine, neck
+# and head, and each foot's shift and turn about the ball of the foot. Then the balls of the feet are held on the floor
+# (they may slide as the take's do, not lift), the palms pinned flat where the board put them, and wherever an arm
+# would have to reach past PLANK_REACH (which lifted the hand before) the whole body is tipped down about the balls of
+# the feet just enough, that tip planned for the whole loop and blurred round it so it is smooth.
+# Getting down and up: the take's own start (gym_plank_in: 3.60 .. 8.40 s, --once; the hands land at about 5.2 s) and
+# end (gym_plank_out: 92.00 .. 98.40 s, --once: down onto the knees at about 95 s, the hands up at 97.3, standing by
+# 98.4), moved so the balls of the feet meet the board's, the hands put flat on the floor as the take's wands reach it
+# (by the wands' own heights, as the chibi's retargeted hands stop short) and the shoulders tipped down to reach, and
+# cross-faded into and out of the hold over PLANK_BLEND seconds.
+PLANK_MOTION = 1.0          # share of the take's motion laid over the board
+PLANK_BLEND = 1.2           # seconds the getting down and up take to fade into and out of the hold
+PLANK_TOUCH = (0.20, 0.10)  # metres: the take's wand heights between which a hand counts as coming onto the floor
+PLANK_FADE_IN = 6.2         # seconds into gym_plank_in by which the hold has taken over (the hands down at 5.2)
+PLANK_FADE_OUT = 94.6       # seconds into the take when the hold starts giving way to the getting up
+PLANK_TIP_MOST = 30.0       # degrees: the most the getting down or up is bent down at the hips to reach its planted hands
+PLANK_CHEST_CLEAR = 0.02    # cells: ... no further than keeps its chest and head this far off the mat
+PLANK_TIP_BLUR = 6          # frames each way the tip that keeps the hands down is blurred over (twice)
+MOTION_CHAIN = (HIPS, SPINE, CHEST_BONE, NECK, HEAD)
+_p2 = {}
+
+
+def _order():
+    if 'order' not in _p2:
+        out = []
+        def down(b):
+            out.append(b.name)
+            for c in b.children:
+                down(c)
+        for b in walk.bones:
+            if b.parent is None:
+                down(b)
+        _p2['order'] = out
+    return _p2['order']
+
+
+def _q(M):
+    return M.to_3x3().normalized().to_quaternion()
+
+
+def _local(X, name):
+    b = walk.bones[name]
+    P = walk.posed_parent(b, X) if b.parent is not None else Matrix.Identity(4)
+    return _q(P).conjugated() @ _q(X[name]) if b.parent is not None else _q(X[name])
+
+
+def _mean_q(qs):
+    ref = qs[0]
+    acc = [0.0, 0.0, 0.0, 0.0]
+    for q in qs:
+        k = 1.0 if (q.w * ref.w + q.x * ref.x + q.y * ref.y + q.z * ref.z) >= 0 else -1.0
+        for j, c in enumerate((q.w, q.x, q.y, q.z)):
+            acc[j] += k * c
+    length = math.sqrt(sum(c * c for c in acc))
+    return Quaternion([c / length for c in acc])
+
+
+def _ball_of(X, side):
+    return X['toe.' + side] @ head['toe.' + side]
+
+
+def _raw(name, t):
+    clip = walk.clip_file(name) if name not in _p2 else _p2[name]
+    _p2[name] = clip
+    if name == 'gym_plank_hold':
+        return walk.mocap_at(clip, t % 1.0, Quaternion())
+    # A clip played once: mocap_at plays every clip round, so its last stretch would blend back toward the first
+    # frame; held to the last frame instead.
+    n = clip['frames']
+    return walk.mocap_at(clip, min(max(t, 0.0), 1.0) * (n - 1) / n, Quaternion())
+
+
+def _hold_means():
+    """Each motion bone's average local turn, the hips' average place and each foot's average ball and turn over the
+    hold loop."""
+    if 'means' in _p2:
+        return _p2['means']
+    clip = walk.clip_file('gym_plank_hold')
+    n = clip['frames']
+    poses = [_raw('gym_plank_hold', f / n) for f in range(n)]
+    means = {b: _mean_q([_local(X, b) for X in poses]) for b in MOTION_CHAIN}
+    means['root_at'] = sum((X[HIPS] @ head[HIPS] for X in poses), Vector()) / n
+    for s in 'LR':
+        means['ball_' + s] = sum((_ball_of(X, s) for X in poses), Vector()) / n
+        means['foot_' + s] = _mean_q([_q(X['foot.' + s]) for X in poses])
+    _p2['means'] = means
+    return means
+
+
+def _with_motion(B, R, gain=PLANK_MOTION):
+    """The board B with the raw hold pose R's motion (away from the loop's averages) laid over it."""
+    m = _hold_means()
+    D = {b: Quaternion().slerp(m[b].conjugated() @ _local(R, b), gain) for b in MOTION_CHAIN}
+    X = {}
+    for name in _order():
+        if name not in B:
+            continue
+        b = walk.bones[name]
+        if b.parent is None:
+            # The root: the board's turn with the take's turn about the hips' joint laid on, moved as the take's hips move.
+            Rq = _q(B[name]) @ D.get(name, Quaternion())
+            pivot = B[name] @ head[name] + (R[name] @ head[name] - m['root_at']) * gain
+            X[name] = place(pivot, Rq.to_matrix().to_4x4(), head[name])
+            continue
+        P_b = walk.posed_parent(b, B)
+        P_x = walk.posed_parent(b, X)
+        local = _q(P_b).conjugated() @ _q(B[name])
+        if name in D:
+            local = local @ D[name]
+        Rq = _q(P_x) @ local
+        X[name] = place(P_x @ head[name], Rq.to_matrix().to_4x4(), head[name])
+    for name, leader in walk.FOLLOW.items():
+        if leader in X:
+            X[name] = X[leader]
+    return X
+
+
+def _pin_feet(X, B, R=None, gain=PLANK_MOTION):
+    """Each leg put back so its ball of the foot is on the board's floor: where the board had it, shifted across the
+    floor as the take's foot shifts (R, the raw hold pose), the foot turned as the take's turns about it."""
+    m = _hold_means() if R is not None else None
+    for side, sign in (('L', 1), ('R', -1)):
+        ball = _ball_of(B, side)
+        Rf = _q(B['foot.' + side])
+        if R is not None:
+            shift = (_ball_of(R, side) - m['ball_' + side]) * gain
+            ball = ball + Vector((shift.x, shift.y, 0.0))
+            Rf = Quaternion().slerp(_q(R['foot.' + side]) @ m['foot_' + side].conjugated(), gain) @ Rf
+        ankle = ball - Rf.to_matrix() @ (head['toe.' + side] - head['foot.' + side])
+        hip = X[HIPS] @ head['thigh.' + side]
+        knee_b = B['shin.' + side] @ head['shin.' + side]
+        pole = knee_b - (B[HIPS] @ head['thigh.' + side] + B['foot.' + side] @ head['foot.' + side]) / 2
+        walk.leg_to(side, hip, ankle, pole, X, turn=Rf.to_matrix().to_4x4())
+
+
+def _tip_needed(X, palms, balls, most=20.0):
+    """Degrees the body must be tipped down about the balls of the feet so neither arm reaches past PLANK_REACH."""
+    def worst(Y):
+        return max(_wrist_share(Y, s, palms[s]) for s in 'LR')
+    if worst(X) <= PLANK_REACH:
+        return 0.0
+    lo, hi = 0.0, most
+    for _ in range(25):
+        mid = (lo + hi) / 2
+        Y = walk.moved_all(about(balls, Vector((1, 0, 0)), mid), X)
+        if worst(Y) > PLANK_REACH:
+            lo = mid
+        else:
+            hi = mid
+    return hi
+
+
+def _blur_signed(vals, w=PLANK_TIP_BLUR, loop=True):
+    """_blur for values either way: the downward bends held as _blur holds them, the raises (negative) held the same
+    way on their own, then added."""
+    up = _blur([max(v, 0.0) for v in vals], w, loop)
+    down = _blur([max(-v, 0.0) for v in vals], w, loop)
+    return [a - b for a, b in zip(up, down)]
+
+
+def _blur(vals, w=PLANK_TIP_BLUR, loop=True):
+    n = len(vals)
+    out = list(vals)
+    for _ in range(2):
+        held = [max(out[(i + k) % n] if loop else out[min(max(i + k, 0), n - 1)] for k in range(-w, w + 1)) for i in range(n)]
+        out = [sum(held[(i + k) % n] if loop else held[min(max(i + k, 0), n - 1)] for k in range(-w, w + 1)) / (2 * w + 1)
+               for i in range(n)]
+    return out
+
+
+def _palm_place(X, side, at, facing_down=1.0, R=None, way=None):
+    """The palm put at at, flat on the floor (facing_down 1) or turned as the raw pose R holds the hand (0); the elbow
+    toward way (world), else PLANK_ELBOW_WAY."""
+    sign = 1 if side == 'L' else -1
+    f = Vector((sign * PLANK_FINGERS[0], PLANK_FINGERS[1], PLANK_FINGERS[2]))
+    pole = way if way is not None else Vector((sign * PLANK_ELBOW_WAY[0], PLANK_ELBOW_WAY[1], PLANK_ELBOW_WAY[2]))
+    pole = X[CHEST_BONE].to_3x3().inverted() @ pole
+    facing = Vector((0, 0, -1))
+    if R is not None and facing_down < 1.0:
+        hn = 'hand.' + side
+        rf = R[hn].to_3x3().normalized()
+        d0 = (tail[hn] - head[hn]).normalized()
+        n0 = gym_fit._measured_palm()
+        n0.x *= -sign
+        f = (rf @ d0).lerp(f, facing_down)
+        facing = (rf @ n0).lerp(facing, facing_down)
+    gym_fit.hand_on_measured(side, sign, at, f, facing, X, pole=pole)
+    walk.close_hand(X, side, sign, 0.08 * facing_down + 0.3 * (1 - facing_down))
+
+
+def _blend(A, Bp, w):
+    """Each bone's place and turn eased from pose A to pose Bp by w."""
+    if w <= 0.0:
+        return dict(A)
+    if w >= 1.0:
+        return dict(Bp)
+    out = {}
+    for k in A:
+        if k not in Bp:
+            out[k] = A[k]
+            continue
+        la, qa, _ = A[k].decompose()
+        lb, qb, _ = Bp[k].decompose()
+        out[k] = Matrix.Translation(la.lerp(lb, w)) @ qa.slerp(qb, w).to_matrix().to_4x4()
+    return out
+
+
+def plank2_setup():
+    plank_setup()
+    B = _board(PLANK_TILT[0], lift_head=PLANK_HEAD_UP)
+    _, palms = _board_arms(B)
+    _p2['board'] = B
+    _p2['palms'] = palms
+    _p2['balls'] = (_ball_of(B, 'L') + _ball_of(B, 'R')) / 2
+    n = walk.clip_file('gym_plank_hold')['frames']
+    _p2['n'] = n
+    tips, raw_tips = [], []
+    for f in range(n):
+        X = _with_motion(B, _raw('gym_plank_hold', f / n))
+        _pin_feet(X, B, _raw('gym_plank_hold', f / n))
+        tips.append(_tip_needed(X, palms, _p2['balls']))
+    _p2['tips'] = _blur(tips)
+    print('GYM plank from the take: %d frames; tipped down up to %.1f degrees to keep the hands down (in %d frames)'
+          % (n, max(tips), sum(1 for v in tips if v > 0)))
+    # The getting down and up: each raw clip moved so the balls of its feet meet the board's where it joins the hold.
+    for name, at_end in (('gym_plank_in', True), ('gym_plank_out', False)):
+        clip = walk.clip_file(name)
+        R = _raw(name, 0.9999 if at_end else 0.0)
+        balls = (_ball_of(R, 'L') + _ball_of(R, 'R')) / 2
+        _p2['shift_' + name] = _p2['balls'] - balls
+        _p2['secs_' + name] = clip['frames'] / clip['fps']
+        _p2['from_' + name] = clip['first'] / clip['fps']
+        # The take's wand heights through it, for when each hand is on the floor.
+        for s in 'LR':
+            _p2['wand_%s_%s' % (name, s)] = _take_heights(PLANK_TAKE, 'hand_' + s, _p2['from_' + name],
+                                                         _p2['secs_' + name])
+        # The tip that brings the raw body's shoulders within reach of its planted hands (the retargeted plank stands
+        # 0.2 .. 0.25 cells too high on its short arms), per frame where the hands are down, blurred (played once).
+        m = clip['frames']
+        tips, caps = [], []
+        for f in range(m):
+            X, _ = _transition(name, f / m, tip=0.0, hands=False)
+            R = walk.moved_all(T(_p2['shift_' + name]), _raw(name, f / m))
+            floor = {}
+            for sd in 'LR':
+                hn = 'hand.' + sd
+                p_ = R[hn] @ head[hn].lerp(tail[hn], 0.5)
+                floor[sd] = Vector((p_.x, p_.y, FLOOR[0] * CELL))
+            need = _hinge_needed(X, floor)
+            tips.append(max(need, 0.0) * _planted(name, f / m))
+            caps.append(_hinge_cap(X))
+        # Blurred for smoothness, then never past what keeps the chest and head off the mat (the cap wins), and
+        # blurred lightly again so a cap's step is eased.
+        tips = [min(a, c) for a, c in zip(_blur(tips, loop=False), caps)]
+        tips = [min(a, c) for a, c in zip(_mean_blur(tips, 3), caps)]
+        _p2['tips_' + name] = tips
+        print('GYM %s: %.1f s, bent down at the hips up to %.1f degrees, raised up to %.1f' % (name, _p2['secs_' + name], max(tips), -min(tips)))
+
+
+def _take_heights(path, part, start, seconds, fps=30):
+    import numpy as np
+    from take import read
+    header, devices = read(path)
+    serial = next(s for s, (k, p) in header['devices'].items() if p == part)
+    t, xyz, q, ok = devices[serial]
+    ts = start + np.arange(int(seconds * fps) + 1) / fps
+    return list(np.interp(ts, t[ok], xyz[ok][:, 1]))
+
+
+def _planted(name, t):
+    """How far both hands are down on the floor at t through a getting down or up (0 up, 1 down), by the take's wands."""
+    hs = [_p2['wand_%s_%s' % (name, s)] for s in 'LR']
+    i = min(int(t * (len(hs[0]) - 1)), len(hs[0]) - 1)
+    hi, lo = PLANK_TOUCH
+    return min(ease((hi - h[i]) / (hi - lo)) for h in hs)
+
+
+def plank2_at(t, tip=None):
+    n = _p2['n']
+    B = _p2['board']
+    R = _raw('gym_plank_hold', t)
+    X = _with_motion(B, R)
+    f = t * n
+    i = int(f) % n
+    u = f - math.floor(f)
+    tip = _p2['tips'][i] * (1 - u) + _p2['tips'][(i + 1) % n] * u if tip is None else tip
+    if tip:
+        X = walk.moved_all(about(_p2['balls'], Vector((1, 0, 0)), tip), X)
+    _pin_feet(X, B, R)
+    for s in 'LR':
+        _palm_place(X, s, _p2['palms'][s])
+    return X, {}
+
+
+def _transition(name, t, tip=None, hands=True):
+    """The getting down (gym_plank_in) or up (gym_plank_out) at t through it."""
+    secs = _p2['secs_' + name]
+    time = t * secs
+    R = walk.moved_all(T(_p2['shift_' + name]), _raw(name, t))
+    planted = _planted(name, t)
+    if name == 'gym_plank_in':
+        w = ease((time - (PLANK_FADE_IN - _p2['from_' + name] - PLANK_BLEND)) / PLANK_BLEND)
+        H, _ = plank2_at(0.0)
+    else:
+        w = 1.0 - ease((time - (PLANK_FADE_OUT - _p2['from_' + name])) / PLANK_BLEND)
+        H, _ = plank2_at(0.0)
+    X = _blend(R, H, w)
+    if tip is None:
+        m = len(_p2['tips_' + name])
+        k = min(int(t * m), m - 1)
+        tip = _p2['tips_' + name][k] * (1 - w)
+    if tip:
+        X = _hinged(X, tip)
+        R = _hinged(R, tip)
+    if not hands:
+        return X, {}
+    # The hands: as the take's while up; flat on the floor where they land (the take's palm moved down onto it), slid
+    # along the floor toward under the shoulder if it is out of reach there (never lifted), and onto the hold's pinned
+    # places as the hold takes over.
+    if planted > 0.0:
+        for s in 'LR':
+            hn = 'hand.' + s
+            raw_palm = R[hn] @ head[hn].lerp(tail[hn], 0.5)
+            floor = Vector((raw_palm.x, raw_palm.y, FLOOR[0] * CELL))
+            at = raw_palm.lerp(floor, planted).lerp(_p2['palms'][s], w)
+            if planted >= 1.0:
+                at = _within_reach(X, s, at)
+            _palm_place(X, s, at, facing_down=planted, R=R)
+    return X, {}
+
+
+def _hinged(X, deg):
+    """The upper body (from the waist up, arms and head with it) bent down deg degrees at the hips: the legs and feet
+    stay where the take has them."""
+    Y = dict(X)
+    turn_branch(Y, SPINE, about(X[SPINE] @ head[SPINE], Vector((1, 0, 0)), deg))
+    for name, leader in walk.FOLLOW.items():
+        if leader in Y and leader != HIPS:
+            Y[name] = Y[leader]
+    return Y
+
+
+def _hinge_needed(X, palms):
+    """Degrees the upper body must bend down at the hips for both arms to reach their palms (PLANK_REACH), no further than
+    PLANK_TIP_MOST nor than keeps the chest and head off the mat (PLANK_CHEST_CLEAR)."""
+    def worst(Y):
+        return max(_wrist_share(Y, s, palms[s]) for s in 'LR')
+    def clear(Y):
+        return lowest(Y, only=('spine.00', 'breast', 'shoulder')) / CELL - FLOOR[0]
+    if clear(X) < PLANK_CHEST_CLEAR:
+        # Lying down, the chibi's big head and chest would go into the mat: the upper body raised at the hips instead.
+        lo, hi = -40.0, 0.0
+        for _ in range(20):
+            mid = (lo + hi) / 2
+            if clear(_hinged(X, mid)) < PLANK_CHEST_CLEAR:
+                hi = mid
+            else:
+                lo = mid
+        return lo
+    if worst(X) <= PLANK_REACH:
+        return 0.0
+    lo, hi = 0.0, PLANK_TIP_MOST
+    for _ in range(20):
+        mid = (lo + hi) / 2
+        Y = _hinged(X, mid)
+        if worst(Y) > PLANK_REACH and clear(Y) > PLANK_CHEST_CLEAR:
+            lo = mid
+        else:
+            hi = mid
+    return lo
+
+
+def _hinge_cap(X):
+    """The most the upper body may bend down at the hips (degrees; less than 0 means it must be raised) and keep its
+    chest and head PLANK_CHEST_CLEAR off the mat."""
+    def clear(Y):
+        return lowest(Y, only=('spine.00', 'breast', 'shoulder')) / CELL - FLOOR[0]
+    lo, hi = -40.0, PLANK_TIP_MOST
+    if clear(_hinged(X, hi)) >= PLANK_CHEST_CLEAR:
+        return hi
+    for _ in range(20):
+        mid = (lo + hi) / 2
+        if clear(_hinged(X, mid)) >= PLANK_CHEST_CLEAR:
+            lo = mid
+        else:
+            hi = mid
+    return lo
+
+
+def _mean_blur(vals, w):
+    n = len(vals)
+    return [sum(vals[min(max(i + k, 0), n - 1)] for k in range(-w, w + 1)) / (2 * w + 1) for i in range(n)]
+
+
+def _within_reach(X, side, at):
+    """A palm flat on the floor at at, slid along the floor toward the point under the shoulder until the arm reaches
+    it (PLANK_REACH), so a planted hand never has to lift."""
+    if _wrist_share(X, side, at) <= PLANK_REACH:
+        return at
+    sh = shoulder(X, side)
+    under = Vector((sh.x, sh.y, at.z))
+    lo, hi = 0.0, 1.0
+    for _ in range(25):
+        mid = (lo + hi) / 2
+        if _wrist_share(X, side, at.lerp(under, mid)) > PLANK_REACH:
+            lo = mid
+        else:
+            hi = mid
+    return at.lerp(under, hi)
+
+
+def plank_in_at(t):
+    return _transition('gym_plank_in', t)
+
+
+def plank_out_at(t):
+    return _transition('gym_plank_out', t)
+
+
+def plank_full_at(t):
+    """Getting down, the hold once round, getting up: for the video."""
+    a, h, b = _p2['secs_gym_plank_in'], _p2['n'] / 30.0, _p2['secs_gym_plank_out']
+    s = t * (a + h + b)
+    if s < a:
+        return plank_in_at(s / a)
+    if s < a + h:
+        return plank2_at((s - a) / h)
+    return plank_out_at((s - a - h) / b)
+
+
+# ---- push-ups: the board let down on its toes and back up, the palms pinned where the top put them.
+PUSH_SECONDS = 2.0          # a rep (Rimbody counts its own; ours needn't match)
+PUSH_DOWN = (0.10, 0.55)    # the share of the loop the lowering takes (from, to)
+PUSH_UP = (0.62, 0.95)      # ... and the press back up: quicker than the lowering, as one presses
+PUSH_HEAD_CLEAR = 0.025     # cells between the head and the floor at the bottom (the depth is cut to keep it)
+PUSH_ELBOW_WAY = (0.7, 1.0, 0.0)   # world (x by side): at the bottom the elbows go back and out (about 45 degrees)
+PUSH_HEAD_DOWN_UP = 14.0    # degrees more lift of the head at the bottom, to keep the face off the floor
+PUSH_DEPTH = [None]         # the bottom's tilt (degrees), worked out by push_setup
+
+
+def _push_pose(depth, palms, sag=0.0):
+    """The board depth of the way from the top (0) to the bottom (1), the palms pinned; sag degrees let down at the
+    waist (- piked)."""
+    top, bottom = PLANK_TILT[0], PUSH_DEPTH[0]
+    tilt = top + (bottom - top) * depth
+    X = _board(tilt, lift_head=PLANK_HEAD_UP + PUSH_HEAD_DOWN_UP * depth, sag=sag)
+    over = 0.0
+    for side, sign in (('L', 1), ('R', -1)):
+        f = Vector((sign * PLANK_FINGERS[0], PLANK_FINGERS[1], PLANK_FINGERS[2]))
+        way = Vector(PLANK_ELBOW_WAY).lerp(Vector(PUSH_ELBOW_WAY), depth)
+        pole = X[CHEST_BONE].to_3x3().inverted() @ Vector((sign * way.x, way.y, way.z))
+        over = max(over, palm_down(X, side, palms[side], f, pole, curl=0.08))
+    return X, over
+
+
+def push_setup():
+    plank_setup()
+    X = _board(PLANK_TILT[0])
+    _, palms = _board_arms(X)
+    PUSH_PALMS.clear()
+    PUSH_PALMS.update(palms)
+    # The bottom: tipped further until the head would come within PUSH_HEAD_CLEAR of the floor, or the chest would.
+    lo, hi = PLANK_TILT[0], 89.0
+    for _ in range(30):
+        mid = (lo + hi) / 2
+        PUSH_DEPTH[0] = mid
+        Y, _ = _push_pose(1.0, palms)
+        clear = min(lowest(Y, only=('spine.006', 'spine.005', 'spine.004')) / CELL,
+                    lowest(Y, only=('spine.002', 'spine.003')) / CELL) - FLOOR[0]
+        if clear > PUSH_HEAD_CLEAR:
+            lo = mid
+        else:
+            hi = mid
+    PUSH_DEPTH[0] = lo
+    Y, over = _push_pose(1.0, palms)
+    print('GYM push-up: top tilt %.1f, bottom %.1f degrees; elbows at the bottom %.0f/%.0f degrees, overreach %.4f'
+          % (PLANK_TILT[0], lo, elbow_bend(Y, 'L'), elbow_bend(Y, 'R'), over / CELL))
+
+
+PUSH_PALMS = {}
+
+
+def push_depth(t):
+    a0, a1 = PUSH_DOWN
+    b0, b1 = PUSH_UP
+    if t < a0:
+        return 0.0
+    if t < a1:
+        return ease((t - a0) / (a1 - a0))
+    if t < b0:
+        return 1.0
+    if t < b1:
+        return 1.0 - ease((t - b0) / (b1 - b0))
+    return 0.0
+
+
+def pushup_at(t):
+    X, _ = _push_pose(push_depth(t), PUSH_PALMS)
+    return X, {}
+
+
+# ---- the push-up from the take (2026-12-08, Maru: use the take's dip and play it back for the press). pushup_04.csv's
+# one slow lowering (gym_pushup_dip_clip.json: import_take.py ... pushup_04.csv 6.0 10.0 --as gym_pushup_dip --once:
+# the hips 0.61 m to 0.30 m; the head and chest trackers lost all through it and carried with the hips, so the trunk is
+# the take's stiff line), played sped up for the lowering and backwards, quicker, for the press. The retargeted body
+# can't be used as it is (its arms short of the floor: bent at the top, the head low), so the procedural push-up's fit
+# is kept (the plank on straight arms at the top, the palms pinned, the bottom where the head and chest just clear the
+# mat) and the take gives it: how far down the body has pitched at each moment (the line from the balls of the feet to
+# the shoulders, scaled so the take's bottom is the chibi's bottom), so the pace and the easing are the take's; and the
+# body's line, the bend at the hips (sag or pike) against the take's first frame, laid on at the waist.
+PUSHT_DOWN = 1.6            # seconds the lowering takes (the take's took 4: played 2.5 times as fast)
+PUSHT_UP = 1.0              # seconds the press takes (the lowering backwards, 4 times as fast)
+PUSHT_TOP = 0.0             # seconds held at the top (Maru: none, a gradual slowing and speeding up instead)
+PUSHT_BOTTOM = 0.12         # seconds held at the bottom
+PUSHT_EASE = 1.0            # share of an ease in and out laid over the take's own pace at each end of a stroke (in full: the press slows to a stop at the top and the lowering speeds up out of it, with no hold)
+PUSHT_SETTLE = 0.3          # share of the way down over which the take's bend at the hips fades in
+PUSHT_LINE = 1.0            # share of the take's bend at the hips laid on
+_pt = {}
+
+
+def _take_line(u):
+    """The take's dip at u: (the pitch of the line from the balls of the feet to the shoulders, degrees down from
+    level... as an angle, the bend at the hips, degrees: + the hips let down below the line)."""
+    R = _raw('gym_pushup_dip', u)
+    balls = (_ball_of(R, 'L') + _ball_of(R, 'R')) / 2
+    sh = (shoulder(R, 'L') + shoulder(R, 'R')) / 2
+    hip = (R[HIPS] @ head['thigh.L'] + R[HIPS] @ head['thigh.R']) / 2
+    line = sh - balls
+    pitch = math.degrees(math.atan2(line.z, -line.y))
+    a, c = balls - hip, sh - hip
+    bend = 180.0 - math.degrees(a.angle(c))
+    # Signed: the hips below the line from the balls to the shoulders sag (+), above it pike (-).
+    t_ = (hip - balls).dot(line) / line.length_squared
+    below = (balls + line * t_).z - hip.z
+    return pitch, bend if below > 0 else -bend
+
+
+def pusht_setup():
+    push_setup()
+    clip = walk.clip_file('gym_pushup_dip')
+    m = clip['frames']
+    lines = [_take_line(f / (m - 1)) for f in range(m)]
+    p0, b0 = lines[0]
+    bottom = min(p for p, _ in lines)
+    # The depth: the pitch's drop from the first frame over its whole drop, held from going back up (the take's small
+    # wobbles in the pitch would bob the body).
+    depth, most = [], 0.0
+    for p, _ in lines:
+        most = max(most, (p0 - p) / (p0 - bottom))
+        depth.append(most)
+    # ... which leaves flat spots then steps where it wobbled (a hitch in the press at about 50 degrees of elbow): blurred,
+    # the ends kept at 0 and 1.
+    depth = _mean_blur(depth, 5)
+    lo_, hi_ = depth[0], depth[-1]
+    _pt['depth'] = [(v - lo_) / (hi_ - lo_) for v in depth]
+    _pt['bend'] = _mean_blur([(b - b0) * PUSHT_LINE for _, b in lines], 3)
+    # The elbow's angle by the board's depth (rising steeply out of the top, as a near-straight arm's does), to drive
+    # the elbow rather than the body by the take's pace (_push_fit).
+    ds = [k / 80 for k in range(81)]
+    th, most = [], 0.0
+    for d in ds:
+        X, _ = _push_pose(d, PUSH_PALMS)
+        most = max(most, elbow_bend(X, 'L'))
+        th.append(most)
+    _pt['elbow'] = (ds, th)
+    print('GYM push-up from the take: the take pitched %.1f .. %.1f degrees; its bend at the hips %+.1f .. %+.1f degrees '
+          'from its first frame' % (p0, bottom, min(_pt['bend']), max(_pt['bend'])))
+
+
+def _push_fit(u):
+    m = len(_pt['depth'])
+    f = min(max(u, 0.0), 1.0) * (m - 1)
+    i = min(int(f), m - 2)
+    w = f - i
+    depth = _pt['depth'][i] * (1 - w) + _pt['depth'][i + 1] * w
+    bend = _pt['bend'][i] * (1 - w) + _pt['bend'][i + 1] * w
+    # Near the top the arms are all but straight, where a straight arm's elbow swings far for a small move of the
+    # shoulder (the bend grows as the square root of the slack): the elbow juddered 2, 12, 14, 9, 3, 11, 23 degrees over
+    # the first frames (Maru). So the take's bend at the hips (its small wobbles moved the shoulders) fades in over the
+    # first PUSHT_SETTLE of the way down, and the depth is eased out of the top (no speed there), so the elbow opens
+    # steadily from straight.
+    settle = ease(min(depth / PUSHT_SETTLE, 1.0))
+    bend *= settle
+    # The take's progress taken as the elbow's (its angle from the top's to the bottom's), and the depth found that
+    # gives it: a near-straight arm's elbow swings fast for a little depth, so by depth the elbow snapped into and out
+    # of the lockout (steps of 10 degrees a frame at the end of the press).
+    # Found with the take's bend at the hips on (it moves the shoulders too), so the elbow is at its angle in every frame.
+    ds, th = _pt['elbow']
+    want = th[0] + (th[-1] - th[0]) * depth
+    if depth <= 0.0:
+        X, _ = _push_pose(0.0, PUSH_PALMS, sag=bend)
+        return X
+    lo, hi = 0.0, 1.0
+    for _ in range(18):
+        mid = (lo + hi) / 2
+        X, _ = _push_pose(mid, PUSH_PALMS, sag=bend)
+        if elbow_bend(X, 'L') < want:
+            lo = mid
+        else:
+            hi = mid
+    X, _ = _push_pose((lo + hi) / 2, PUSH_PALMS, sag=bend)
+    return X
+
+
+PUSHT_SECONDS = PUSHT_TOP + PUSHT_DOWN + PUSHT_BOTTOM + PUSHT_UP
+
+
+def pusht_depth(t):
+    """The take's dip's place (0 the top, 1 the bottom) at t round a rep."""
+    s = t * PUSHT_SECONDS
+    def eased(v):
+        return v + (ease(v) - v) * PUSHT_EASE
+    if s < PUSHT_TOP:
+        return 0.0
+    s -= PUSHT_TOP
+    if s < PUSHT_DOWN:
+        return eased(s / PUSHT_DOWN)
+    s -= PUSHT_DOWN
+    if s < PUSHT_BOTTOM:
+        return 1.0
+    s -= PUSHT_BOTTOM
+    return 1.0 - eased(min(s / PUSHT_UP, 1.0))
+
+
+def pusht_at(t):
+    return _push_fit(pusht_depth(t)), {}
+
+
+
+
+# ===================================================================================== treadmill
+# Rimbody_Treadmill (treadmill_name, FaceOpposite: facing the console). The pack's model: belt top 0.114 cells, 1.8 long
+# (OBJ z -0.9 .. 0.9), the side rails and console at its +z end. Turned so the console is in front (-y here); the figure
+# runs on the spot on the belt, a little behind its middle, at a jog: the run blended TREAD_GAIT of the way from the
+# walk (walk.set_gait), its planted feet sliding back at the belt's speed (walk.foot_path's stance), so the stride is the
+# belt's. Nothing in walk.py changes: the game's run levels at that blend are the clip.
+# Rimbody_Jogging needs no clip of its own: the pawn really runs about the map, and the game's walk-to-run blend by
+# speed (WalkFigures.SpeedOf) plays the run level its speed calls for.
+TREAD_GAIT = 0.55           # the jog: 0 walks, 1 runs
+TREAD_CYCLE = 0.70          # seconds a stride (two steps: about 170 steps a minute)
+TREAD_BELT = 0.114          # cells: the belt's top
+TREAD_AT = 0.08             # cells: the figure behind the belt's middle (+y), clear of the rails' front ends
+TREAD_CYCLES = 3            # strides a loop
+
+
+def treadmill_at(t):
+    saved = {k: getattr(walk, k) for k in walk.RUN}
+    walk.set_gait(TREAD_GAIT)
+    try:
+        X, _ = walk.pose_at((t * TREAD_CYCLES) % 1.0)
+    finally:
+        for k, v in saved.items():
+            setattr(walk, k, v)
+    X = walk.moved_all(T(Vector((0, TREAD_AT * CELL, TREAD_BELT * CELL))), X)
+    return X, {}
+
+
+def treadmill_setup():
+    saved = {k: getattr(walk, k) for k in walk.RUN}
+    walk.set_gait(TREAD_GAIT)
+    speed = walk.ground_per_cycle() / CELL / TREAD_CYCLE
+    for k, v in saved.items():
+        setattr(walk, k, v)
+    print('GYM treadmill: the belt at %.2f cells a second (the stride %.2f cells)' % (speed, speed * TREAD_CYCLE))
+
+
+# ===================================================================================== dumbbells
+# Rimbody_Dumbbells and Rimbody_Halteres (bicepcurl_name: one arm at a time; overheadshoulderpress_name: both), upper
+# body over the standing idle. The pack's dumbbells model is a pair lying crossed (a handle and two heads each); one
+# weight is cut out of it (dumbbell_obj) and put in each fist, the handle through the fist across the palm.
+# Its size: one weight of the pack's is 0.75 cells end to end (heads 0.24 cells), twice the chibi's shoulders' width,
+# drawn as a carried item at 0.8 of that. DUMBBELL_SCALE makes it a chibi's dumbbell (Maru's call: it is easy to change,
+# and unlike the barbell's it fits no building).
+DUMBBELL_SCALE = 1.0          # was 0.45 (2026-12-08 night); Maru: full size, as the barbell
+DUMBBELL_HANDLE_THIN = 1.0  # (Maru, 2026-12-08: don't shrink the handles; was 0.45) the handle's thickness against the pack's (its heads kept): at full size the pack's handle is
+                            # 0.064 cells across, thicker than the chibi's whole fist, so the fingers lay on its side and it
+                            # read as leaving the hand (Maru, 2026-12-08); at 0.45 the fist closes round it
+DUMBBELL_HANDLE_R = 0.032 * DUMBBELL_HANDLE_THIN   # cells: the handle's half thickness at full size
+FIST_PALM = 0.010           # cells from the hand bone's line (at 0.6 of it) out to the palm's skin
+FIST_FINGERS = 0.024        # cells along the fingers from that point to the curled fingers' inner face
+DUMBBELL_PARTS = (0, 2, 3)  # the handle and heads of one weight, by piece (pieces() numbers them by size, then place)
+CURL_SECONDS = 3.2          # a loop: the left arm's curl, then the right's
+CURL_DOWN = 8.0             # degrees: the hanging forearm forward of straight down
+CURL_UP = 125.0             # degrees at the top (was 138, the forearm up to the shoulder: the full-size weight went into the head)
+CURL_ELBOW = (0.08, -0.02)  # cells: the elbow out from under the shoulder and a little forward (was 0.02 out: the full-size weights met)
+CURL_OUT = 45.0             # degrees the forearm leans out from the side all through the curl (weights 0.17 cells apart at
+                            # the least, was touching; 0.013 into the head at the top, was 0.06)
+CURL_LEAN = 3.0             # degrees the trunk sways back as a weight comes up
+CURL_CURL = 0.75            # the fist round the handle (share of walk.FIST)
+CURL_TURN = 0.35            # share of the lift over which the palm turns from facing in to facing up
+CURL_TURN_FROM = 35.0       # degrees of the lift before the palm starts turning: the weight clear of the legs first (Maru,
+                            # 2026-12-08: turned beside them, it went 0.028 cells into the thigh; now 0.016 clear)
+PRESS_SECONDS = 2.4         # a rep
+PRESS_BOTTOM = (0.30, -0.16, 0.80)   # cells from the figure's middle at the floor to the wrist at the bottom (x out by side)
+PRESS_TOP = (0.42, -0.20, 0.98)      # ... at the top: up and out past the big head (the arms can't go straight up over it)
+PRESS_TURN = 0.0            # degrees the palms are turned from facing in (+ toward facing back)
+PRESS_ARC = 0.08            # cells the path bows out past the straight line, most halfway up (out and around the head)
+_dumbbell = [None]
+
+
+def pieces(verts, faces, mats, keep):
+    """The faces of the connected pieces keep (numbered by size, largest first, ties by their lowest vertex index)."""
+    par = list(range(len(verts)))
+
+    def find(a):
+        while par[a] != a:
+            par[a] = par[par[a]]
+            a = par[a]
+        return a
+    for f in faces:
+        for v in f[1:]:
+            par[find(v)] = find(f[0])
+    sizes = {}
+    for v in range(len(verts)):
+        if any(v in f for f in faces[:0]):
+            pass
+        sizes.setdefault(find(v), []).append(v)
+    used = {find(f[0]) for f in faces}
+    order = sorted(used, key=lambda r: (-len(sizes[r]), min(sizes[r])))
+    roots = {order[k] for k in keep}
+    out = [(f, m) for f, m in zip(faces, mats) if find(f[0]) in roots]
+    return [f for f, _ in out], [m for _, m in out]
+
+
+def dumbbell_obj():
+    """One weight out of the pack's pair as an OBJ (written once into the night's preview folder): its handle along x,
+    centred on the handle, game units (+y up). Returns the path."""
+    if _dumbbell[0]:
+        return _dumbbell[0]
+    src = os.path.join(PACK, 'Rimbody_Dumbbells.obj')
+    verts, faces, mats, cur = [], [], [], None
+    for line in open(src):
+        t = line.split()
+        if not t:
+            continue
+        if t[0] == 'v':
+            verts.append(Vector([float(x) for x in t[1:4]]))
+        elif t[0] == 'usemtl':
+            cur = t[1]
+        elif t[0] == 'f':
+            faces.append([int(x.split('/')[0]) - 1 for x in t[1:]])
+            mats.append(cur)
+    # The handle (stuff) running from -x-z to +x+z and the two heads at those ends.
+    par = list(range(len(verts)))
+
+    def find(a):
+        while par[a] != a:
+            par[a] = par[par[a]]
+            a = par[a]
+        return a
+    for f in faces:
+        for v in f[1:]:
+            par[find(v)] = find(f[0])
+    groups = {}
+    for f, m in zip(faces, mats):
+        groups.setdefault(find(f[0]), [set(), m])[0].update(f)
+    def mid(vs):
+        return sum((verts[v] for v in vs), Vector()) / len(vs)
+    handles = [r for r, (vs, m) in groups.items() if m == 'stuff']
+    # The handle whose ends are +x+z and -x-z: its points' x and z go together.
+    def along(r):
+        vs = groups[r][0]
+        c = mid(vs)
+        return sum((verts[v].x - c.x) * (verts[v].z - c.z) for v in vs)
+    handle = max(handles, key=along)
+    hc = mid(groups[handle][0])
+    heads = [r for r, (vs, m) in groups.items() if m != 'stuff'
+             and abs((mid(vs) - hc).x - (mid(vs) - hc).z) < 0.1 and abs(mid(vs).y - hc.y) < 0.06]
+    keep = {handle, *heads}
+    R = Matrix.Rotation(math.radians(45), 3, 'Y')     # +x+z onto +x
+    used = sorted({v for r in keep for v in groups[r][0]})
+    index = {v: i + 1 for i, v in enumerate(used)}
+    folder = os.path.join(os.path.dirname(os.path.dirname(HERE)), 'previews', 'night_2026-12-08', '2_rimbody', 'props')
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, 'dumbbell_one.obj' if DUMBBELL_HANDLE_THIN == 1.0 else 'dumbbell_one_thin%02d.obj' % round(DUMBBELL_HANDLE_THIN * 100))
+    with open(path, 'w') as f:
+        f.write('# One weight cut out of the Rimbody meshes pack\'s Rimbody_Dumbbells.obj (a crossed pair), handle along x,'
+                ' centred on it (gym_procedural.dumbbell_obj)\n')
+        hv = groups[handle][0]
+        for v in used:
+            p = R @ (verts[v] - hc)
+            if v in hv:     # the handle thinned about its own line to fit a chibi's fist (DUMBBELL_HANDLE_THIN)
+                p = Vector((p.x, p.y * DUMBBELL_HANDLE_THIN, p.z * DUMBBELL_HANDLE_THIN))
+            f.write('v %.5f %.5f %.5f\n' % tuple(p))
+        cur = None
+        for face, m in zip(faces, mats):
+            if find(face[0]) not in keep:
+                continue
+            if m != cur:
+                f.write('usemtl %s\n' % m)
+                cur = m
+            f.write('f %s\n' % ' '.join(str(index[v]) for v in face))
+    print('GYM one dumbbell: %d heads, handle %.2f cells long' % (len(heads), max(abs((R @ (verts[v] - hc)).x) for v in groups[handle][0]) * 2))
+    _dumbbell[0] = path
+    return path
+
+
+def live_hand(X, hn):
+    """The hand as the rig really poses it (rest to posed, armature space): walk.apply_pose caps the collars and holds
+    the arms to a real arm's joints, and the rig's drivers lift a raised shoulder, so a raised hand ends up as much as
+    0.09 cells from where X put it (the pressed dumbbells left the hands, Maru 2026-12-08). Leaves X applied."""
+    walk.apply_pose(X)
+    bpy.context.view_layer.update()
+    pb = walk.arm.pose.bones[hn]
+    return walk.arm.matrix_world @ pb.matrix @ pb.bone.matrix_local.inverted()
+
+
+def _in_fist(X, side, along=None):
+    """Where the handle held in a fist is (cells) and its turn: across the palm, a little out from it toward the
+    curled fingers. along: the handle's way (else across the palm, thumb side to little finger)."""
+    hn = 'hand.' + side
+    sign = 1 if side == 'L' else -1
+    d0 = (tail[hn] - head[hn]).normalized()
+    n0 = gym_fit._measured_palm()
+    n0.x *= -sign
+    n0 = (n0 - n0.dot(d0) * d0).normalized()
+    H = live_hand(X, hn)
+    R = H.to_3x3().normalized()
+    fingers, facing = R @ d0, R @ n0
+    palm = H @ head[hn].lerp(tail[hn], 0.6)
+    # The handle laid on the palm's skin (FIST_PALM out from the bone, measured by slicing the posed hand across the
+    # handle), its own radius further out, and back from the curled fingers' inner face by most of that radius, so a
+    # thick handle sits against the palm with the fingers round its front, not over them.
+    r = DUMBBELL_HANDLE_R * DUMBBELL_SCALE
+    centre = palm + facing * (FIST_PALM + r) * CELL + fingers * (FIST_FINGERS - 0.8 * r) * CELL
+    x = along if along is not None else fingers.cross(facing).normalized()
+    y = facing - facing.dot(x) * x
+    y.normalize()
+    M = Matrix((x, y.cross(x) * -1, y)).transposed()   # columns: handle (x), up (z) ... any square frame with x on the handle
+    # The OBJ's +y (up) is Blender's +z: the dumbbell's heads are boxes, any roll about the handle reads the same.
+    out = M.to_4x4()
+    out.translation = centre / CELL
+    return out @ Matrix.Scale(DUMBBELL_SCALE, 4)
+
+
+def _arm_circle(X, side, deg):
+    """The curling arm: the elbow under the shoulder at the side, the forearm turned deg up from hanging (about the
+    figure's side line), the palm facing the way the forearm turns (up, then back toward the shoulder)."""
+    sign = 1 if side == 'L' else -1
+    sh = shoulder(X, side)
+    ua, fa, hn = 'upper_arm.' + side, 'forearm.' + side, 'hand.' + side
+    la, lf = (tail[ua] - head[ua]).length, (tail[fa] - head[fa]).length
+    elbow = sh + Vector((sign * CURL_ELBOW[0] * CELL, CURL_ELBOW[1] * CELL, 0))
+    elbow.z = sh.z - math.sqrt(max(0.0, la * la - (elbow - sh).xy.length_squared))
+    a = math.radians(deg)
+    # Down, turning forward and up, and leant out from the side by CURL_OUT all the way (out at the bottom and out
+    # round the top), so the full-size weights clear the thighs and each other (Maru, 2026-12-08: they clipped).
+    way = Vector((sign * math.tan(math.radians(CURL_OUT)), -math.sin(a), -math.cos(a))).normalized()
+    up_facing = Vector((0, -math.cos(a), math.sin(a)))   # forward at the bottom, up then back at the top
+    # A supinating curl: hanging, the palm faces in (the handle front to back, clear of the thigh), turning palm up
+    # over the first CURL_TURN of the lift.
+    turn_from = CURL_DOWN + CURL_TURN_FROM
+    u = min(1.0, max(0.0, (deg - turn_from) / ((CURL_UP - CURL_DOWN) * CURL_TURN)))
+    inward = Vector((-sign, 0, 0))
+    facing = inward.lerp(up_facing, ease(u))
+    facing = (facing - facing.dot(way) * way).normalized()
+    wrist = elbow + way * lf * 0.995
+    f = way
+    palm = wrist + facing * walk.HAND_HALF * LEG + f * (tail[hn] - head[hn]).length * 0.5
+    pole = X[CHEST_BONE].to_3x3().inverted() @ Vector((sign * 0.2, 0.6, -1.0))
+    gym_fit.hand_on_measured(side, sign, palm, f, facing, X, pole=pole)
+    walk.close_hand(X, side, sign, CURL_CURL)
+
+
+def curl_lift(u):
+    """0 .. 1 .. 0 over one curl: up in 40% of it, a short squeeze, down slower."""
+    if u < 0.08:
+        return 0.0
+    if u < 0.42:
+        return ease((u - 0.08) / 0.34)
+    if u < 0.5:
+        return 1.0
+    if u < 0.92:
+        return 1.0 - ease((u - 0.5) / 0.42)
+    return 0.0
+
+
+def curl_at(t):
+    lifts = {'L': curl_lift((t * 2) if t < 0.5 else 0.0), 'R': curl_lift((t * 2 - 1) if t >= 0.5 else 0.0)}
+    X, _ = walk.stand_at(t)
+    lean = CURL_LEAN * max(lifts.values())
+    turn_branch(X, SPINE, about(X[SPINE] @ head[SPINE], Vector((1, 0, 0)), -lean))
+    for name, leader in walk.FOLLOW.items():
+        X[name] = X[leader]
+    moving = {}
+    for side in ('L', 'R'):
+        _arm_circle(X, side, CURL_DOWN + (CURL_UP - CURL_DOWN) * lifts[side])
+    for side in ('L', 'R'):     # (after both arms: the posed rig's hands are read, with the whole pose set)
+        moving['db' + side] = (dumbbell_obj(), _in_fist(X, side))
+    return X, moving
+
+
+def press_at(t):
+    u = curl_lift(t)
+    X, _ = walk.stand_at(t)
+    moving = {}
+    for side, sign in (('L', 1), ('R', -1)):
+        b, top = Vector(PRESS_BOTTOM), Vector(PRESS_TOP)
+        w = b.lerp(top, u) + Vector((PRESS_ARC * math.sin(math.pi * u), 0, 0))
+        wrist = C(sign * w.x, w.y, w.z)
+        hn = 'hand.' + side
+        # Palms in (a neutral grip: the handles front to back, clear of the head), the fingers up.
+        # The palm turned PRESS_TURN about the upright (+ back): the handle's back end out from the big head, its
+        # front end ahead of the face.
+        a = math.radians(PRESS_TURN)
+        facing = Vector((-sign * math.cos(a), math.sin(a), 0))
+        f = Vector((0, 0, 1))
+        palm = wrist + facing * walk.HAND_HALF * LEG + f * (tail[hn] - head[hn]).length * 0.5
+        pole = X[CHEST_BONE].to_3x3().inverted() @ Vector((sign * 1.0, 0.3, -0.6))
+        gym_fit.hand_on_measured(side, sign, palm, f, facing, X, pole=pole)
+        walk.close_hand(X, side, sign, CURL_CURL)
+    for side in ('L', 'R'):     # (after both arms: the posed rig's hands are read, with the whole pose set)
+        moving['db' + side] = (dumbbell_obj(), _in_fist(X, side))
+    return X, moving
+
+
+# ===================================================================================== weight bench
+# Rimbody_WeightBench (benchpress_name, LyingFrontSame). The pack's bench: pad top 0.668 cells, running OBJ z -0.505 ..
+# 0.897, the uprights' hooks at z 0.06 .. 0.125 (the bar's line) from 0.87 to 1.32 high; the pack draws the barbell
+# (Rimbody_Barbell.obj, its shaft 0.30 over its origin) at 1.10 resting and up to 1.40, a shaft at 1.40 .. 1.70, which a
+# chibi lying on the pad (its shoulders about 0.77 up, its arms 0.31 long) can't reach. So we draw the bar: from on the
+# chest to the arms straight (BENCH_REACH of the reach), the hands round it, as the TODO planned (the pack's draw skipped
+# while our figure lies there). Lying on the back, head toward the uprights (+y here, the model's +z), the shoulders a
+# little past the bar's line so it comes down on the lower chest; the knees up and the feet flat on the pad, as the legs
+# (0.52) can't reach the floor from the pad's 0.67.
+BENCH_TOP = 0.668           # cells: the pad's top
+BENCH_BAR_Y = 0.093         # cells: the bar's line (the hooks), along the bench
+BENCH_SHOULDERS = 0.09      # cells: the shoulder joints this far past the bar's line, toward the head
+BENCH_GRIP = 1.7            # shoulder widths between the hands (a medium bench grip)
+BENCH_REACH = 0.995         # the arms at the top: the wrist this share of the reach from the shoulder (straight)
+BENCH_TOUCH = 0.012         # cells: the bar's shaft just over the chest at the bottom
+BENCH_FEET = (0.25, 0.22)   # cells: the ankles out from the middle and ahead of the hip joints, on the floor
+BENCH_PAD = ((-0.47, 0.365), (0.80, 0.668))   # (along, height) cells: the incline pad's top at its two ends
+BENCH_SECONDS = 2.6
+BENCH_DOWN = (0.12, 0.52)   # the lowering, slow
+BENCH_UP = (0.58, 0.88)     # the press, quicker
+BENCH_CURL = 0.55
+BAR_SHAFT = 0.06            # cells: half the shaft's thickness
+BAR_OBJ = os.path.join(PACK, 'Rimbody_Barbell.obj')
+_bench = {}
+
+
+def pad_top(y):
+    """The incline pad's top (cells) at y cells along the bench (the model's z): 0.365 at -0.47 up to 0.668 at 0.80."""
+    return BENCH_PAD[0][1] + (y - BENCH_PAD[0][0]) * (BENCH_PAD[1][1] - BENCH_PAD[0][1]) / (BENCH_PAD[1][0] - BENCH_PAD[0][0])
+
+
+def _lying(nod=0.0):
+    """Lying back on the incline pad, head up toward +y: the standing pose turned back to the pad's slope, set so its
+    back (arms, head and legs left out) rests on the pad, the shoulders BENCH_SHOULDERS past the bar's line. nod: the
+    chin let down toward the chest (degrees), so the big head's back doesn't sink through the pad."""
+    slope = math.degrees(math.atan2(BENCH_PAD[1][1] - BENCH_PAD[0][1], BENCH_PAD[1][0] - BENCH_PAD[0][0]))
+    X = stance(NARROW=0.8, LEAN=0.0, ARM=0.0)
+    X = walk.moved_all(about(Vector((0, 0, 0)), Vector((1, 0, 0)), -(90.0 - slope)), X)
+    for bone in (NECK, HEAD):
+        turn_branch(X, bone, about(X[bone] @ head[bone], Vector((1, 0, 0)), nod * 0.5))
+    for name, leader in walk.FOLLOW.items():
+        X[name] = X[leader]
+    for _ in range(3):
+        sh = (shoulder(X, 'L') + shoulder(X, 'R')) / 2
+        X = walk.moved_all(T(Vector((0, (BENCH_BAR_Y + BENCH_SHOULDERS) * CELL - sh.y, 0))), X)
+        back = skin(X, skip=('upper_arm', 'forearm', 'hand', 'thumb', 'f_', 'palm', 'spine.006', 'spine.005', 'thigh',
+                             'shin', 'foot', 'toe', 'heel'))
+        gap = min(p.z / CELL - pad_top(p.y / CELL) for p in back)
+        X = walk.moved_all(T(Vector((0, 0, -gap * CELL))), X)
+    return X
+
+
+def _head_gap(X):
+    return min(p.z / CELL - pad_top(p.y / CELL) for p in skin(X, only=('spine.006',)))
+
+
+def _bench_legs(X):
+    """The feet flat on the floor either side of the pad, ahead of the hips."""
+    for side, sign in (('L', 1), ('R', -1)):
+        hip = X[HIPS] @ head['thigh.' + side]
+        ankle = Vector((sign * BENCH_FEET[0] * CELL, hip.y - BENCH_FEET[1] * CELL, 0.053 * CELL))
+        walk.leg_to(side, hip, ankle, Vector((sign * 0.3, -1.0, 0.6)), X)
+
+
+def _bench_hands(X, bar):
+    """The hands round the bar whose shaft's middle is at bar (Blender units). Returns the overreach."""
+    half = BENCH_GRIP * abs(shoulder(X, 'L').x - shoulder(X, 'R').x) / 2
+    over = 0.0
+    for side, sign in (('L', 1), ('R', -1)):
+        at = bar + Vector((sign * half, 0, -(BAR_SHAFT + 0.01) * CELL))     # the palm under the shaft, facing up
+        pole = X[CHEST_BONE].to_3x3().inverted() @ Vector((sign * 1.0, -0.3, -1.0))   # the elbows out and down
+        over = max(over, grip(X, side, at, Vector((0, 1, 0.3)), Vector((0, -0.25, 1)).normalized(), pole, BENCH_CURL))
+    return over
+
+
+def bench_setup():
+    # The nod that lifts the head's back to the back's own level on the pad.
+    best = 0.0
+    for nod in range(0, 50, 2):
+        X = _lying(nod)
+        if _head_gap(X) >= -0.005:
+            best = nod
+            break
+        best = nod
+    _bench['nod'] = best
+    X = _lying(best)
+    half = BENCH_GRIP * abs(shoulder(X, 'L').x - shoulder(X, 'R').x) / 2
+    # The bottom: the shaft's underside BENCH_TOUCH over the chest's skin under it.
+    chest = [p for p in skin(X, only=('spine.002', 'spine.003', 'spine.001', 'breast', 'shoulder'))
+             if abs(p.y - BENCH_BAR_Y * CELL) < 0.03 * CELL and abs(p.x) < half]
+    low = max(p.z for p in chest) / CELL + BAR_SHAFT + BENCH_TOUCH
+    # The top: the arms straight over the shoulders' line.
+    reach = reach_of('L')
+    # Raised a step at a time until the wrists are BENCH_REACH of the reach from the shoulders.
+    hi = low
+    for _ in range(40):
+        Y = _lying(best)
+        bar = Vector((0, BENCH_BAR_Y * CELL, hi * CELL))
+        _bench_hands(Y, bar)
+        w = Y['hand.L'] @ head['hand.L']
+        if (w - shoulder(Y, 'L')).length / reach < BENCH_REACH:
+            hi += 0.005
+        else:
+            break
+    _bench['low'], _bench['high'] = low, hi
+    print('GYM bench: nod %d degrees, the bar from %.3f to %.3f cells (shaft middle), a %.3f stroke; grip %.3f cells either side'
+          % (best, low, hi, hi - low, half / CELL))
+
+
+def bench_depth(t):
+    a0, a1 = BENCH_DOWN
+    b0, b1 = BENCH_UP
+    if t < a0:
+        return 0.0
+    if t < a1:
+        return ease((t - a0) / (a1 - a0))
+    if t < b0:
+        return 1.0
+    if t < b1:
+        return 1.0 - ease((t - b0) / (b1 - b0))
+    return 0.0
+
+
+def bench_at(t):
+    X = _lying(_bench['nod'])
+    d = bench_depth(t)
+    z = _bench['high'] + (_bench['low'] - _bench['high']) * d
+    bar = Vector((0, BENCH_BAR_Y * CELL, z * CELL))
+    # A breath with the rep: in on the way down, out on the press (the chest lifting a touch).
+    _bench_legs(X)
+    _bench_hands(X, bar)
+    M = Matrix.Translation(bar / CELL) @ Matrix.Translation(Vector((0, 0, -0.30)))
+    return X, {'bar': (BAR_OBJ, M)}
+
+
+# ---- the bench press from the take (2026-12-08 evening, Maru: set it on the weight bench, the start kept as the way
+# into the loop): gym_bench (benchbarbell_05.csv, 10.50 .. 16.10 s, one rep) and gym_bench_in (4.5 .. 10.5 s, standing,
+# walking up, sitting and lying back, ending on the loop's first frame). The performer lay on something flat with the
+# feet up on it; the head and hips trackers were lost against it (carried with the chest). Laid on the pack's incline
+# by one rigid turn and move for the whole loop: turned so the trunk (hips to neck) runs up the pad's slope toward the
+# uprights, the chest facing up, the shoulders BENCH_SHOULDERS past the bar's line, the hips over the middle, lowered
+# until the back rests on the pad in every frame; the head tipped forward if it would sink into the pad; the feet flat
+# on the floor either side (_bench_legs). The bar follows the hands, its shaft in both palms. The way in is turned the
+# same way about the upright, and laid onto the incline by how far the trunk has tipped back from upright; the bar
+# waits on the rack's lowest hooks until the hands come up to it.
+RACK_Z = 0.95               # cells: the bar's shaft middle resting on the rack's lowest hooks (0.865 .. 0.951)
+BENCH_TAKE_SAMPLES = 24     # frames of the loop the placing is worked out over
+BENCH_TAKE_CURL = 0.6       # the fingers round the shaft (share of walk.FIST)
+BENCH_TAKE_TAKE = 0.6       # seconds over which the bar comes off the hooks into the hands at the end of the way in
+_bench_take = {}
+
+
+def _trunk_frame(X):
+    """The trunk's way (hips to neck) and the chest's front, unit, armature space."""
+    a = (X[NECK] @ head[NECK] - X[HIPS] @ head[HIPS]).normalized()
+    f = X[CHEST_BONE].to_3x3().normalized() @ Vector((0, -1, 0))
+    f = (f - f.dot(a) * a).normalized()
+    return a, f
+
+
+def _frame_turn(a, f, A, F):
+    """The turn taking the frame (a, f) onto (A, F)."""
+    src = Matrix((a, f, a.cross(f))).transposed()
+    dst = Matrix((A, F, A.cross(F))).transposed()
+    return dst @ src.transposed()
+
+
+def bench_take_setup():
+    clip = _take_clip('gym_bench')
+    n = BENCH_TAKE_SAMPLES
+    poses = [walk.mocap_at(clip, i / n, Quaternion()) for i in range(n)]
+    a = sum((_trunk_frame(X)[0] for X in poses), Vector()).normalized()
+    f = sum((_trunk_frame(X)[1] for X in poses), Vector()).normalized()
+    f = (f - f.dot(a) * a).normalized()
+    s = math.atan2(BENCH_PAD[1][1] - BENCH_PAD[0][1], BENCH_PAD[1][0] - BENCH_PAD[0][0])
+    A = Vector((0, math.cos(s), math.sin(s)))
+    F = Vector((0, -math.sin(s), math.cos(s)))
+    R = _frame_turn(a, f, A, F)
+    # The turn about the upright alone (the trunk's way flattened onto +y), for the way in.
+    ah = Vector((a.x, a.y, 0)).normalized()
+    yaw = -math.degrees(math.atan2(-ah.x, ah.y))     # (the turn taking ah onto +y; the other sign spun the way in round)
+    Ry = Matrix.Rotation(math.radians(yaw), 3, 'Z')
+    M = R.to_4x4()
+    placed = [walk.moved_all(M, X) for X in poses]
+    sh = sum(((shoulder(X, 'L') + shoulder(X, 'R')) / 2 for X in placed), Vector()) / n
+    hips = sum((X[HIPS] @ head[HIPS] for X in placed), Vector()) / n
+    move = Vector((-hips.x, (BENCH_BAR_Y + BENCH_SHOULDERS) * CELL - sh.y, 0))
+    skip = ('upper_arm', 'forearm', 'hand', 'thumb', 'f_', 'palm', 'spine.006', 'spine.005', 'thigh', 'shin', 'foot',
+            'toe', 'heel')
+    gap = min(min(p.z / CELL - pad_top(p.y / CELL) for p in skin(walk.moved_all(T(move), X), skip=skip)) for X in placed)
+    move.z = -gap * CELL
+    M = T(move) @ M
+    # The nod that keeps the head's back off the pad.
+    nod = 0
+    for nod in range(0, 50, 2):
+        worst = 0.0
+        for X in poses[::4]:
+            Y = walk.moved_all(M, X)
+            for bone in (NECK, HEAD):
+                turn_branch(Y, bone, about(Y[bone] @ head[bone], Vector((1, 0, 0)), nod * 0.5))
+            worst = min(worst, _head_gap(Y))
+        if worst >= -0.005:
+            break
+    # The way in's own ground place: the loop's import re-centres its hips' path, so the two clips sit apart on the
+    # ground (0.8 cells) though their poses meet; the way in is moved across to end where the loop starts.
+    a = _take_clip('gym_bench_in')
+    Xa = walk.mocap_at(a, (a['frames'] - 1) / a['frames'], Quaternion())
+    d = poses[0][HIPS] @ head[HIPS] - Xa[HIPS] @ head[HIPS]
+    d.z = 0.0
+    _bench_take.update(M=M, R=R, Ry=Ry, nod=nod, in_move=T(d))
+    X = walk.moved_all(M, poses[0])
+    bar = _bar_in_hands(X)[0] / CELL
+    print('GYM bench take: turned %.0f degrees about the upright; lowered %.3f cells onto the pad; nod %d; the bar at '
+          'the loop\'s start %.3f up (the hooks %.2f)' % (yaw, gap, nod, bar.z, RACK_Z))
+
+
+def _bar_in_hands(X):
+    """The bar's shaft middle (Blender units) and its way, from the two palms: each palm's place for a handle of the
+    shaft's thickness (as _in_fist), averaged; the way from the right hand's to the left's."""
+    r = BAR_SHAFT
+    at = {}
+    for side, sign in (('L', 1), ('R', -1)):
+        hn = 'hand.' + side
+        d0 = (tail[hn] - head[hn]).normalized()
+        n0 = gym_fit._measured_palm()
+        n0.x *= -sign
+        n0 = (n0 - n0.dot(d0) * d0).normalized()
+        R3 = X[hn].to_3x3().normalized()
+        palm = X[hn] @ head[hn].lerp(tail[hn], 0.6)
+        at[side] = palm + R3 @ n0 * (FIST_PALM + r) * CELL + R3 @ d0 * (FIST_FINGERS - 0.8 * r) * CELL
+    way = at['L'] - at['R']
+    return (at['L'] + at['R']) / 2, way.normalized()
+
+
+def _bar_matrix(centre, way):
+    x = way.normalized()
+    z = Vector((0, 0, 1)) - x * x.z
+    z.normalize()
+    R3 = Matrix((x, z.cross(x), z)).transposed()
+    return Matrix.Translation(centre / CELL) @ R3.to_4x4() @ Matrix.Translation(Vector((0, 0, -0.30)))
+
+
+def _on_bench(X, w=1.0):
+    """X laid on the bench by w of the placing (1: the loop's; the turn about the upright is always taken whole)."""
+    M = _bench_take['M']
+    if w >= 1.0:
+        Y = walk.moved_all(M, X)
+    else:
+        Ry, R = _bench_take['Ry'], _bench_take['R']
+        rest = (R @ Ry.inverted()).to_quaternion()
+        Rw = Quaternion().slerp(rest, w).to_matrix() @ Ry
+        full = walk.moved_all(M, X)
+        part = walk.moved_all(Rw.to_4x4(), X)
+        # Put where the full placing puts it in plan, and that far down only by w.
+        hp_full, hp_part = full[HIPS] @ head[HIPS], part[HIPS] @ head[HIPS]
+        d = hp_full - hp_part
+        d.z *= w
+        Y = walk.moved_all(T(d), part)
+    nod = _bench_take['nod'] * w
+    for bone in (NECK, HEAD):
+        turn_branch(Y, bone, about(Y[bone] @ head[bone], Vector((1, 0, 0)), nod * 0.5))
+    return Y
+
+
+def _bench_take_limbs(X, w=1.0):
+    """The feet planted on the floor by w (else as the take has them), the fingers round the bar."""
+    if w > 0:
+        take_ankles = {s: X['foot.' + s] @ head['foot.' + s] for s in ('L', 'R')}
+        for side, sign in (('L', 1), ('R', -1)):
+            hip = X[HIPS] @ head['thigh.' + side]
+            floor = Vector((sign * BENCH_FEET[0] * CELL, hip.y - BENCH_FEET[1] * CELL, 0.053 * CELL))
+            ankle = take_ankles[side].lerp(floor, w)
+            walk.leg_to(side, hip, ankle, Vector((sign * 0.3, -1.0, 0.6)), X)
+
+
+BENCH_BAR_FRAMES = 48       # the bar's path is worked out on this many frames round the loop
+BENCH_BAR_BLUR = 4          # frames each way of its blur (twice)
+
+
+def _bench_bar_plan():
+    """The bar's path round the loop (Maru, 2026-12-08: level and smooth, as the deadlift's): the take's hands' bar
+    middle each frame, centred across the bench (x 0) and kept level (it lies along x), its height and place along
+    the bench blurred round the loop; and the grip's half width, the take's mean."""
+    n = BENCH_BAR_FRAMES
+    clip = _take_clip('gym_bench')
+    cs, halves = [], []
+    for i in range(n):
+        X = _on_bench(walk.mocap_at(clip, i / n, Quaternion()))
+        c, way = _bar_in_hands(X)
+        cs.append(Vector((0.0, c.y, c.z)))
+        halves.append(abs((X['hand.L'] @ head['hand.L']).x - (X['hand.R'] @ head['hand.R']).x) / 2)
+    for _ in range(2):
+        cs = [sum((cs[(i + k) % n] for k in range(-BENCH_BAR_BLUR, BENCH_BAR_BLUR + 1)), Vector()) / (2 * BENCH_BAR_BLUR + 1)
+              for i in range(n)]
+    _bench_take['half'] = sum(halves) / n
+    # Magnified to a full press (Maru, 2026-12-09): the take's stroke on the chibi is short (0.07 cells, its arms never
+    # straighten), so the bottom is kept and the rest stretched until the arms are straight at the top
+    # (BENCH_REACH of the reach from the shoulders).
+    lo = min(c.z for c in cs)
+    hi = max(c.z for c in cs)
+    X = _on_bench(walk.mocap_at(clip, 0.0, Quaternion()))
+    top = max(cs, key=lambda c: c.z)
+    z = top.z
+    for _ in range(80):
+        Y = {k: m.copy() for k, m in X.items()}
+        _bench_take_hands(Y, Vector((0, top.y, z)))
+        w = Y['hand.L'] @ head['hand.L']
+        if (w - shoulder(Y, 'L')).length / reach_of('L') >= BENCH_REACH:
+            break
+        z += 0.005 * CELL
+    k = (z - lo) / max(hi - lo, 1e-6)
+    cs = [Vector((c.x, c.y, lo + (c.z - lo) * k)) for c in cs]
+    _bench_take['magnify'] = k
+    _bench_take['bar'] = cs
+    print('GYM bench take bar: %.3f .. %.3f cells up (shaft middle), the take stroke magnified %.1f times; grip %.3f '
+          'either side' % (min(c.z for c in cs) / CELL, max(c.z for c in cs) / CELL, k, _bench_take['half'] / CELL))
+
+
+def _bench_bar_at(t):
+    if 'bar' not in _bench_take:
+        _bench_bar_plan()
+    cs = _bench_take['bar']
+    n = len(cs)
+    u = (t % 1.0) * n
+    i = int(u)
+    return cs[i % n].lerp(cs[(i + 1) % n], u - i)
+
+
+def _bench_take_hands(X, bar):
+    """Each palm under the level bar at the take's grip width, facing up into it, the fingers round it."""
+    half = _bench_take['half']
+    over = 0.0
+    for side, sign in (('L', 1), ('R', -1)):
+        at = bar + Vector((sign * half, 0, -(BAR_SHAFT + 0.01) * CELL))
+        pole = X[CHEST_BONE].to_3x3().inverted() @ Vector((sign * 1.0, -0.3, -1.0))
+        over = max(over, grip(X, side, at, Vector((0, 1, 0.3)), Vector((0, -0.25, 1)).normalized(), pole, BENCH_TAKE_CURL))
+    return over
+
+
+def bench_take_at(t):
+    X = _on_bench(walk.mocap_at(_take_clip('gym_bench'), t, Quaternion()))
+    # (the take's own legs: planted on the floor they went through the bench, Maru 2026-12-09)
+    bar = _bench_bar_at(t)
+    _bench_take_hands(X, bar)
+    return X, {'bar': (BAR_OBJ, _bar_matrix(bar, Vector((1, 0, 0))))}
+
+
+def _lying_share(X):
+    """How far the trunk has tipped back from upright, 0 (upright, or leant under 25 degrees) .. 1 (70 or more)."""
+    a = (X[NECK] @ head[NECK] - X[HIPS] @ head[HIPS]).normalized()
+    tip = math.degrees(math.acos(max(-1.0, min(1.0, a.z))))
+    return ease((tip - 25.0) / 45.0)
+
+
+def bench_in_take_at(t):
+    clip = _take_clip('gym_bench_in')
+    X0 = walk.moved_all(_bench_take['in_move'], walk.mocap_at(clip, t, Quaternion()))
+    w = _lying_share(X0)
+    seconds = _take_seconds('gym_bench_in')
+    # The last stretch is the loop's start: the placing taken whole by then so the two meet.
+    end = max(0.0, min(1.0, (t * seconds - (seconds - 1.0)) / 0.8))
+    w = max(w, ease(end))
+    X = _on_bench(X0, w)
+    curl = BENCH_TAKE_CURL * ease((t * seconds - (seconds - BENCH_TAKE_TAKE - 0.3)) / 0.3)
+    for side, sign in (('L', 1), ('R', -1)):
+        walk.close_hand(X, side, sign, curl)
+    rack = Vector((0, BENCH_BAR_Y * CELL, RACK_Z * CELL))
+    start = _bench_bar_at(0.0)
+    k = ease((t * seconds - (seconds - BENCH_TAKE_TAKE)) / BENCH_TAKE_TAKE)
+    bar = rack.lerp(start, k)
+    # The hands: the take's until they come up to the bar, then on it (as the loop holds it) as it comes off the hooks.
+    reach = ease((t * seconds - (seconds - BENCH_TAKE_TAKE - 0.4)) / 0.4)
+    if reach > 0:
+        Y = {kk: m.copy() for kk, m in X.items()}
+        _bench_take_hands(Y, bar)
+        for name in Y:
+            if name.startswith(('upper_arm', 'forearm', 'hand', 'thumb')) and name in X:
+                X[name] = _lerp_matrix(X[name], Y[name], reach)
+    return X, {'bar': (BAR_OBJ, _bar_matrix(bar, Vector((1, 0, 0))))}
+
+
+def _lerp_matrix(A, B, w):
+    """Between two placings (turn by slerp, place by lerp)."""
+    qa, qb = A.to_quaternion(), B.to_quaternion()
+    M = qa.slerp(qb, w).to_matrix().to_4x4()
+    M.translation = A.translation.lerp(B.translation, w)
+    return M
+
+
+# ===================================================================================== exercise bike
+# Rimbody_ExerciseBike (cycling_name, FaceOpposite: facing the handlebars). The pack's model, turned so the bars are in
+# front (-y here): the seat's top 0.807 cells, 0.28 .. 0.66 behind the middle; the crank 0.347 behind and 0.362 up, its
+# pedals 0.058 from it (a small circle: the model's own) and 0.19 .. 0.29 out either side; the bars' near grips about
+# 0.07 .. 0.14 ahead, 0.86 .. 0.92 up, 0.11 .. 0.19 out. Sat on the seat's front over the crank (the chibi's legs,
+# 0.52, only reach the pedals from there, and then only with the toes pointed: the ankle's pitch is found each frame
+# so the leg reaches, as a rider ankles), the trunk leant forward until the hands reach the grips. The model's pedals
+# don't turn: the feet meet them once a turn.
+BIKE_SEAT = (0.33, 0.807)   # cells: where the seat is sat on (behind the middle, its top)
+BIKE_CRANK = (0.347, 0.362, 0.058)   # cells: the crank (behind, up) and the pedals' radius
+BIKE_PEDAL_X = 0.21         # cells: the balls of the feet out from the middle (the pedals are 0.19 .. 0.29 out)
+BIKE_PEDAL_TOP = 0.02       # cells: the ball of the foot over the pedal's middle (half its thickness)
+BIKE_GRIP = (0.15, -0.10, 0.93)   # cells: the palms on the grips' tops (out, ahead, up)
+BIKE_REACH = 0.94           # the arms' wrists this share of their reach from the shoulders (a rider's soft elbows)
+BIKE_HEAD_UP = 25.0         # degrees the head is lifted to look ahead over the bars
+BIKE_SECONDS = 0.9          # a turn of the cranks (about 65 a minute)
+BIKE_TURNS = 3              # turns a loop
+BIKE_ROCK = 1.5             # degrees the hips rock side to side with the pushing leg
+BIKE_ANKLE = (10.0, 8.0)    # degrees: the toes' pitch down at least, and its swing round the turn (most at the push)
+_bike = {}
+
+
+def _bike_trunk(lean, rock=0.0, breath=0.0):
+    X = stance(breath=breath, NARROW=0.8, LEAN=0.0, ARM=0.0)
+    # Leant forward at the hips (a third) and the waist (the rest), rocked a little about the forward line.
+    hp = X[HIPS] @ head[HIPS]
+    X = walk.moved_all(about(hp, Vector((0, 1, 0)), rock) @ about(hp, Vector((1, 0, 0)), lean / 3), X)
+    turn_branch(X, SPINE, about(X[SPINE] @ head[SPINE], Vector((1, 0, 0)), lean * 2 / 3))
+    for bone in (NECK, HEAD):
+        turn_branch(X, bone, about(X[bone] @ head[bone], Vector((1, 0, 0)), -(lean * 0.8 + BIKE_HEAD_UP) * 0.5))
+    for name, leader in walk.FOLLOW.items():
+        X[name] = X[leader]
+    # Set on the seat: the hip joints' middle over the seat's place, the seat's skin on its top.
+    hips = (X[HIPS] @ head['thigh.L'] + X[HIPS] @ head['thigh.R']) / 2
+    X = walk.moved_all(T(Vector((0, BIKE_SEAT[0] * CELL, 0)) - Vector((hips.x, hips.y, 0))), X)
+    seat = [p for p in skin(X, only=('spine', 'pelvis')) if abs(p.y / CELL - BIKE_SEAT[0]) < 0.12]
+    X = walk.moved_all(T(Vector((0, 0, BIKE_SEAT[1] * CELL - min(p.z for p in seat)))), X)
+    return X
+
+
+def _bike_arms(X):
+    over = 0.0
+    for side, sign in (('L', 1), ('R', -1)):
+        at = C(sign * BIKE_GRIP[0], BIKE_GRIP[1], BIKE_GRIP[2])
+        pole = X[CHEST_BONE].to_3x3().inverted() @ Vector((sign * 0.8, 0.5, -0.6))
+        over = max(over, grip(X, side, at, Vector((sign * 0.25, -1, -0.2)), Vector((0, 0, -1)), pole, 0.6))
+    return over
+
+
+def bike_setup():
+    lo, hi = 0.0, 80.0
+    for _ in range(30):
+        mid = (lo + hi) / 2
+        X = _bike_trunk(mid)
+        at = C(BIKE_GRIP[0], BIKE_GRIP[1], BIKE_GRIP[2])
+        wrist = at + UP * walk.HAND_HALF * LEG
+        if (wrist - shoulder(X, 'L')).length / reach_of() > BIKE_REACH:
+            lo = mid
+        else:
+            hi = mid
+    _bike['lean'] = lo
+    print('GYM bike: leant %.1f degrees to reach the grips' % lo)
+
+
+def _pedal_leg(X, side, phase):
+    """The leg on its pedal at crank phase (radians from the top, turning forward): the ball of the foot on the pedal,
+    the toes pitched down enough that the leg reaches."""
+    sign = 1 if side == 'L' else -1
+    cy, cz, r = BIKE_CRANK
+    pedal = C(sign * BIKE_PEDAL_X, cy - r * math.sin(phase), cz + r * math.cos(phase) + BIKE_PEDAL_TOP)
+    toe_off = head['toe.' + side] - head['foot.' + side]
+    hip = X[HIPS] @ head['thigh.' + side]
+    pitch = BIKE_ANKLE[0] + BIKE_ANKLE[1] * (0.5 - 0.5 * math.cos(phase))   # most pointed through the push (the bottom)
+    for _ in range(60):
+        ankle = pedal - (rot((1, 0, 0), pitch).to_3x3() @ toe_off)
+        if (ankle - hip).length <= 0.99 * LEG or pitch > 75:
+            break
+        pitch += 1.0
+    walk.leg_to(side, hip, ankle, Vector((sign * 0.35, -1.0, 0.3)), X, pitch=pitch)
+    return pitch
+
+
+def bike_at(t):
+    phase = 2 * math.pi * BIKE_TURNS * t
+    X = _bike_trunk(_bike['lean'], rock=BIKE_ROCK * math.sin(phase), breath=wave(t, BIKE_TURNS))
+    _pedal_leg(X, 'L', phase)
+    _pedal_leg(X, 'R', phase + math.pi)
+    _bike_arms(X)
+    return X, {}
+
+
+# ===================================================================================== pull-up bars
+# Rimbody_PullupBars (pullups_name, FaceOpposite). The pack's frame: two rails along its length (3 cells) at the
+# model's z -0.38 and 0.36, their middles 1.555 cells up (boxes 0.145 tall, 0.125 deep), and five crossbars between them
+# at the same height, one over the middle. The chibi's head reaches above its own hands as it hangs (its top 0.5 over
+# the shoulders, the arms 0.31), so hung under any bar it would have the bar through its head; and the middle crossbar
+# is over where Rimbody stands the pawn. So it hangs from a rail from outside the frame, facing in, the rail in front of
+# its face: the hands on the rail's top a little wider than the shoulders, the body hung behind and leant back a
+# little, pulled up until the arms are folded (the face kept off the rail by the head tipped back), the legs bent at
+# the knees and swinging a little. Dips (dips_name) are left: their bars would be two crossbars 0.59 apart, wider than
+# the chibi's reach across, and a straight-bar dip on a rail would take the thighs through it.
+PULL_BAR = (-0.30, 1.555, 0.0625)   # cells: the rail ahead of the figure's place, its middle's height, half its depth
+PULL_GRIP = 0.27            # cells: each hand out from the middle
+PULL_BACK = (0.13, 0.20)    # cells: the shoulders' middle behind the rail's middle at the hang and at the top
+PULL_TOP = 0.13             # cells: the shoulders under the rail's middle at the top
+PULL_REACH = 0.99           # the hang: the wrists this share of the reach (straight arms)
+PULL_TILT = (6.0, 14.0)     # degrees the body is leant back at the hang and at the top
+PULL_HEAD = (5.0, 22.0)     # degrees the head is tipped back at the hang and at the top
+PULL_KNEES = 55.0           # degrees the knees are bent
+PULL_SECONDS = 2.4
+PULL_UP = (0.10, 0.42)      # the pull
+PULL_DOWN = (0.55, 0.92)    # the lowering
+PULL_SWING = 4.0            # degrees the legs swing at the hips, once a rep
+_pull = {}
+
+
+def _hung(d, t):
+    """The body hung at depth d (0 the hang, 1 the top), without its arms."""
+    X = stance(NARROW=0.8, LEAN=0.0, ARM=0.0)
+    # Knees bent, the shins back; swinging a little.
+    swing = PULL_SWING * math.sin(2 * math.pi * t)
+    for side in ('L', 'R'):
+        th, sh_ = 'thigh.' + side, 'shin.' + side
+        turn_branch(X, th, about(X[th] @ head[th], Vector((1, 0, 0)), -PULL_KNEES * 0.35 - swing))
+        turn_branch(X, sh_, about(X[sh_] @ head[sh_], Vector((1, 0, 0)), PULL_KNEES))
+    mid = (shoulder(X, 'L') + shoulder(X, 'R')) / 2
+    tilt = PULL_TILT[0] + (PULL_TILT[1] - PULL_TILT[0]) * d
+    X = walk.moved_all(about(mid, Vector((1, 0, 0)), -tilt), X)
+    for bone in (NECK, HEAD):
+        turn_branch(X, bone, about(X[bone] @ head[bone], Vector((1, 0, 0)),
+                                   -(PULL_HEAD[0] + (PULL_HEAD[1] - PULL_HEAD[0]) * d) * 0.5))
+    for name, leader in walk.FOLLOW.items():
+        X[name] = X[leader]
+    back = PULL_BACK[0] + (PULL_BACK[1] - PULL_BACK[0]) * d
+    below = _pull['hang'] + (PULL_TOP - _pull['hang']) * d
+    mid = (shoulder(X, 'L') + shoulder(X, 'R')) / 2
+    target = C(0.0, PULL_BAR[0] + back, PULL_BAR[1] - below)
+    return walk.moved_all(T(target - mid), X)
+
+
+def _pull_hands(X):
+    over = 0.0
+    bar_y, bar_z, half = PULL_BAR
+    for side, sign in (('L', 1), ('R', -1)):
+        centre = C(sign * PULL_GRIP, bar_y, bar_z)
+        sh = shoulder(X, side)
+        way = (sh - centre)
+        way.x = 0
+        way.normalize()
+        at = centre + way * (half + 0.012) * CELL           # the palm on the rail's side toward the shoulder
+        facing = -way
+        fingers = Vector((0, -1, 0)).cross(Vector((1, 0, 0))) * 0 + Vector((0, -way.z, way.y)) * -1   # over the top
+        pole = X[CHEST_BONE].to_3x3().inverted() @ Vector((sign * 1.0, 0.4, -0.6))
+        over = max(over, grip(X, side, at, fingers, facing, pole, 0.75))
+    return over
+
+
+def pull_setup():
+    # How far under the rail the shoulders hang with the arms straight (PULL_REACH), at PULL_BACK[0] behind it.
+    _pull['hang'] = 0.25
+    lo, hi = 0.05, 0.5
+    for _ in range(30):
+        _pull['hang'] = (lo + hi) / 2
+        X = _hung(0.0, 0.0)
+        _pull_hands(X)
+        w = X['hand.L'] @ head['hand.L']
+        if (w - shoulder(X, 'L')).length / reach_of() > PULL_REACH:
+            hi = _pull['hang']
+        else:
+            lo = _pull['hang']
+    X = _hung(0.0, 0.0)
+    feet = min((X['toe.' + s] @ head['toe.' + s]).z for s in 'LR') / CELL
+    Y = _hung(1.0, 0.0)
+    _pull_hands(Y)
+    print('GYM pull-up: the shoulders %.3f under the rail hanging, %.3f at the top; the toes %.2f cells off the floor;'
+          ' elbows at the top %.0f/%.0f degrees' % (_pull['hang'], PULL_TOP, feet, elbow_bend(Y, 'L'), elbow_bend(Y, 'R')))
+
+
+def pull_depth(t):
+    a0, a1 = PULL_UP
+    b0, b1 = PULL_DOWN
+    if t < a0:
+        return 0.0
+    if t < a1:
+        return ease((t - a0) / (a1 - a0))
+    if t < b0:
+        return 1.0
+    if t < b1:
+        return 1.0 - ease((t - b0) / (b1 - b0))
+    return 0.0
+
+
+def pullup_at(t):
+    X = _hung(pull_depth(t), t)
+    _pull_hands(X)
+    return X, {}
+
+
+# ===================================================================================== exercise ball
+# Rimbody_ExerciseBall (sbll_name, LyingFrontSame: as the bench press, lying face up). The pack's ball: 0.327 cells
+# across the middle, its top 0.643. Crunches lying back over it: the small of the back on the ball's top, the feet flat
+# on the floor ahead (the legs reach from there), the hands on the chest, the upper trunk curled up and let back down,
+# and a slow wobble side to side as the ball is balanced on.
+BALL_R = 0.327
+BALL_AT = 0.0               # cells: the ball's middle along y (under the figure's place)
+BALL_BACK = 0.30            # cells: the hips' joints this far ahead of the ball's middle (was 0.16, the hips on its top;
+                            # Maru 2026-12-08: slid down the ball so the back rests on it)
+BALL_LIE = 55.0             # degrees the body lies back from upright (with the drape, the back along the ball's top)
+BALL_CRUNCH = 32.0          # degrees the upper trunk curls up at the top of a crunch
+BALL_DRAPE = 35.0           # degrees the back arches back over the ball at the recline (the crunch curls up from there)
+BALL_FEET = (0.14, 0.30)    # cells: the ankles out from the middle and ahead of the hip joints, on the floor
+BALL_SECONDS = 2.8
+BALL_UP = (0.10, 0.40)
+BALL_DOWN = (0.55, 0.90)
+BALL_WOBBLE = 3.0           # degrees of side to side roll, once a loop
+_ball = {}
+
+
+def _on_ball(curl, roll, lift=None):
+    """lift: the body's height (Blender units) as found before, instead of fitting the back onto the ball."""
+    X = stance(NARROW=0.8, LEAN=0.0, ARM=0.0)
+    hp = X[HIPS] @ head[HIPS]
+    X = walk.moved_all(about(hp, Vector((0, 1, 0)), roll) @ about(hp, Vector((1, 0, 0)), -BALL_LIE), X)
+    for bone, share in ((SPINE, 0.45), (CHEST_BONE, 0.35)):
+        turn_branch(X, bone, about(X[bone] @ head[bone], Vector((1, 0, 0)), curl * share))
+    for bone in (NECK, HEAD):
+        turn_branch(X, bone, about(X[bone] @ head[bone], Vector((1, 0, 0)), (12.0 + curl * 0.4) * 0.5))
+    for name, leader in walk.FOLLOW.items():
+        X[name] = X[leader]
+    hips = (X[HIPS] @ head['thigh.L'] + X[HIPS] @ head['thigh.R']) / 2
+    X = walk.moved_all(T(Vector((-hips.x, (BALL_AT - BALL_BACK) * CELL - hips.y, 0))), X)
+    if lift is not None:
+        return walk.moved_all(T(Vector((0, 0, lift))), X)
+    # Up or down until the back just rests on the ball (its nearest skin point at the ball's radius).
+    centre = C(0, BALL_AT, BALL_R)
+    back = skin(X, only=('spine', 'spine.001', 'spine.002', 'spine.003', 'pelvis'))
+    lo, hi = -0.5 * CELL, 1.0 * CELL
+    for _ in range(30):
+        mid = (lo + hi) / 2
+        d = min((p + Vector((0, 0, mid)) - centre).length for p in back)
+        if d < BALL_R * CELL:
+            lo = mid
+        else:
+            hi = mid
+    _ball['lift'] = hi
+    return walk.moved_all(T(Vector((0, 0, hi))), X)
+
+
+def _ball_back_gap(X):
+    """The back's nearest skin to the ball's surface (cells; < 0 inside)."""
+    centre = C(0, BALL_AT, BALL_R)
+    back = skin(X, only=('spine', 'pelvis'))
+    return min((p - centre).length for p in back) / CELL - BALL_R
+
+
+def _ball_limbs(X):
+    for side, sign in (('L', 1), ('R', -1)):
+        hip = X[HIPS] @ head['thigh.' + side]
+        ankle = Vector((sign * BALL_FEET[0] * CELL, hip.y - BALL_FEET[1] * CELL, 0.053 * CELL))
+        walk.leg_to(side, hip, ankle, Vector((sign * 0.2, -0.3, 1.0)), X)
+    # The hands on the chest, each on its own side, the fingers toward the middle.
+    ch = X[CHEST_BONE]
+    R = ch.to_3x3().normalized()
+    for side, sign in (('L', 1), ('R', -1)):
+        rest = head[CHEST_BONE] + Vector((sign * 0.06, 0, 0.06)) * CELL
+        front = min((v for v in SKIN.get('spine.002', []) + SKIN.get('spine.003', [])
+                     if abs(v.x - rest.x) < 0.03 * CELL and abs(v.z - rest.z) < 0.03 * CELL), key=lambda v: v.y,
+                    default=rest - Vector((0, 0.12 * CELL, 0)))
+        at = ch @ (front - Vector((0, 0.015 * CELL, 0)))
+        facing = R @ Vector((0, 1, 0))
+        fingers = R @ Vector((-sign, 0, 0.6))
+        pole = Vector((sign * 1.0, 0.3, -0.5))
+        grip(X, side, at, fingers, facing, pole, 0.25)
+
+
+def ball_at(t):
+    a0, a1 = BALL_UP
+    b0, b1 = BALL_DOWN
+    u = 0.0 if t < a0 else ease((t - a0) / (a1 - a0)) if t < a1 else 1.0 if t < b0 else \
+        1.0 - ease((t - b0) / (b1 - b0)) if t < b1 else 0.0
+    roll = BALL_WOBBLE * math.sin(2 * math.pi * t)
+    # The hips stay where the crunch sits them on the ball (Maru, 2026-12-08: fitted afresh each frame, the hips and
+    # legs were pulled up as the back came down); the back arches back toward BALL_DRAPE only as far as the ball lets
+    # it, so it settles on the ball.
+    if 'hips' not in _ball:
+        _on_ball(BALL_CRUNCH - BALL_DRAPE, 0.0)
+        _ball['hips'] = _ball['lift']
+    curl = BALL_CRUNCH * u - BALL_DRAPE
+    X = _on_ball(curl, roll, _ball['hips'])
+    while _ball_back_gap(X) < -0.003 and curl < BALL_CRUNCH:
+        curl += 1.0
+        X = _on_ball(curl, roll, _ball['hips'])
+    _ball_limbs(X)
+    # The ball rolls a little under the wobble (turned about the forward line through its middle's foot).
+    M = Matrix.Translation(Vector((0, BALL_AT, 0))) @ Matrix.Rotation(math.radians(roll * 0.5), 4, 'Y')
+    return X, {'ball': (os.path.join(PACK, 'Rimbody_ExerciseBall.obj'), M)}
+
+
+# ===================================================================================== spinning dummy
+# Rimbody_SpinningDummy (reactivetraining_name, Center). The pack's dummy: a post 0.34 across up to 1.63, two arm bars
+# across it at 0.88 .. 1.03 and 1.36 .. 1.51 and a leg bar at 0.46 .. 0.61. Our bare-fist strikes (walk.strike_at,
+# melee_fist_R then melee_fist_L, as the game plays them) aimed at the lower arm, which is at the chibi's punching
+# height; the dummy set so the fist's furthest reach meets the arm's near face, and turned a little by each blow
+# (sprung back by the next), so it reads as the spinning dummy. The game would draw the dummy itself to turn it.
+DUMMY_CLIPS = ('melee_fist_R', 'melee_fist_L')
+DUMMY_STRIKE = 0.55         # seconds a blow
+DUMMY_REST = 0.25           # seconds of guard between blows
+DUMMY_SPIN = 14.0           # degrees a blow turns the dummy (each the other way)
+DUMMY_TOUCH = 0.01          # cells the fist reaches into the dummy's near face (a hit)
+DUMMY_YAW = 90.0            # degrees the dummy is turned at rest: its leg bar across, not into the shins (the most
+                            # clearance from the body over the blows of 0 .. 170 tried, 0.04 cells)
+DUMMY_FACE = 0.17           # cells from the dummy's middle to the face the fists meet (the post's, at their height)
+_dummy = {}
+
+
+def _dummy_blow(t):
+    """(clip, t within its blow or None between blows) for t round the loop."""
+    span = DUMMY_STRIKE + DUMMY_REST
+    k = int(t * len(DUMMY_CLIPS))
+    u = (t * len(DUMMY_CLIPS) - k) * span
+    return DUMMY_CLIPS[k], (u / DUMMY_STRIKE if u < DUMMY_STRIKE else None), k
+
+
+def dummy_setup():
+    # Where each blow's fist reaches furthest forward, and when.
+    reach = []
+    for clip in DUMMY_CLIPS:
+        side = clip[-1]
+        best = None
+        for i in range(41):
+            X, _ = walk.strike_at(i / 40, clip)
+            fist = X['hand.' + side] @ tail['hand.' + side]
+            if best is None or fist.y < best[0].y:
+                best = (fist, i / 40)
+        reach.append(best)
+    _dummy['hits'] = [r[1] for r in reach]
+    front = min(r[0].y for r in reach) / CELL
+    # The arm bar's near face: the post's middle 0.17 behind it (the bars' half depth is about 0.075 past the post).
+    _dummy['at'] = front + DUMMY_TOUCH - DUMMY_FACE
+    print('GYM dummy: the fists reach %.3f ahead at %s of the blows, %.2f / %.2f up; the dummy %.3f ahead'
+          % (-front, ', '.join('%.2f' % r[1] for r in reach), reach[0][0].z / CELL, reach[1][0].z / CELL, -_dummy['at']))
+
+
+def dummy_at(t):
+    clip, u, k = _dummy_blow(t)
+    if u is None:
+        X, _ = walk.strike_at(0.0, clip)
+    else:
+        X, _ = walk.strike_at(u, clip)
+    # The dummy's turn: kicked at each hit, easing back toward its rest before the next.
+    spin = 0.0
+    n = len(DUMMY_CLIPS)
+    for j in range(n):
+        hit = (j + _dummy['hits'][j] * DUMMY_STRIKE / (DUMMY_STRIKE + DUMMY_REST)) / n
+        since = (t - hit) % 1.0
+        sign = 1 if j % 2 == 0 else -1
+        spin += sign * DUMMY_SPIN * math.exp(-since * 6.0) * math.sin(min(since * 40.0, math.pi / 2)) \
+            * (1 if since < 1.0 / n + 0.2 else 0.0)
+    M = Matrix.Translation(Vector((0, _dummy['at'], 0))) @ Matrix.Rotation(math.radians(DUMMY_YAW + spin), 4, 'Z')
+    return X, {'dummy': (os.path.join(PACK, 'Rimbody_SpinningDummy.obj'), M)}
+
+
+# ===================================================================================== the clip table
+# name: (pose function, seconds, setup, props). props: [(OBJ path, place in cells (Blender axes), yaw degrees about up,
+# scale)] for the fixed ones; a pose function's second result names moving ones by key, {key: (OBJ, Matrix in cells)}.
+MAT = os.path.join(PACK, 'Rimbody_ExerciseMat.obj')
+# ---- the 2026-12-08 evening dumbbell takes, played as they are with a weight in each fist (to judge the takes before
+# fitting them): gym_curl (dumbellcurls_02.csv, 11.03 .. 15.30 s) and gym_dbpress (dumbellcurls_03.csv, 7.57 .. 12.30 s).
+_takes = {}
+
+
+def _take_clip(name):
+    if name not in _takes:
+        _takes[name] = walk.clip_file(name)
+    return _takes[name]
+
+
+def _take_seconds(name):
+    c = _take_clip(name)
+    return c['frames'] / float(c.get('fps', 30))
+
+
+# Fitting the curl (Maru, 2026-12-08, approved): the elbows opened just enough that the weight clears the face (the
+# press's hands rolled about the forearm to clear the head were tried and undone: the turn looked unusual). Worked out for
+# every frame (TAKE_FIX_FRAMES round the loop), max-held and blurred round the loop so it eases in and out, and laid on
+# by the take's phase.
+TAKE_FIX_FRAMES = 64
+TAKE_FIX_HOLD = 3           # frames each way a needed change is held for before the blur (of TAKE_FIX_FRAMES)
+TAKE_FIX_BLUR = 4           # frames each way of the blur (twice)
+TAKE_HEAD_CLEAR = 0.01      # cells kept between the weight and the head
+_take_fix = {}
+
+
+def _head_points(X):
+    """The neck and head's skin (cells): the body points above the shoulders."""
+    sh = (shoulder(X, 'L') + shoulder(X, 'R')) / 2
+    return [p / CELL for p in gym_fit.body_points() if p.z > sh.z]
+
+
+def _head_depth(M, pts):
+    return max((_db_depth(M, p) for p in pts), default=-1.0)
+
+
+def _open_elbow(X, side, deg):
+    """The forearm (and hand) turned deg about the elbow's hinge, opening the bend (deg > 0)."""
+    ua, fa = 'upper_arm.' + side, 'forearm.' + side
+    sh, el = X[ua] @ head[ua], X[fa] @ head[fa]
+    wr = X['hand.' + side] @ head['hand.' + side]
+    u, f = (el - sh).normalized(), (wr - el).normalized()
+    n = u.cross(f)
+    if n.length < 1e-6:
+        return
+    turn_branch(X, fa, about(el, n.normalized(), -deg))
+
+
+TAKE_SMOOTH = {'gym_curl': 5}   # frames each way the arms' turns are averaged over (triangular): the take's elbow snapped
+                                # 14 degrees in a frame halfway through each curl (Maru, 2026-12-09: a juddery snap); the
+                                # largest change of the forearm's turn a frame 8.2 degrees, 0.9 smoothed (3 left 1.7)
+
+
+def _press_take_setup():
+    # The hands turned past the rig's hand-roll limit (walk.HAND_ROLL_MOST, 95 from the A-pose) to keep the handles
+    # front to back: posed as held hands are (walk.limit_arms leaves their roll and wrist bend alone; a weapon's clips do
+    # it by HELD_CLIPS, so the exported press clip will need its name there). Not True: that also opens the thumbs.
+    walk.HANDS_HELD = 'weights'
+
+
+def _take_raw(name, t):
+    clip = _take_clip(name)
+    X = walk.mocap_at(clip, t, Quaternion())
+    k = TAKE_SMOOTH.get(name, 0)
+    if k:
+        n = clip['frames']
+        Xs, ws = [X], [k + 1.0]
+        for d in range(1, k + 1):
+            for sg in (-1, 1):
+                Xs.append(walk.mocap_at(clip, (t + sg * d / n) % 1.0, Quaternion()))
+                ws.append(k + 1.0 - d)
+        X = gym_fit.smooth_arms(Xs, ws)
+    return X
+
+
+# The press from the take (Maru, 2026-12-09): the hands spread apart a little as they rise, and the wrists turn thumb
+# outward with the height, to take the weights' top ends away from the head. Both grow with how far up the hands are
+# between the take's lowest and highest (the mean wrist height over the shoulders).
+PRESS_TAKE_SPREAD = 20.0    # degrees each upper arm is swung out about the forward line at the top
+PRESS_TAKE_THUMB = 35.0     # degrees each hand is rolled thumb outward about the forearm at the top
+PRESS_TAKE_FULL = 0.5       # share of the way up by which they are in full
+PRESS_TAKE_THUMB_SIGN = 1.0 # which way of the roll is thumb outward (set by measuring the weight's clearance)
+_press_take = {}
+
+
+def _press_height(X):
+    return sum(((X['hand.' + s] @ head['hand.' + s]).z - shoulder(X, s).z for s in ('L', 'R')), 0.0) / 2
+
+
+def _press_share(X):
+    if 'range' not in _press_take:
+        clip = _take_clip('gym_dbpress')
+        hs = [_press_height(walk.mocap_at(clip, i / 48, Quaternion())) for i in range(48)]
+        _press_take['range'] = (min(hs), max(hs))
+    lo, hi = _press_take['range']
+    # In full by PRESS_TAKE_FULL of the way up: the weights pass beside the head on the way (the top alone was cleared
+    # with it grown only by the top).
+    return ease((_press_height(X) - lo) / max(hi - lo, 1e-6) / PRESS_TAKE_FULL)
+
+
+PRESS_TAKE_ALIGN_ROUNDS = 4
+PRESS_TAKE_ALIGN = True     # (Maru, 2026-12-09: more thumb-out turn, the weights kept roughly parallel with the way the
+                            # body faces the whole time) each hand rolled about its forearm, every frame, to the turn that
+                            # lays the handle nearest front to back
+
+
+def _align_roll(X, side, R=None, at=None, end=None):
+    """Degrees about the forearm that lay the handle (across the palm) front to back, the palm facing in toward the
+    body's middle (a neutral grip: one turn, so it never swaps as the handle passes across). R, at: the hand's turn and
+    the forearm's line to measure from (the rig's posed hand, as limit_arms turns it), else X's."""
+    sign = 1 if side == 'L' else -1
+    hn, fa = 'hand.' + side, 'forearm.' + side
+    a = at if at is not None else (X[hn] @ head[hn] - X[fa] @ head[fa]).normalized()
+    d0 = (tail[hn] - head[hn]).normalized()
+    n0 = gym_fit._measured_palm()
+    n0.x *= -sign
+    n0 = (n0 - n0.dot(d0) * d0).normalized()
+    R = R if R is not None else X[hn].to_3x3().normalized()
+    palm = R @ n0
+    handle = (R @ d0).cross(palm)
+    fwd = X[CHEST_BONE].to_3x3().normalized() @ Vector((0, -1, 0))
+    inward = X[CHEST_BONE].to_3x3().normalized() @ Vector((-sign, 0, 0))
+    hp = handle - handle.dot(a) * a
+    fp = fwd - fwd.dot(a) * a
+    if hp.length < 1e-6 or fp.length < 1e-6:
+        return 0.0
+    hp.normalize()
+    fp.normalize()
+    if end == 'least':
+        cands = [math.degrees(math.atan2(hp.cross(f).dot(a), hp.dot(f))) for f in (fp, -fp)]
+        return min(cands, key=abs)
+    best = None
+    for f in ((fp, -fp) if end is None else (fp * end,)):
+        ang = math.degrees(math.atan2(hp.cross(f).dot(a), hp.dot(f)))
+        facing_in = (Matrix.Rotation(math.radians(ang), 3, a) @ palm).dot(inward)
+        if best is None or facing_in > best[1]:
+            best = (ang, facing_in)
+    return best[0]
+
+
+def _align_hands(X, ends=None):
+    """Each hand rolled until, as the rig poses it, its handle lies front to back (a few rounds: the rig's elbow hinge
+    turns the hand too); ends: the handle's end to bring forward by side (+1 or -1), else the palm-in one. Returns
+    each side's whole roll."""
+    total = {'L': 0.0, 'R': 0.0}
+    for _ in range(PRESS_TAKE_ALIGN_ROUNDS):
+        rolls = {}
+        for side in ('L', 'R'):
+            H = live_hand(X, 'hand.' + side)
+            pb = walk.arm.pose.bones['forearm.' + side]
+            F = walk.arm.matrix_world @ pb.matrix @ pb.bone.matrix_local.inverted()
+            at = (H @ head['hand.' + side] - F @ head['forearm.' + side]).normalized()
+            rolls[side] = _align_roll(X, side, H.to_3x3().normalized(), at, ends[side] if ends else None)
+        for side in ('L', 'R'):
+            _roll_hand(X, side, rolls[side])
+            total[side] += rolls[side]
+        if max(abs(r) for r in rolls.values()) < 1.0:
+            break
+    return total
+
+
+PRESS_ALIGN_FRAMES = 48
+PRESS_ALIGN_BLUR = 2        # frames each way (of PRESS_ALIGN_FRAMES) the roll is blurred over, twice
+
+
+def _press_align_plan():
+    """Each hand's roll round the loop: the least roll that lays the handle front to back (as the rig poses the hand),
+    by how far that is possible: a handle lies across the forearm, so where the forearm itself points forward (the
+    bottom of the press) it can't, and the roll fades out (PRESS_ALIGN_FROM .. _FULL of the forward line's part across
+    the forearm); blurred round the loop. The least roll swaps ends only where the handle is across the forward line,
+    which is where it has faded out."""
+    n = PRESS_ALIGN_FRAMES
+    plan = {'L': [], 'R': []}
+    for i in range(n):
+        X = _press_base(i / n)
+        total = _align_hands(X, {'L': 'least', 'R': 'least'})
+        for side in ('L', 'R'):
+            pb = walk.arm.pose.bones['forearm.' + side]
+            H = live_hand(X, 'hand.' + side)
+            F = walk.arm.matrix_world @ pb.matrix @ pb.bone.matrix_local.inverted()
+            at = (H @ head['hand.' + side] - F @ head['forearm.' + side]).normalized()
+            fwd = X[CHEST_BONE].to_3x3().normalized() @ Vector((0, -1, 0))
+            across = (fwd - fwd.dot(at) * at).length
+            w = ease((across - PRESS_ALIGN_FROM) / (PRESS_ALIGN_FULL - PRESS_ALIGN_FROM))
+            plan[side].append(total[side] * w)
+    for side in ('L', 'R'):
+        seq = plan[side]
+        for _ in range(2):
+            seq = [sum(seq[(i + d) % n] for d in range(-PRESS_ALIGN_BLUR, PRESS_ALIGN_BLUR + 1)) / (2 * PRESS_ALIGN_BLUR + 1)
+                   for i in range(n)]
+        plan[side] = seq
+    _press_take['align'] = plan
+    print('GYM press align: L roll %.0f .. %.0f, R %.0f .. %.0f degrees' % (min(plan['L']), max(plan['L']),
+                                                                          min(plan['R']), max(plan['R'])))
+
+
+PRESS_ALIGN_FROM = 0.45     # the forward line's part across the forearm below which the handle isn't turned
+PRESS_ALIGN_FULL = 0.75     # ... and from which it is turned in full
+
+
+def _press_base(t):
+    X = _take_raw('gym_dbpress', t)
+    h = _press_share(X)
+    for side in ('L', 'R'):
+        _spread_arm(X, side, PRESS_TAKE_SPREAD * h)
+    return X
+
+
+def _spread_arm(X, side, deg):
+    """The whole arm swung out from the body about the forward line through the shoulder joint."""
+    sign = 1 if side == 'L' else -1
+    sh = shoulder(X, side)
+    turn_branch(X, 'upper_arm.' + side, about(sh, Vector((0, 1, 0)), sign * deg))
+
+
+def _roll_hand(X, side, deg):
+    """The hand (and fingers) rolled deg about the forearm's line through the wrist."""
+    fa, hn = 'forearm.' + side, 'hand.' + side
+    el, wr = X[fa] @ head[fa], X[hn] @ head[hn]
+    turn_branch(X, hn, about(wr, (wr - el).normalized(), deg))
+
+
+def _take_pose(name, t, fix=None):
+    X = _take_raw(name, t)
+    if name == 'gym_dbpress':
+        h = _press_share(X)
+        for side, sign in (('L', 1), ('R', -1)):
+            _spread_arm(X, side, PRESS_TAKE_SPREAD * h)
+            if not PRESS_TAKE_ALIGN:
+                _roll_hand(X, side, sign * PRESS_TAKE_THUMB_SIGN * PRESS_TAKE_THUMB * h)
+        if PRESS_TAKE_ALIGN:
+            if 'align' not in _press_take:
+                _press_align_plan()
+            plan = _press_take['align']
+            n = len(plan['L'])
+            u = (t % 1.0) * n
+            i = int(u)
+            for side in ('L', 'R'):
+                a, b = plan[side][i % n], plan[side][(i + 1) % n]
+                b += 360.0 * round((a - b) / 360.0)
+                _roll_hand(X, side, a + (b - a) * (u - i))
+    for side, sign in (('L', 1), ('R', -1)):
+        if fix:
+            _open_elbow(X, side, fix[side])
+        walk.close_hand(X, side, sign, CURL_CURL)
+    moving = {side: _in_fist(X, side) for side in ('L', 'R')}
+    return X, moving
+
+
+def _take_fix_plan(name):
+    """Each side's change (degrees) by fix frame, max-held and blurred round the loop."""
+    n = TAKE_FIX_FRAMES
+    need = {'L': [0.0] * n, 'R': [0.0] * n}
+    left = {'L': [], 'R': []}     # what each side's best change still left in the head (cells)
+    for i in range(n):
+        t = i / n
+        for side in ('L', 'R'):
+            other = 'R' if side == 'L' else 'L'
+            tries = range(0, 91, 3)
+            best = None
+            for d in tries:
+                fix = {side: d, other: 0.0}
+                X, M = _take_pose(name, t, fix)
+                depth = _head_depth(M[side], _head_points(X))
+                if best is None or depth < best[1]:
+                    best = (d, depth)
+                if depth <= -TAKE_HEAD_CLEAR:
+                    best = (d, depth)
+                    break
+            need[side][i] = best[0]
+            left[side].append(best[1])
+    out = {}
+    for side in ('L', 'R'):
+        v = need[side]
+        # (a signed roll: held by the largest turn either way)
+        v = [max((v[(i + k) % n] for k in range(-TAKE_FIX_HOLD, TAKE_FIX_HOLD + 1)), key=abs) for i in range(n)]
+        for _ in range(2):
+            v = [sum(v[(i + k) % n] for k in range(-TAKE_FIX_BLUR, TAKE_FIX_BLUR + 1)) / (2 * TAKE_FIX_BLUR + 1)
+                 for i in range(n)]
+        out[side] = v
+        print('TAKEFIX %s %s: most %.0f degrees, changed in %d of %d frames; still in the head in %d (most %.3f cells)'
+              % (name, side, max(v, key=abs), sum(1 for x in need[side] if x), n,
+                 sum(1 for d in left[side] if d > 0), max(left[side])))
+    return out
+
+
+def dumbbell_take_at(name, fitted=False):
+    def at(t):
+        fix = None
+        if fitted:
+            if name not in _take_fix:
+                _take_fix[name] = _take_fix_plan(name)
+            plan = _take_fix[name]
+            u = (t % 1.0) * TAKE_FIX_FRAMES
+            i = int(u)
+            a = u - i
+            fix = {s: plan[s][i % TAKE_FIX_FRAMES] * (1 - a) + plan[s][(i + 1) % TAKE_FIX_FRAMES] * a for s in ('L', 'R')}
+        X, M = _take_pose(name, t, fix)
+        return X, {'db' + s: (dumbbell_obj(), M[s]) for s in ('L', 'R')}
+    return at
+
+
+CLIPS = {
+    'curl_take': (dumbbell_take_at('gym_curl'), _take_seconds('gym_curl'), None, []),
+    'press_take': (dumbbell_take_at('gym_dbpress'), _take_seconds('gym_dbpress'), _press_take_setup, []),
+    'curl_fit': (dumbbell_take_at('gym_curl', True), _take_seconds('gym_curl'), None, []),
+    'bench_take': (bench_take_at, _take_seconds('gym_bench'), bench_take_setup,
+                   [(os.path.join(PACK, 'Rimbody_WeightBench.obj'), (0.0, 0.0, 0.0), 0.0, 1.0)]),
+    'bench_in_take': (bench_in_take_at, _take_seconds('gym_bench_in'), bench_take_setup,
+                      [(os.path.join(PACK, 'Rimbody_WeightBench.obj'), (0.0, 0.0, 0.0), 0.0, 1.0)]),
+    'plank_v1': (plank_at, PLANK_SECONDS, plank_setup, [(MAT, lambda: MAT_AT[0], 0.0, 1.0)]),
+    'plank': (plank2_at, 7.2, plank2_setup, [(MAT, lambda: MAT_AT[0], 0.0, 1.0)]),
+    'plank_in': (plank_in_at, 4.8, plank2_setup, [(MAT, lambda: MAT_AT[0], 0.0, 1.0)]),
+    'plank_out': (plank_out_at, 6.4, plank2_setup, [(MAT, lambda: MAT_AT[0], 0.0, 1.0)]),
+    'plank_full': (plank_full_at, 4.8 + 7.2 + 6.4, plank2_setup, [(MAT, lambda: MAT_AT[0], 0.0, 1.0)]),
+    'pushup_v1': (pushup_at, PUSH_SECONDS, push_setup, [(MAT, lambda: MAT_AT[0], 0.0, 1.0)]),
+    'pushup': (pusht_at, PUSHT_SECONDS, pusht_setup, [(MAT, lambda: MAT_AT[0], 0.0, 1.0)]),
+    'treadmill': (treadmill_at, TREAD_CYCLE * TREAD_CYCLES, treadmill_setup,
+                  [(os.path.join(PACK, 'Rimbody_Treadmill.obj'), (0.0, 0.0, 0.0), 180.0, 1.0)]),
+    'bench': (bench_at, BENCH_SECONDS, bench_setup, [(os.path.join(PACK, 'Rimbody_WeightBench.obj'), (0.0, 0.0, 0.0), 0.0, 1.0)]),
+    'bike': (bike_at, BIKE_SECONDS * BIKE_TURNS, bike_setup, [(os.path.join(PACK, 'Rimbody_ExerciseBike.obj'), (0.0, 0.0, 0.0), 180.0, 1.0)]),
+    'pullup': (pullup_at, PULL_SECONDS, pull_setup, [(os.path.join(PACK, 'Rimbody_PullupBars.obj'), (0.0, PULL_BAR[0] - 0.36, 0.0), 0.0, 1.0)]),
+    'ball': (ball_at, BALL_SECONDS, None, []),
+    'dummy': (dummy_at, (DUMMY_STRIKE + DUMMY_REST) * len(DUMMY_CLIPS), dummy_setup, []),
+    'curl': (curl_at, CURL_SECONDS, dumbbell_obj, []),
+    'press': (press_at, PRESS_SECONDS, dumbbell_obj, []),
+}
+
+
+# ---- clearance of the held dumbbells: from each other and from the body (arms left out), cells; for tuning.
+def _db_solids():
+    """The weight's parts in its own frame (OBJ units, handle along x): (x from, x to, radius) each."""
+    return [(-0.33, -0.19, 0.106), (-0.22, 0.22, DUMBBELL_HANDLE_R), (0.19, 0.33, 0.106)]
+
+
+def _db_depth(M, p):
+    """How far the point p (cells, Blender axes) is inside the weight placed by M (cells): > 0 inside."""
+    q = M.inverted() @ p
+    # (the OBJ's x is the handle; render_gym turns OBJ (x, y, z) into Blender (-x, z, y): the handle stays along x)
+    best = -1.0
+    for x0, x1, r in _db_solids():
+        sc = DUMBBELL_SCALE
+        dx = max(x0 * sc - q.x, q.x - x1 * sc)
+        dr = math.hypot(q.y, q.z) - r * sc
+        best = max(best, -max(dx, dr))
+    return best
+
+
+def db_clearance(X, moving, below=None):
+    """(gap between the two weights, deepest body point inside either), cells. below: only body points lower than
+    this (cells), e.g. the legs."""
+    import itertools
+    ML, MR = moving['dbL'][1], moving['dbR'][1]
+    def surface(M, n=10):
+        pts = []
+        for x0, x1, r in _db_solids():
+            for i in range(n + 1):
+                x = (x0 + (x1 - x0) * i / n) * DUMBBELL_SCALE
+                for k in range(12):
+                    a = 2 * math.pi * k / 12
+                    pts.append(M @ Vector((x, r * DUMBBELL_SCALE * math.cos(a), r * DUMBBELL_SCALE * math.sin(a))))
+        return pts
+    gap = -max(_db_depth(MR, p) for p in surface(ML))
+    body = [p / CELL for p in gym_fit.body_points()]
+    if below is not None:
+        body = [p for p in body if p.z < below]
+    deep = max(max(_db_depth(ML, p), _db_depth(MR, p)) for p in body)
+    return gap, deep

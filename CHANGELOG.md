@@ -17,18 +17,26 @@ How to keep it:
 
 ### Highlights
 - **More shape to clothes and armour.** Clothes, hair and gear are shaded face by face, as IsoRim lights its buildings, so their shape reads instead of looking flat; armour keeps round helmets round with crisp plate edges. The side away from the sun is shaded deeper, armour most. Skin stays smooth. Options "Faceted clothes" (100%; 0% for the old smooth look), "Armour shading" (smooth, auto smooth, faceted or flat planes; auto smooth by default), "Shading depth" and "Armour shading depth" (50% is the old look)
+- **Anime-style faces.** The face is shaded in two clean tones, lit and a soft rosy shadow curving round the cheeks, with a small nose shadow, instead of the head's flat planes; the hair throws a shadow on the face just under the fringe from any angle, one with the face's own; the top of the iris takes the lid's shade, cheeks get a soft blush (lighter on men) and lashes and brows are drawn a little bolder. Options "Anime face shading", "Rosy cheeks", "Hair shadow on the face" and "Bolder face lines" (all on)
 - **Metal parts keep their colour.** Zips, buttons, buckles and rivets on the jacket, collared shirt, flak vest, flak jacket, duster and lab coat no longer take the dye or stuff colour. Modders can do the same for their garments with a tint mask in the image's alpha
 
 ### Motion
+- Rifles, bows and two-handed weapons drawn from the back or a backpack come round the side of the body instead of passing through the chest or head, and the arms no longer flail or flip the elbow while drawing and putting away
+- Arms no longer bend into shoulder positions no real arm can reach (a throw's wind-up, butt strokes, dives and falls), and the other hand lets go of a minigun at the face during its butt stroke instead of going through the head
+- Melee blows wind up and come back to the guard a little more slowly, the hit still landing when the game deals it
 - Melee blows play smoothly after the hit: two-handed weapons no longer jiggle in the hands as the blow follows through and comes back
 - The punch drives straight ahead from its own shoulder instead of reaching across the chest, so the shoulder no longer bends out of shape
 - Felling a tree, the axe no longer passes through the shoulder at the top of the backswing
+- Mining, the miner stands over the feet with both knees a little bent, instead of on a stiff front leg that looked bent backwards, and the left hand rests on the pick's handle instead of passing into it
+- Cleaning is motion-captured: the broom is swept in two short strokes in front of the right foot, the bristles brushing the floor, both hands on the handle
+- Pawns turn round naturally instead of snapping: going about their day, the head turns first and the body follows, easing in and out, and the feet step round after it at an unhurried pace instead of swinging the whole lower body round in an instant (drafted, aiming and fighting pawns still turn quickly)
 
 ### Weapons
 - Handguns can be held one-handed: pick "Pistol, one-handed" under "Animate as another weapon type..." in a handgun's grip tool. Drafted it is carried low beside the right hip, elbow bent, and it is fired with the arm fully straight, the other hand free
 - Grip tool: the other hand can be set separately for aiming (Drafted and Aiming tabs; with Aiming chosen the colonist aims so you can see it), and the weapon is shown as its 3D model when that's how it's drawn. A point you set for the other hand is now where it starts: if the arm can't reach it (a Hulk, a long gun) the hand slides back along the gun instead of dragging the gun over, unless you tick "Pin the other hand exactly". "Flat under" and "On a foregrip" now only turn the hand, and "As the stance" is gone (saved choices of it become Automatic). Points set before are kept as the drafted ones
 
 ### Hair
+- Hair looks drawn rather than pasted on: the hairstyle art's black outline no longer smears across the 3D hair (the band along fringes, the black curves over the back of ponytails and the crown), strands run out from the crown, there is a soft highlight round the top of the head, and the tips are a little darker. Lines a hairstyle draws between its locks are kept. Hair already built is made again the first time it is worn
 - Flat beards (the default "Beards" setting) are painted in the toon style rather than being the beard's sprite pasted onto the face: no black band under the jaw, no smearing towards the sides, tufted ends, a band of light strands near the top that shows even on black hair and darker ends, a gap for the mouth with the moustache hanging over it, and they wrap round the jaw, with sideburns running up past the ear to the hair instead of stopping short of it. Stubble shows as a light shadow of specks instead of a solid black shape
 
 ### Options
@@ -38,6 +46,8 @@ How to keep it:
 
 ### Fixes
 - In the mod options, clicking a button or tick just under a slider no longer moves the slider; sliders sit level with their names
+- The chibi size on a pawn's info card no longer overstates it when the mod options shrink the head (it counted the growth that keeps such a pawn's height as extra height); pawns were always drawn at the right height
+- A pawn height of 1.30 or 1.55 chosen with a smaller head is now carried across to the new head sizing like any other, if the mod options were opened before a map loaded; until now those pawns came out taller than before
 
 ## 0.5.0 (2026-12-07)
 

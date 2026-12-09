@@ -42,7 +42,7 @@ namespace M3AT
     internal sealed partial class HairBuilder
     {
         private const string Tag = "[M3AT] ";
-        public const int Version = 44;   // raise when the build changes, so cached hair is made again
+        public const int Version = 45;   // raise when the build changes, so cached hair is made again
         public const int BeardVersion = 6;   // and cached beards
         internal static bool Tapered = true;    // the hull's flanks narrowing behind the head's middle (Hull; M3AT_NO_TAPER off)
         internal static bool ForeOn = true;     // the side sprites having no say over what the front one carried out (Textured; M3AT_NO_FORE off)
@@ -116,6 +116,33 @@ namespace M3AT
         private const float Cut = 0.9f;           // alpha the mesh is cut at, a little inside the art
         internal const float StrandStreak = 0.12f; // how much the strand streaks brighten or darken the hair's colours (Atlas)
         internal const int StreakLength = 12;      // sprite rows over which a thin streak changes
+        // The hair's look (Looked, Rounded; 2026-12-08), for hair, not beards. On: the sprites' outline ink is taken out of
+        // the colours, the streaks run from the crown over the 3D hair rather than down each sprite, a highlight ring is
+        // laid round the head, the tips darken, and the normals are rounded toward the head's ellipsoid. Off: as before.
+#if AUTOTEST
+        internal static bool LookOn = string.IsNullOrEmpty(LaunchEnv.Get("M3AT_NO_LOOK"));   // before pictures; clear the hair cache between runs
+#else
+        internal static bool LookOn = true;
+#endif
+        internal static int InkKeep = 1;           // pixels of outline ink kept along a sprite's edge (the rest is coloured as the art next to it)
+        internal static int InkDepth = 10;         // pixels in from the edge the outline is looked for (Deinked): drawn at 128, read at 256, it is 6 to 8 wide
+        internal static float InkLight = 0.6f;     // grey at or below which a pixel near the edge is the outline's (its soft inner edge included)
+        internal static float RoundShare = 0.8f;   // share of each normal taken from the ellipsoid round the head (Rounded)
+        internal static float LookBase = 0.9f;    // the hair's colours scaled by this, so the ring can be brighter (the texture can't pass white)
+        internal static float StrandAmp = 0.18f;   // how much the strands brighten or darken it
+        private const int StrandsHalf = 34;        // fine strands across half a turn round the crown (one side, front to back)
+        private const int ClumpsHalf = 11;         // and wider clumps
+        private const float StrandAlong = 1.2f;    // how fast a strand changes down its length, per radian from the crown
+        internal static float CrownTilt = 25f;     // degrees the strands' pole is tilted back from straight up
+        internal static float RingAt = 1.0f;       // the highlight ring's angle from the pole, radians
+        internal static float RingWidth = 0.075f;  // its half width, radians, and how far the clumps make its edges jag
+        internal static float RingJag = 0.1f;
+        internal static float RingLevel = 1.06f;
+        private const float RingReach = 1.45f;
+        private const float RingBack = 0.8f;       // share of the half turn from the face round to the back where the ring is gone     // head radii (on its ellipsoid) out to which the ring is laid   // its brightness over LookBase's 1 (the strands' factor in it)
+        private const float TipFrom = 1.35f, TipTo = 2.5f;   // radians from the pole over which the hair darkens ...
+        internal static float TipDark = 0.8f;      // ... to this
+        private const int LookFill = 24;           // texels the pattern is spread past the triangles' own, into art no triangle samples
         private const int WallSmooth = 6;         // smoothing passes over the walls' reach in along each edge loop
         private const float WallShade = 0.3f;     // the share of an edge loop's colours darker than its walls' one colour,
                                                   // as the inside of the hair is in shade
@@ -1781,7 +1808,13 @@ namespace M3AT
             }
             Vector3[] at, normal;
             cut.Resolved(out at, out normal);
-            built.atlas = Atlas(sp, crownPanel);
+            bool look = LookOn && !beard;
+            built.atlas = Atlas(sp, crownPanel, look);
+            if (look)
+            {
+                Looked(built.atlas, cut, at);
+                Rounded(at, normal);
+            }
             built.mesh = WriteHair(sp, style, cut, at, normal, head);
             built.triangles = cut.kept.Count;
             if (beard)
@@ -3500,11 +3533,22 @@ namespace M3AT
             foreach (int[] t in kept)
             {
                 Vector2[] uv = new Vector2[3], own = new Vector2[3];
+                // With the look and no west sprite, the side away from the east sprite's own is laid on the west panel,
+                // a copy of the east art (Atlas), so each side has texels of its own: shared, a style swept to one side
+                // laid two different places' look on one texel, and whichever was nearer left blocks of the other.
+                int panel = t[3];
+                if (LookOn && !beard && !west && t[3] == 1 && t[4] == 0)
+                {
+                    float X, Y, Z;
+                    ToSprite((cut.Co(t[0]) + cut.Co(t[1]) + cut.Co(t[2])) / 3f, out X, out Y, out Z);
+                    panel = X < midX ? 1 : 3;
+                }
                 for (int k = 0; k < 3; k++)
                 {
                     Vector3 p = cut.Co(t[k]);
                     Vector2 w = Where(edges, t[3], t[4] == 1, p);
                     own[k] = new Vector2((t[3] * Size + w.x + 0.5f) / (Panels * Size), 1f - (w.y + 0.5f) / Size);
+                    Vector2 laid = new Vector2((panel * Size + w.x + 0.5f) / (Panels * Size), own[k].y);
                     if (crownPanel != null && t[4] == 1)
                     {
                         float X, Y, Z;
@@ -3514,12 +3558,16 @@ namespace M3AT
                     }
                     else
                     {
-                        uv[k] = own[k];
+                        uv[k] = laid;
                     }
                 }
                 if (crownPanel != null && t[4] == 1)
                 {
                     t[3] = CrownPanel;
+                }
+                else if (panel != t[3])
+                {
+                    t[3] = panel;
                 }
                 cut.kept.Add(t);
                 cut.uvs.Add(uv);
@@ -3562,9 +3610,14 @@ namespace M3AT
             return h / (float)uint.MaxValue * 2f - 1f;
         }
 
-        // The three sprites with their strand streaks, rows top first.
-        private static Color32[][] Streaked(Sprites sp)
+        // The three sprites with their strand streaks, rows top first. With look (LookOn) they have no streaks (Looked lays
+        // its own over the 3D hair) and their outline ink is taken out (Deinked).
+        private static Color32[][] Streaked(Sprites sp, bool look = false)
         {
+            if (look)
+            {
+                return Deinked(sp);
+            }
             Color32[][] all = new Color32[4][];
             for (int v = 0; v < 4; v++)
             {
@@ -3594,16 +3647,336 @@ namespace M3AT
             return all;
         }
 
+        // The sprites with their outline ink taken out of the colours, rows top first (Streaked with look). The ink is
+        // the 2D drawing's edge: laid over the 3D hair it came out as black smears wherever the hull's edge isn't the
+        // sprite's (across the back of Ponytails, a thick band along every fringe), and the hair's own outlines are drawn
+        // in 3D. Ink within InkReach of where the sprite is clear (InkEdges) takes the colour of the nearest art that
+        // isn't ink, except InkKeep pixels along the edge itself, a thin line where a lock ends over the face. Ink lines
+        // further in (between locks) are kept. Alpha is untouched, so the cut is the same.
+        // everywhere (the crown panel's sprites): every darkish pixel, lines between locks too, as the crown is seen from
+        // above, where the art draws nothing, and those lines came out as black bars across the top of the head.
+        private static Color32[][] Deinked(Sprites sp, bool everywhere = false)
+        {
+            Color32[][] all = new Color32[4][];
+            for (int v = 0; v < 4; v++)
+            {
+                if (v == 3 && sp.px[3] == sp.px[1])
+                {
+                    all[3] = all[1];
+                    continue;
+                }
+                Color32[] src = sp.px[v], px = (Color32[])src.Clone();
+                // Each solid pixel's distance (8-neighbour steps) from where the sprite is clear.
+                int[] dist = new int[Size * Size];
+                Queue<int> open = new Queue<int>();
+                for (int i = 0; i < dist.Length; i++)
+                {
+                    dist[i] = src[i].a < Solid ? 0 : int.MaxValue;
+                    if (dist[i] == 0)
+                    {
+                        open.Enqueue(i);
+                    }
+                }
+                while (open.Count > 0)
+                {
+                    int i = open.Dequeue(), r = i / Size, c = i % Size;
+                    for (int dr = -1; dr <= 1; dr++)
+                    {
+                        for (int dc = -1; dc <= 1; dc++)
+                        {
+                            int rr = r + dr, cc = c + dc;
+                            if (rr < 0 || cc < 0 || rr >= Size || cc >= Size || dist[rr * Size + cc] <= dist[i] + 1)
+                            {
+                                continue;
+                            }
+                            dist[rr * Size + cc] = dist[i] + 1;
+                            open.Enqueue(rr * Size + cc);
+                        }
+                    }
+                }
+                // How deep this sprite's outline is: the distance from the edge out to which most pixels at it are dark
+                // (vanilla's, drawn at 128, 6 to 8 at 256; Gloomy Hair's 3 or 4), plus one, InkDepth at most. Taken to a
+                // fixed InkDepth, the lines of Gloomy's curls near their edges went with it.
+                int[] all_ = new int[InkDepth + 2], darkAt = new int[InkDepth + 2];
+                for (int i = 0; i < dist.Length; i++)
+                {
+                    if (dist[i] > 0 && dist[i] <= InkDepth + 1)
+                    {
+                        all_[dist[i]]++;
+                        Color32 p = src[i];
+                        if ((p.r + p.g + p.b) / (3f * 255f) <= InkLight)
+                        {
+                            darkAt[dist[i]]++;
+                        }
+                    }
+                }
+                int depth = 1;
+                while (depth < InkDepth && all_[depth + 1] > 0 && darkAt[depth + 1] * 2 > all_[depth + 1])
+                {
+                    depth++;
+                }
+                depth = Mathf.Min(depth + 1, InkDepth);
+                // The outline: darkish pixels (InkLight, so its soft inner edge too) within that depth of the edge,
+                // flooded in from those at the edge; a line between locks that meets the outline goes only that far.
+                bool[] dark = new bool[Size * Size], inked = new bool[Size * Size];
+                for (int i = 0; i < dark.Length; i++)
+                {
+                    Color32 p = src[i];
+                    dark[i] = dist[i] > 0 && (everywhere || dist[i] <= depth) && (p.r + p.g + p.b) / (3f * 255f) <= InkLight;
+                    if (dark[i] && (everywhere || dist[i] <= 2))
+                    {
+                        inked[i] = true;
+                        open.Enqueue(i);
+                    }
+                }
+                while (open.Count > 0)
+                {
+                    int i = open.Dequeue(), r = i / Size, c = i % Size;
+                    for (int dr = -1; dr <= 1; dr++)
+                    {
+                        for (int dc = -1; dc <= 1; dc++)
+                        {
+                            int rr = r + dr, cc = c + dc;
+                            if (rr < 0 || cc < 0 || rr >= Size || cc >= Size)
+                            {
+                                continue;
+                            }
+                            int j = rr * Size + cc;
+                            if (dark[j] && !inked[j])
+                            {
+                                inked[j] = true;
+                                open.Enqueue(j);
+                            }
+                        }
+                    }
+                }
+                bool[] gone = new bool[Size * Size], has = new bool[Size * Size];
+                for (int i = 0; i < gone.Length; i++)
+                {
+                    gone[i] = inked[i] && (everywhere || dist[i] > InkKeep);
+                    if (src[i].a >= Solid && !inked[i])
+                    {
+                        has[i] = true;
+                        open.Enqueue(i);
+                    }
+                }
+                // The nearest art's colour, spread out from the art over the ink, a ring at a time.
+                while (open.Count > 0)
+                {
+                    int i = open.Dequeue(), r = i / Size, c = i % Size;
+                    for (int k = 0; k < 4; k++)
+                    {
+                        int rr = r + (k == 0 ? 1 : k == 1 ? -1 : 0), cc = c + (k == 2 ? 1 : k == 3 ? -1 : 0);
+                        if (rr < 0 || cc < 0 || rr >= Size || cc >= Size)
+                        {
+                            continue;
+                        }
+                        int j = rr * Size + cc;
+                        if (!has[j] && gone[j])
+                        {
+                            has[j] = true;
+                            Color32 p = px[i];
+                            p.a = src[j].a;
+                            px[j] = p;
+                            open.Enqueue(j);
+                        }
+                    }
+                }
+                all[v] = px;
+            }
+            return all;
+        }
+
+        // The head's middle and half sizes (the ellipsoid the look is laid round), in the game's model space.
+        private void HeadEllipsoid(out Vector3 middle, out Vector3 radii)
+        {
+            middle = new Vector3(cx, (top + chin) / 2f, (front + back) / 2f);
+            radii = new Vector3(half, Mathf.Max((top - chin) / 2f, 1e-4f), Mathf.Max((front - back) / 2f, 1e-4f));
+        }
+
+        // Where a place on the hair is on the strands round the crown: theta, radians from the pole (tilted CrownTilt
+        // back from up, the crown), and phi, radians round it from the face's side, 0 to pi on either side alike: the
+        // side panels serve both sides when a style has no west sprite, so the two sides mirror. Taken on the head's
+        // ellipsoid made round, so the strands are spread evenly over a head wider than it is tall.
+        private void FlowAt(Vector3 p, Vector3 middle, Vector3 radii, out float phi, out float theta, out float reach)
+        {
+            Vector3 d = p - middle;
+            d = new Vector3(d.x / radii.x, d.y / radii.y, d.z / radii.z);
+            reach = d.magnitude;   // in the head's radii: 1 on its ellipsoid
+            if (d.sqrMagnitude < 1e-10f)
+            {
+                d = Vector3.up;
+            }
+            d.Normalize();
+            float tilt = CrownTilt * Mathf.Deg2Rad;
+            Vector3 pole = new Vector3(0f, Mathf.Cos(tilt), -Mathf.Sin(tilt));   // -z is the back
+            Vector3 face = new Vector3(0f, Mathf.Sin(tilt), Mathf.Cos(tilt));
+            theta = Mathf.Acos(Mathf.Clamp(Vector3.Dot(d, pole), -1f, 1f));
+            phi = Mathf.Atan2(Mathf.Abs(d.x), Vector3.Dot(d, face));
+        }
+
+        // Smooth value noise, -1 to 1 (Streak1's, at a place given in floats).
+        private static float LookNoise(int seed, float x, float y)
+        {
+            int x0 = Mathf.FloorToInt(x), y0 = Mathf.FloorToInt(y);
+            float fx = x - x0, fy = y - y0;
+            fx = fx * fx * (3f - 2f * fx);
+            fy = fy * fy * (3f - 2f * fy);
+            float a = Mathf.Lerp(Noise(seed, x0, y0), Noise(seed, x0 + 1, y0), fx);
+            float b = Mathf.Lerp(Noise(seed, x0, y0 + 1), Noise(seed, x0 + 1, y0 + 1), fx);
+            return Mathf.Lerp(a, b, fy);
+        }
+
+        // The look's brightness at a place on the hair, about LookBase: strands and clumps that run from the crown, a
+        // ring of highlight round the head (as drawn on toon hair), its edges jagged by the clumps, and darker tips.
+        private float LookAt(Vector3 p, Vector3 middle, Vector3 radii)
+        {
+            float phi, theta, reach;
+            FlowAt(p, middle, radii, out phi, out theta, out reach);
+            float across = phi / Mathf.PI, along = theta * StrandAlong;
+            float fine = LookNoise(11, across * StrandsHalf, along * 2f);
+            float clump = LookNoise(12, across * ClumpsHalf, along);
+            float f = 1f + StrandAmp * (0.55f * fine + 0.45f * clump);
+            float tip = Mathf.Clamp01((theta - TipFrom) / (TipTo - TipFrom));
+            f *= Mathf.Lerp(1f, TipDark, tip * tip * (3f - 2f * tip));
+            float off = Mathf.Abs(theta + RingJag * clump - RingAt);
+            // Only on the cap over the head: on a tail or bun standing off it, it came out as pale blotches.
+            // Fading out round the back (RingBack), as drawn hair has it on the front and top: all round, it read as a
+            // seam across the back of the head.
+            float ring = Mathf.Clamp01((RingWidth - off) / 0.015f) * Mathf.Clamp01((RingReach - reach) / 0.15f)
+                * Mathf.Clamp01((RingBack * Mathf.PI - phi) / 0.6f);
+            return Mathf.Lerp(LookBase * f, RingLevel, ring);
+        }
+
+        // The look laid over the atlas (rows bottom first): each kept triangle is drawn into its panel with its 3D places,
+        // and each texel takes LookAt of the place it shows. Where triangles of one panel overlap (a fringe over the hair
+        // behind it), the one nearest that panel's eye. Texels no triangle covers (the art round a cut edge, which the
+        // filter and the walls read) take their nearest covered neighbour's, LookFill texels out at most.
+        private void Looked(Color32[] atlas, CutMesh cut, Vector3[] at)
+        {
+            int w = Panels * Size;
+            float[] look = new float[w * Size], depth = new float[w * Size];
+            bool[] has = new bool[w * Size];
+            Vector3 middle, radii;
+            HeadEllipsoid(out middle, out radii);
+            for (int f = 0; f < cut.kept.Count; f++)
+            {
+                int[] t = cut.kept[f];
+                int view = t[3];
+                Vector2[] uv = cut.uvs[f];
+                Vector2 a = new Vector2(uv[0].x * w - 0.5f, uv[0].y * Size - 0.5f);
+                Vector2 b = new Vector2(uv[1].x * w - 0.5f, uv[1].y * Size - 0.5f);
+                Vector2 c = new Vector2(uv[2].x * w - 0.5f, uv[2].y * Size - 0.5f);
+                float area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
+                if (Mathf.Abs(area) < 1e-6f)
+                {
+                    continue;
+                }
+                int x0 = Mathf.Max(0, Mathf.FloorToInt(Mathf.Min(a.x, Mathf.Min(b.x, c.x)))), x1 = Mathf.Min(w - 1, Mathf.CeilToInt(Mathf.Max(a.x, Mathf.Max(b.x, c.x))));
+                int y0 = Mathf.Max(0, Mathf.FloorToInt(Mathf.Min(a.y, Mathf.Min(b.y, c.y)))), y1 = Mathf.Min(Size - 1, Mathf.CeilToInt(Mathf.Max(a.y, Mathf.Max(b.y, c.y))));
+                Vector3 pa = at[t[0]], pb = at[t[1]], pc = at[t[2]];
+                for (int y = y0; y <= y1; y++)
+                {
+                    for (int x = x0; x <= x1; x++)
+                    {
+                        float l1 = ((b.x - x) * (c.y - y) - (c.x - x) * (b.y - y)) / area;
+                        float l2 = ((c.x - x) * (a.y - y) - (a.x - x) * (c.y - y)) / area;
+                        float l3 = 1f - l1 - l2;
+                        const float Slack = -0.02f;
+                        if (l1 < Slack || l2 < Slack || l3 < Slack)
+                        {
+                            continue;
+                        }
+                        Vector3 p = l1 * pa + l2 * pb + l3 * pc;
+                        float near = view == 0 ? p.z : view == 2 ? -p.z : view == CrownPanel ? p.y : Mathf.Abs(p.x - cx);
+                        int i = y * w + x;
+                        if (has[i] && near <= depth[i])
+                        {
+                            continue;
+                        }
+                        has[i] = true;
+                        depth[i] = near;
+                        look[i] = LookAt(p, middle, radii);
+                    }
+                }
+            }
+            // Spread into the uncovered art, a ring at a time, never across panels.
+            List<int> ring = new List<int>();
+            for (int i = 0; i < has.Length; i++)
+            {
+                if (has[i])
+                {
+                    ring.Add(i);
+                }
+            }
+            for (int step = 0; step < LookFill && ring.Count > 0; step++)
+            {
+                List<int> next = new List<int>();
+                foreach (int i in ring)
+                {
+                    int y = i / w, x = i % w;
+                    for (int k = 0; k < 4; k++)
+                    {
+                        int yy = y + (k == 0 ? 1 : k == 1 ? -1 : 0), xx = x + (k == 2 ? 1 : k == 3 ? -1 : 0);
+                        if (yy < 0 || yy >= Size || xx < 0 || xx >= w || xx / Size != x / Size)
+                        {
+                            continue;
+                        }
+                        int j = yy * w + xx;
+                        if (!has[j] && atlas[j].a > 0)
+                        {
+                            has[j] = true;
+                            look[j] = look[i];
+                            next.Add(j);
+                        }
+                    }
+                }
+                ring = next;
+            }
+            for (int i = 0; i < atlas.Length; i++)
+            {
+                float f = has[i] ? look[i] : LookBase;
+                Color32 p = atlas[i];
+                p.r = (byte)Mathf.Clamp(p.r * f, 0f, 255f);
+                p.g = (byte)Mathf.Clamp(p.g * f, 0f, 255f);
+                p.b = (byte)Mathf.Clamp(p.b * f, 0f, 255f);
+                atlas[i] = p;
+            }
+        }
+
+        // Each normal turned RoundShare of the way to the head's ellipsoid's at its place (hand-made toon hair's trick):
+        // the hull's lumps and folds caught the light in blotches, and the light's bands now sweep round the head as one
+        // shape. The ellipsoid is the head's, so a tail out to the side still faces out to the side.
+        private void Rounded(Vector3[] at, Vector3[] normal)
+        {
+            Vector3 middle, radii;
+            HeadEllipsoid(out middle, out radii);
+            for (int i = 0; i < at.Length; i++)
+            {
+                Vector3 d = at[i] - middle;
+                Vector3 e = new Vector3(d.x / (radii.x * radii.x), d.y / (radii.y * radii.y), d.z / (radii.z * radii.z));
+                if (e.sqrMagnitude < 1e-12f)
+                {
+                    continue;
+                }
+                Vector3 n = Vector3.Lerp(normal[i], e.normalized, RoundShare);
+                if (n.sqrMagnitude > 1e-12f)
+                {
+                    normal[i] = n.normalized;
+                }
+            }
+        }
+
         // The four sprites side by side (the west one's panel clear without one of its own), then the crown panel (clear
         // without one), rows bottom first.
-        private static Color32[] Atlas(Sprites sp, Color32[] crown)
+        private static Color32[] Atlas(Sprites sp, Color32[] crown, bool look = false)
         {
             int w = Panels * Size;
             Color32[] a = new Color32[w * Size];
-            Color32[][] streaked = Streaked(sp);
+            Color32[][] streaked = Streaked(sp, look);
             for (int v = 0; v < Panels; v++)
             {
-                Color32[] px = v == CrownPanel ? crown : v == 3 && !sp.west ? null : streaked[v];
+                Color32[] px = v == CrownPanel ? crown : v == 3 && !sp.west && !look ? null : streaked[v];
                 if (px == null)
                 {
                     continue;
@@ -3628,7 +4001,7 @@ namespace M3AT
         // ones by how far forward it is (CrownMix), the side one dropping out.
         private Color32[] Crowned(Sprites sp, int[][] edges, CutMesh cut, List<int[]> kept)
         {
-            Color32[][] streaked = Streaked(sp);
+            Color32[][] streaked = LookOn && !beard ? Deinked(sp, true) : Streaked(sp);
             Vector3[] at, normal;
             cut.Resolved(out at, out normal);
             Color[] sum = new Color[Size * Size];

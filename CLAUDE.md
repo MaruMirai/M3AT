@@ -26,7 +26,8 @@ The game's own sprites (to model a garment after) are packed in each expansion's
 - `apparel.md`: layers and underwear, stand-ins, tuning another mod (clothing matcher and gene fallbacks, step by step), the clothing tool, other mods' garments, backpacks, webbing, worn gear, shields, helmets, dressing, apparel on the ground.
 - `weapons.md`: holsters and drawing, aiming, striking, hip gear, weapon types, grips, cover and hunkering, reloading.
 - `motion.md`: special placements (gibbets, vats, pools, baths), postures, work, lying and falling, ragdolls and flings, social life, eating, drugs, carrying and other activities.
-- `faces.md`: Facial Animation's layers on the face patch, face fitting for races, face tuning.
+- `faces.md`: Facial Animation's layers on the face patch, face fitting for races, face tuning; the anime shading, hair shadow, bolder lines and blush (and the stacked face shader at the engine's 512-byte uniform limit).
+- `previews.md`: Workshop preview pictures from the game: pawns posed by an autotest, cut out by a with/without pair of pictures, laid out at 16:9 (made for M3AT Apparel; how to use it for M3AT's own).
 
 Mod compatibility for players and modders (which mods are supported, how well, what each needs) is in the shipped `Docs/Compatibility.csv` (one row a mod, the at-a-glance table) and `Docs/Compatibility.md` (detail): **update both when support for another mod is added or changes**: edit the CSV (the one list), then run `python3 anim_scripts/compat_table.py`, which rewrites the page's per-category tables from it. `python3 anim_scripts/compat_html.py` writes the same list as a self-contained web page (`previews/compatibility.html`) to open in a browser or publish as an artifact from any account.
 

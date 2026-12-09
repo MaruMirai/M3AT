@@ -50,6 +50,8 @@
   <M3AT_MouthSizeFitTip>模组种族的嘴巴会调整到接近人类的大小，比平常宽得多的嘴型也会按其超出的程度相应画窄一些。关闭后每个嘴巴都按其面部模组原本的大小绘制。</M3AT_MouthSizeFitTip>
   <M3AT_SharpFaceArt>更锐利的面部图案</M3AT_SharpFaceArt>
   <M3AT_SharpFaceArtTip>Facial Animation 的眼睛、眉毛和嘴巴（以及其他种族面部模组的）在3D脸上绘制得更锐利：在常用视角下稍微清晰一些，近景时模糊的柔和边缘会重新绘制为干净的线条。关闭后将按面部模组原本的样子显示图案。</M3AT_SharpFaceArtTip>
+  <M3AT_BoldFaceLines>更粗的面部线条</M3AT_BoldFaceLines>
+  <M3AT_BoldFaceLinesTip>睫毛和眉毛的深色线条画得稍粗一些，与人物的描边相协调。关闭：按面部模组原本的样子绘制。</M3AT_BoldFaceLinesTip>
   <M3AT_BodyShapeStrength>体型强度</M3AT_BodyShapeStrength>
   <M3AT_BodyShapeStrengthTip>瘦弱、肥胖和魁梧体型的明显程度（默认 100%）。调低则更接近标准体格，调高则更夸张；超过 100% 时衣物可能穿入身体。也会缩放“体格差异”产生的体格。男性和女性体型不受影响。</M3AT_BodyShapeStrengthTip>
   <M3AT_VariedBodies>体格差异</M3AT_VariedBodies>
@@ -64,6 +66,12 @@
   <M3AT_EyeMovementTip>使用 Facial Animation 时，小人眼睛四处张望的幅度，相对于其 2D 面部上的幅度（默认 {0}）。原本的动作很小，大约一个像素，调高后在更大的 3D 面部上更容易看出。0%：眼睛不动。眉毛、眼睑和嘴巴始终按 Facial Animation 的方式活动，不受此项影响。</M3AT_EyeMovementTip>
   <M3AT_TalkingMouths>说话口型</M3AT_TalkingMouths>
   <M3AT_TalkingMouthsTip>使用 Facial Animation 时，小人说话时嘴巴会一张一合：聊天、参加派对、探望病人、发表演讲时。使用每张脸自带的张嘴贴图。关闭：嘴巴只按 Facial Animation 的方式活动。</M3AT_TalkingMouthsTip>
+  <M3AT_HairShadow>脸上的头发阴影</M3AT_HairShadow>
+  <M3AT_HairShadowTip>刘海和发丝在脸上投下柔和的阴影，像动漫画风那样：无论从哪个角度看，阴影总是出现在你所见的头发边缘下方。关闭：头发下的脸部均匀受光。</M3AT_HairShadowTip>
+  <M3AT_CelFace>动漫风格的脸部阴影</M3AT_CelFace>
+  <M3AT_CelFaceTip>脸部像动漫绘画那样上色：亮部和柔和的粉色阴影两种干净的色调，沿脸颊呈弧形，鼻子旁有一小块阴影，而不是3D头部的平面。关闭：按头部形状上色。</M3AT_CelFaceTip>
+  <M3AT_Blush>红润的脸颊</M3AT_Blush>
+  <M3AT_BlushTip>在脸颊上画上柔和的粉色腮红，像动漫人物那样。需开启动漫风格的脸部阴影。</M3AT_BlushTip>
   <M3AT_Clothes>服装与装备</M3AT_Clothes>
   <M3AT_Shoes>穿衣时画上假鞋</M3AT_Shoes>
   <M3AT_ShoesTip>仅外观：衣服同时覆盖身体和双腿的小人（衬衫加裤子，或风衣、长袍、套装）会画上普通的鞋。它们不是物品：不提供防护或保暖，无法脱下或交易。穿着真正的鞋类（Boots and Stuff、本服装包或其他模组的）时会改为显示那双鞋，两者不会同时出现。关闭：赤脚，除非穿着真正的鞋类。</M3AT_ShoesTip>

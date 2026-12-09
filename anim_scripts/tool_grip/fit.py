@@ -71,7 +71,7 @@ def cost1(p):
 cur = [1.0, 1.0, 1.0, walk.WORK_GRIP + walk.TOOL_FIST_ALONG, walk.WORK_PALM - walk.TOOL_FIST_IN, walk.TOOL_FIST_TILT, walk.TOOL_FIST_CANT]
 print('CUR', [round(x, 3) for x in cur], 'cost %.3f' % cost(cur))
 random.seed(1)
-steps = [0.1, 0.1, 0.2, 0.01, 0.01, 8.0, 8.0]
+steps = args.get('steps', [0.1, 0.1, 0.2, 0.01, 0.01, 8.0, 8.0])   # a 0 holds that value at its start
 best_all = None
 for start in args.get('starts', [[0.6, 0.6, 1.0, 0.09, 0.06, 20.0, 0.0], [0.8, 0.8, 1.0, 0.1, 0.05, 30.0, 10.0], [0.4, 0.7, 1.0, 0.1, 0.06, 10.0, 0.0]]):
     p = list(start); c = cost(p); sc = 1.0

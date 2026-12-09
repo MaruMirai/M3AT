@@ -30,6 +30,27 @@
     </shaderProgram>
   </ShaderDef>
 
+  <!-- The hair's shadow on the face (HairShadow.cs, MarusFace.frag.glsl mode 8): multiplied into what is drawn under it, so
+       the skin darkens to the shadow's rosy shade and dark lines (brows, lashes) stay dark rather than being painted over
+       in a skin colour. -->
+  <ShaderDef>
+    <defName>MarusFaceShadow</defName>
+    <shaderProgram>
+      <vertexShaderFileName>MarusFace.vert.glsl</vertexShaderFileName>
+      <fragmentShaderFileName>MarusFace.frag.glsl</fragmentShaderFileName>
+      <blendMode>MultiplyDestination</blendMode>
+      <depthWrite>false</depthWrite>
+      <cullMode>None</cullMode>
+      <renderQueue>2996</renderQueue>
+      <textureWrapOverrides>
+        <li>
+          <key>_MainTex</key>
+          <value>Clamp</value>
+        </li>
+      </textureWrapOverrides>
+    </shaderProgram>
+  </ShaderDef>
+
   <!-- Highlights (the game's MoteGlow): added on, unlit, after the light overlay like the game draws them. -->
   <ShaderDef>
     <defName>MarusFaceGlow</defName>

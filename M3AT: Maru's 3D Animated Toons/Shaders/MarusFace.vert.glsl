@@ -28,6 +28,11 @@ layout(location = 2) out vec3 vWorldPos;
 layout(location = 3) out vec3 vSmoothNormal;   // drawn space (squashed); not normalised
 layout(location = 4) out vec2 vLocal;   // a wound's place in its own square, 0 .. 1 (zero for the face layers)
 layout(location = 5) out float vUnder;   // how far the patch turns under here (FaceLayers.UnderOf)
+// The model's own axes (x, y, z at rest) where this vertex is posed, drawn space: the head's frame on the face patch, for
+// the hair's shadow (mode 8, HairShadow.cs), which steps toward a light put relative to the camera in that frame.
+layout(location = 6) out vec3 vAxisX;
+layout(location = 7) out vec3 vAxisY;
+layout(location = 8) out vec3 vAxisZ;
 
 layout(set = 0, binding = 0) uniform VertexUniforms
 {
@@ -42,7 +47,7 @@ layout(std430, set = 2, binding = 6) readonly buffer _MarusBones
 };
 
 // One packed bone of a vertex: its share of where the bone takes the rest place at and the normal (MarusSmooth.vert.glsl's).
-void Influence(float packed, vec4 at, vec3 normal, inout vec3 moved, inout vec3 turned, inout float total)
+void Influence(float packed, vec4 at, vec3 normal, inout vec3 moved, inout vec3 turned, inout float total, inout mat3 axes)
 {
     if (packed <= 0.0)
     {
@@ -54,31 +59,35 @@ void Influence(float packed, vec4 at, vec3 normal, inout vec3 moved, inout vec3 
     vec4 r0 = marusBones[o], r1 = marusBones[o + 1], r2 = marusBones[o + 2];
     moved += vec3(dot(r0, at), dot(r1, at), dot(r2, at)) * w;
     turned += vec3(dot(r0.xyz, normal), dot(r1.xyz, normal), dot(r2.xyz, normal)) * w;
+    axes += mat3(r0.x, r1.x, r2.x, r0.y, r1.y, r2.y, r0.z, r1.z, r2.z) * w;   // columns: where x, y and z go
     total += w;
 }
 
 // Poses the vertex and its normal by its bones, as SkinnedFigure does the patch on the CPU; left as it is with none.
-void Skin(inout vec3 pos, inout vec3 normal)
+void Skin(inout vec3 pos, inout vec3 normal, out mat3 frame)
 {
     vec4 at = vec4(pos, 1.0);
     vec3 moved = vec3(0.0), turned = vec3(0.0);
+    mat3 axes = mat3(0.0);
     float total = 0.0;
-    Influence(inUv2.x, at, normal, moved, turned, total);
-    Influence(inUv2.y, at, normal, moved, turned, total);
-    Influence(inUv2.z, at, normal, moved, turned, total);
-    Influence(inUv2.w, at, normal, moved, turned, total);
-    Influence(inUv3.x, at, normal, moved, turned, total);
-    Influence(inUv3.y, at, normal, moved, turned, total);
-    Influence(inUv3.z, at, normal, moved, turned, total);
-    Influence(inUv3.w, at, normal, moved, turned, total);
-    Influence(inTangent.x, at, normal, moved, turned, total);
-    Influence(inTangent.y, at, normal, moved, turned, total);
-    Influence(inTangent.z, at, normal, moved, turned, total);
-    Influence(inTangent.w, at, normal, moved, turned, total);
+    Influence(inUv2.x, at, normal, moved, turned, total, axes);
+    Influence(inUv2.y, at, normal, moved, turned, total, axes);
+    Influence(inUv2.z, at, normal, moved, turned, total, axes);
+    Influence(inUv2.w, at, normal, moved, turned, total, axes);
+    Influence(inUv3.x, at, normal, moved, turned, total, axes);
+    Influence(inUv3.y, at, normal, moved, turned, total, axes);
+    Influence(inUv3.z, at, normal, moved, turned, total, axes);
+    Influence(inUv3.w, at, normal, moved, turned, total, axes);
+    Influence(inTangent.x, at, normal, moved, turned, total, axes);
+    Influence(inTangent.y, at, normal, moved, turned, total, axes);
+    Influence(inTangent.z, at, normal, moved, turned, total, axes);
+    Influence(inTangent.w, at, normal, moved, turned, total, axes);
+    frame = mat3(1.0);
     if (total > 0.0)
     {
         pos = moved;
         normal = turned;
+        frame = axes;
     }
 }
 
@@ -86,7 +95,8 @@ void main()
 {
     vec3 pos = inPosition;
     vec3 normal = inNormal;
-    Skin(pos, normal);
+    mat3 frame;
+    Skin(pos, normal, frame);
     vec4 world = push.modelMatrix * vec4(pos, 1.0);
     gl_Position = uVertex.ViewProj * world;
     vColor = inColor;
@@ -95,4 +105,8 @@ void main()
     vSmoothNormal = mat3(push.modelMatrix) * normal;
     vLocal = inUv0.zw;
     vUnder = inUv1.w;
+    mat3 model = mat3(push.modelMatrix);
+    vAxisX = model * frame[0];
+    vAxisY = model * frame[1];
+    vAxisZ = model * frame[2];
 }

@@ -105,7 +105,7 @@ NOT_TUNED = {'LEG', 'L1', 'L2', 'MODEL_LEG', 'STRIKE_AT'}   # STRIKE_AT is WalkF
 JUMP_SECONDS = 1.0   # how long Play takes over a jump (the game's are 0.5 s and up: 12 cells a second, at least 0.5 s)   # worked out from the rig, not set by hand
 AIM_SWEEP_SECONDS = 2.0   # an aim clip played from the lowest aim to the highest, by Time (it has no length of its own)
 FLINCH_SECONDS = 0.4   # how long Play takes over a flinch (WalkFigures' FlinchTicks)
-STRIKE_SECONDS = 0.8   # how long Play takes over a blow or a throw (the game's melee blow: WalkFigures' WindTicks + RecoverTicks)
+STRIKE_SECONDS = 1.13   # how long Play takes over a blow or a throw (the game's melee blow: WalkFigures' WindTicks + RecoverTicks, 68 ticks)
 # walk.py's paragraphs, by the first name in each, and the clips each one shapes.
 SECTIONS = [('FRAMES', 'Walk and run'), ('MALE_ARM_DOWN', 'Men'), ('IDLE_SECONDS', 'Idle'), ('DRAFT_SECONDS', 'Drafted'), ('SIT_SECONDS', 'Sitting'),
             ('LIE_SECONDS', 'Lying'), ('RAGDOLL_CURL', 'Ragdoll'), ('CRAWL_FRAMES', 'Crawling'), ('PLUCK_LEAN', 'Kneeling at work'), ('SLEEP_CLIP', 'Lying'), ('LIMP_GOOD', 'Limping'), ('HOP_GROUND', 'Hopping'), ('WADE_STRIDE', 'Wading'),
@@ -341,7 +341,11 @@ def loop_seconds(what, kind=''):
 
 def draw_seconds(kind):
     """How long a draw clip takes in game seconds, or None on an older walk.py."""
-    return walk.DRAW_SIZES[walk.HOLSTERS[walk.draw_names()[kind][0]]['size']]['seconds'] if kind in walk.draw_names() else None
+    if kind not in walk.draw_names():
+        return None
+    if hasattr(walk, 'draw_seconds'):
+        return walk.draw_seconds(kind)
+    return walk.DRAW_SIZES[walk.HOLSTERS[walk.draw_names()[kind][0]]['size']]['seconds']
 
 def push_settings(p):
     """Copies the sliders into walk: its numbers, places and stance tables; and an expansion's into it."""
@@ -642,7 +646,8 @@ def loop_pose(what, kind, t):
         return walk.strike_at(t, kind)   # Time is how far through the blow: the guard at 0 and 1, the hit half way
     if what in ('draw', 'holster'):
         # Time is how far through it: hanging at 0 and the guard at 1 for a draw; a holster is the game's same clip backwards.
-        return walk.draw_at(draw_phase(what, t) * (walk.DRAW_FRAMES - 1) / walk.DRAW_FRAMES, kind)
+        n = walk.draw_frames(kind) if hasattr(walk, 'draw_frames') else walk.DRAW_FRAMES
+        return walk.draw_at(draw_phase(what, t) * (n - 1) / n, kind)
     raise ValueError('no clip ' + what)
 
 def upper_share(name, hands, upper=None):
@@ -978,12 +983,19 @@ def hip_held(what, kind, t):
     return walk.smooth(min(1.0, max(0.0, (at - walk.HIP_GRAB) / walk.HIP_SLIDE)))
 
 def drawn_from(what, kind, t):
-    """For a draw or holster clip, its slot and how far its weapon has come from there to the hand (WalkFigures.DrawnShare);
-    else None."""
+    """For a draw or holster clip, its slot, how far its weapon has come from there to the hand (WalkFigures.DrawnShare),
+    the weapon and how far it has been passed from the left hand that drew it to the right (WalkFigures.DrawPassShare,
+    1 for a draw by the hand that holds it); else None."""
     if what not in ('draw', 'holster'):
         return None
-    at, slide = draw_phase(what, t), walk.DRAW_SIZES[walk.HOLSTERS[walk.draw_names()[kind][0]]['size']]['slide']
-    return walk.draw_names()[kind][0], walk.smooth(min(1.0, max(0.0, (at - walk.DRAW_AT + slide) / slide))), walk.draw_keys(kind)['guard']
+    at = draw_phase(what, t)
+    if hasattr(walk, 'draw_shares'):
+        slide, (grab, _, pass_from, pass_to) = walk.draw_slide(kind), walk.draw_shares(kind)
+    else:
+        slide, grab, pass_from = walk.DRAW_SIZES[walk.HOLSTERS[walk.draw_names()[kind][0]]['size']]['slide'], walk.DRAW_AT, None
+    passed = 1.0 if pass_from is None else walk.smooth(min(1.0, max(0.0, (at - pass_from) / (pass_to - pass_from))))
+    return (walk.draw_names()[kind][0], walk.smooth(min(1.0, max(0.0, (at - grab + slide) / slide))), walk.draw_keys(kind)['guard'],
+            passed)
 
 def draw_weapon(p, kind, drawn=None):
     """Places the weapon's slab as WalkFigures.DrawWeapon does, in the hands of the pose now on the rig; hidden when
@@ -1000,6 +1012,16 @@ def draw_weapon(p, kind, drawn=None):
     bpy.context.view_layer.update()   # the bones' new places
     hand, a, top = weapon_frame(w)
     hand, behind = hand + weapon_shift(w['hand']), w['behind']
+    if drawn is not None and len(drawn) > 3 and drawn[3] < 1.0 and w['hand'] == 'R':
+        # Drawn by the left hand, passed to the right (WalkFigures.DrawWeapon): the right hand's hold mirrored onto it.
+        mw, pose = walk.arm.matrix_world, walk.arm.pose.bones
+        def move(n):
+            return mw @ pose[n].matrix @ walk.arm.data.bones[n].matrix_local.inverted() @ mw.inverted()
+        M = move('hand.L') @ mw @ Matrix.Scale(-1.0, 4, Vector((1, 0, 0))) @ mw.inverted() @ move('hand.R').inverted()
+        la, lt = (M.to_3x3() @ a).normalized(), (M.to_3x3() @ top).normalized()
+        q = Matrix((la, lt, la.cross(lt))).transposed().to_quaternion().slerp(Matrix((a, top, a.cross(top))).transposed().to_quaternion(), drawn[3])
+        hand = (M @ hand).lerp(hand, drawn[3])
+        a, top = q @ Vector((1, 0, 0)), q @ Vector((0, 1, 0))
     if drawn is not None and drawn[1] < 1.0:
         fig = figure()
         at, a0, top0 = holster_frame(p, drawn[0], kind, fig.holster_clear(worn_now(p, fig), fig.slot(drawn[0], walk.HOLSTERS[drawn[0]]),
@@ -4575,7 +4597,7 @@ def repose(_self=None, _context=None):
                 elif what == 'strike':
                     apply_over(Xg, Xs, 'LR', walk.STRIKE_UPPER)
                 elif what in ('draw', 'holster'):
-                    apply_over(Xg, Xs, walk.draw_keys(kind)['side'], walk.DRAW_UPPER)
+                    apply_over(Xg, Xs, walk.draw_hands(kind) if hasattr(walk, 'draw_hands') else walk.draw_keys(kind)['side'], walk.DRAW_UPPER)
                 else:
                     entry = stance_entry('DRAFTED' if what == 'drafted' else 'CARRY', kind)
                     if entry.get('shield'):

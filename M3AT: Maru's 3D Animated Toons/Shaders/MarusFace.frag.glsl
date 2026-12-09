@@ -18,6 +18,15 @@
 //     runs past it, and past it the sheet holds the next wound. A vertex alpha under 1 makes it a scar, its colour the
 //     skin's: the sprite's brightness alone is kept, its dark seams a darker skin and the rest pale healed skin, so no
 //     red or bruise blue is left and a scar shows on any skin.
+//   8 the hair's shadow (HairShadow.cs): _MainTex is a depth picture in the patch's layout (r hair in front, g its
+//     depth nearest the face, b its furthest, a the face's; 1 + (z - _WoundAt.z) / _WoundAt.w, 0 none), read unfiltered.
+//     From the face's point the shader steps toward a light just above the camera (the way to the eye, in the head's
+//     frame, its up part raised by _WoundCell.x), _WoundCell.y steps over _WoundCell.z cells, and shades the point in
+//     _Color (a multiplier: drawn by the MarusFaceShadow def, which multiplies) if a step is inside the hair (between its depths, grown _WoundCell.w). _WoundAt.xy: texture places per cell
+//     along the model's x and y.
+//   10 the cheeks' blush (Blush), a multiplier, drawn by the MarusFaceShadow def after the layers.
+//   9 the face's cel-shaded skin (FaceShading.cs): _Color, its alpha the cel shade's weight (CelFace), drawn on the patch
+//     before the other layers.
 //   7 a wound on the eye (FaceLayers.DrawEyeWounds), drawn on the face patch under the lids: the sheet's square at _WoundAt,
 //     a _Color alpha under 1 making it a scar as in mode 6, cut to the eye's shape (the alpha of _MaskTex: the white, or
 //     for a prosthetic eye Facial Animation's iris, moved with it by the shift). With _Recolour (a prosthetic eye or a
@@ -38,6 +47,9 @@ layout(location = 2) in vec3 vWorldPos;
 layout(location = 3) in vec3 vSmoothNormal;   // the patch's normal, drawn space (squashed), not normalised
 layout(location = 4) in vec2 vLocal;   // a wound's place in its own square (mode 6)
 layout(location = 5) in float vUnder;   // how far the patch turns under here: 1 - 1 / the art's stretch down it (FaceLayers.UnderOf)
+layout(location = 6) in vec3 vAxisX;   // the model's own axes where the patch is posed, drawn space (mode 8)
+layout(location = 7) in vec3 vAxisY;
+layout(location = 8) in vec3 vAxisZ;
 
 layout(location = 0) out vec4 outColor;
 
@@ -53,6 +65,7 @@ layout(set = 2, binding = 0) uniform MaterialUniforms
     vec4 _IsoSun;     // global, no default: xyz = direction toward IsoRim's sun (or moon)
     vec4 _IsoView;    // global, no default: xyz = true-space direction toward the camera, w = Squash
     vec4 _IsoEye;     // global, no default: xyz = the eye in drawn space, w = 1 with a perspective camera (IsoRim's figure shader contract)
+    vec4 _MarusCelFrame;   // global, no default (FaceShading.cs): x the ball's middle's v, yz its radius in u and v (texture places, signed), w the nose's v (ball radii from the middle); y 0: off
     float _Smooth;    // @default = 0.0   1: shade by vSmoothNormal (the skinned chibi)
     float _ShadeBands; // @default = 0.0  as MarusSmooth.frag.glsl
     float _EyeCut;    // @default = 0.0   set per draw (FaceLayers.EyeCut): 1 leaves out the texture's left half, 2 its right; 4 fades under
@@ -157,9 +170,68 @@ vec3 ToEye(vec3 p)
     return uMaterial._IsoView.xyz;
 }
 
+// The face's cel shade (FaceShading.cs, the celFace option; keep MarusFace.frag.glsl's and MarusFaceStack.frag.glsl's
+// copies in step, and CelTone with FaceLayers.ShadowShade): instead of the patch's own normals, whose few broad planes
+// drew a straight line down the face, the face is shaded as a ball round the head's middle, worked out per pixel from its
+// texture place (a projection from the front), in two tones: lit, and the skin times CelTone, eased across the edge over
+// CelSoft of the sun's dot. A little shadow under the nose's tip.
+// weight: how much the cel shade takes over from the head's own shading here, all of it in the face's middle, none from
+// the ball's rim (eased from CelFadeFrom of its radius), so the head's sides shade as before. Its numbers are constants,
+// as the stacked shader's uniforms are near the engine's 512 bytes.
+const vec3 CelTone = vec3(0.82, 0.72, 0.73);
 // Mode 11's sheen: of the way from the hair colour to white its highlights go, plus this much more for black hair.
 const float BeardSheenLift = 0.18;
 const float BeardSheenDark = 0.22;
+const float CelEdge = -0.08;      // the sun's dot with the ball's normal where lit turns to shadow (below 0: more of the face lit)
+const float CelSoft = 0.03;       // eased over this much either side
+const float CelFadeFrom = 0.72;   // share of the ball's radius where it starts giving way to the head's own shading
+const float NoseHalf = 0.045;     // the nose shadow's half width (half as tall), ball radii
+const float NoseStrength = 0.85;  // how much of the shadow's shade it takes
+const float NoseInShadow = 0.6;   // how much deeper it is in the shadow
+const float NoseFront = 0.7;      // of that with the sun straight in front (all of it to one side)
+// Mode 10, the blush (FaceShading.cs, the blush option; its strength per draw in _ColorTwo.r, lighter on men, 0 off): two soft ovals on
+// the cheeks, the skin times BlushTone at their middles, fading out to their rims, as anime faces are drawn. Placed in the
+// ball's units (CelFace): BlushAt across and below the nose's height, BlushSize their half width and height.
+const vec3 BlushTone = vec3(1.0, 0.78, 0.80);
+const vec2 BlushAt = vec2(0.42, 0.05);   // across from the middle, and up from the nose
+const vec2 BlushSize = vec2(0.24, 0.12);
+vec3 Blush(vec2 place)
+{
+    vec4 frame = uMaterial._MarusCelFrame;
+    float strength = uMaterial._ColorTwo.r;
+    if (abs(frame.y) < 1e-6 || abs(frame.z) < 1e-6 || strength <= 0.0)
+        return vec3(1.0);
+    vec2 e = (place - vec2(0.5, frame.x)) / frame.yz;
+    vec2 d = (vec2(abs(e.x), e.y) - vec2(BlushAt.x, frame.w + BlushAt.y)) / BlushSize;
+    float amount = (1.0 - smoothstep(0.2, 1.0, length(d))) * strength;
+    return mix(vec3(1.0), BlushTone, amount);
+}
+
+vec3 CelFace(vec2 place, vec3 sun, out float weight)
+{
+    vec4 frame = uMaterial._MarusCelFrame;
+    weight = 0.0;
+    if (abs(frame.y) < 1e-6 || abs(frame.z) < 1e-6)
+        return vec3(1.0);
+    vec2 e = (place - vec2(0.5, frame.x)) / frame.yz;
+    float r = length(e);
+    weight = 1.0 - smoothstep(CelFadeFrom, 1.0, r);
+    if (weight <= 0.0)
+        return vec3(1.0);
+    float squash = uMaterial._IsoView.w;
+    vec3 ax = normalize(vec3(vAxisX.x, vAxisX.y * squash, vAxisX.z));
+    vec3 ay = normalize(vec3(vAxisY.x, vAxisY.y * squash, vAxisY.z));
+    vec3 az = normalize(vec3(vAxisZ.x, vAxisZ.y * squash, vAxisZ.z));
+    vec3 ball = normalize(ax * e.x + ay * e.y + az * sqrt(max(0.0, 1.0 - r * r)));
+    float lit = smoothstep(CelEdge - CelSoft, CelEdge + CelSoft, dot(ball, sun));
+    // Always there, as drawn noses are: in the middle, its top at the nose's tip (_MarusCelFrame.w), whatever the sun.
+    float turned = smoothstep(0.05, 0.5, abs(dot(sun, ax)));
+    vec2 tick = (e - vec2(0.0, frame.w - NoseHalf * 0.5)) / vec2(NoseHalf, NoseHalf * 0.5);
+    float noseShade = (1.0 - smoothstep(0.6, 1.0, length(tick))) * mix(NoseFront, 1.0, turned) * NoseStrength;
+    // On the lit side it takes the shadow's shade; in the shadow, a deeper one (NoseInShadow more of it), so it still shows.
+    vec3 shade = mix(CelTone, vec3(1.0), min(lit, 1.0 - noseShade));
+    return shade * mix(vec3(1.0), CelTone, noseShade * (1.0 - lit) * NoseInShadow);
+}
 
 // Mode 7's recolouring cells (make_prosthetic_decals.py's RAMPS; keep in step): the iris's radius over the art's cell,
 // FaceGaze.cs's IrisArtShare, and the blur in iris radii at a settings red of 1.
@@ -256,6 +328,64 @@ vec4 FaceMask(sampler2D tex, vec2 uv, vec2 dx, vec2 dy)
     return textureGrad(tex, uv, dx * bias, dy * bias);
 }
 
+// Mode 8: one texel of the hair's depth picture at a texture place (rows as the engine turns them, as the art is read).
+vec4 DepthAt(vec2 place)
+{
+    return textureLod(_MainTex, place * uMaterial._MainTex_ST.zw + uMaterial._MainTex_ST.xy, 0.0) * 255.0;
+}
+
+// Mode 8: 1 if the hair is between this point of the face and the light, else 0. place: the point's texture place,
+// z its depth, l the way to the light (head frame), steps over reach cells.
+float HairRay(vec2 place, float z, vec3 l)
+{
+    float zLow = uMaterial._WoundAt.z, zStep = uMaterial._WoundAt.w;
+    int steps = int(clamp(uMaterial._WoundCell.y, 1.0, 32.0));
+    float reach = uMaterial._WoundCell.z, slack = uMaterial._WoundCell.w;
+    for (int i = 1; i <= steps; i++)
+    {
+        float s = reach * float(i) / float(steps);
+        vec3 q = vec3(place + vec2(l.x * uMaterial._WoundAt.x, l.y * uMaterial._WoundAt.y) * s, z + l.z * s);
+        vec4 h = DepthAt(q.xy);
+        if (h.r > 127.0)
+        {
+            float near = zLow + (h.g - 1.0) * zStep, far = zLow + (h.b - 1.0) * zStep;
+            if (q.z >= near - slack && q.z <= far + slack)
+                return 1.0;
+        }
+    }
+    return 0.0;
+}
+
+// Mode 8: how much of this point of the face the hair shades from the light, 0 .. 1: eight rays from round it, a ring
+// ShadowSpread texels (or a screen pixel, if more) across, so the edge is smooth rather than the depth picture's steps.
+// p: the point, true space.
+const float ShadowSpread = 1.6;
+float HairShadow(vec2 place, vec3 p, vec2 placeDx, vec2 placeDy)
+{
+    vec4 here = DepthAt(place);
+    if (here.a < 0.5)
+        return 0.0;
+    float z = uMaterial._WoundAt.z + (here.a - 1.0) * uMaterial._WoundAt.w;
+    // The way to the eye in the head's own frame (its axes unsquashed as the point is), raised toward the light.
+    float squash = uMaterial._IsoView.w;
+    vec3 ax = normalize(vec3(vAxisX.x, vAxisX.y * squash, vAxisX.z));
+    vec3 ay = normalize(vec3(vAxisY.x, vAxisY.y * squash, vAxisY.z));
+    vec3 az = normalize(vec3(vAxisZ.x, vAxisZ.y * squash, vAxisZ.z));
+    vec3 v = normalize(ToEye(p));
+    vec3 l = normalize(vec3(dot(v, ax), dot(v, ay), dot(v, az)) + vec3(0.0, uMaterial._WoundCell.x, 0.0));
+    if (l.z <= 0.0)
+        return 0.0;   // the light behind the face
+    float texel = 1.0 / float(textureSize(_MainTex, 0).x);
+    float r = max(ShadowSpread * texel, 0.5 * max(length(placeDx), length(placeDy)));
+    float sum = 0.0;
+    for (int i = 0; i < 8; i++)
+    {
+        float a = float(i) * 0.785398 + 0.3927;
+        sum += HairRay(place + r * vec2(cos(a), sin(a)), z, l);
+    }
+    return sum / 8.0;
+}
+
 void main()
 {
     // Derivatives first, in uniform control flow (before any discard).
@@ -283,6 +413,7 @@ void main()
     vec2 uv = place * uMaterial._MainTex_ST.zw + uMaterial._MainTex_ST.xy;
     vec2 uvDx = dFdx(uv);
     vec2 uvDy = dFdy(uv);
+    vec2 placeDx = dFdx(place), placeDy = dFdy(place);   // mode 8's
 
     // A missing eye: Facial Animation's face is split down the middle, one eye to each half (0.5 across).
     int cut = int(uMaterial._EyeCut + 0.5);
@@ -380,6 +511,26 @@ void main()
         }
         c.a *= onEye;
     }
+    else if (mode == 8)
+    {
+        // Multiplied into what is under it (the MarusFaceShadow def): 1 where unshaded, _Color's shade where shaded, as
+        // strong as _Color's alpha; not lit, as what it darkens already is.
+        // Only where the cel shade (CelFace) has the face lit, so where the two meet they are one shadow of one tone, not
+        // the hair's laid over the face's a second time.
+        float celWeight;
+        vec3 cel = CelFace(vUv, uMaterial._IsoSun.xyz, celWeight);
+        float lit = clamp((cel.r - CelTone.r) / (1.0 - CelTone.r), 0.0, 1.0);
+        float shaded = HairShadow(place, p, placeDx, placeDy) * mix(1.0, lit, celWeight);
+        outColor = vec4(mix(vec3(1.0), tint.rgb, tint.a * shaded), 1.0);
+        return;
+    }
+    else if (mode == 10)
+    {
+        // The cheeks' blush, multiplied into what is under it (the MarusFaceShadow def), after the face layers: drawn under
+        // them, the lid cover (skin-coloured round the eyes) painted over its top in a hard line.
+        outColor = vec4(Blush(vUv), 1.0);
+        return;
+    }
     else if (mode == 11)
     {
         // A painted beard (FlatBeards.cs): red its tone, multiplied into the hair colour (shadows, strokes, the rim at the
@@ -408,6 +559,18 @@ void main()
     if (mode != 6 && mode != 7)
         c.gb *= 1.0 - uMaterial._IsoFlash;
     if (squash > 0.0)
-        c.rgb *= smoothed ? smoothShade : ModelShade(BinNormal(n), uMaterial._IsoSun.xyz);
+    {
+        float celWeight;
+        vec3 cel = CelFace(vUv, uMaterial._IsoSun.xyz, celWeight);
+        float shade = smoothed ? smoothShade : ModelShade(BinNormal(n), uMaterial._IsoSun.xyz);
+        // Mode 9 is the cel-shaded skin itself, laid over the head's own shading by its alpha.
+        // Mode 11, a painted beard, is laid out round the jaw, not in the face's texture places, so it takes the head's own
+        // shading, not the face's cel shade (worked out from those places).
+        c.rgb *= mode == 9 ? cel : mode == 11 ? vec3(shade) : mix(vec3(shade), cel, celWeight);
+        if (mode == 9)
+            c.a *= celWeight;
+    }
+    else if (mode == 9)
+        discard;
     outColor = c;
 }

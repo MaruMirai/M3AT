@@ -9,7 +9,7 @@
 # bar's at a grip a little wider than the shoulders, on the bar's line.
 # Sizes are in cells (the game's units) and turned into Blender units with per_cell.
 import bpy, math, os
-from mathutils import Vector
+from mathutils import Vector, Matrix
 import walk
 
 ARM_GROUPS = ('upper_arm', 'forearm', 'hand', 'thumb', 'arm_', 'elbow_', 'fore_', 'wrist_half', 'shoulder')
@@ -18,7 +18,9 @@ GRIP_WIDE = 1.15            # a bar's grip: the shoulders' width times this
 FRONT_GRIP = 1.6            # the deadlift's grip, wider (Maru, 2026-12-07: the arms spread out a little more)
 BAR_HALF = 0.06             # cells: half the bar's thickness (Rimbody_Barbell.obj's shaft is 0.12 square)
 FRONT_CURL = 0.35           # the deadlift's fingers curled this share of walk.FIST, slightly round the bar
-BACK_GRIP = 1.7             # a back squat's grip, wider: the hands well out along the bar behind the neck
+BACK_GRIP = 3.0             # a back squat's grip in shoulder-joint widths (the chibi's joints are close: at 1.7 the hands were by the neck)
+BACK_PALM_DEG = 45.0        # a back squat's palms: this far round the bar below its front (degrees)
+BACK_CURL = 0.5             # ... the fingers curled this share of walk.FIST round it
 BACK_BAR = (0.04, 0.03)     # a back squat's bar started this far back and up from between the shoulders (cells)
 _masks = {}
 
@@ -147,10 +149,31 @@ def fit(X, shape, per_cell):
             beside = Vector((sign * size.x, 0, -0.15 * size.z))
             under = Vector((sign * 0.55 * size.x, 0, -0.95 * size.z))
             targets[side] = C + beside.lerp(under, u)
+    elif back:
+        # A back squat's hands laid on the bar's surface (Maru, 2026-12-08: they went through it): each palm on the
+        # bar's front underside (BACK_PALM_DEG below its front; on its back side the upper arms went unnaturally far
+        # back, Maru), facing in toward its middle, the fingers up round its front and over, curled round it; the
+        # elbows the way the take points them.
+        half = abs((X['upper_arm.L'] @ walk.head['upper_arm.L']).x - (X['upper_arm.R'] @ walk.head['upper_arm.R']).x) / 2
+        a = math.radians(BACK_PALM_DEG)
+        r = BAR_HALF * per_cell
+        out = Vector((0, -math.cos(a), -math.sin(a)))      # from the bar's middle to the palm: forward and down
+        facing = -out
+        fingers = Vector((0, -math.sin(a), math.cos(a)))   # along the surface, up round the front and over
+        worst = 0.0
+        for side, sign in (('L', 1), ('R', -1)):
+            at = Vector((C.x + sign * half * BACK_GRIP, C.y, C.z)) + out * r
+            pole = _elbow_way(X, side, at)
+            worst = max(worst, hand_on_measured(side, sign, at, fingers, facing, X, pole=pole) or 0.0)
+            walk.close_hand(X, side, sign, BACK_CURL)
+        walk.open_thumbs(X)
+        if worst > 0.005 * per_cell:
+            print('BAR overreach %.3f cells' % (worst / per_cell))
+        return C
     else:
         half = abs((X['upper_arm.L'] @ walk.head['upper_arm.L']).x - (X['upper_arm.R'] @ walk.head['upper_arm.R']).x) / 2
         for side, sign in (('L', 1), ('R', -1)):
-            targets[side] = Vector((C.x + sign * half * (BACK_GRIP if back else GRIP_WIDE), C.y, C.z))
+            targets[side] = Vector((C.x + sign * half * GRIP_WIDE, C.y, C.z))
     hands = walk.held_hands(X)
     for side in ('L', 'R'):
         M = walk.T(targets[side] - palm(X, side))
@@ -301,11 +324,11 @@ def hold_bar_plain(X, push, lift):
 # frame and smoothed round the loop, as the push is, so the hands move as evenly as the bar.
 PALM_GRIP = 1.9             # shoulder widths (Maru, 2026-12-07: wider than the plain fit's 1.15, then 1.6, then 1.9)
 ROUND_STEP = 2.0            # degrees: how finely the reachable angle round the bar is searched
-SOFT_FROM = 0.96
+SOFT_FROM = 0.985
 PALM_ROUND = 90.0           # degrees round the bar from its front face the palms are kept at, the whole clip: on its top
                             # (Maru, 2026-12-07: they slid over the top and round to the front in the crouch); None
                             # goes round only as far as reach needs, frame by frame
-LOWER_TO = 0.99            # the bar lowered (not below its plates on the floor) until the more bent arm's wrist is this
+LOWER_TO = 1.0            # the bar lowered (not below its plates on the floor) until the more bent arm's wrist is this
                             # share of its reach from the shoulder (Maru, 2026-12-07: the elbows still bent in the lift)
 ELBOW_OUT_FROM = 0.04       # an arm's slack (1 - its wrist's distance over its reach) where the elbow starts to swing out
 ELBOW_OUT_FULL = 0.20       # the slack where it is all the way out (the crouch: the arm bent with the palm on the bar)
@@ -313,7 +336,7 @@ ELBOW_BACK_WAY = (0.35, 1.0, 0.0)   # outside the crouch the elbow points this w
                                      # back), the straight arm's own hinge: the take's way, eased, pointed in toward
                                      # the body, and read as the elbow popped inward (Maru, 2026-12-07)
 ELBOW_OUT_WAY = (1.0, 0.0, 0.0)   # the chest's frame, x away from the body (times the side's sign): straight out
-SHOULDER_TO = 0.99          # the shoulders are pulled down until the wrist is this share of the arm's reach away
+SHOULDER_TO = 1.0          # the shoulders are pulled down until the wrist is this share of the arm's reach away
 SHOULDER_RAISE_MOST = 0.0   # degrees: the most a collarbone is turned up and back, away from the bar, to take up an arm's
                             # slack (Maru, 2026-12-07: still some bend rising off the floor, where the bar can't go lower)
 SHOULDER_MOST = 30.0        # degrees: the most a collarbone is turned down             # share of an arm's reach past which the hand's distance from the shoulder is eased in
@@ -359,6 +382,49 @@ def shoulder_width_scale():
     return _shoulder_widths[state]
 
 
+_hand_shifts = {}
+
+
+def hand_mesh_shift():
+    """How far the body type's hand mesh sits from the plain body's on its own bone, from the shape keys as they are set
+    (the left palm's vertices, strongest on hand.L, not the fingers or thumb; at rest, mirrored for the right): (along
+    the fingers, out of the palm), Blender units.
+    The body types move the hand's skin along its bone (Hulk's whole hand 0.05 cells further out toward the fingers,
+    its palm 0.02 deeper), so with the bone on its spot the hand you see sat forward on the bar (Maru, 2026-12-07)."""
+    import bpy
+    o = bpy.data.objects.get('Body')
+    if o is None or o.data.shape_keys is None:
+        return 0.0, 0.0
+    keys = o.data.shape_keys.key_blocks
+    state = tuple(round(k.value, 4) for k in keys)
+    if state not in _hand_shifts:
+        names = {g.index: g.name for g in o.vertex_groups}
+        hand = []
+        for v in o.data.vertices:
+            best, w = '', 0.0
+            for g in v.groups:
+                if g.weight > w and g.group in names and not names[g.group].startswith(('-', 'body', 'Scalp')):
+                    best, w = names[g.group], g.weight
+            if best == 'hand.L':     # the palm only: a bigger hand's fingers grow out too, which isn't a shift
+                hand.append(v.index)
+        d0 = (walk.tail['hand.L'] - walk.head['hand.L']).normalized()
+        n0 = _measured_palm()
+        n0.x *= -1
+        n0 = (n0 - n0.dot(d0) * d0).normalized()
+        base = keys[0]
+        along, face0, face1 = 0.0, -1e9, -1e9
+        for i in hand:
+            move = Vector()
+            for k in keys[1:]:
+                if k.value and not k.mute:
+                    move += (k.data[i].co - k.relative_key.data[i].co) * k.value
+            along += move.dot(d0)
+            face0 = max(face0, (base.data[i].co - walk.head['hand.L']).dot(n0))
+            face1 = max(face1, (base.data[i].co + move - walk.head['hand.L']).dot(n0))
+        _hand_shifts[state] = (along / max(1, len(hand)), face1 - face0)
+    return _hand_shifts[state]
+
+
 def _palm_on(X, C, side, sign, deg, bar_half):
     """Where a palm goes on the bar at C at deg round it from the front face: (palm place, fingers' way, facing). The
     bar runs along x."""
@@ -371,6 +437,13 @@ def _palm_on(X, C, side, sign, deg, bar_half):
     # taken out, so a wide grip's slant goes into the wrist, not into a hand turned across the bar.
     way = at - shoulder
     way.x = 0.0
+    # The bone set back by the body type's hand mesh shift (hand_mesh_shift), so the hand you see is on the plain
+    # body's spot. Here, where every plan reads the spot, so the bar's lowering sees the shorter reach too (Maru,
+    # 2026-12-07: set back only when holding, it left Male's and Hulk's arms bent, the bar not lowered for it).
+    along, face = hand_mesh_shift()
+    if along or face:
+        f_, n_ = walk.palm_axes(way.normalized(), -u)
+        at = at - f_ * along - n_ * face
     return at, way.normalized(), -u
 
 
@@ -535,6 +608,9 @@ def _measured_palm():
     return Vector([float(v) for v in m.group(1).split(',')])
 
 
+MISSED = {}                 # by side: the last hand_on_measured's wrist, got to minus sent (Blender units)
+
+
 def hand_on_measured(side, sign, palm_at, fingers, facing, X, pole=None):
     """walk.hand_on with the palm's facing at rest as measured (_measured_palm), not walk.HAND_PALM: the palm at
     palm_at, facing facing, the fingers along fingers (made square to it). Returns the overreach."""
@@ -547,7 +623,9 @@ def hand_on_measured(side, sign, palm_at, fingers, facing, X, pole=None):
     R = walk.Matrix((f, n, f.cross(n))).transposed() @ walk.Matrix((d0, n0, d0.cross(n0)))
     turn = (X[walk.CHEST_BONE].to_quaternion().to_matrix().inverted() @ R).to_euler('XYZ')
     wrist = palm_at - n * walk.HAND_HALF * walk.LEG - f * (walk.tail[hn] - walk.head[hn]).length * 0.5
-    return walk.arm_to(side, sign, wrist, X, pole=pole, turn=[math.degrees(a) for a in turn])
+    over = walk.arm_to(side, sign, wrist, X, pole=pole, turn=[math.degrees(a) for a in turn])
+    MISSED[side] = X[hn] @ walk.head[hn] - wrist     # where the wrist got to against where it was sent
+    return over
 
 
 def hold_bar_palms(X, push, lift, palms, bar_half, curl=None, let_go=0.0, free=None, rise=0.0):
@@ -759,3 +837,453 @@ def ground_shifts(pose_at, frames, plan, palms, per_cell, draw_cell):
         C = hold_bar_palms(X, plan[f][0], plan[f][1], palms[f], BAR_HALF * per_cell)
         w.append(1.0 - _ease((C.z - rest_std) / (GROUND_BAND * per_cell)))
     return [x * (rest_own - rest_std) for x in _blurred(w)]
+
+
+# A stone chunk held by one spot on each of its outer sides (Maru, 2026-12-08): the rock's place is the per-frame push
+# out of the body (fit's), worked out for every frame first and then blurred over the clip so it doesn't jump; it never
+# turns, so each palm is laid flat on the same spot of its surface for the whole clip (no sliding under it as it rises),
+# facing the surface there, the elbow the way the take points it.
+ROCK_HALF = (0.27, 0.29, 0.205)   # cells: IsoRim's boulder_1 at 0.8 x 1.15, half its width, depth and height
+ROCK_SPOT = -12.0           # degrees: each palm's spot on the rock's side, below its middle (an ellipse's angle)
+ROCK_SPOT_FWD = -0.75       # share of the half depth the spot is ahead of the middle (+ forward): toward the back corners, the furthest forward the arms reach (squat and press to 0.01 cells; -0.4 left them 0.07 to 0.15 short)
+ROCK_PULL_STEPS = 25        # tries drawing the rock in until the hands reach (rock_centres)
+ROCK_REACH = 0.005          # cells: the most a hand may fall short of its spot in any frame (rock_spot)
+ROCK_FINGERS = (0.0, -1.0, -0.35)   # the fingers' way (world, x by side): forward along the side, a little down round it
+ROCK_CURL = 0.25            # the fingers curled this share of walk.FIST, a little round the stone
+ROCK_BLUR = 5               # frames each way of the rock's path blur (run twice)
+
+
+CARRY_LEAN = 25.0           # degrees a chunk squat or lift leans back as the stone comes up (15, the press's, then more: Maru)
+CARRY_LOOK = 5.0            # ... and the head tips back (a little: the eyes stay ahead)
+
+
+def rock_centres(pose_at, frames, per_cell, loop=True, leans=None):
+    """The rock's centre for every clip frame: fit's push out of the body, then blurred (round the loop, or held at
+    the ends of a clip played once). leans: (lean, look) degrees by frame, laid on each pose first (lean_back)."""
+    size = Vector(ROCK_HALF) * per_cell + Vector((MARGIN,) * 3) * per_cell
+    pts_all = None
+    raw = []
+    for f in range(frames):
+        X = pose_at(f / frames)
+        if leans:
+            lean_back(X, *leans[f])
+        walk.apply_pose(X)
+        bpy.context.view_layer.update()
+        C = (palm(X, 'L') + palm(X, 'R')) / 2
+        # Across the body's middle (the chest's line), not between the take's hands, which aren't level: held off to
+        # one side, the far arm can't reach round it.
+        C.x = (X[walk.CHEST_BONE] @ walk.head[walk.CHEST_BONE]).x
+        pts = body_points()
+        C = clear(pts, C, 'rock', size)
+        # Then drawn in toward the shoulders until both hands reach their spots (the chibi's arms, 0.24 cells, are
+        # short for a stone 0.54 wide: where the take holds it, its sides are out of reach), kept clear of the body.
+        sh = (X['shoulder.L'] @ walk.head['upper_arm.L'] + X['shoulder.R'] @ walk.head['upper_arm.R']) / 2
+        for _ in range(ROCK_PULL_STEPS):
+            Y = {k: m.copy() for k, m in X.items()}
+            short = hold_rock(Y, C, per_cell)
+            if short <= ROCK_REACH * per_cell * 0.5:
+                break
+            way = sh - C
+            way.x = 0.0
+            C = clear(pts, C + way.normalized() * short * 0.7, 'rock', size)
+        raw.append(C)
+    out = raw
+    for _ in range(2):
+        if loop:
+            out = [sum((out[(i + k) % frames] for k in range(-ROCK_BLUR, ROCK_BLUR + 1)), Vector()) / (2 * ROCK_BLUR + 1)
+                   for i in range(frames)]
+        else:
+            out = [sum((out[min(frames - 1, max(0, i + k))] for k in range(-ROCK_BLUR, ROCK_BLUR + 1)), Vector())
+                   / (2 * ROCK_BLUR + 1) for i in range(frames)]
+    return out
+
+
+def rock_spot_local(sign, per_cell, spot=None, fwd=None):
+    """A palm's spot on the rock (its own frame, Blender units from its middle) and the way into the stone there."""
+    rx, ry, rz = (v * per_cell for v in ROCK_HALF)
+    e = math.radians(ROCK_SPOT if spot is None else spot)
+    y = (ROCK_SPOT_FWD if fwd is None else fwd) * -ry
+    k = math.sqrt(max(0.0, 1.0 - (y / ry) ** 2))
+    q = Vector((sign * rx * k * math.cos(e), y, rz * k * math.sin(e)))
+    return q, -Vector((q.x / rx ** 2, q.y / ry ** 2, q.z / rz ** 2)).normalized()
+
+
+def hold_rock(X, C, per_cell, R=None, spot=None, fwd=None, along_arm=False):
+    """Each palm on its fixed spot of the rock at C (turned by R, a 3x3, if given); returns the larger overreach
+    (Blender units)."""
+    R = R if R is not None else Matrix.Identity(3)
+    worst = 0.0
+    for side, sign in (('L', 1), ('R', -1)):
+        q, facing = rock_spot_local(sign, per_cell, spot, fwd)
+        at = C + R @ q
+        facing = R @ facing
+        fingers = R @ Vector((sign * ROCK_FINGERS[0], ROCK_FINGERS[1], ROCK_FINGERS[2]))
+        if along_arm:
+            # The fingers the forearm's way, laid along the stone's surface: the hand in line with the arm, the
+            # palm on the stone (the rig's wrist limit turned a palm laid facing up back into line with an upright
+            # forearm, the fingers into the stone's underside: Maru saw the hands reaching inside it).
+            fore = (X['hand.' + side] @ walk.head['hand.' + side] - X['forearm.' + side] @ walk.head['forearm.' + side])
+            fore = fore - fore.dot(facing) * facing
+            if fore.length > 1e-6:
+                fingers = fore.normalized()
+        pole = _elbow_way(X, side, at)
+        worst = max(worst, hand_on_measured(side, sign, at, fingers, facing, X, pole=pole) or 0.0)
+        walk.close_hand(X, side, sign, ROCK_CURL)
+    walk.open_thumbs(X)
+    return worst
+
+
+
+# The chunk press (Maru, 2026-12-08: lift it overhead in a natural way). Over the head isn't possible on the chibi:
+# its arms reach about 0.24 cells from the shoulders and its head stands about 0.5 over them, so its hands never get
+# above its head, under the stone or beside it. So the stone is pressed up in front of the face as high as the arms
+# reach with both hands on their spots and the stone clear of the head and face, the trunk leant back and the head
+# tipped back to look up at it as it rises (as a real lifter does, which also takes the face out of the stone's way).
+PRESS_LEAN = 15.0           # degrees the trunk leans back (about the spine's root) at the top of the press
+PRESS_LOOK = 20.0           # degrees the neck and head tip back at the top
+PRESS_REACH_STEP = 0.01     # cells: the search's step
+PRESS_DEBUG = False
+
+
+def lean_back(X, lean, look):
+    """X with the trunk leant back by lean degrees and the head tipped back by look (in place)."""
+    if lean:
+        walk.turn_branch(X, walk.SPINE, walk.about(X[walk.SPINE] @ walk.head[walk.SPINE], Vector((1, 0, 0)), -lean))
+    if look:
+        walk.turn_branch(X, walk.NECK, walk.about(X[walk.NECK] @ walk.head[walk.NECK], Vector((1, 0, 0)), -look))
+    for name, leader in walk.FOLLOW.items():
+        if leader in X:
+            X[name] = X[leader]
+
+
+def _rock_clear_np(P, C, size):
+    import numpy as np
+    q = (P - np.array(C)) / np.array(size)
+    return not bool((np.einsum('ij,ij->i', q, q) < 1.0).any())
+
+
+def _take_lift(pose_at, frames):
+    """How far up the take's hands are in each frame, 0 .. 1 (eased), from the middle of its palms' height."""
+    heights = []
+    for f in range(frames):
+        X = pose_at(f / frames)
+        heights.append(((palm(X, 'L') + palm(X, 'R')) / 2).z)
+    lo, hi = min(heights), max(heights)
+    out = []
+    for h in heights:
+        u = (h - lo) / max(hi - lo, 1e-6)
+        out.append(u * u * (3 - 2 * u))
+    return out
+
+
+def rock_press_plan(pose_at, frames, per_cell, lean=None, look=None):
+    """For a press clip: (the rock's centre, (lean, look)) for every clip frame, on one smooth path (Maru, 2026-12-08:
+    found frame by frame, the rock left the hands and jittered from halfway up). The path is laid in the chest's own
+    frame, so the rock goes with the leaning trunk: from the bottom place (the take's hands' height at the lowest
+    frame, pushed forward clear of the body) to the top place (the highest clear place in front of the face both hands
+    reach, at the highest frame), eased by how far up the take's hands are, and bowed forward by the least amount
+    (one number for the clip) that keeps it clear of the body in every frame."""
+    import numpy as np
+    lean = PRESS_LEAN if lean is None else lean
+    look = PRESS_LOOK if look is None else look
+    size = Vector(ROCK_HALF) * per_cell + Vector((MARGIN,) * 3) * per_cell
+    us = _take_lift(pose_at, frames)
+    step = PRESS_REACH_STEP * per_cell
+    leans = [(lean * u, look * u) for u in us]
+
+    def posed(f):
+        X = pose_at(f / frames)
+        lean_back(X, *leans[f])
+        walk.apply_pose(X)
+        bpy.context.view_layer.update()
+        return X, np.array([tuple(p) for p in body_points()])
+
+    def frame_of(X):
+        """The chest's turn about the middle of the shoulders (which the take shrugs: the hands' reach goes with them)."""
+        M = (X[walk.CHEST_BONE] @ walk.bones[walk.CHEST_BONE].matrix_local).to_3x3().normalized().to_4x4()
+        M.translation = (X['shoulder.L'] @ walk.head['upper_arm.L'] + X['shoulder.R'] @ walk.head['upper_arm.R']) / 2
+        return M
+
+    def nearest_clear(P, cx, y, z):
+        for _ in range(int(1.2 * per_cell / step)):
+            C = Vector((cx, y, z))
+            if _rock_clear_np(P, C, size):
+                return C
+            y -= step
+        return None
+
+    def reach(X, C):
+        Y = {k: m.copy() for k, m in X.items()}
+        return hold_rock(Y, C, per_cell)
+
+    poses = [posed(f) for f in range(frames)]
+    ends = {'bottom': [f for f in range(frames) if us[f] <= 0.15], 'top': [f for f in range(frames) if us[f] >= 0.85]}
+    X, P = poses[max(range(frames), key=lambda f: us[f])]
+    fwd_local = frame_of(X).inverted().to_3x3() @ Vector((0, -1, 0))
+    fwd_local.normalize()
+    up_local = frame_of(X).inverted().to_3x3() @ Vector((0, 0, 1))
+    up_local.normalize()
+
+    def worst_at(L, fs):
+        """(clear in all of fs, the most a hand falls short over fs) for the chest-local place L."""
+        clear, short = True, 0.0
+        for f in fs:
+            Xf, Pf = poses[f]
+            C = frame_of(Xf) @ L
+            clear = clear and _rock_clear_np(Pf, C, size)
+            short = max(short, reach(Xf, C))
+        return clear, short
+
+    def place(fs, start, highest):
+        """A chest-local place clear of the body in every frame of fs that both hands reach in all of them: the highest
+        such (highest), else the nearest in height to start; each height pushed forward from start only as far as
+        clearing needs."""
+        n = int(0.6 * per_cell / step)
+        heights = [k * step for k in range(-n, 2 * n)]
+        if highest:
+            heights.sort(reverse=True)
+        else:
+            heights.sort(key=abs)
+        for dz in heights:
+            T = start + up_local * dz
+            for _ in range(int(0.8 * per_cell / step)):
+                clear, short = worst_at(T, fs)
+                if clear:
+                    break
+                T = T + fwd_local * step
+            if clear and short <= ROCK_REACH * per_cell:
+                return T
+        return start
+
+    Xb, _ = poses[min(range(frames), key=lambda f: us[f])]
+    C0 = (palm(Xb, 'L') + palm(Xb, 'R')) / 2
+    C0.x = (Xb[walk.CHEST_BONE] @ walk.head[walk.CHEST_BONE]).x
+    Bl = place(ends['bottom'], frame_of(Xb).inverted() @ C0, highest=False)
+    Xt, _ = poses[max(range(frames), key=lambda f: us[f])]
+    sh = (Xt['shoulder.L'] @ walk.head['upper_arm.L'] + Xt['shoulder.R'] @ walk.head['upper_arm.R']) / 2
+    Tl = place(ends['top'], frame_of(Xt).inverted() @ Vector((C0.x, sh.y, sh.z)), highest=True)
+    top = frame_of(Xt) @ Tl
+
+    def path(bow):
+        out = []
+        for f, (Xf, _) in enumerate(poses):
+            u = us[f]
+            L = Bl.lerp(Tl, u) + fwd_local * bow * math.sin(math.pi * u)
+            out.append(frame_of(Xf) @ L)
+        return out
+
+    # The least forward bow that keeps the rock clear of the body in every frame.
+    bow = 0.0
+    while bow < 0.5 * per_cell:
+        out = path(bow)
+        if all(_rock_clear_np(P, C, size) for C, (_, P) in zip(out, poses)):
+            break
+        bow += step
+    shorts = [reach(Xf, C) / per_cell for C, (Xf, _) in zip(out, poses)]
+    if PRESS_DEBUG:
+        for f in range(0, frames, max(1, frames // 15)):
+            print('PRESSDBG u %.2f short %.3f' % (us[f], shorts[f]))
+    print('PRESS path: bow %.3f cells; the top\'s middle %.3f over the shoulders; hands short in %d of %d frames (most %.3f)'
+          % (bow / per_cell, (top.z - sh.z) / per_cell, sum(1 for v in shorts if v > ROCK_REACH), frames, max(shorts)))
+    return out, leans
+
+
+# The chunk press, following the hands (Maru, 2026-12-08: "the stone stops halfway rather than following the hands up
+# and over the head; the hands freak out trying to stay on the side spots while lifting it much higher"). The stone
+# goes where the take's hands take it, turned with them (its left-right the line between the palms, kept upright), each
+# palm on one spot of it: low on its sides toward its back corners (PRESS_SPOT degrees below the middle,
+# PRESS_SPOT_FWD of the half depth), where the take's hand spacing at the top (0.24 cells) about matches the stone's
+# there. It is only pushed off the body (the chest at the bottom, the face going up) by as much as needed, the push
+# smoothed round the loop.
+PRESS_SPOT = -60.0          # on its sides just below the middle, the fingers up along them (hold_rock along_arm). Was -45
+PRESS_SPOT_FWD = -0.3       # at -0.75 (the back corners: it hung forward of the hands), then -60 at -0.3 (under it: the
+                            # fingers turned up into it by the wrist limit, Maru: as if reaching inside)
+PRESS_TILT = 0.6            # share of the forearms' way the stone's up follows (from upright): overhead it sits on the
+                            # hands like a tray, turned with them
+PRESS_PUSH_BLUR = 8         # frames each way the push off the body is blurred over (twice), after a max-hold as long
+
+
+def rock_follow_plan(pose_at, frames, per_cell, lean=None, look=None):
+    """(centres, turns (3x3), (lean, look) by frame) for a press that follows the take's hands."""
+    import numpy as np
+    lean = PRESS_LEAN if lean is None else lean
+    look = PRESS_LOOK if look is None else look
+    size = Vector(ROCK_HALF) * per_cell + Vector((MARGIN,) * 3) * per_cell
+    us = _take_lift(pose_at, frames)
+    leans = [(lean * u, look * u) for u in us]
+    mid_q = (rock_spot_local(1, per_cell, PRESS_SPOT, PRESS_SPOT_FWD)[0]
+             + rock_spot_local(-1, per_cell, PRESS_SPOT, PRESS_SPOT_FWD)[0]) / 2
+    follow, turns, bodies = [], [], []
+    for f in range(frames):
+        X = pose_at(f / frames)
+        lean_back(X, *leans[f])
+        walk.apply_pose(X)
+        bpy.context.view_layer.update()
+        pL, pR = palm(X, 'L'), palm(X, 'R')
+        x = pL - pR
+        x.z *= 0.5          # (the stone tips with the hands' heights, but by half: kept nearer level)
+        x.normalize()
+        fore = sum(((palm(X, s) - X['forearm.' + s] @ walk.head['forearm.' + s]).normalized() for s in ('L', 'R')),
+                   Vector()).normalized()
+        # Upright while the forearms are level or below, following them more the more they point up.
+        k = max(0.0, min(1.0, fore.z / 0.7))
+        z = Vector((0, 0, 1)).lerp(fore, PRESS_TILT * k * k * (3 - 2 * k))
+        z = z - x * z.dot(x)
+        z.normalize()
+        R = Matrix((x, z.cross(x), z)).transposed()
+        turns.append(R)
+        follow.append((pL + pR) / 2 - R @ mid_q)
+        bodies.append(np.array([tuple(p) for p in body_points()]))
+    # x blurred round the loop (the turn), then the push off the body found and smoothed.
+    def blur(vals, w):
+        for _ in range(2):
+            vals = [sum((vals[(i + k) % frames] for k in range(-w, w + 1)), Vector()) / (2 * w + 1) for i in range(frames)]
+        return vals
+    xs = blur([R.col[0].copy() for R in turns], 4)
+    zs = blur([R.col[2].copy() for R in turns], 4)
+    for f in range(frames):
+        x = xs[f].normalized()
+        z = zs[f] - x * zs[f].dot(x)
+        z.normalize()
+        turns[f] = Matrix((x, z.cross(x), z)).transposed()
+    follow = blur(follow, 2)
+    pushes = [Vector() for _ in range(frames)]
+    for _ in range(4):
+        need = []
+        for f in range(frames):
+            C = follow[f] + pushes[f]
+            if _rock_clear_np(bodies[f], C, size):
+                need.append(pushes[f])
+                continue
+            Cc = clear([Vector(p) for p in bodies[f]], C, 'rock', size)
+            need.append(pushes[f] + (Cc - C))
+        held = []
+        for f in range(frames):
+            near = [need[(f + k) % frames] for k in range(-PRESS_PUSH_BLUR, PRESS_PUSH_BLUR + 1)]
+            held.append(max(near, key=lambda v: v.length))
+        pushes = blur(held, PRESS_PUSH_BLUR)
+    centres = [follow[f] + pushes[f] for f in range(frames)]
+    hits = sum(1 for f in range(frames) if not _rock_clear_np(bodies[f], centres[f], size))
+    print('PRESS follow: pushed off the body by at most %.3f cells; %d of %d frames still touching'
+          % (max(p.length for p in pushes) / per_cell, hits, frames))
+    return centres, turns, leans
+
+
+PRESS_ARM_GROUPS = ('hand.', 'thumb.', 'wrist_half', 'fore_roll', 'elbow_', 'arm_', 'forearm', 'upper_arm')
+PRESS_LIFT_MOST = 0.35      # cells: the most the stone is lifted off the arms
+
+
+def lift_off_arms(X, C, R, per_cell):
+    """How far (Blender units) to lift the stone at C (turned R) along its own up so no hand or arm skin is inside it
+    (Maru, 2026-12-08: it sat too far down the arms, the hands reaching inside it). X is applied first."""
+    import numpy as np
+    walk.apply_pose(X)
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    pts = []
+    for o in walk.body_parts():
+        names = {g.index: g.name for g in o.vertex_groups}
+        me = o.evaluated_get(dg).to_mesh()
+        M = o.matrix_world
+        for v, ve in zip(o.data.vertices, me.vertices):
+            if sum(g.weight for g in v.groups if names[g.group].startswith(PRESS_ARM_GROUPS)) > 0.5:
+                pts.append(tuple(M @ ve.co))
+        o.evaluated_get(dg).to_mesh_clear()
+    if not pts:
+        return 0.0
+    P = np.array(pts)
+    Rm = np.array(R)
+    half = np.array(ROCK_HALF) * per_cell
+    up = np.array(R.col[2])
+
+    def inside(lift):
+        q = (P - (np.array(C) + up * lift)) @ Rm / half
+        return bool((np.einsum('ij,ij->i', q, q) < 1.0).any())
+    if not inside(0.0):
+        return 0.0
+    lo, hi = 0.0, PRESS_LIFT_MOST * per_cell
+    if inside(hi):
+        return hi
+    for _ in range(20):
+        mid = (lo + hi) / 2
+        if inside(mid):
+            lo = mid
+        else:
+            hi = mid
+    return hi
+
+
+# ---- re-chaining bones from changed turns, for smoothing or bridging a take (2026-12-09)
+TRUNK_CHAIN = ('spine.001', 'spine.002', 'spine.003', 'spine.004', 'spine.005', 'spine.006')
+
+
+def _ancestor_in(name, changed):
+    b = walk.bones[name].parent
+    while b is not None and b.name not in changed:
+        b = b.parent
+    return b.name if b is not None else None
+
+
+def rechain(X, chain, turns):
+    """X (in place) with each bone of chain (root to tip, each the parent's child) given its turn (a quaternion, world),
+    placed at its parent's posed joint; every other bone under a changed one carried with its nearest changed
+    ancestor."""
+    old = {b: X[b].copy() for b in chain if b in X}
+    prev = None
+    for b in chain:
+        if b not in X or b not in turns:
+            prev = b if b in X else prev
+            continue
+        # (each at the previous chain bone's joint, the first where it is: the v2 rig's helper bones sit between
+        # some of them, so the rig's parent isn't the one to read it from)
+        joint = X[prev] @ walk.head[b] if prev is not None else X[b] @ walk.head[b]
+        prev = b
+        M = turns[b].to_matrix().to_4x4()
+        M.translation = joint - M.to_3x3() @ walk.head[b]
+        X[b] = M
+    done = set(chain)
+    for name in list(X.keys()):
+        if name in done:
+            continue
+        anc = _ancestor_in(name, done)
+        if anc is not None and anc in old:
+            X[name] = X[anc] @ old[anc].inverted() @ X[name]
+    return X
+
+
+def bridge_trunk(X, XA, XB, s):
+    """X's trunk (above the hips) replaced by XA's eased toward XB's by s, each bone's turn taken against its own
+    clip's hips, so a stretch of the take is bridged straight across (the arms and head go with the chest)."""
+    hq = X[walk.HIPS].to_quaternion()
+    hA, hB = XA[walk.HIPS].to_quaternion(), XB[walk.HIPS].to_quaternion()
+    turns = {}
+    for b in TRUNK_CHAIN:
+        if b in X and b in XA and b in XB:
+            qa = hA.inverted() @ XA[b].to_quaternion()
+            qb = hB.inverted() @ XB[b].to_quaternion()
+            turns[b] = hq @ qa.slerp(qb, s)
+    return rechain(X, TRUNK_CHAIN, turns)
+
+
+def smooth_arms(Xs, weights):
+    """The first of Xs (poses at neighbouring times) with each arm's bones' turns averaged over all of them (weights),
+    re-chained from the shoulder (a snap in the take's elbow smoothed out)."""
+    X = Xs[0]
+    for side in ('L', 'R'):
+        chain = ['upper_arm.' + side, 'forearm.' + side, 'hand.' + side]
+        turns = {}
+        for b in chain:
+            q0 = Xs[0][b].to_quaternion()
+            acc = None
+            for Y, w in zip(Xs, weights):
+                q = Y[b].to_quaternion()
+                if q.dot(q0) < 0:
+                    q = -q
+                v = Vector((q.w, q.x, q.y, q.z)) * w
+                acc = v if acc is None else acc + v
+            # (by hand: mathutils' normalize() on a 4-vector left its last part alone and skewed the turn)
+            length = math.sqrt(sum(c * c for c in acc))
+            from mathutils import Quaternion
+            turns[b] = Quaternion([c / length for c in acc])
+        rechain(X, chain, turns)
+    return X

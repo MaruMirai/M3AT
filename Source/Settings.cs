@@ -121,6 +121,7 @@ namespace M3AT
         public bool skeletons = true;   // a person gone to bones (a dessicated corpse, a shambler raised from one) drawn as the chibi's skeleton (Skeletons.cs, WalkFigures.Skeletons); off: IsoRim's own skeleton
         public bool agingLooks = true;   // old pawns drawn wrinkled, stooped and a little shorter, with cataracts clouding the eye (Aging.cs, WalkFigures.AgingLooks)
         public bool greyingHair = true;   // hair drawn greying with age, a dye or other new colour starting it again (GreyingHair.cs, WalkFigures.GreyingHair)
+        public bool boldFaceLines = true;   // the lashes, brows and mouths drawn with their dark lines a little thicker (FaceInk.cs)
         public bool sharpFaceArt = true;   // face art read a sharper mip and its edges re-sharpened when magnified (MarusFace.frag.glsl's FaceArt)
         public bool raceMouthInk = true;   // soft mouths (races', Experimentals') redrawn with the retexture's hard lines (FaceRestyle.cs)
         public bool mouthSizeFit = true;   // races' mouths sized to a human's and very wide mouth shapes narrowed (FaceRestyle.cs, FaceLayers.MouthSizeFit)
@@ -226,6 +227,9 @@ namespace M3AT
         public bool prosthetics = true;   // a replaced limb is drawn as its prosthetic (WalkFigures.Prosthetics)
         public float gazeStrength = DefaultGazeStrength;   // how far Facial Animation's eyes move on the chibi (FaceLayers.GazeStrength)
         public bool talkingMouths = true;   // a talking pawn's mouth opens and shuts on syllables (FaceLayers.TalkingMouths)
+        public bool hairShadow = true;
+        public bool celFace = true;
+        public bool blush = true;   // soft rosy cheeks on the face, with Anime face shading (FaceShading.cs)   // the face shaded as a rounded head in two tones, with a nose shadow (FaceShading.cs)   // the hair's shadow on the face, under the fringe as the camera sees it (HairShadow.cs)
         public bool prostheticEyes = true;   // and a bionic or archotech eye's iris; off: the pawn's own eye (WalkFigures.ProstheticEyesShow)
         public bool archotechProsthetics = true;   // and an archotech one too; off: as flesh (WalkFigures.ArchotechShows)
         public bool visibleWounds = true;   // injuries, blood, bandages and scars are drawn on the pawn (WalkFigures.VisibleWounds)
@@ -347,6 +351,7 @@ namespace M3AT
             Scribe_Values.Look(ref raceMouthInk, "raceMouthInk", true);
             Scribe_Values.Look(ref mouthSizeFit, "mouthSizeFit", true);
             Scribe_Values.Look(ref sharpFaceArt, "sharpFaceArt", true);
+            Scribe_Values.Look(ref boldFaceLines, "boldFaceLines", true);
             Scribe_Values.Look(ref variedBodies, "variedBodies", true);
             Scribe_Values.Look(ref bodySpread, "bodySpread", DefaultBodySpread);
             Scribe_Values.Look(ref bodyShapeStrength, "bodyShapeStrength", 1f);
@@ -410,6 +415,9 @@ namespace M3AT
             Scribe_Values.Look(ref prostheticEyes, "prostheticEyes", true);
             Scribe_Values.Look(ref gazeStrength, "gazeStrength", DefaultGazeStrength);
             Scribe_Values.Look(ref talkingMouths, "talkingMouths", true);
+            Scribe_Values.Look(ref hairShadow, "hairShadow", true);
+            Scribe_Values.Look(ref celFace, "celFace", true);
+            Scribe_Values.Look(ref blush, "blush", true);
             Scribe_Values.Look(ref outlines, "outlines", true);
             Scribe_Values.Look(ref outlineMode, "outlineMode", OutlineMode.ScreenSpace);
             if (Scribe.mode == LoadSaveMode.LoadingVars)
@@ -1005,7 +1013,10 @@ namespace M3AT
             height = Mathf.Round(Slider(list, "M3AT_PawnSize".Translate(), "M3AT_PawnHeightValue".Translate(height.ToString("0.00"), (height / standard).ToStringPercent()),
                 height, Settings.HeightLeast, Settings.HeightMost, "M3AT_PawnSizeTip".Translate()) / HeightStep) * HeightStep;
             float chosen = Mathf.Abs(height - standard) < HeightStep * 0.5f ? -1f : height;
-            if (chosen != Settings.pawnHeight)
+            // Compared within a step's share: rounded to the step, 1.3 and 1.55 come out a float's last bit off the saved
+            // height, which marked a height never touched as chosen whenever the window was open before the chibi loaded,
+            // so ConvertKeptHeight passed it by.
+            if (Mathf.Abs(chosen - Settings.pawnHeight) > HeightStep * 0.25f)
             {
                 Settings.heightSettings = Settings.HeightSettingsVersion;   // chosen now, so not one to convert
             }
@@ -1054,6 +1065,14 @@ namespace M3AT
                 "M3AT_EyeMovementTip".Translate(Settings.DefaultGazeStrength.ToStringPercent())) / GazeStep) * GazeStep;
             list.CheckboxLabeled("M3AT_TalkingMouths".Translate(), ref Settings.talkingMouths,
                 "M3AT_TalkingMouthsTip".Translate());
+            list.CheckboxLabeled("M3AT_HairShadow".Translate(), ref Settings.hairShadow,
+                "M3AT_HairShadowTip".Translate());
+            list.CheckboxLabeled("M3AT_CelFace".Translate(), ref Settings.celFace,
+                "M3AT_CelFaceTip".Translate());
+            if (Settings.celFace)
+            {
+                list.CheckboxLabeled("  " + "M3AT_Blush".Translate(), ref Settings.blush, "M3AT_BlushTip".Translate());
+            }
         }
 
         // What pawns are drawn wearing, and what their clothes hide.
@@ -1524,6 +1543,8 @@ namespace M3AT
                 "M3AT_MouthSizeFitTip".Translate());
             list.CheckboxLabeled("M3AT_SharpFaceArt".Translate(), ref Settings.sharpFaceArt,
                 "M3AT_SharpFaceArtTip".Translate());
+            list.CheckboxLabeled("M3AT_BoldFaceLines".Translate(), ref Settings.boldFaceLines,
+                "M3AT_BoldFaceLinesTip".Translate());
             // Here, folded away, rather than under Performance: it is much faster and should stay on, kept only for a
             // graphics driver that poses pawns wrongly on the graphics card.
             list.Gap(6f);

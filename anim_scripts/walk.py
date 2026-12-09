@@ -934,6 +934,8 @@ DRAW_LEAN = 30.0
 DRAW_SIDE = 20.0
 DRAW_SHOULDER = 30.0
 DRAW_BEND_COST = 0.001   # what a degree of trunk squared costs against a leg length of reach squared, when choosing how far to bend
+DRAW_MAP_COST = 1e-5     # and a degree past the shoulder map squared (reach/shoulder_map.py): the trunk turns to bring
+                         # a handle a real arm can't reach (behind the far shoulder) round to where it can
 DRAW_UPPER = {'spine.001': 1.0}   # in place of UPPER: the trunk from the waist up, and the arm that draws
 # By slot size: 'seconds' (game seconds to draw), 'approach' (leg lengths the hand comes in from along the slot's 'out'),
 # 'out' and 'along' (leg lengths it pulls the weapon clear: out, and back along the weapon's line) and 'slide' (the share
@@ -1566,6 +1568,12 @@ GATHER_CLIP = clip_file('gather')
 #   beside the pawn, so it is driven in 0.6 cells ahead (as recorded it dug by the feet, 0.3 ahead). Maru mimed a spade:
 #   its tool is this mod's own (make_spade.py, tool_spade), the blade centred where the stick's head was. Held head-down,
 #   the right hand at the top by the T grip and the left nearer the blade: imported with --swap (--hands 0.19 0.17). The wands were 0.29 m apart on it rather than 0.26, so the hands' places on the stick are a guess.
+# - broom (cleaning): 2026-12-08/cleaning_01.csv 7.77 .. 9.60 s, two strokes of a mop or broom in front of the right foot,
+#   the wands held in the fists on the stick (not taped), the right hand on top, 0.27 m apart, imported with
+#   `cleaning_01.csv 5.5 12.4 --as clean_mop --loop 1.7 2.4 --stick --held-tool` (the handle through both wrists, the head's
+#   face the way the chest faces). Its tool is IsoRim's broom (tool_broom: the handle 0 .. 0.76 up the model, the bristles
+#   0.78 .. 0.98); the right fist 0.19 up it puts the bristles on the floor at the bottom of each stroke (0.00 .. 0.09
+#   cells over it through the loop: mocap/render_work.py), the left 0.20 further on. Played as recorded, not turned.
 TOOL_TAKES = {
     'pickaxe': dict(clip='pick3', blow=10.90, pace=1.0, plant='pickaxe_idle', grip=0.15, other=-0.035, head=0.53,
                     blade=(0.25, -0.25), face='trunk', lands=0.75, hips_ahead=0.07, sink=0.03),
@@ -1576,6 +1584,8 @@ TOOL_TAKES = {
                 lands=0.85),
     'dig': dict(clip='dig', blow=15.6, pace=1.3, grip=-0.034, other=0.151, head=0.637, blade=(0.065, -0.065), face=None,
                 lands=0.6),
+    'broom': dict(clip='clean_mop', blow=8.0, pace=1.0, grip=0.19, other=0.39, head=0.88, blade=(0.045,), edge=1,
+                  face=0.0, lands=None),
 }
 TOOL_CLIPS = {}     # take_stroke's by kind, made at the end of this file, as it poses the raw clips
 # The chibi's arms are short for its head: a fist further than TOOL_REACH leg lengths from its shoulder has the whole
@@ -3136,6 +3146,15 @@ TOOL_FIST_IN = -0.002    # leg lengths less far out of the palm than WORK_PALM, 
 TOOL_FIST_TILT = 21.6    # degrees the handle leans from square to the hand toward the fingertips, at the thumb's end
 TOOL_FIST_CANT = 30.7    # degrees the thumb's end dips toward the back of the hand
 TOOL_CURL = (0.65, 0.26, 0.55, 1.0)   # close_hand's amounts of FIST round a tool's handle (knuckle, middle, thumb, tip)
+# Each fist's handle point moved by this much (leg lengths, the hand's rest frame, armature axes; tool_fist), as the fist
+# closed about 0.011 too deep round a handle: the palm sank 0.006 to 0.0075 model units into the pickaxe's five-sided
+# handle (the right hand's showing in the game) and the left 0.008 into the axe's mid-stroke (2026-12-08, Maru: "clips a
+# bit too far through, the palm needs to be on the surface"). Found by sections of the posed fist across the handle (the
+# handle's own outline, not a round bar: tool_grip/fit.py's round handle put it through the palm), each the least move
+# that sinks nothing and keeps the most touch: the pickaxe's palms then on its surface (left 0.0007 in, touching 40% of
+# the outline within 0.004; right 0.0003, 30%), the axe's left 0.0017 mid-stroke. The two came out mirrored across the
+# body within 0.003. {} or None for as before.
+TOOL_FIST_SHIFT = {'L': (-0.0052, -0.0058, -0.0083), 'R': (0.0046, -0.0059, -0.0106)}
 MODEL_LEG = 0.4964   # model units per leg length (export_frames.py prints the true figure: keep it in step)
 WORK_LOOK = 0.6      # share of the lean and twist the head takes back
 # A hand round a handle has its turn set by the tool but for its turn about the handle ('wrap'), so that turn and the
@@ -3478,7 +3497,7 @@ def open_thumbs(X):
 arm_twist = {}   # by side, a turned hand's twist about the forearm from FOREARM_TWIST_MID (degrees) as arm_to last left
                  # it; 0 for a hand left in line
 
-def arm_to(side, sign, wrist, X, pole=None, turn=None, lift=None):
+def arm_to(side, sign, wrist, X, pole=None, turn=None, lift=None, ua_turn=None):
     """Places one arm by 2-bone IK so its wrist is at wrist (armature space), the elbow out to the side and down (or
     toward pole, in the chest's frame) and then swung out and up by lift (degrees, as DRAFTED's '<side>_elbow'), the
     hand turned in as the walk's is, or by turn (degrees, x y z in the chest's frame from the hand's rest turn, as
@@ -3504,7 +3523,13 @@ def arm_to(side, sign, wrist, X, pole=None, turn=None, lift=None):
     elbow = shoulder + u * a + perp * h
     # Turned from the walk's lowered arm, not from the A-pose, so the arm keeps the hanging arm's roll.
     lower = rot((0, 1, 0), ARM_DOWN * sign) @ rot((0, 0, 1), -ARM_FWD * sign)
-    R_ua = aim(lower.to_3x3() @ (tail[ua] - head[ua]), elbow - shoulder) @ lower
+    if ua_turn is None:
+        R_ua = aim(lower.to_3x3() @ (tail[ua] - head[ua]), elbow - shoulder) @ lower
+    else:
+        # Turned the least way from ua_turn (the upper arm's turn from rest, the chest's frame: draw_elbows carries it
+        # along a draw, frame to frame, so it never flips as the least turn from the hanging arm does near straight up).
+        R_ref = X[CHEST_BONE].to_quaternion().to_matrix().to_4x4() @ ua_turn.to_matrix().to_4x4()
+        R_ua = aim(R_ref.to_3x3() @ (tail[ua] - head[ua]), elbow - shoulder) @ R_ref
     X[ua] = place(shoulder, R_ua, head[ua])
     R_in = R_ua @ rot((0, 1, 0), FOREARM_IN * sign)
     R_fa = aim(R_in.to_3x3() @ (tail[fa] - head[fa]), wrist - elbow) @ R_in
@@ -3661,6 +3686,56 @@ def cap_collars(X):
 # clips bent elbows sideways or backwards against the elbow's hinge (crouch, tame_kneel, read: 90-112 degrees off it,
 # where good clips stay within 30) and wrung the forearm (the hand turned 145-170 on it: tame_kneel, read, eat_sit).
 ARM_LIMITS = True
+# And each upper arm kept where a real shoulder can point it (reach/shoulder_map.py: against the chest, how high it can
+# be raised in each way round; it can't go back while raised, nor far in across behind the back): past the map, the elbow
+# is swung round the shoulder-to-wrist line, the least way that brings the upper arm inside it, so the hand and anything
+# in it stay where the clip put them (step 0b of limit_arms). False for a baseline. Where no swing will do (the hand
+# somewhere a real arm can't take it), the least far past is kept and noted in SHOULDER_PAST.
+SHOULDER_MAP = True
+SHOULDER_MAP_STEP = 2.0   # degrees between the swings tried
+SHOULDER_MAP_PAST = 1e-3    # baking: a degree past the map squared, against
+SHOULDER_MAP_STEADY = 1.0   # a leg length of the elbow's move from the frame before squared, and
+SHOULDER_MAP_HOME = 2e-6    # a degree of swing from the clip's own elbow squared (at 2e-5 knockdown~5 traded a -92 swing for +40, 0.4 legs in a frame)
+SHOULDER_SWING_COST = 0.25   # where no swing gets inside: degrees past the map a degree of swing must save to be worth it
+                             # (else the elbow swung 34-70 degrees to come 0.3-1.2 nearer: work_play, hip_draw)
+SHOULDER_PAST = {}        # {side: degrees still past the map} for the pose limit_arms last held
+sys.path.insert(0, __import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)), 'reach'))
+import shoulder_map
+
+SHOULDER_MAP_BODY = 50.0   # what a leg length of elbow or forearm inside the head or trunk costs, squared, in the map's
+                           # swing (else, to spare the shoulder, it swung melee_butt_heavy's left forearm 0.26 leg lengths
+                           # into the head, 2026-12-08)
+
+def arm_in_body(X, shoulder, elbow, wrist):
+    """What an arm through these joints costs for being in the body: its elbow and forearm, and the upper arm's outer
+    half, inside the head, the forearm inside the trunk too (body_shapes, as X poses them), each depth squared (leg
+    lengths), times SHOULDER_MAP_BODY. 0 where the shapes aren't known (no Head mesh)."""
+    if not SHOULDER_MAP_BODY:
+        return 0.0
+    shapes = body_shapes()
+    total = 0.0
+    pts = [(shoulder.lerp(elbow, 0.75), False), (elbow, True)] + [(elbow.lerp(wrist, s), True) for s in (0.33, 0.67)]
+    for q, forearm in pts:
+        for bone, middle, axes in shapes:
+            if bone != HEAD and not forearm:
+                continue
+            d = X[bone].inverted() @ q - middle
+            n = d.length
+            if n < 1e-9:
+                continue
+            v = d / n
+            depth = 1.0 / math.sqrt((v.x / axes.x) ** 2 + (v.y / axes.y) ** 2 + (v.z / axes.z) ** 2) - n
+            if depth > 0.0:
+                total += (depth / LEG) ** 2
+    return SHOULDER_MAP_BODY * total
+
+def shoulder_over(X, side, du):
+    """How far the upper arm along du (armature space) is past the shoulder map, degrees (0 or less inside), against
+    the chest bone the arm hangs from as X has it posed."""
+    sg = 1.0 if side == 'L' else -1.0
+    d = X['spine.003'].to_3x3().normalized().inverted() @ du
+    e, pl = shoulder_map.angles(d, (sg, 0.0, 0.0), (0.0, -1.0, 0.0), (0.0, 0.0, 1.0))
+    return shoulder_map.over(e, pl)
 ELBOW_STEER_FROM, ELBOW_STEER_FULL = 5.0, 20.0   # degrees of elbow bend over which the hinge is steered in (unsteady below)
 ELBOW_SWIVEL_EASE, ELBOW_SWIVEL_MOST = 45.0, 60.0   # degrees the elbow may point round the shoulder-to-wrist line from the
                           # natural way (arm_to's: down, a little back and out); good clips stay within 56, crouch, tame_kneel
@@ -3779,6 +3854,61 @@ def limit_arms(X, seen=None, held=None):
                     R_ua = aim(du, elbow - shoulder).to_3x3() @ R_ua
                     X[ua] = place(shoulder, R_ua.to_4x4(), head[ua])
                     du, df = elbow - shoulder, wrist - elbow
+        # 0b. the upper arm where a shoulder can point it (SHOULDER_MAP): the least swing of the elbow round the
+        # shoulder-to-wrist line that brings it inside the map, else the swing least far past it. Baking a clip (seen),
+        # each swing is weighed against the elbow's place on the frame before as well (SHOULDER_MAP_STEADY), and still
+        # after the arm is back inside, so the elbow eases out of a swing and in again: taking the least swing each frame
+        # on its own, melee_butt_heavy's elbow swung +134 then -122 degrees on the next, 0.5 leg lengths a frame, and
+        # snapped back by 92 when inside again (2026-12-08).
+        SHOULDER_PAST.pop(side, None)
+        if SHOULDER_MAP and 'spine.003' in X and line.length > 1e-6:
+            now = shoulder_over(X, side, du)
+            if now <= 0.0 and arm_in_body(X, shoulder, elbow, wrist) > 0.0:
+                now = 1e-6   # (in the head or trunk: swung out as if past, where any swing takes it out)
+            Cb = X['spine.003'].inverted()
+            prev = before.get((side, 'map_elbow')) if seen is not None else None
+            swung = before.get((side, 'map_swing'), 0.0) if seen is not None else 0.0
+            best = None
+            u = line.normalized()
+            if prev is not None and (now > 0.0 or swung != 0.0):
+                n = int(180.0 / SHOULDER_MAP_STEP)
+                for k in range(-n, n + 1):
+                    a = k * SHOULDER_MAP_STEP
+                    d = Matrix.Rotation(math.radians(a), 3, u) @ du
+                    o = shoulder_over(X, side, d)
+                    c = (SHOULDER_MAP_PAST * max(0.0, o) ** 2 + SHOULDER_MAP_STEADY * ((Cb @ (shoulder + d) - prev).length / LEG) ** 2
+                         + SHOULDER_MAP_HOME * a * a + arm_in_body(X, shoulder, shoulder + d, wrist))
+                    if best is None or c < best[2]:
+                        best = (o, a, c)
+                best = best[:2]
+            elif now > 0.0:
+                best = (now, 0.0)
+                n = int(180.0 / SHOULDER_MAP_STEP)
+                inside = arm_in_body(X, shoulder, elbow, wrist)
+                for k in sorted(range(-n, n + 1), key=abs):
+                    a = k * SHOULDER_MAP_STEP
+                    d = Matrix.Rotation(math.radians(a), 3, u) @ du
+                    o = shoulder_over(X, side, d)
+                    body = arm_in_body(X, shoulder, shoulder + d, wrist)
+                    if o <= 0.0 and body <= inside + 1e-9:
+                        best = (o, a)
+                        break
+                    if body <= inside + 1e-9 and \
+                            o + SHOULDER_SWING_COST * abs(a) < best[0] + SHOULDER_SWING_COST * abs(best[1]) - 1e-6:
+                        best = (o, a)
+            if best is not None:
+                if best[1] != 0.0:
+                    turn_ = Matrix.Rotation(math.radians(best[1]), 3, u)
+                    elbow = shoulder + turn_ @ du
+                    R_ua = aim(du, elbow - shoulder).to_3x3() @ R_ua
+                    X[ua] = place(shoulder, R_ua.to_4x4(), head[ua])
+                    du, df = elbow - shoulder, wrist - elbow
+                    swivel += best[1]
+                if best[0] > 0.0:
+                    SHOULDER_PAST[side] = best[0]
+            if seen is not None:   # (every frame: where the elbow was, and whether a swing is on, for the next)
+                seen[(side, 'map_elbow')] = Cb @ elbow
+                seen[(side, 'map_swing')] = best[1] if best is not None else 0.0
         # 1. the elbow on its hinge
         roll = 0.0
         bend = math.degrees(du.angle(df)) if du.length > 1e-9 and df.length > 1e-9 else 0.0
@@ -7504,6 +7634,8 @@ def tool_fist(side, sign):
     a, c = math.radians(TOOL_FIST_TILT), math.radians(TOOL_FIST_CANT)
     way = ((t0 * math.cos(a) + d0 * math.sin(a)) * math.cos(c) - n0 * math.sin(c)).normalized()
     at = d0 * (WORK_GRIP + TOOL_FIST_ALONG) * LEG + n0 * (WORK_PALM - TOOL_FIST_IN) * LEG
+    if TOOL_FIST_SHIFT and side in TOOL_FIST_SHIFT:
+        at = at + Vector(TOOL_FIST_SHIFT[side]) * LEG
     return at, way
 
 def grip_handle(side, sign, fist, d, edge, wrap, X, lift=None, swing=0.0, palm=0.0, pole=None, tool=False):
@@ -9155,6 +9287,8 @@ def curve_at(curve, t):
     e = smooth(min(max((t - a[0]) / (b[0] - a[0]), 0.0), 1.0))
     return tuple(x + (y - x) * e for x, y in zip(a[1:], b[1:]))
 
+MOCAP_OTHER_LET_GO = 0.04   # leg lengths into the head at which the other hand is wholly off the gun in a take's blow
+
 def mocap_take(clip):
     """The name of the take a strike clip plays (MOCAP_TYPES, by the type its name starts with), or None: keyed."""
     if strike_names()[clip][0] is not None:
@@ -9414,6 +9548,20 @@ def mocap_strike_at(t, clip):
                 below = fist_of(hn, X, Rw) + down * MOCAP_GRIP_GAP * LEG
                 below -= R @ (tail[on] - head[on]).normalized() * HAND_GRIP * size
             wrist = wrist.lerp(below, smooth(min(max(ease, 0.0), 1.0)))
+        # Off the weapon where that would put it in the head: carried with the weapon hand as the heavy stance holds it,
+        # far up the minigun, the take's hit at the chin put the other hand 0.05-0.07 leg lengths into the head (2026-12-08,
+        # Maru: the butt stroke "looked very distorted"; the gun itself stays clear). Eased by how deep its knuckles would
+        # be (fully off at MOCAP_OTHER_LET_GO) toward where the guard holds it against the chest, turned as there, and
+        # back on as it clears. (Pushed straight out of the head instead, the hand went round to the face's far side and
+        # the forearm crossed the face, 0.27 deep.)
+        knuckles = wrist + R @ (tail[on] - head[on])
+        deep = max(body_depth(X, knuckles), body_depth(X, wrist)) / LEG
+        if deep > 0.0:
+            w = smooth(min(1.0, deep / MOCAP_OTHER_LET_GO))
+            C = X[CHEST_BONE] @ G[CHEST_BONE].inverted()
+            wrist = wrist.lerp(C @ (G[on] @ head[on]), w)
+            Rg = C.to_3x3().normalized() @ G[on].to_3x3().normalized()
+            R = R.to_quaternion().slerp(Rg.to_quaternion(), w).to_matrix()
         turn = [math.degrees(v) for v in (X[CHEST_BONE].to_quaternion().to_matrix().inverted() @ R).to_euler('XYZ')]
         clamp = max(clamp, arm_to(other, osign, wrist, X, turn=turn, lift=drafted_entry(guard).get(other + '_elbow')))
     if mocap_take(clip) not in MOCAP_BOTH:
@@ -9548,8 +9696,11 @@ def holster_frame(slot, X, melee=False):
 def handle_of(slot, name, X):
     """The wrist's place and the hand's turn from rest (armature space) that take hold of the weapon name (a WEAPONS entry
     on the 'hand' line) just as its hold has it, where it sits in the slot in the pose X: held_grip turned round."""
+    return handle_in(slot, name, *holster_frame(slot, X, is_melee(name)))
+
+def handle_in(slot, name, at, a, top):
+    """handle_of for the weapon lying at at, along a with its top top (holster_frame's, armature space)."""
     w, h = WEAPONS[name], HOLSTERS[slot]
-    at, a, top = holster_frame(slot, X, is_melee(name))
     ra, rt = hold_rest(w)
     R = Matrix((a, top, a.cross(top))).transposed() @ Matrix((ra, rt, ra.cross(rt)))
     size = LEG / MODEL_LEG   # armature units per model unit
@@ -9610,12 +9761,14 @@ def draw_keys(clip):
     frame, from rest) hanging, on the handle and in the guard; 'come' and 'go', the wrist's way in to the handle and out
     from it; 'body', the trunk at the handle; 'shoulder', the most its shoulder drops there; 'gap', the leg lengths left
     out of reach, 'elbow', the guard's lift."""
+    if draw_take(clip):
+        return take_draw_keys(clip)
     slot, kind = draw_names()[clip]
     name, h = HOLSTER_WEAPON[kind], HOLSTERS[slot]
     size = DRAW_SIZES[h['size']]
     cache = (clip, repr(h), repr(WEAPONS[name]), repr(size), repr(drafted_entry(name)), DRAW_TWIST, DRAW_LEAN, DRAW_SIDE,
              DRAW_SHOULDER, DRAW_BEND_COST, DRAW_LOOK, TYPE_SCALE.get(kind), STRIKE_LOOK, DRAFT_DROP, DRAFT_LEAN, DRAFT_NARROW,
-             repr(DRAW_WIDE))
+             repr(DRAW_WIDE), SHOULDER_MAP, DRAW_MAP_COST, repr(shoulder_map.PLANE_MOST))
     if cache in draw_key_cache:
         return draw_key_cache[cache]
     side = WEAPONS[name]['hand']
@@ -9641,7 +9794,9 @@ def draw_keys(clip):
         X, _ = draw_body(name, k)
         wrist, _ = handle_of(slot, name, slot_pose(X))
         _, gap = drop_shoulder(X, side, wrist, DRAW_SHOULDER)
-        return (gap / LEG) ** 2 + DRAW_BEND_COST * (k['twist'] ** 2 + k['lean'] ** 2 + k['side'] ** 2) / 900.0
+        over = reach_cost(X, side, wrist)[0] if SHOULDER_MAP else 0.0
+        return ((gap / LEG) ** 2 + DRAW_MAP_COST * over * over
+                + DRAW_BEND_COST * (k['twist'] ** 2 + k['lean'] ** 2 + k['side'] ** 2) / 900.0)
     k = dict(lean=0.0, twist=0.0, side=0.0)
     for _ in range(3):
         for n, most in (('twist', DRAW_TWIST), ('lean', DRAW_LEAN), ('side', DRAW_SIDE)):
@@ -9703,13 +9858,11 @@ def round_body(a, c, b, u, side):
     way = p.y + (0.0 if side == 'L' else math.pi)
     return Vector((p.x * math.cos(way), p.x * math.sin(way), p.z))
 
-def draw_at(t, clip):
-    """A draw clip (draw_names) at t (frames at t = 0, 1/n .. (n-1)/n as export_loop takes them, the last the guard): the
-    hand from hanging to the handle at DRAW_AT and on to the guard, the fingers closing on the way in and letting go into
-    the guard's open hold. Returns the pose and the worst overreach."""
-    g = draw_keys(clip)
-    t = min(1.0, t * DRAW_FRAMES / (DRAW_FRAMES - 1))
-    side, sign = g['side'], 1 if g['side'] == 'L' else -1
+def draw_path(t, g, clip):
+    """A draw's path before draw_plan's bends, at t (0 .. 1 over the clip): the share of the trunk's bend, the wrist's place
+    (leg lengths from the hips' middle, the chest's frame), its turn (the chest's frame, from rest), how far the fingers
+    are closed and the elbow's lift."""
+    side = g['side']
     if t <= DRAW_AT:
         u = smooth(t / DRAW_AT)
         share = u
@@ -9721,32 +9874,748 @@ def draw_at(t, clip):
         u = smooth((t - DRAW_AT) / (1.0 - DRAW_AT))
         share = 1.0 - u
         if 'wide' in g:
-            # Round the outside (DRAW_WIDE): out to the side, the weapon stood up, turned there, then in to the guard.
-            at = DRAW_WIDE['at']
-            if u < at:
-                s = u / at
-                place = round_body(g['grab'], g['go'], g['wide'], 1.0 - (1.0 - s) ** 2, side)   # slowing into the side
-                keep = DRAW_WIDE['keep']
-                q0, q1, v = g['grab_turn'], g['via_turn'], smooth(max(0.0, (s - keep) / (1.0 - keep)))
+            # Round the outside (DRAW_WIDE): out to the side, the weapon stood up, turned there, then in to the guard,
+            # along one smooth curve (wide_path) timed by the distance along it.
+            place, at = wide_path(g, clip, u)
+            keys = wide_path(g, clip, None)
+            if at < keys['go']:
+                q0, q1, v = g['grab_turn'], g['grab_turn'], 0.0
+            elif at < keys['wide']:
+                q0, q1, v = g['grab_turn'], g['via_turn'], smooth((at - keys['go']) / (keys['wide'] - keys['go']))
+            elif at < keys['ready']:
+                q0, q1, v = g['via_turn'], g['end_turn'], smooth((at - keys['wide']) / (keys['ready'] - keys['wide']))
             else:
-                s = (u - at) / (1.0 - at)
-                place = round_body(g['wide'], g['ready'], g['end'], s * s, side)   # the hand kept out while it turns
-                q0, q1, v = g['via_turn'], g['end_turn'], smooth(min(1.0, s / DRAW_WIDE['turned']))
+                q0, q1, v = g['end_turn'], g['end_turn'], 0.0
         else:
             place = round_body(g['grab'], g['go'], g['end'], u, side)
             keep = DRAW_SIZES[HOLSTERS[draw_names()[clip][0]]['size']]['turn_from']
             q0, q1, v = g['grab_turn'], g['end_turn'], smooth(max(0.0, (u - keep) / (1.0 - keep)))
         fist = 1.0 - smooth(max(0.0, (u - 0.7) / 0.3))
         lift = g['elbow'] * u
+    if q0.dot(q1) < 0:
+        q1 = -q1
+    return share, place, q0.slerp(q1, v), fist, lift
+
+wide_path_cache = {}
+
+def wide_path(g, clip, u):
+    """The second half of a wide draw (DRAW_WIDE) at u (0 at the handle, 1 in the guard): the wrist's place and the share
+    of the way along. With u None, the shares of the way at which it passes 'go', 'wide' and 'ready'. The curve runs
+    through the handle, the pulled-out point, the side, beside the guard and the guard (a Catmull-Rom curve in the round:
+    distance from the middle, way round, height, as round_body, so it goes round the body), timed by the distance along it
+    with one ease. Two curves met at the side before, each eased, and the hand stopped and started there and lurched,
+    up to 0.48 leg lengths' change of speed in a frame (2026-12-08, Maru: the arms "flail crazily")."""
+    key = (clip, repr([tuple(g[k]) for k in ('grab', 'go', 'wide', 'ready', 'end')]))
+    if key not in wide_path_cache:
+        side = g['side']
+        base = 0.0 if side == 'L' else math.pi
+        pts, last = [], None
+        for k in ('grab', 'go', 'wide', 'ready', 'end'):
+            v = g[k]
+            way = math.atan2(v.y, v.x) - base
+            way = (way + math.pi) % (2 * math.pi) - math.pi
+            if last is not None:   # the way round taken on from the point before, never the long way
+                way = last + ((way - last + math.pi) % (2 * math.pi) - math.pi)
+            last = way
+            pts.append(Vector((math.hypot(v.x, v.y), way, v.z)))
+        ends = [pts[0] * 2 - pts[1]] + pts + [pts[-1] * 2 - pts[-2]]
+        def at(x):   # x 0 .. 4 along the four pieces
+            i = min(3, int(x))
+            f = x - i
+            p0, p1, p2, p3 = ends[i:i + 4]
+            r = 0.5 * (2 * p1 + (p2 - p0) * f + (2 * p0 - 5 * p1 + 4 * p2 - p3) * f * f + (3 * p1 - p0 - 3 * p2 + p3) * f ** 3)
+            w = r.y + base
+            return Vector((r.x * math.cos(w), r.x * math.sin(w), r.z))
+        n = 200
+        xs = [4.0 * i / n for i in range(n + 1)]
+        ps = [at(x) for x in xs]
+        lengths = [0.0]
+        for a, b in zip(ps, ps[1:]):
+            lengths.append(lengths[-1] + (b - a).length)
+        total = lengths[-1] or 1.0
+        shares = [l / total for l in lengths]
+        wide_path_cache[key] = (ps, shares, {'go': shares[n // 4], 'wide': shares[n // 2], 'ready': shares[3 * n // 4]})
+    ps, shares, keys = wide_path_cache[key]
+    if u is None:
+        return keys
+    import bisect
+    i = min(len(ps) - 2, max(0, bisect.bisect_right(shares, u) - 1))
+    span = shares[i + 1] - shares[i]
+    f = (u - shares[i]) / span if span > 1e-12 else 0.0
+    return ps[i].lerp(ps[i + 1], f), u
+
+def draw_at(t, clip):
+    """A draw clip (draw_names) at t (frames at t = 0, 1/n .. (n-1)/n as export_loop takes them, the last the guard): the
+    hand from hanging to the handle at DRAW_AT and on to the guard, the fingers closing on the way in and letting go into
+    the guard's open hold, along draw_path bent by draw_plan. Returns the pose and the worst overreach. A clip played
+    from a tracker take (DRAW_TAKE_SLOTS) is take_draw_at's."""
+    if draw_take(clip):
+        return take_draw_at(t, clip)
+    g = draw_keys(clip)
+    t = min(1.0, t * DRAW_FRAMES / (DRAW_FRAMES - 1))
+    side, sign = g['side'], 1 if g['side'] == 'L' else -1
+    share, place, q, fist, lift = draw_path(t, g, clip)
+    plan = draw_plan(clip)
+    dp, dq = plan_bend(plan, t)
+    place, q = place + dp, dq @ q
     X, clamp = draw_body(g['guard'], {n: x * share for n, x in g['body'].items()})
     wrist = X[CHEST_BONE] @ (head[HIPS] + place * LEG)
     drop_shoulder(X, side, wrist, g['shoulder'] * share)
-    if q0.dot(q1) < 0:
-        q1 = -q1
-    turn = q0.slerp(q1, v).to_euler('XYZ')
-    clamp = max(clamp, arm_to(side, sign, wrist, X, turn=[math.degrees(n) for n in turn], lift=lift))
+    turn = q.to_euler('XYZ')
+    pole, ua_turn = plan_pole(plan, t)
+    if pole is not None:   # the elbow draw_elbows chose (the lift is in it) and the upper arm's turn it carried
+        clamp = max(clamp, arm_to(side, sign, wrist, X, pole=pole, turn=[math.degrees(n) for n in turn], ua_turn=ua_turn))
+    else:
+        clamp = max(clamp, arm_to(side, sign, wrist, X, turn=[math.degrees(n) for n in turn], lift=lift))
     close_hand(X, side, sign, fist)
     return X, clamp
+
+# Drawing a two-handed melee weapon from a tracker take (2026-12-08, Maru's takes of that evening: "the low one and high
+# one, depending on whether the handle is high or low"; the high one mirrored for a handle over the left shoulder, the
+# weapon "passed into the right hand once ... in front"). By slot (DRAW_TAKE_SLOTS: the take and whether it is mirrored),
+# for the types in DRAW_TAKE_TYPES only; every other draw is draw_at's keyed one. The take is played from the waist up on
+# the guard's hips and legs (upper_from), both arms (the other hand comes to the weapon as the performer's did), from
+# 'start' (arms down) to 'end' (DRAW_TAKE_TIMES, seconds into the take), in 'seconds' of game time. The drawing hand is
+# pulled onto the handle where it lies in the slot at 'grab' (the take's wrist is up to 0.26 leg lengths off it: the
+# performer's back and shoulders are not the chibi's), from nothing at 'start' to all of it at 'grab' and back to none by
+# 'join', by 2-bone IK keeping the take's elbow and upper arm roll; and its hand turned so it holds the weapon just as the
+# slot has it at 'grab' (so the game's swing from the slot only covers what the arm can't reach), turning from there
+# toward the take's own end turn, as the take turns it. From 'join' to 'end' the whole pose eases into the drafted guard,
+# where the game's automatic hold (HandContact.cs) takes over: the game eases its hold in over the same stretch (the
+# clip's draw_take line), so it isn't pulling the other hand onto the weapon while the weapon is still behind the back.
+# Mirrored: the take is laid as for the mirror image of the slot and mirrored, so the left hand draws, and from 'join' the
+# game moves the weapon from the left hand to the right one (WalkFigures.DrawWeapon, DrawPass) as the pose eases into the
+# guard, where the right hand holds it.
+DRAW_TAKE_TYPES = ('melee_2h',)
+DRAW_TAKE_SLOTS = {'back_2': ('draw2h_upright', False), 'back': ('draw2h_upright', True),
+                   'pack_R': ('draw2h_lowright', False), 'pack_L': ('draw2h_lowright', True)}
+DRAW_TAKE_TIMES = {
+    'draw2h_upright': dict(start=0.2, grab=1.8, join=3.0, end=3.8, seconds=1.4),
+    'draw2h_lowright': dict(start=0.6, grab=1.25, join=2.3, end=3.0, seconds=1.1),
+}
+DRAW_TAKE_FRAMES = 36
+DRAW_TAKE_SLIDE = 0.1   # the share of the clip before 'grab' over which the game swings the weapon from the slot to the hand
+DRAW_TAKE_REACH = 1.0   # share of the way to the handle the wrist is pulled at 'grab'
+take_draw_cache = {}
+
+def draw_take(clip):
+    """(take, mirrored) for a draw clip played from a tracker take, else None."""
+    if clip not in draw_names():
+        return None
+    slot, kind = draw_names()[clip]
+    if kind not in DRAW_TAKE_TYPES or slot not in DRAW_TAKE_SLOTS or take_file(DRAW_TAKE_SLOTS[slot][0]) is None:
+        return None
+    return DRAW_TAKE_SLOTS[slot]
+
+def draw_frames(clip):
+    return DRAW_TAKE_FRAMES if draw_take(clip) else DRAW_FRAMES
+
+def draw_seconds(clip):
+    """Game seconds a draw clip takes."""
+    take = draw_take(clip)
+    return DRAW_TAKE_TIMES[take[0]]['seconds'] if take else DRAW_SIZES[HOLSTERS[draw_names()[clip][0]]['size']]['seconds']
+
+def draw_slide(clip):
+    return DRAW_TAKE_SLIDE if draw_take(clip) else DRAW_SIZES[HOLSTERS[draw_names()[clip][0]]['size']]['slide']
+
+def draw_shares(clip):
+    """Where in a draw clip (0 .. 1) the hand closes on the handle, the game's hold starts easing in, and the weapon's
+    pass from the left hand to the right starts and ends (None, None if it is drawn by the hand that holds it)."""
+    take = draw_take(clip)
+    if not take:
+        return DRAW_AT, DRAW_AT, None, None
+    tm = DRAW_TAKE_TIMES[take[0]]
+    span = tm['end'] - tm['start']
+    grab, join = (tm['grab'] - tm['start']) / span, (tm['join'] - tm['start']) / span
+    return grab, join, (join if take[1] else None), (1.0 if take[1] else None)
+
+def draw_hands(clip):
+    """The arms a draw clip takes ('R', 'L' or 'LR', as upper_mask's hands)."""
+    return 'LR' if draw_take(clip) else draw_keys(clip)['side']
+
+take_files = {}
+
+def take_file(take):
+    if take not in take_files:
+        take_files[take] = clip_file(take)
+    return take_files[take]
+
+def take_pose(C, sec, base):
+    """A tracker take at sec seconds into it, from the waist up on base's hips and legs."""
+    n = C['frames']
+    f = min(max(sec * C['fps'], 0.0), n - 1 - 1e-6)
+    return upper_from(dict(base), mocap_at(C, f / n, Quaternion()))
+
+def chest_turn(X, b):
+    return X[CHEST_BONE].to_quaternion().inverted() @ X[b].to_quaternion()
+
+def take_draw_keys(clip):
+    """A take draw's working (take_draw_at): the guard, the hand ('side', the one holding it in the guard), the wrist's
+    pull onto the handle ('pull', leg lengths, the chest's frame), the hand's turn on its own axes at 'grab' and at the
+    take's end ('grab_q', 'end_q'), how far out of reach the handle is ('gap'); 'body' and 'shoulder' none (as
+    draw_keys', for the reports)."""
+    slot, kind = draw_names()[clip]
+    take, mirror = DRAW_TAKE_SLOTS[slot]
+    name = HOLSTER_WEAPON[kind]
+    tm = DRAW_TAKE_TIMES[take]
+    key = (clip, repr(tm), repr(HOLSTERS[slot]), repr(WEAPONS[name]), repr(drafted_entry(name)), TYPE_SCALE.get(kind))
+    if key in take_draw_cache:
+        return take_draw_cache[key]
+    C = take_file(take)
+    G = stand_at(0.0, name)[0]
+    hn = 'hand.R'
+    Xg = take_pose(C, tm['grab'], G)
+    # The handle where it lies in the slot with the trunk as the take has it at the grab; mirrored, the slot's mirror
+    # image, as the take is laid on the right and mirrored after.
+    if mirror:
+        S = Matrix.Scale(-1.0, 4, Vector((1, 0, 0)))
+        at, a, top = holster_frame(slot, mirror_pose(Xg), True)
+        at, a, top = S @ at, S.to_3x3() @ a, S.to_3x3() @ top
+    else:
+        at, a, top = holster_frame(slot, Xg, True)
+    wrist, R = handle_in(slot, name, at, a, top)
+    chest = Xg[CHEST_BONE].to_3x3().normalized().inverted()
+    pull = chest @ (wrist - Xg[hn] @ head[hn]) / LEG
+    def short(q):   # the least way round
+        return -q if q.w < 0.0 else q
+    grab_q = short(chest_turn(Xg, hn).inverted() @ (Xg[CHEST_BONE].to_quaternion().inverted() @ R.to_quaternion()))
+    Xe = take_pose(C, tm['end'], G)
+    end_q = short(chest_turn(Xe, hn).inverted() @ chest_turn(G, hn))
+    gap = drop_shoulder(dict(Xg), 'R', wrist, DRAW_SHOULDER)[1] / LEG
+    keys = dict(guard=name, side='R', take=take, mirror=mirror, pull=pull, grab_q=grab_q, end_q=end_q, gap=gap,
+                body=dict(twist=0.0, lean=0.0, side=0.0), shoulder=0.0)
+    take_draw_cache[key] = keys
+    return keys
+
+# The weapon kept out of the head and trunk (body_shapes, as the planner's): the take's hand carries a long blade up over
+# the shoulder past a head the size of the chibi's, and the performer's was much smaller, so the fist went by it within a
+# hand's breadth and the longsword lay 46% of its length in it at worst (2026-12-08). Turning the hand alone took 105 to
+# 120 degrees, or couldn't. Each frame from the grab on, the wrist is pushed out from the head's middle (level, and
+# up DRAW_CLEAR_UP as much), DRAW_CLEAR_PUSH leg lengths at a time up to DRAW_CLEAR_FAR, and the hand turned up to
+# DRAW_CLEAR_MOST degrees about any way across the blade, the least of the two (DRAW_CLEAR_COST a degree against a leg
+# length of push) that takes the weapon and the fist out; then both smoothed over DRAW_CLEAR_SMOOTH frames either side.
+DRAW_CLEAR_PUSH = 0.025
+DRAW_CLEAR_FAR = 0.35
+DRAW_CLEAR_UP = 0.3
+DRAW_CLEAR_STEP = 7.5
+DRAW_CLEAR_MOST = 45.0
+DRAW_CLEAR_COST = 0.004   # leg lengths of push a degree of turn is worth
+DRAW_CLEAR_SMOOTH = 2
+take_clear_cache = {}
+
+def take_clears(clip):
+    """Each frame's clearing (the right-handed take before mirroring): the wrist's push (leg lengths, the chest's frame)
+    and the hand's turn (a Quaternion in the chest's frame)."""
+    g = take_draw_keys(clip)
+    key = (clip, repr(DRAW_TAKE_TIMES[g['take']]), DRAW_CLEAR_PUSH, DRAW_CLEAR_FAR, DRAW_CLEAR_UP, DRAW_CLEAR_STEP,
+           DRAW_CLEAR_MOST, DRAW_CLEAR_COST, DRAW_CLEAR_SMOOTH, DRAW_TAKE_REACH)
+    if key in take_clear_cache:
+        return take_clear_cache[key]
+    name, hn, n = g['guard'], 'hand.R', DRAW_TAKE_FRAMES
+    grab = draw_shares(clip)[0]
+    shapes = body_shapes()
+    raw = []
+    zero = (Vector((0.0, 0.0, 0.0)), Vector((0.0, 0.0, 0.0)))
+    for f in range(n):
+        t = f / (n - 1)
+        if t < grab:
+            raw.append(zero)
+            continue
+        X, _ = take_draw_pose(clip, t, None, False)
+        wrist = X[hn] @ head[hn]
+        R = X[hn].to_3x3().normalized()
+        chest = X[CHEST_BONE].to_3x3().normalized()
+        knuckle = R @ (tail[hn] - head[hn])
+        def depth(w, Rt):
+            pts = frame_line(held_frame(name, 'R', w, Rt)) + [w, w + Rt @ R.inverted() @ knuckle]
+            return max(body_depth(X, q) for q in pts) / LEG
+        if depth(wrist, R) <= 0.0:
+            raw.append(zero)
+            continue
+        middle = X[shapes[-1][0]] @ shapes[-1][1]
+        out = wrist - middle
+        out.z = 0.0
+        out = out.normalized() + Vector((0.0, 0.0, DRAW_CLEAR_UP))
+        out.normalize()
+        blade = (R @ blade_rest(name)[0]).normalized()
+        across = blade.orthogonal().normalized()
+        turns = [(0.0, Matrix.Identity(3), Vector((0.0, 0.0, 0.0)))]
+        for k in range(8):
+            axis = Matrix.Rotation(k * math.pi / 4, 3, blade) @ across
+            deg = DRAW_CLEAR_STEP
+            while deg <= DRAW_CLEAR_MOST + 1e-6:
+                turns.append((deg, Matrix.Rotation(math.radians(deg), 3, axis), axis * math.radians(deg)))
+                deg += DRAW_CLEAR_STEP
+        best = None
+        push = 0.0
+        while push <= DRAW_CLEAR_FAR + 1e-6:
+            w = wrist + out * push * LEG
+            for deg, Rot, vec in turns:
+                c = push + DRAW_CLEAR_COST * deg
+                if best is not None and c >= best[0]:
+                    continue
+                d = depth(w, Rot @ R)
+                c += 10.0 * d
+                if best is None or c < best[0]:
+                    best = (c, chest.inverted() @ out * push, chest.inverted() @ vec)
+            push += DRAW_CLEAR_PUSH
+        raw.append(best[1:])
+    m = DRAW_CLEAR_SMOOTH
+    weights = [math.exp(-0.5 * (i / max(m / 2.0, 1e-6)) ** 2) for i in range(-m, m + 1)]
+    smoothed = []
+    for f in range(n):
+        acc, acc_t, total = Vector((0.0, 0.0, 0.0)), Vector((0.0, 0.0, 0.0)), 0.0
+        for i, w in zip(range(-m, m + 1), weights):
+            if 0 <= f + i < n:
+                acc += raw[f + i][0] * w
+                acc_t += raw[f + i][1] * w
+                total += w
+        v = acc_t / total
+        smoothed.append((acc / total, Quaternion(v.normalized(), v.length) if v.length > 1e-9 else Quaternion()))
+    take_clear_cache[key] = smoothed
+    return smoothed
+
+def take_draw_at(t, clip):
+    """A draw clip played from a tracker take (DRAW_TAKE_SLOTS) at t (frames at 0, 1/n .. (n-1)/n, the last the guard).
+    Returns the pose and the worst overreach."""
+    return take_draw_pose(clip, min(1.0, t * DRAW_TAKE_FRAMES / (DRAW_TAKE_FRAMES - 1)))
+
+def take_draw_pose(clip, t, clear=True, mirrored=True):
+    """take_draw_at at t (0 .. 1, the guard at 1): kept clear of the body (take_clears) unless clear is None, mirrored
+    as the slot wants unless mirrored is False."""
+    g = take_draw_keys(clip)
+    tm = DRAW_TAKE_TIMES[g['take']]
+    sec = tm['start'] + (tm['end'] - tm['start']) * t
+    C = take_file(g['take'])
+    G = stand_at(0.0, g['guard'])[0]
+    X = take_pose(C, sec, G)
+    side, sign, hn, fa, ua = 'R', -1, 'hand.R', 'forearm.R', 'upper_arm.R'
+    def share(a, b):
+        return smooth(min(1.0, max(0.0, (sec - a) / (b - a))))
+    # The pull onto the handle: in from the start, all of it at the grab, out by the join.
+    pull = share(tm['start'], tm['grab']) if sec <= tm['grab'] else 1.0 - share(tm['grab'], tm['join'])
+    # The hand's turn: on to the slot's hold by the grab, then toward the take's end turn by the end.
+    q0 = Quaternion().slerp(g['grab_q'], share(tm['start'], tm['grab']))
+    q1 = g['end_q'] if g['grab_q'].dot(g['end_q']) >= 0 else -g['end_q']
+    q = q0.slerp(q1, share(tm['grab'], tm['end'])) if sec > tm['grab'] else q0
+    chest3 = X[CHEST_BONE].to_3x3().normalized()
+    wrist = X[hn] @ head[hn] + chest3 @ g['pull'] * LEG * pull * DRAW_TAKE_REACH
+    hq = chest_turn(X, hn) @ q
+    if clear:
+        clears = take_clears(clip)
+        f = t * (len(clears) - 1)
+        i = min(int(f), len(clears) - 2)
+        (p0, q0_), (p1, q1_) = clears[i], clears[i + 1]
+        wrist = wrist + chest3 @ p0.lerp(p1, f - i) * LEG
+        hq = q0_.slerp(q1_, f - i) @ hq
+    turn = hq.to_euler('XYZ')
+    pole = chest3.inverted() @ (X[fa] @ head[fa] - X[ua] @ head[ua])
+    if pull > 0.0:
+        drop_shoulder(X, side, wrist, DRAW_SHOULDER * pull)   # (a handle low by the pack is out of the take's reach)
+    clamp = arm_to(side, sign, wrist, X, pole=pole, turn=[math.degrees(n) for n in turn], ua_turn=chest_turn(X, ua))
+    # The fingers close on the handle as the hand comes to it and stay closed; the guard's own grip comes in with it.
+    lead = 0.35 * (tm['grab'] - tm['start'])
+    close_hand(X, side, sign, share(tm['grab'] - lead, tm['grab']))
+    if g['mirror'] and mirrored:
+        X = mirror_pose(X)
+    e = share(tm['join'], tm['end'])
+    if e > 0.0:
+        X = pose_between(G, X, 1.0 - e)   # (G first: the take has bones the stance hasn't, which pose_between leaves out)
+    return X, clamp
+
+# Planning a reach (draw_plan): the path a clip gives the hand (draw_path) is bent, where it needs to be, so that all the
+# way along it a real arm can take the hand there (the shoulder map, reach/shoulder_map.py, at the best swing of the
+# elbow, as limit_arms will swing it; and within the arm's length) and neither the hand nor the weapon in it goes into
+# the trunk or the head (each an ellipsoid on its bone: body_shapes). The bend is a few knots spread over the clip (PLAN_
+# KNOTS: shares of each half, the half to the handle and the half from it), each moving the wrist and turning the hand,
+# eased in and out between them and nothing at the hang, the handle and the guard, found by trying each knot's numbers
+# a step each way and keeping what costs less (PLAN_STEPS, halving), the cost being how far past the map, out of reach
+# and into the body each frame is, plus a little for how far it bends (PLAN_BEND_COST), so a path already clear is left
+# as it is. The weapon counts from when the game starts swinging it from the slot to the hand (DRAW_SIZES' 'slide'),
+# placed between the two as the game places it (WalkFigures.DrawWeapon): bent without it, the hand dragged the bow
+# and the rifle from the packs through the head on that swing.
+PLAN = True
+PLAN_KNOTS = ((), ())   # none: the bends ((0.35, 0.7), (0.2, 0.4, 0.6, 0.8)) zigzagged the hand (2026-12-08); off until smoother
+PLAN_STEPS = (0.08, 20.0)    # the first step: leg lengths for the wrist, degrees for the turn
+PLAN_LEAST = (0.01, 2.5)     # and the least, after halving
+PLAN_SWING_STEP = 15.0       # degrees between the elbow's swings tried (limit_arms finds the exact one)
+PLAN_MAP_COST = 1e-4         # what a degree past the map costs, squared (leg lengths squared, as reach and depth): 10
+                             # degrees past weigh as the weapon a tenth of a leg length into the body. At 0.01 the
+                             # planner sank the bow from the pack into the head to save the shoulder 30 degrees.
+PLAN_BEND_COST = 0.02        # and a leg length (or radian) of bend, squared
+PLAN_SMOOTH = 1.0            # and the hand's change of speed from frame to frame, squared (leg lengths; draw_plan's
+PLAN_TURN_SMOOTH = 0.05      # roughness), its turn's (radians) weighed by this
+PLAN_GAP_COST = 10.0         # and a leg length out of reach, squared (more than into the body: it is never where asked)
+PLAN_TORSO_MIDDLE = (0.0, -0.5497, -0.3787)   # the chest's ellipsoid on spine.003 (preview.py's TORSO_MIDDLE, AXES)
+PLAN_TORSO_AXES = (2.4254, 1.901, 2.3855)
+draw_plan_cache = {}
+
+def body_shapes():
+    """The trunk and head as ellipsoids, each (bone, middle, half axes) at rest in armature space: the chest's as
+    preview.py's torso_gap (fitted to the Body between hips and neck), the head's the Head mesh's box."""
+    if '_body_shapes' not in globals():
+        shapes = [('spine.003', head['spine.003'] + Vector(PLAN_TORSO_MIDDLE), Vector(PLAN_TORSO_AXES))]
+        heads_ = [o for o in body_parts() if o.name == 'Head']
+        if heads_:
+            M = arm.matrix_world.inverted() @ heads_[0].matrix_world
+            vs = [M @ v.co for v in heads_[0].data.vertices]
+            lo = Vector([min(v[i] for v in vs) for i in range(3)])
+            hi = Vector([max(v[i] for v in vs) for i in range(3)])
+            shapes.append((HEAD, (lo + hi) / 2, (hi - lo) / 2))
+        globals()['_body_shapes'] = shapes
+    return _body_shapes
+
+def body_depth(X, q):
+    """How far q (armature space, X posed) is inside the trunk or the head (armature units, 0 outside)."""
+    most = 0.0
+    for bone, middle, axes in body_shapes():
+        d = X[bone].inverted() @ q - middle
+        n = d.length
+        if n < 1e-9:
+            return axes.length
+        u = d / n
+        most = max(most, 1.0 / math.sqrt((u.x / axes.x) ** 2 + (u.y / axes.y) ** 2 + (u.z / axes.z) ** 2) - n)
+    return most
+
+def reach_cost(X, side, wrist):
+    """How far past the shoulder map (degrees) the arm is at its best swing to put the wrist at wrist (armature space),
+    and how far the wrist is out of reach (armature units), the shoulder where X has it."""
+    ua, fa = 'upper_arm.' + side, 'forearm.' + side
+    la, lf = (tail[ua] - head[ua]).length, (tail[fa] - head[fa]).length
+    shoulder = X['shoulder.' + side] @ head[ua]
+    line = wrist - shoulder
+    d = line.length
+    gap = max(0.0, d - (la + lf - 1e-3))
+    if d < 1e-6:
+        return 0.0, gap
+    d = min(d, la + lf - 1e-3)
+    u = line / line.length
+    a = (la * la - lf * lf + d * d) / (2 * d)
+    h = math.sqrt(max(0.0, la * la - a * a))
+    p = u.cross(Vector((0, 0, 1)))
+    if p.length < 1e-6:
+        p = u.cross(Vector((1, 0, 0)))
+    p.normalize()
+    q = u.cross(p)
+    best = None
+    for k in range(int(360 / PLAN_SWING_STEP)):
+        r = math.radians(k * PLAN_SWING_STEP)
+        o = shoulder_over(X, side, u * a + (p * math.cos(r) + q * math.sin(r)) * h)
+        best = o if best is None else min(best, o)
+    return max(0.0, best), gap
+
+PLAN_LINE = (-0.5, -0.35, -0.2, -0.05, 0.05, 0.2, 0.35, 0.5)   # points along the weapon's length weighed
+
+def held_frame(name, side, wrist, R):
+    """The weapon name in the hand turned R (armature space) with the wrist at wrist: its middle, its turn (the line
+    along x, its top along y) and its length, as WalkFigures.DrawWeapon places it."""
+    w, size = WEAPONS[name], LEG / MODEL_LEG
+    hn = 'hand.' + side
+    fist = wrist + R @ (tail[hn] - head[hn]).normalized() * HAND_GRIP * size
+    grip = held_grip(w, fist, R)
+    ra, rt = hold_rest(w)
+    la, lt = blade_rest(name) if is_melee(name) else (ra, rt)
+    n = weapon_length(name) * size
+    a, t = R @ la, R @ lt
+    return grip + (R @ ra) * n * w.get('behind', 0.0), Matrix((a, t, a.cross(t))).transposed().to_quaternion(), n
+
+def frame_line(frame):
+    middle, q, n = frame
+    a = q.to_matrix().col[0]
+    return [middle + a * n * s for s in PLAN_LINE]
+
+def slot_frame(slot, name, X):
+    """The weapon name where it sits in the slot in the pose X, as held_frame's."""
+    w, h, size = WEAPONS[name], HOLSTERS[slot], LEG / MODEL_LEG
+    at, sa, st = holster_frame(slot, X, is_melee(name))
+    ra, rt = hold_rest(w)
+    la, lt = blade_rest(name) if is_melee(name) else (ra, rt)
+    Rs = Matrix((sa, st, sa.cross(st))).transposed() @ Matrix((ra, rt, ra.cross(rt))).transposed().inverted()
+    n = weapon_length(name) * size
+    a, t = Rs @ la, Rs @ lt
+    return at + sa * n * h.get('behind', 0.0), Matrix((a, t, a.cross(t))).transposed().to_quaternion(), n
+
+def between(f0, f1, share):
+    """A weapon on its way from f0 to f1 (held_frame's), as WalkFigures.DrawWeapon swings it: its middle moved straight,
+    its turn slerped."""
+    q0, q1 = f0[1], f1[1]
+    if q0.dot(q1) < 0:
+        q1 = -q1
+    return f0[0].lerp(f1[0], share), q0.slerp(q1, share), f1[2]
+
+def plan_pole(plan, t):
+    """The way draw_elbows points the elbow at t (the chest's frame, for arm_to's pole) and the upper arm's turn it
+    carried, between its frames; (None, None) at the first and last (arm_to's own) or with no plan."""
+    if not plan or not plan.get('poles'):
+        return None, None
+    poles, turns = plan['poles'], plan['ua_turns']
+    x = t * (len(poles) - 1)
+    i = min(len(poles) - 2, int(x))
+    f = x - i
+    a, b = poles[i], poles[i + 1]
+    if a is None or b is None:
+        if f < 0.5 and a is not None:
+            return a, turns[i]
+        if f >= 0.5 and b is not None:
+            return b, turns[i + 1]
+        return None, None
+    v = a.lerp(b, f)
+    qa, qb = turns[i], turns[i + 1]
+    if qa.dot(qb) < 0:
+        qb = -qb
+    return (v.normalized() if v.length > 1e-9 else a), qa.slerp(qb, f)
+
+def plan_bend(plan, t):
+    """The bend draw_plan found, at t: the wrist's move (leg lengths, the chest's frame) and the hand's turn."""
+    if not plan or not plan.get('knots'):
+        return Vector((0, 0, 0)), Quaternion()
+    dp, dr = Vector((0, 0, 0)), Vector((0, 0, 0))
+    for (lo, at, hi), (p, r) in plan['knots']:
+        if lo < t < hi:
+            w = smooth((t - lo) / (at - lo)) if t <= at else smooth((hi - t) / (hi - at))
+            dp += Vector(p) * w
+            dr += Vector(r) * w
+    return dp, (Quaternion(dr.normalized(), math.radians(dr.length)) if dr.length > 1e-9 else Quaternion())
+
+def plan_frames(clip):
+    """The draw's frames as draw_plan weighs them: (t, trunk pose with the shoulder dropped as at the base path's wrist,
+    base place, base turn, whether the weapon is in the hand)."""
+    g = draw_keys(clip)
+    slot = draw_names()[clip][0]
+    slide = DRAW_SIZES[HOLSTERS[slot]['size']]['slide']
+    out = []
+    for f in range(DRAW_FRAMES):
+        t = min(1.0, f / (DRAW_FRAMES - 1))
+        share, place, q, _, _ = draw_path(t, g, clip)
+        X, _ = draw_body(g['guard'], {n: x * share for n, x in g['body'].items()})
+        drop_shoulder(X, g['side'], X[CHEST_BONE] @ (head[HIPS] + place * LEG), g['shoulder'] * share)
+        # How far the game has swung the weapon from its slot to the hand (WalkFigures.DrawnShare), and the slot's line.
+        held = smooth(min(1.0, max(0.0, (t - (DRAW_AT - slide)) / slide))) if slide > 0 else float(t >= DRAW_AT)
+        out.append((t, X, place, q, held, slot_frame(slot, g['guard'], X) if 0.0 < held < 1.0 else None))
+    return out
+
+def draw_plan(clip):
+    """The bend of a draw's path (plan_bend's knots: ((before, at, after), (wrist move, turn as a rotation vector in
+    degrees)) each), or None with PLAN off. Cached."""
+    if not PLAN:
+        return None
+    g = draw_keys(clip)
+    cache = (clip, repr(sorted((k, repr(v)) for k, v in g.items())), PLAN_KNOTS, PLAN_STEPS, PLAN_LEAST, PLAN_SWING_STEP,
+             PLAN_MAP_COST, PLAN_BEND_COST, PLAN_GAP_COST, PLAN_SMOOTH, PLAN_TURN_SMOOTH, PLAN_LINE, repr(shoulder_map.PLANE_MOST), PLAN_ELBOWS,
+             PLAN_ELBOW_TRIES, PLAN_ELBOW_STEADY, PLAN_ELBOW_HOME, PLAN_HINGE_FROM, PLAN_HINGE_FULL)
+    if cache in draw_plan_cache:
+        return draw_plan_cache[cache]
+    side, name = g['side'], g['guard']
+    frames = plan_frames(clip)
+    fixed = (0.0, DRAW_AT, 1.0)
+    knots = []
+    for (a, b), shares in zip(zip(fixed, fixed[1:]), PLAN_KNOTS):
+        ts = [a] + [a + (b - a) * s for s in shares] + [b]
+        knots += [(ts[i - 1], ts[i], ts[i + 1]) for i in range(1, len(ts) - 1)]
+    params = [[0.0] * 6 for _ in knots]
+
+    def frame_cost(fr, plan):
+        t, X, place, q, held, in_slot = fr
+        dp, dq = plan_bend(plan, t)
+        wrist = X[CHEST_BONE] @ (head[HIPS] + (place + dp) * LEG)
+        over, gap = reach_cost(X, side, wrist)
+        if gap > 0.0:   # pulled in to the arm's length, as arm_to pulls it, so the hand and weapon are where they'll be
+            shoulder = X['shoulder.' + side] @ head['upper_arm.' + side]
+            wrist = shoulder + (wrist - shoulder).normalized() * ((wrist - shoulder).length - gap)
+        c = (PLAN_MAP_COST * over * over + PLAN_GAP_COST * (gap / LEG) ** 2
+             + (body_depth(X, wrist) / LEG) ** 2)
+        if held > 0.0:
+            # In the hand, or on its way there from the slot.
+            R = X[CHEST_BONE].to_3x3().normalized() @ (dq @ q).to_matrix()
+            frame = held_frame(name, side, wrist, R)
+            if in_slot:
+                frame = between(in_slot, frame, held)
+            c += sum((body_depth(X, p) / LEG) ** 2 for p in frame_line(frame)) / 2.0
+        return c
+
+    def as_plan(ps):
+        return {'knots': [(k, (tuple(p[:3]), tuple(p[3:]))) for k, p in zip(knots, ps)]}
+
+    def roughness(plan):
+        # How unsteadily the hand moves: its place's and its turn's change of speed from frame to frame, squared (leg
+        # lengths, radians). Without it the bends zigzagged the wrist up to 0.57 leg lengths a frame.
+        ws, rs = [], []
+        for t, X, place, q, _, _ in frames:
+            dp, dq = plan_bend(plan, t)
+            ws.append(place + dp)
+            rs.append(dq @ q)
+        vs = [b - a for a, b in zip(ws, ws[1:])]
+        acc = sum((b - a).length_squared for a, b in zip(vs, vs[1:]))
+        turns = []
+        for a, b in zip(rs, rs[1:]):
+            d = a.rotation_difference(b)
+            turns.append(d.axis * d.angle if d.angle > 1e-9 else Vector((0, 0, 0)))
+        acc_r = sum((b - a).length_squared for a, b in zip(turns, turns[1:]))
+        return acc + PLAN_TURN_SMOOTH * acc_r
+
+    costs = [frame_cost(fr, None) for fr in frames]
+    def total(ps, touched=None):
+        plan = as_plan(ps)
+        cs = list(costs)
+        for i, fr in enumerate(frames):
+            if touched is None or touched[0] < fr[0] < touched[2]:
+                cs[i] = frame_cost(fr, plan)
+        bend = sum(sum(x * x for x in p[:3]) + sum(math.radians(x) ** 2 for x in p[3:]) for p in ps)
+        return sum(cs) + PLAN_BEND_COST * bend + PLAN_SMOOTH * roughness(plan), cs
+    best, costs = total(params)
+    start = best
+    step = list(PLAN_STEPS)
+    while step[0] >= PLAN_LEAST[0] or step[1] >= PLAN_LEAST[1]:
+        better = False
+        for k in range(len(knots)):
+            for j in range(6):
+                by = step[0] if j < 3 else step[1]
+                if by < (PLAN_LEAST[0] if j < 3 else PLAN_LEAST[1]):
+                    continue
+                for sgn in (1.0, -1.0):
+                    trial = [list(p) for p in params]
+                    trial[k][j] += sgn * by
+                    c, cs = total(trial, knots[k])
+                    if c < best - 1e-9:
+                        best, costs, params, better = c, cs, trial, True
+                        break
+        if not better:
+            step = [step[0] / 2.0, step[1] / 2.0]
+    plan = as_plan(params) if best < start - 1e-9 else {'knots': None}
+    plan['poles'], plan['ua_turns'] = draw_elbows(clip, plan) if PLAN_ELBOWS else (None, None)
+    draw_plan_cache[cache] = plan
+    print('PLAN %s: cost %.4f -> %.4f' % (clip, start, best))
+    return plan
+
+# The elbow all through a draw (draw_elbows). arm_to points it at a fixed way off the chest (out, down, a little back), and
+# when the hand reaches back or up past that way the elbow flipped to the arm's other side from one frame to the next:
+# 0.2-0.46 leg lengths a frame and the upper arm spun up to 267 degrees, in every draw from the back or a pack but the
+# rifle's (2026-12-08, Maru: "arms flail crazily all over the place"). So each frame's elbow is chosen for the whole clip
+# at once (the cheapest path through PLAN_ELBOW_TRIES ways round the shoulder-to-wrist line each frame): moving least from
+# frame to frame (PLAN_ELBOW_STEADY, leg lengths squared), inside the shoulder map (PLAN_MAP_COST), out of the trunk and
+# head, and near where arm_to would put it (PLAN_ELBOW_HOME); the first and last frames are arm_to's own.
+PLAN_ELBOWS = True
+PLAN_ELBOW_TRIES = 36
+PLAN_ELBOW_STEADY = 1.0
+PLAN_ELBOW_HOME = 0.05
+PLAN_HINGE_FROM, PLAN_HINGE_FULL = 5.0, 20.0   # degrees of elbow bend over which the hinge sets the upper arm's roll
+
+def draw_elbows(clip, plan):
+    """The pole (the chest's frame) for each of the draw's frames, None at the first and last."""
+    g = draw_keys(clip)
+    side, sign = g['side'], 1 if g['side'] == 'L' else -1
+    ua, fa = 'upper_arm.' + side, 'forearm.' + side
+    la, lf = (tail[ua] - head[ua]).length, (tail[fa] - head[fa]).length
+    n = DRAW_FRAMES
+    frames = []   # per frame: [(chest-frame elbow, node cost, pole)]
+    info = []     # per frame: (chest's turn back, chest-frame shoulder, arm_to's own upper arm turn, chest frame)
+    for f in range(n):
+        t = f / (n - 1)
+        share, place, q, _, lift = draw_path(t, g, clip)
+        dp, dq = plan_bend(plan, t)
+        place, q = place + dp, dq @ q
+        X, _ = draw_body(g['guard'], {k: x * share for k, x in g['body'].items()})
+        wrist = X[CHEST_BONE] @ (head[HIPS] + place * LEG)
+        drop_shoulder(X, side, wrist, g['shoulder'] * share)
+        C = X[CHEST_BONE].inverted()
+        Cr = X[CHEST_BONE].to_3x3().normalized().inverted()
+        Y = dict(X)
+        turn = q.to_euler('XYZ')
+        arm_to(side, sign, wrist, Y, turn=[math.degrees(x) for x in turn], lift=lift)
+        home = C @ (Y[fa] @ head[fa])
+        shoulder = X['shoulder.' + side] @ head[ua]
+        Cq = X[CHEST_BONE].to_quaternion()
+        line_ = wrist - shoulder
+        reach_ = la + lf - 1e-3
+        info.append((Cr, C @ shoulder, Cq.inverted() @ Y[ua].to_quaternion(),
+                     C @ (shoulder + line_.normalized() * min(line_.length, reach_)) if line_.length > 1e-9 else C @ wrist))
+        if f in (0, n - 1):
+            frames.append([(home, 0.0, None)])
+            continue
+        line = wrist - shoulder
+        d = min(line.length, la + lf - 1e-3)
+        u = line.normalized()
+        a = (la * la - lf * lf + d * d) / (2 * d)
+        h = math.sqrt(max(0.0, la * la - a * a))
+        p = u.cross(Vector((0, 0, 1)))
+        if p.length < 1e-6:
+            p = u.cross(Vector((1, 0, 0)))
+        p.normalize()
+        w = u.cross(p)
+        nodes = []
+        for k in range(PLAN_ELBOW_TRIES):
+            r = 2 * math.pi * k / PLAN_ELBOW_TRIES
+            way = p * math.cos(r) + w * math.sin(r)
+            elbow = shoulder + u * a + way * h
+            over = max(0.0, shoulder_over(X, side, elbow - shoulder))
+            c = (PLAN_MAP_COST * over * over + (body_depth(X, elbow) / LEG) ** 2
+                 + PLAN_ELBOW_HOME * ((C @ elbow - home).length / LEG) ** 2)
+            nodes.append((C @ elbow, c, Cr @ way))
+        frames.append(nodes)
+    # The cheapest path through the frames' nodes.
+    best = [[c for _, c, _ in frames[0]]]
+    back = [[None] * len(frames[0])]
+    for f in range(1, n):
+        row, links = [], []
+        for e, c, _ in frames[f]:
+            costs = [best[-1][j] + PLAN_ELBOW_STEADY * ((e - frames[f - 1][j][0]).length / LEG) ** 2
+                     for j in range(len(frames[f - 1]))]
+            j = min(range(len(costs)), key=costs.__getitem__)
+            row.append(costs[j] + c)
+            links.append(j)
+        best.append(row)
+        back.append(links)
+    k = min(range(len(best[-1])), key=best[-1].__getitem__)
+    poles, elbows = [None] * n, [None] * n
+    for f in range(n - 1, -1, -1):
+        poles[f], elbows[f] = frames[f][k][2], frames[f][k][0]
+        k = back[f][k] if back[f][k] is not None else 0
+    # The upper arm's turn: where the arm is bent, the one that lays the elbow's hinge (the bone's x, Rigify's) across the
+    # bend, as limit_arms wants it; where it is nearly straight (no hinge to go by), carried from the bent frames either
+    # side, eased between by the bend (PLAN_HINGE_FROM to PLAN_HINGE_FULL degrees); arm_to's own at the first and last.
+    # Carried along by the least turn alone, the hinge drifted up to 160 degrees off the bend; limit_arms rolled the arm
+    # back to it while bent and let go when it straightened, a 130 degree spin in a frame (2026-12-08).
+    a0 = (tail[ua] - head[ua]).normalized()
+    h0 = bones[ua].matrix_local.to_3x3().col[0]
+    h0 = (h0 - h0.dot(a0) * a0).normalized()
+    rest = Matrix((a0, h0, a0.cross(h0))).transposed()
+    lines, hinged, weight = [], [], []
+    for f, e in enumerate(elbows):
+        sh, w = info[f][1], info[f][3]
+        du, df = e - sh, w - e
+        lines.append(du.normalized())
+        bend = math.degrees(du.angle(df)) if du.length > 1e-9 and df.length > 1e-9 else 0.0
+        if f in (0, n - 1):
+            hinged.append(info[f][2])
+            weight.append(1.0)
+            continue
+        h = du.cross(df)
+        if h.length < 1e-9:
+            hinged.append(None)
+            weight.append(0.0)
+            continue
+        a = du.normalized()
+        h = (h - h.dot(a) * a).normalized()
+        hinged.append((Matrix((a, h, a.cross(h))).transposed() @ rest.transposed()).to_quaternion())
+        weight.append(smooth(min(1.0, max(0.0, (bend - PLAN_HINGE_FROM) / (PLAN_HINGE_FULL - PLAN_HINGE_FROM)))))
+    anchors = [f for f in range(n) if weight[f] >= 1.0]
+    turns = []
+    for f in range(n):
+        if weight[f] >= 1.0:
+            turns.append(hinged[f])
+            continue
+        lo = max(a for a in anchors if a < f)
+        hi = min(a for a in anchors if a > f)
+        qa = lines[lo].rotation_difference(lines[f]) @ hinged[lo]   # each side's carried to this frame's line
+        qb = lines[hi].rotation_difference(lines[f]) @ hinged[hi]
+        if qa.dot(qb) < 0:
+            qb = -qb
+        q = qa.slerp(qb, (f - lo) / (hi - lo))
+        if hinged[f] is not None and weight[f] > 0.0:
+            qh = hinged[f] if hinged[f].dot(q) >= 0 else -hinged[f]
+            q = q.slerp(qh, weight[f])
+        turns.append(q)
+    return poles, turns
 
 def loop_frames(seconds):
     """How many frames a loop timed by the clock is baked with."""

@@ -121,6 +121,12 @@ namespace M3AT
                 return false;
             }
 
+            // Whether the art is solid at a texture place (alpha 0.5, as the hair is cut when drawn).
+            internal bool Art(Vector2 uv)
+            {
+                return Inside(Mathf.FloorToInt(uv.x * width), Mathf.FloorToInt(uv.y * height)) != 0;
+            }
+
             private int Inside(int x, int y)
             {
                 return x < 0 || y < 0 || x >= width || y >= height ? 0 : inside[y * width + x];

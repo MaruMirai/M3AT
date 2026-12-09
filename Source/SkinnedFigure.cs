@@ -397,6 +397,8 @@ namespace M3AT
             public Shape shape;
             internal PieceMeshes[] pieces;   // made when first drawn
             internal Piece hairPiece;   // the hair its hair meshes are for
+            internal Piece hairShownPiece;   // the hair DrawHair drew on its last call (null: none), and its shape, for its
+            internal PieceShape hairShown;   // shadow on the face (HairShadow.cs)
             internal Piece hairOver;    // the hair a hat worn over it is pushed out past (HairUnderHats)
             internal PieceMeshes hair;
             internal readonly Dictionary<Piece, PieceMeshes> visors = new Dictionary<Piece, PieceMeshes>();   // the glass of each worn garment with a visor (DrawVisor)
@@ -1805,6 +1807,10 @@ namespace M3AT
                 {
                     drawSlides[p[1]] = Num(p[2]);
                 }
+                else if (p[0] == "draw_take" && p.Length > 5)
+                {
+                    drawTakes[p[1]] = new Vector4(Num(p[2]), Num(p[3]), Num(p[4]), Num(p[5]));
+                }
                 else if (p[0] == "holster" || p[0] == "holster_melee" || p[0] == "holster_pack" || p[0] == "holster_belt" || p[0] == "holster_packs")
                 {
                     ReadHolster(p);
@@ -2229,6 +2235,7 @@ namespace M3AT
                 {
                     s.faceRest[i] = faceRest[i] + (bodyShaped[faceFrom[i]] - bodyRest[faceFrom[i]]);
                 }
+                RoundFace(s);   // the face shaded as a rounded head, not its flat planes (FaceShading.cs)
             }
             shapes[id] = s;
             System.Threading.Interlocked.Increment(ref LoadTrail.shapesMade);
@@ -4937,6 +4944,8 @@ namespace M3AT
         // Cut under a hat in mask that tucks it (HairUnderHat), which can leave none of a short style.
         public void DrawHair(Posed p, HairDef style, GarmentMask mask, Vector3 position, float yaw, float size, Color tint, Color skin)
         {
+            p.hairShownPiece = null;
+            p.hairShown = null;
             Piece whole = Hair(style);
             Material solid = whole != null ? TexturedMaterial(whole) : null;
             if (solid == null)
@@ -4973,6 +4982,8 @@ namespace M3AT
             }
             Pose(p, hair, shape, p.hair);
             DrawMeshes(p, p.hair, hair.rest.Length, solid, position, yaw, size, tint, hair.shell, skin);
+            p.hairShownPiece = hair;
+            p.hairShown = shape;
         }
 
         // Draws the beard of this style as DrawHair draws hair; its outline is from its own mesh, as it has no shell. Nothing
@@ -5661,6 +5672,7 @@ namespace M3AT
             hairs.Clear();
             tucked.Clear();
             outlineTris.Clear();
+            hairShadows.Clear();   // the re-cut hair throws its own (HairShadow.cs)
             foreach (Shape shape in shapes.Values)
             {
                 shape.hairs.Clear();

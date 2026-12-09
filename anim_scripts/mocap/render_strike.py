@@ -1,10 +1,10 @@
 # Renders strike clips (walk.strike_at) as the game times a blow, with a box standing in for the weapon, to judge a blow
 # before exporting it.
 #   blender -b Models/v2body.blend --python anim_scripts/mocap/render_strike.py -- <out.mp4> <clip> [<clip> ...]
-#       [--keyed <clip>] [--down] [--phases a,b,...] [NAME=value ...]
+#       [--keyed <clip>] [--down] [--phases a,b,...] [--timing wind,recover] [NAME=value ...]
 # Each clip is one column (front three-quarter over side); --keyed <clip> adds that clip played from its keys
-# (walk.strike_keyed_at with MOCAP_GUNS emptied), to compare with the take. The game winds a blow up over WindTicks (12)
-# to the hit at phase 0.5 and takes it through and back over RecoverTicks (36), 60 ticks a second (WalkFigures.MeleeOf);
+# (walk.strike_keyed_at with MOCAP_GUNS emptied), to compare with the take. The game winds a blow up over WindTicks (20)
+# to the hit at phase 0.5 and takes it through and back over RecoverTicks (48), 60 ticks a second (WalkFigures.MeleeOf);
 # the video is drawn at that pace, 60 frames a second, and a copy four times as slow beside it (<out>_slow.mp4).
 # --phases: only those phases, laid side by side in one still (out ending .png): a quick look while posing.
 # --down: a body lying on the ground in the next cell (a flat box), for the melee_down_ blows, the view widened to it.
@@ -25,16 +25,19 @@ if '--phases' in args:
     i = args.index('--phases')
     still = [float(v) for v in args[i + 1].split(',')]
     del args[i:i + 2]
+timing = None
 while args:
     a = args.pop(0)
-    if a == '--keyed':
+    if a == '--timing':   # wind-up and recovery ticks, e.g. 12,36, in place of the game's
+        timing = [int(v) for v in args.pop(0).split(',')]
+    elif a == '--keyed':
         cols.append((args.pop(0), True))
     elif '=' in a:
-        k, v = a.split('=')
+        k, v = a.split('=', 1)
         setattr(walk, k, eval(v, vars(walk)))
     else:
         cols.append((a, False))
-WIND, RECOVER = 12, 36
+WIND, RECOVER = timing or (20, 48)   # (WalkFigures.WindTicks, RecoverTicks: 12, 36 until 2026-12-09)
 phases = [0.5 * k / WIND for k in range(WIND)] + [0.5 + 0.5 * k / RECOVER for k in range(RECOVER + 1)]
 phases += [1.0] * 12   # the guard held a moment before it loops
 if still:

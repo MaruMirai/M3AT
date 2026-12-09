@@ -50,6 +50,8 @@
   <M3AT_MouthSizeFitTip>MOD 種族の口を人間とほぼ同じ大きさで描き、普通よりずっと幅の広い口の形は、広すぎる分に応じて細く描きます。オフにすると、どの口も顔 MOD が描く大きさで描きます。</M3AT_MouthSizeFitTip>
   <M3AT_SharpFaceArt>顔の絵をくっきりさせる</M3AT_SharpFaceArt>
   <M3AT_SharpFaceArtTip>Facial Animation の目、眉、口（と他の種族の顔 MOD のもの）を 3D の顔にくっきり描きます。通常のカメラでは少し鮮明になり、クローズアップではぼやけた柔らかい縁をきれいな線で描き直します。オフにすると、顔 MOD が描くとおりの絵が見られます。</M3AT_SharpFaceArtTip>
+  <M3AT_BoldFaceLines>顔の線を太く</M3AT_BoldFaceLines>
+  <M3AT_BoldFaceLinesTip>まつげと眉の暗い線を少し太く描き、キャラクターの輪郭線となじませます。オフ：顔 MOD が描くとおりにします。</M3AT_BoldFaceLinesTip>
   <M3AT_BodyShapeStrength>体型の強さ</M3AT_BodyShapeStrength>
   <M3AT_BodyShapeStrengthTip>細身、太め、マッチョの体型をどれだけ強く表すか（初期値 100%）。低くすると平均的な体格に近づき、高くすると誇張されます。100% を超えると服が体にめり込むことがあります。「体型の個人差」の体格にも効きます。男性と女性の体型は変わりません。</M3AT_BodyShapeStrengthTip>
   <M3AT_VariedBodies>体型の個人差</M3AT_VariedBodies>
@@ -64,6 +66,12 @@
   <M3AT_EyeMovementTip>Facial Animation でポーンの目がちらっと見たり見回したりする幅を、2D の顔での動きに対する割合で（初期値 {0}）。元の動きは 1 ピクセルほどと小さいので、高くすると大きな 3D の顔でも見やすくなります。0%：目は動きません。眉、まぶた、口はこの値にかかわらず Facial Animation どおりに動きます。</M3AT_EyeMovementTip>
   <M3AT_TalkingMouths>話すときの口</M3AT_TalkingMouths>
   <M3AT_TalkingMouthsTip>Facial Animation があると、ポーンが話すとき（誰かとの会話、パーティー、患者の見舞い、演説）に口が開いたり閉じたりします。それぞれの顔の開いた口を使います。オフ：口は Facial Animation が動かすとおりにだけ動きます。</M3AT_TalkingMouthsTip>
+  <M3AT_HairShadow>顔に落ちる髪の影</M3AT_HairShadow>
+  <M3AT_HairShadowTip>アニメの絵のように、前髪や髪の房が顔に柔らかい影を落とします。どの角度から見ても、見えている髪の縁のすぐ下に影が出ます。オフ：髪の下の顔は均一に照らされます。</M3AT_HairShadowTip>
+  <M3AT_CelFace>アニメ風の顔の陰影</M3AT_CelFace>
+  <M3AT_CelFaceTip>顔をアニメの絵のように塗ります。明るい部分とやわらかい赤みのある影の2色が頬に沿って曲線を描き、鼻の横に小さな影がつきます。3D の頭の平らな面の陰影の代わりです。オフ：頭の形どおりに陰影がつきます。</M3AT_CelFaceTip>
+  <M3AT_Blush>ほんのり赤い頬</M3AT_Blush>
+  <M3AT_BlushTip>アニメの顔のように、頬にやわらかいピンクのチークを入れます。アニメ風の顔の陰影がオンのときに表示されます。</M3AT_BlushTip>
   <M3AT_Clothes>服と装備</M3AT_Clothes>
   <M3AT_Shoes>着衣時にダミーの靴を表示</M3AT_Shoes>
   <M3AT_ShoesTip>見た目のみ：服で胴と脚の両方が覆われているポーン（シャツとズボン、またはダスター、ローブ、スーツ）に簡素な靴を描きます。アイテムではないので、防護や保温の効果はなく、脱いだり取引したりできません。本物の履物（Boots and Stuff、このパック、他の MOD のもの）を履いているときはそちらが描かれ、両方が同時に表示されることはありません。オフ：本物の履物を履いていなければ裸足。</M3AT_ShoesTip>

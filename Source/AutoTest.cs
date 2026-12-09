@@ -1082,6 +1082,16 @@ namespace M3AT
             {
                 return AgingStripTest(name.Substring("agingstrip_".Length), -32f, 14f);
             }
+            // cutposes[_<scene>], cutanims[_<take>]: pawns photographed with and without themselves for cut-outs
+            // (AutoTestCutouts.cs, dev_notes/previews.md).
+            if (name == "cutposes" || name.StartsWith("cutposes_"))
+            {
+                return CutPosesTest(name.Length > "cutposes_".Length ? name.Substring("cutposes_".Length) : null);
+            }
+            if (name == "cutanims" || name.StartsWith("cutanims_"))
+            {
+                return CutAnimsTest(name.Length > "cutanims_".Length ? name.Substring("cutanims_".Length) : null);
+            }
             if (name.StartsWith("weapons_"))
             {
                 return BowRun(WeaponsNamed(name.Substring("weapons_".Length).Split('+')), false);

@@ -1989,7 +1989,16 @@ def write_anim(path, clips):
                 f.write('# and walk.SHIELD_SLIDE, the share of the clip after that the game takes it from the back onto the hand over.\n')
                 f.write('shield_timing %.4f %.4f\n' % (walk.SHIELD_GRAB, walk.SHIELD_SLIDE))
             for clip, (slot, _) in walk.draw_names().items():
-                f.write('draw_slide %s %.4f\n' % (clip, walk.DRAW_SIZES[walk.HOLSTERS[slot]['size']]['slide']))
+                f.write('draw_slide %s %.4f\n' % (clip, walk.draw_slide(clip)))
+            f.write('# draw_take clip grab join pass_from pass_to: a draw played from a tracker take (walk.DRAW_TAKE_SLOTS), shares\n')
+            f.write('# of the clip: where its hand closes on the handle (in place of draw_timing), where the game starts easing its\n')
+            f.write('# own hold in (both hands onto the weapon, HandContact.cs), and where the weapon goes from the left hand that\n')
+            f.write('# drew it to the right hand (-1 -1: drawn by the hand that holds it).\n')
+            for clip in walk.draw_names():
+                if walk.draw_take(clip):
+                    grab, join, pass_from, pass_to = walk.draw_shares(clip)
+                    f.write('draw_take %s %.4f %.4f %.4f %.4f\n' % (clip, grab, join, -1.0 if pass_from is None else pass_from,
+                                                                   -1.0 if pass_to is None else pass_to))
         f.write('# tool kind model side m00 m01 m02 m03 m10 .. m23: the work_<kind> clip\'s tool, IsoRim\'s Models/<model>.obj, riding\n')
         f.write('# that hand bone: the rows of its place in the rest pose (model space, model units), moved by the bone as posed.\n')
         for kind, model, side, m in tools:
@@ -2210,11 +2219,12 @@ for clip in strikes:
 # backwards to holster it.
 draws = walk.draw_names()
 draw_worst = {}
+# A draw played from a tracker take (walk.DRAW_TAKE_SLOTS) takes both arms: the other hand comes to the weapon as the
+# performer's did.
 for clip in draws:
-    draw_worst[clip] = export_loop(clip, lambda t, c=clip: walk.draw_at(t, c), walk.DRAW_FRAMES,
-                                   walk.DRAW_SIZES[walk.HOLSTERS[draws[clip][0]]['size']]['seconds'])
-    side = walk.draw_keys(clip)['side']
-    free = 'L' if side == 'R' else 'R'
+    draw_worst[clip] = export_loop(clip, lambda t, c=clip: walk.draw_at(t, c), walk.draw_frames(clip), walk.draw_seconds(clip))
+    side = walk.draw_hands(clip)
+    free = '' if side == 'LR' else 'L' if side == 'R' else 'R'
     masks[clip] = {n: 0.0 if n.split('.')[0] in ('hand', 'thumb') and n.split('.')[1] == free else v
                    for n, v in upper_mask(side, walk.DRAW_UPPER).items()}
 # Carrying: one loop per load, laid over the gait as the drafted stance is (the fireman's left arm keeps the gait's

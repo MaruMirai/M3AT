@@ -851,7 +851,7 @@ namespace M3AT
             {
                 Texture mask = source.HasProperty(ShaderPropertyIDs.MaskTex) ? source.GetTexture(ShaderPropertyIDs.MaskTex) : null;
                 mask = mask != null ? mask : (mode == ModeComplex ? BaseContent.BlackTex : BaseContent.WhiteTex);
-                m.SetTexture(ShaderPropertyIDs.MaskTex, mode == ModeLidCover ? CoatedMask(mask) : mask);
+                m.SetTexture(ShaderPropertyIDs.MaskTex, mode == ModeLidCover ? Thicker(CoatedMask(mask), true) : mask);
             }
             return m;
         }
@@ -1183,14 +1183,23 @@ namespace M3AT
                     mask = mask != null ? mask : (mode == ModeComplex ? BaseContent.BlackTex : BaseContent.WhiteTex);
                     if (mode == ModeLidCover)
                     {
-                        mask = CoatedMask(mask);
+                        mask = Thicker(CoatedMask(mask), true);   // its upper lashes bolder (FaceInk.cs)
                     }
                 }
                 if (call.kind == "LidControllerComp" && call.layer == "Bottom")
                 {
                     colour *= whiteTint;
                 }
-                stack.Add(new Stacked { tex = call.tex != null ? call.tex : call.kind == "MouthControllerComp" ? MouthTexture(call.g, gm.mainTexture, call.layer) : gm.mainTexture, mask = mask, colour = colour, colourTwo = two, mode = mode, cut = call.cut, mouth = OnMouthPatch(call.kind), under = FadesUnder(call.kind, call.layer), call = i, shift = call.shift, spread = SpreadOf(call.kind), tune = call.tune });
+                Texture art = call.tex != null ? call.tex : call.kind == "MouthControllerComp" ? MouthTexture(call.g, gm.mainTexture, call.layer) : gm.mainTexture;
+                if (call.tex == null && HasLines(call.kind, call.layer))
+                {
+                    art = Thicker(art);   // bolder lashes and brows (FaceInk.cs)
+                }
+                else if (call.tex == null && IsIris(call.kind, call.layer))
+                {
+                    art = IrisShaded(art);   // the lid's shadow on the iris (FaceInk.cs)
+                }
+                stack.Add(new Stacked { tex = art, mask = mask, colour = colour, colourTwo = two, mode = mode, cut = call.cut, mouth = OnMouthPatch(call.kind), under = FadesUnder(call.kind, call.layer), call = i, shift = call.shift, spread = SpreadOf(call.kind), tune = call.tune });
             }
             Vector4 mouthMap = MouthMap(mouth == patch.mouthLow ? MouthRaisePig : MouthRaise);
 #if AUTOTEST
@@ -1516,6 +1525,14 @@ namespace M3AT
             {
                 mat.mainTexture = MouthTexture(g, gm.mainTexture, layer);   // a soft mouth inked (FaceRestyle.cs)
             }
+            if (mode >= 0 && over == null && HasLines(kind, layer))
+            {
+                mat.mainTexture = Thicker(mat.mainTexture);   // bolder lashes and brows (FaceInk.cs)
+            }
+            else if (mode >= 0 && over == null && IsIris(kind, layer))
+            {
+                mat.mainTexture = IrisShaded(mat.mainTexture);   // the lid's shadow on the iris (FaceInk.cs)
+            }
             if (mode >= 0 && over != null)
             {
                 mat.mainTexture = over;   // an overlay with its eye and mouth areas cut out, or one of them alone (FaceAreas.cs)
@@ -1796,6 +1813,103 @@ namespace M3AT
             return m;
         }
 
+        // The hair's shadow on the face (SkinnedFigure.DrawHairShadow, HairShadow.cs): over the face layers, as the shadow
+        // falls on the eyes too, and under the ridges and the flat beard.
+        private const int ShadowQueue = 2996;
+        private const int ModeHairShadow = 8;
+        // The shadow's shade: what is under it times this (warmer and rosier than a plain darkening, as drawn faces shade),
+        // multiplied in by the MarusFaceShadow def, so the brows and lashes under it stay dark (drawn see-through in a skin
+        // colour, as at first, it painted them over in the rosy skin tone). MarusFace*.frag.glsl's CelTone is the same.
+        internal static Vector3 ShadowShade = new Vector3(0.82f, 0.72f, 0.73f);
+        // The light: the way to the camera turned up by this much (added to its up part, in the head's own frame), so the
+        // band shows under the hair's edge from wherever it is seen.
+        internal static float ShadowLift = 0.6f;
+        // Steps the shader takes toward the light, and how far it looks (cells): the furthest the hair can stand off the
+        // skin and still throw a shadow.
+        internal static float ShadowSteps = 12f, ShadowReach = 0.16f;
+        // Cells: depth slack when testing whether a step is inside the hair (a step between the hair's front and back,
+        // grown this much each way; the hair's shell is thin and the steps are coarse).
+        internal static float ShadowSlack = 0.01f;
+        private static readonly int shadowMapId = Shader.PropertyToID("_WoundAt"), shadowRayId = Shader.PropertyToID("_WoundCell");
+
+        // The hair shadow's material for its depth picture (HairShadow.cs), drawn by mode 8 with the MarusFaceShadow def,
+        // which multiplies; null if it is missing (said once).
+        private static Shader shadowShader;
+        private static bool shadowTried;
+        public static Material ShadowMaterial(Texture2D texture)
+        {
+            if (!shadowTried)
+            {
+                shadowTried = true;
+                shadowShader = DefDatabase<ShaderDef>.GetNamedSilentFail("MarusFaceShadow")?.Shader;
+                if (shadowShader == null)
+                {
+                    Log.Warning(Tag + "the MarusFaceShadow shader is missing, so the hair's shadow on the face is not drawn.");
+                }
+            }
+            Material m = shadowShader != null ? new Material(shadowShader) : null;
+            if (m != null)
+            {
+                m.mainTexture = texture;
+                m.color = Color.white;
+                m.name = "MarusFace_hair_shadow";
+                m.renderQueue = ShadowQueue;
+                m.SetFloat(faceModeId, ModeHairShadow);
+            }
+            return m;
+        }
+
+        // Draws the hair's shadow on this frame's patch, multiplying what is under it by ShadowShade. map: the depth picture's texture
+        // places per cell across and up, and its depths' low end and step (HairShadow.cs).
+        public static void DrawShadow(Patch patch, Material mat, Color skin, Vector3 position, float yaw, float size, Vector4 map)
+        {
+            if (patch == null || mat == null || !Api.ViewReady)
+            {
+                return;
+            }
+            Color tint = new Color(ShadowShade.x, ShadowShade.y, ShadowShade.z, 1f);
+            float grow = 1.003f;
+            Matrix4x4 local = Matrix4x4.Translate(patch.centre)
+                * Matrix4x4.Scale(new Vector3(grow, grow, grow))
+                * Matrix4x4.Translate(-patch.centre);
+            MaterialPropertyBlock block = new MaterialPropertyBlock();
+            block.SetColor("_Color", tint);
+            block.SetVector(shadowMapId, map);
+            if (!shadowRayRead)
+            {
+                // Development: launch settings to tune it without a build (read once).
+                shadowRayRead = true;
+                shadowRay = new Vector4(EnvFloat("M3AT_SHADOW_LIFT", ShadowLift), EnvFloat("M3AT_SHADOW_STEPS", ShadowSteps),
+                    EnvFloat("M3AT_SHADOW_REACH", ShadowReach), EnvFloat("M3AT_SHADOW_SLACK", ShadowSlack));
+            }
+            block.SetVector(shadowRayId, shadowRay);
+            AddBones(block, patch);
+            SetNoShift(block);
+            if (patch.smooth)
+            {
+                block.SetFloat("_Smooth", 1f);
+                block.SetFloat("_ShadeBands", SkinnedFigure.ShadeBands);
+            }
+            Api.SubmitFigureMesh(patch.face, mat, PlacedAt(position, yaw, size) * local, block, FigureMeshFlags.NoCull, 0, Flash);
+        }
+
+        private static bool shadowRayRead;
+        private static Vector4 shadowRay;
+
+        // Development: a launch setting's number, else the default.
+        private static float EnvFloat(string name, float fallback)
+        {
+            string v = LaunchEnv.Get(name);
+            float f;
+            return v != null && float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out f) ? f : fallback;
+        }
+
+        // The face patch's texture places as its mesh has them (moved by FaceRaise), for a texture laid out on the patch.
+        internal static List<Vector2> PatchPlaces(Vector2[] uvs)
+        {
+            return Tuned(new List<Vector2>(uvs));
+        }
+
         // A flat beard's material for its texture; null if the MarusFaceLayer shader is missing (said once).
         public static Material FlatMaterial(Texture2D texture)
         {
@@ -1824,7 +1938,8 @@ namespace M3AT
         // Draws a flat beard on this frame's patch, placed as Draw places the face. Its colour is the tint, multiplied into the
         // texture by the shader. under: faded where the patch turns under (the shader's UnderFrom), for the beard, whose art
         // drawn to the jaw line is otherwise smeared over the chin's underside; not the ridges.
-        public static void DrawFlat(Patch patch, Material mat, Color tint, Vector3 position, float yaw, float size, bool under = false)
+        // two: _ColorTwo for this draw (the cel-shaded skin's blush strength in r, FaceShading.cs); null leaves it.
+        public static void DrawFlat(Patch patch, Material mat, Color tint, Vector3 position, float yaw, float size, bool under = false, Color? two = null)
         {
             if (patch == null || mat == null || !Api.ViewReady)
             {
@@ -1839,6 +1954,10 @@ namespace M3AT
             // A block of its own, as the tint differs from pawn to pawn.
             MaterialPropertyBlock block = new MaterialPropertyBlock();
             block.SetColor("_Color", tint);
+            if (two.HasValue)
+            {
+                block.SetColor("_ColorTwo", two.Value);
+            }
             AddBones(block, patch);
             SetNoShift(block);
             if (under)

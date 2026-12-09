@@ -23,6 +23,7 @@ The body remake that may replace the installed one (`dev_notes/garment_scripts.m
 - **Shape keys are faulty in `Models/v2body.blend` (found 2026-12-01): at the elbow and knee rings the x of the moves is flipped in Fat, Male, Hulk, Thin, Babylimbs and slightly Female** (Hulk's elbows turn inside out, Fat's knees pinch to points). `Models/unused/v2body_night_keyfix.blend` is the same file with only those turned back; Maru hasn't taken it yet. "Keys now symmetric" below is true of that file, but they were symmetric and wrong. "Ways to articulate better" at the end has that and the prototypes: `v2body_night_helpers.blend`, `_helpers_softgroin`, `_collarbone`, `_dq` (none judged by Maru).
 - **The raise shared between collar bone and a shoulder-blade helper (2026-12-01, not yet judged by Maru): `Models/unused/v2body_shoulder_rhythm_hold5_hips.blend` and `_hold5_waist.blend`** (the arm's joint limited to level, last night's helpers merged; hold4: a hard limit on the bend seen between the collar bone and the arm, and the ring narrower; on `_shoulderring_hold2`; `_hold3_*` held the wrong angle; the `_hold2_*`, `_hold_*`, `_ring70_*` and `_v2_*` ones are older, before the limit). It would replace the shoulder lift's rule. "Shoulder rhythm" at the end of this file.
 - **The shoulder's outer fan made a full ring (2026-12-01, not yet judged by Maru): `Models/unused/v2body_shoulderring.blend`** (weights fitted to the flesh simulation), and mostly shoulder weighted, as Maru had the fan, `_70shoulder.blend` and `_50shoulder.blend`; **the newest is `_hold2.blend`** (`_hold.blend` with its roll mended, which twisted heavily rolled raises into an X): the 70% ring on driven bones, so the arm keeps its thickness forward and across while the cap stays; all on today's `v2body.blend` (itself unchanged). "Shoulder: the fan made a full ring" at the end of this file.
+- **A stylized body key (2026-12-08, not judged by Maru): `Models/unused/v2body_stylized_2026-12-08.blend`**, between the chibi and the realistic body, feet cut for new vertices: "A stylized body key" at the end of this file.
 - **A realistic adult body as a shape key (2026-12-01, not yet judged by Maru): `Models/unused/v2body_night_realistic_6heads.blend`**, rebuilt on the current body as `Models/unused/v2body_realistic_2026-12-04.blend` ("On the body as it is now", below), on today's `v2body.blend`. The head keeps the chibi's shape and size, ShrinkHead sets its size (6 heads at the whole key): "The realistic body with the head by ShrinkHead" at the end of this file, with what the game would need. The first version, with its own smaller head, is `v2body_night_realistic.blend`.
 
 - **2026-12-02: `Models/v2body.blend` is now `Models/unused/v2body_articulation_midring.blend`** (the arm roll, wrist and finger work below, with the upper arm's middle ring mended: "The upper arm's middle ring stood out"), 478 vertices; then the knee's front weights ("The knee's front made round", 1.0/0.5). Maru's file before: `Models/unused/v2body_before_articulation.blend` (= `v2body_shoulder_rhythm_hold5_hips_neck.blend`). Re-dump `v2.npz` before running scripts that write vertex numbers.
@@ -574,3 +575,97 @@ Maru decimated `HeadFull_reshaped_noneck` by hand (in `Models/unused/v2bodyHead.
 - **Checked:** exported to `Models/unused/chibi_noneck` against the old rig's `chibi_noneck_base`: the body's vertices identical, the face's centre identical, the eye line within 0.0001 cells (fit noise). `humanfaces` and `beard` stills (`previews/noneckhead_2026-12-05/base`, `new`, side by side in `full/`): eyes, brows, mouth and the flat and 3D beards sit the same; the jaw and nose show Maru's reshape in profile; hair rebuilt on the new head and fits. Not checked: garments over the face (masks, glasses, the hood's opening) against the reshaped lower face, which stands up to 0.2 rig units (0.008 cells) off the old.
 - **Face garments checked (2026-12-05)** with the `masks` autotest (shipped export against `chibi_noneck_base`) and a signed-distance count off the Head (each garment's points within 1 unit of the old head, inside and outside, old head and new). Fine as they are: ClothMask, GasMask, CultistMask, CeremonialCultistMask, Glasses, Goggles (the nose bridge's few points inside were inside on the old head too), the hood and broadwrap. **Faulty: the new nose shows through** the WarVeil's top edge (ragged skin above it), under the Blindfold's lower edge (nose and nostrils), through the VisageMask (a nose-shaped patch) and a little through the WarMask beside the nose: the reshaped nose stands up to 0.18 units further out. **Fixed by `follow_body.py`** with the rig before the head as the old one (it counts the Head): `Models/unused/garments_noneck_followed_2026-12-05/` (warVeil, blindfold, visageMask, warMask, glasses, sunglasses, goggles; the war mask's 64 points pushed out up to 0.42). Exported with them (Models/garments otherwise) and seen in the game: the veil's edge clean, the visage and war masks as on the old head, the blindfold's edge below the nose tip (the lips' top still just shows, as on the old head); glasses and goggles unchanged to the eye. Copied into `Models/garments` the same day (Maru; git has the shipped ones); **not yet exported into the mod** (other work under way): the next `./export_model.sh` takes them.
 
+
+## A stylized body key (2026-12-08; not judged by Maru, nothing in the game)
+
+Maru asked for an alternative body on a shape key: less chibi, a bit more realistic, still stylized, with new vertices
+where needed (the feet). Built beside the Realistic key, which it doesn't replace: the same way of doing the head
+(the key only moves it onto the new neck; ShrinkHead sizes it), but its proportions are factors on the chibi's own
+lengths and girths, not an adult's absolute sizes, so it stays in the chibi's family.
+
+- **Files:** `Models/unused/v2body_stylized_2026-12-08_cut.blend` (today's v2body.blend with the feet cut, nothing else),
+  `Models/unused/v2body_stylized_2026-12-08.blend` (the `Stylized` key on Body and Head, and the posable copy
+  `Body_stylized`/`Head_stylized` on `metarig_stylized`, opening at 4.8 heads). Data `Models/unused/stylized_2026-12-08_data/`,
+  pictures `previews/stylized_2026-12-08/` (lineup, feet, poses, `clips/` sheets of the game's clips, chibi left).
+- **The feet (`anim_scripts/stylized/cut_feet.py`):** the chibi's foot is a stump: an ankle ring, the sole's ring and an
+  8-spoke sole fan. Two bisects a foot: a ring at 0.9 above the floor between the ankle and sole rings (heel and instep),
+  and a cut across the front at the ball (y = -1.1, below 1.65). 511 -> 577 vertices, all old numbers kept (bmesh appends),
+  no n-gons; every new vertex lies on its old edge in all ten body keys, weights sum to 1, the feet mirror exactly, so
+  the chibi's surface doesn't move. **Anything built on the body's faces needs rebuilding on it**: footwear and other
+  loop-cut garments over the feet, and a re-dump before scripts that write vertex numbers.
+- **The key (`anim_scripts/stylized/build_key.py`, imports `realistic/build_key.py`'s tools):** bone lengths times
+  `SPINE`, `LEGS`, `ARMS` with every direction kept (worst rest turn 0.26 degrees, the shoulder's tail); trunk rows by
+  `ROW_W`/`ROW_FRONT`/`ROW_BACK` (shoulders and chest out, waist in, the pear hips and belly taken in, a little more
+  seat and chest in profile); limb girths `LEG_GIRTH` (knee, calf behind the bone, slim ankle) and `ARM_GIRTH`; hands
+  1.10 long, 1.05 across (chunky on purpose). The foot is placed by each vertex's angle round the old stump and its
+  level between the rings (`FOOT` table: reach, widths, heights; `TOE_SQUARE` a blunt toe box, `BALL_W` widest at the
+  ball, `HEEL_W`, `ARCH`).
+- **Figures:** at ShrinkHead 0.8 it is 4.8 heads and 29.65 tall against the chibi's 29.63, so the kept-height scale is
+  about 1 there (0.6: 4.35 heads, x0.971; 1.0: 5.39, x1.029). Legs to the hip 0.476 of the height (chibi about 0.42).
+  Hip height x1.144, so `ground_per_cycle` would want about x1.14 at the 4.8 head default (not measured by `stride.py`).
+- **Rig copy (`build_blend.py`, copied from realistic's with the names changed, crease sizes 0.97 elbow, 0.78 knee):**
+  `check_drivers.py`: no invalid drivers, rest matches its key, shoulder drivers within 0.0002 of the chibi's in six arm poses.
+- **Clips (`clip_renders.py`, about a minute):** walks, runs, sitting, hunkering, cover, cower, dives and lying skin
+  cleanly; the feet bend with the ankle without collapsing. The arms are longer (x1.30/x1.26), so clips where a hand
+  meets the body will overshoot as on the realistic body, less so. Not looked at clip by clip.
+- **Not done:** body type corrections (Fat, Hulk, Thin, Pregnant, Female/Male not checked stacked), garments, faces,
+  hair, hats at this head size, the exporter and game side (the same list as "What it would take in the game" above,
+  with the joint moves in the `Stylized joints (json)` text).
+- **Re-running:** `cut_feet.py` on a copy of v2body.blend (saves in place) -> `articulation/dump.py` and
+  `realistic/dump_head.py` into the data folder -> `build_key.py` -> `build_blend.py` on the cut file -> `check_drivers.py`,
+  `clip_renders.py`. `look_run.sh <prefix>` rebuilds the key and renders wire views; `lineup.py` the chibi beside mixes.
+- **Two thirds and a head reshape (later on 2026-12-08, Maru):** "about two-thirds strength is good", head about 5.3
+  heads (ShrinkHead 1.05, picked from `head_scales_two_thirds.png`). `STRENGTH` (2/3) scales every move after the
+  build (moves are linear in the tables' factors, so it is the same as two thirds of each factor's excess). The head
+  looked out of place (the chibi's infant proportions, shrunk), so `reshape_head` adds a fixed move to Head's key,
+  worked out on the head at `HEAD_SHRINK` (1.05) about the face art's eye line (`EYES` 0.31 head heights above the
+  chin, export_frames' `FACE_EYES`): the front of the lower face `FACE_LONG` longer, the chin `CHIN_FWD` forward,
+  the skull `SKULL_LOW` lower and `SKULL_BACK` shallower behind. Env vars `STYLIZED_FACE_LONG`, `_CHIN_FWD`, `_SKULL_LOW`,
+  `_SKULL_BACK` try values. The longer face makes the same size 5.09 heads by count, so `DEFAULT_HEADS` is 5.09 (ShrinkHead
+  1.05). Built file: A (chin +0.03). `previews/stylized_2026-12-08/head_reshape_A_B.png`: unchanged, A, B (chin -0.05,
+  the muzzle drawn in); waiting on Maru. A fixed move is exact only near 1.05: far from it the reshape is too strong
+  or weak for the head's size (a correction driven by Stylized x ShrinkHead would fix that). Hairline, hats, beards and
+  face art on the reshaped head not tried; the neck's back shows a little more under the pulled-in skull from behind.
+- **The head shrinkwrapped to a VRoid head (2026-12-08, Maru: "more of a standard anime-ish style"; the default now,
+  `STYLIZED_HEAD=fit`):** VRoid Studio's sample models Base_Female and Base_Male are CC0 (the VRM meta says so;
+  source and terms in the data folder's `REFERENCES.txt`; the downloads aren't kept, the extracted skins are).
+  `ref_head.py` (Blender, `--disable-autoexec`) takes the Face mesh's skin and eye whites and the Body's skin and hair
+  cap above the chin, turned to face -y, with the landmarks (VRoid's eye line is 0.37-0.41 of the head up from the
+  chin, ours 0.31). `fit_head` holds our eye line and crown, scales the reference evenly between them (so the chin
+  falls where its proportions put it), then `FIT_STEPS` rounds of: onto the nearest point of the reference (sampled
+  densely), relaxed toward `FIT_DETAIL` (0.3) of our mesh's own local shape. At 1 the chibi's lip shelf survives; a
+  first version by rays from the head's middle folded the triangles fanning into the mouth into a star. The lower back
+  of the head is held (weight 0 behind and below the ears), or it is pulled in and the neck's closed top shows; a small
+  notch is still there at the nape's middle from behind. The ears ride on their neighbours' moves. Heads: female 5.30
+  high (from 5.14), male 5.42. `build_blend.py` now opens at `DEFAULT_SHRINK` 1.05 (5.16 heads by count with the female fit).
+  `previews/stylized_2026-12-08/head_fit_vroid.png`: unchanged, A, female, male. Female or male (or a mix, or by the
+  pawn's gender through two keys) is Maru's to pick. Face art, hairline, hats and beards on it not tried.
+- **Maru's own head (2026-12-08 night; the default now, `STYLIZED_HEAD=maru`):** Maru wasn't sure about the VRoid fits
+  and edited the head by hand: `Models/unused/v2bodyrealheadtest.blend`, a copy of v2body.blend with 41 Head vertices
+  moved on the Basis (at most 0.47, the chin and lower face down and longer), the head keys' moves unchanged. Dumped to
+  the data folder's `maru_head_2026-12-08.npz` (`B` the edited Basis, `old` the Basis before, both in the object's own
+  places). `edit_head` carries the edit to the shrunk head through ShrinkHead's own transform (the best affine fit from
+  the full head to the head at 1.05): 0.254 at most there, so it keeps its proportion instead of being twice as strong
+  on a head half the size. `previews/stylized_2026-12-08/head_maru.png`: the chibi with each head, then the stylized
+  body unchanged, with Maru's edit, and with the VRoid fit. Open: whether the edit is meant for the chibi too (it is
+  on the Basis in that file) or only for the stylized body (then it belongs on the Stylized key, as here).
+- **Later that night (Maru):** the head edit is for the stylized body only (it stays on the Stylized key; the chibi's
+  head is unchanged). **ShrinkHead keeps the head's shape:** the best affine fit from the full head is an even scale
+  within 2% on the three axes, and what is left over grows with the amount (1% of the head's height at 0.5, 3% at 1.0,
+  4% at 1.2), most at the muzzle's front (vertex 86, 0.20 at 1.2) and the ears. **Head now ShrinkHead 1.2**
+  (`HEAD_SHRINK` and `build_blend.py`'s `DEFAULT_SHRINK`; 5.66 heads with Maru's head). The game's `MostShrink` is
+  1.1, so it would need raising (see the realistic body's step 7). **Feet re-cut:** the ball cut is now only above the
+  new ring (its slivers on the sole's edge went): 511 -> 553 vertices (21 a foot); the earlier cut is
+  `v2body_stylized_2026-12-08_cut_before_sliver_fix.blend`. **The neck's top** (its closed cap, which the chibi's big
+  head hides) is drawn in toward the neck's axis to `NECK_TOP` (0.70 of its girth at the top, from old height 20.6 to
+  21.7), so it no longer shows at the nape from behind; at 0.55 the neck visibly narrowed. Checked at rest only, not
+  in head turns (`realistic/neck_check.py`'s vertex numbers are stale). Clips re-rendered in `clips/`: still clean.
+- **Feet cut at edge middles (2026-12-09, Maru):** `cut_feet.py` no longer bisects with flat planes: each cut splits
+  every edge it crosses at the edge's middle (`bmesh.ops.subdivide_edges`, one cut, then triangulated), so no new
+  vertex sits near an edge's end. The ring: every edge from the ankle ring to the sole's top ring (18 a foot; on the
+  chibi it zigzags a little, as diagonal edges' middles are lower than upright ones'). The ball: the edges between
+  that ring and the ankle ring crossing y = -1.1 (2 a foot). 511 -> 551 vertices. The new vertices are listed by cut
+  in the data folder's `foot_cuts.json`, which `build_key.py`'s `foot` reads (the new ring is no longer at one height,
+  and the chibi's own rings are found among the old vertices only). The ball split rebuilds the faces round it and
+  leaves earlier vertex references stale, so the script finds its vertices again by place. Flat-cut copy:
+  `v2body_stylized_2026-12-08_cut_flat_cuts.blend`.

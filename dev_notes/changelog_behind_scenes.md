@@ -6,3 +6,4 @@ Tools, scripts, autotests and notes, briefly and dated, beside `CHANGELOG.md` (w
 - `clothing_pack.py --cutout`/`--combo` and the `clothingcutout` autotest: pawns cut out of in-game pictures for M3AT Apparel's preview (2026-12-07)
 - `packwear` autotest and the `M3AT_PACK_ON` launch setting (pack items on for a run) (2026-12-07)
 - `autotest.sh` stops with "The game never started" when no new Player.log appears, instead of reporting the last run's results as this one's (a Steam dialog left unanswered had stalled every launch); `meleetiming` clears smoke sources and rock from the view, `M3AT_MELEE_WHY=1` (2026-12-07)
+- `dev_notes/previews.md`: how the in-game preview pictures and cut-outs are made, and how to reuse it for M3AT's own preview (2026-12-08)

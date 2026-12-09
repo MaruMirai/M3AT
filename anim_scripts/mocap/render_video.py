@@ -1,7 +1,7 @@
 # Renders a clip json on the chibi as a video, with a prop held between the palms (an OBJ in game units: cells, +y up),
 # to look over a clip with the thing it handles before it is in the game.
 #   blender -b Models/v2body.blend --python anim_scripts/mocap/render_video.py -- <clip name> <out folder>
-#       [--prop <obj> --anchor x y z --scale s --hang] [--lift cells] [--fit rock|bar|bar_back|front_bar|front_bar_plain|front_bar_palms] [--bone-scale] [--see-through] [--close] [--game-scale] [--size s] [--shape key] [--floor]
+#       [--prop <obj> --anchor x y z --scale s --hang] [--cams yaw,yaw] [--close-on bone] [--span heights] [--lift cells] [--fit rock|rock_hold|bar|bar_back|front_bar|front_bar_plain|front_bar_palms] [--bone-scale] [--see-through] [--close] [--game-scale] [--size s] [--shape key] [--fit-set NAME=value,...] [--floor] [--once (rock_hold: the clip isn't a loop)] [--press (rock_hold: pressed up in front of the face)]
 # Every frame of the clip (walk.kneel_at with --floor, else walk.mocap_at) is rendered from the front three-quarter
 # and the side with Workbench as frame_NNNN.png (both views side by side, through ffmpeg afterwards). The prop's
 # --anchor (its own units, as in the OBJ) is put at the middle of the two palms, --lift cells above it; it lies along
@@ -144,15 +144,39 @@ fit = opt('--fit')       # rock or bar: the prop pushed clear of the body and th
 if fit:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import gym_fit
+    # --fit-set NAME=value,...: gym_fit numbers changed for this render only (to compare settings)
+    if '--fit-set' in args:
+        for pair in opt('--fit-set').split(','):
+            k, v = pair.split('=')
+            setattr(gym_fit, k, float(v))
 centre = None
+centre_turn = [None]   # the prop's turn (3x3) for the frame being posed, when the fit turns it
 plan = None
 shifts = None        # the bar's rise near the floor for this pawn's size, by clip frame (--size)
 swing_now = [None]   # each arm's pendulum way while let go (gym_fit.swing_track), for the frame being posed
 drop_now = [None]    # (the dropped bar's centre or None, the fingers' curl) for the frame being posed, with --drop
 
 
-def raw_pose(p):
+def _raw(p):
     return walk.kneel_at(clip, p) if floor else walk.mocap_at(clip, p, walk.Quaternion())
+
+
+# --bridge from to (seconds into the clip): the take's trunk (and the head and arms on it) eased straight across that
+# stretch, from its pose at from to its pose at to (Maru, 2026-12-09: the chunk press's second lean back at 7.5 s).
+bridge = [float(v) for v in opt('--bridge', 2)] if '--bridge' in args else None
+
+
+def raw_pose(p):
+    X = _raw(p)
+    if bridge:
+        secs = frames / float(clip.get('fps', 30)) if isinstance(clip, dict) else 1.0
+        t = (p % 1.0) * secs
+        a, b = bridge
+        if a < t < b:
+            s = (t - a) / (b - a)
+            s = s * s * (3 - 2 * s)
+            gym_fit.bridge_trunk(X, _raw(a / secs), _raw(b / secs), s)
+    return X
 
 
 def pose_at(p):
@@ -170,6 +194,39 @@ def pose_at(p):
     elif plan is not None and fit == 'front_bar_plain':
         push, up = plan[int(round(p * frames)) % frames]
         centre = gym_fit.hold_bar_plain(X, push, up)
+    elif fit == 'rock_hold' and plan is not None:   # one spot on each side of the rock, its path blurred
+        f = int(round(p * frames)) % frames
+        if press_leans:
+            gym_fit.lean_back(X, *press_leans[f])
+        centre = plan[f]
+        if press_turns:
+            centre_turn[0] = press_turns[f]
+            over = gym_fit.hold_rock(X, centre, per_cell, press_turns[f], gym_fit.PRESS_SPOT, gym_fit.PRESS_SPOT_FWD, along_arm=True)
+            # The stone follows the hands (Maru): moved by the hands' mean miss, so a hand that couldn't reach its
+            # spot takes the stone with it (each hand then off by half the two hands' difference only).
+            shift = (gym_fit.MISSED['L'] + gym_fit.MISSED['R']) / 2
+            centre = centre + shift
+            over = max((gym_fit.MISSED[s] - shift).length for s in ('L', 'R'))
+            if press_lifts[0] is not None:
+                lift = press_lifts[0][f]
+            else:
+                lift = gym_fit.lift_off_arms(X, centre, press_turns[f], per_cell)
+                lifts_found[f] = lift
+            centre = centre + press_turns[f].col[2] * lift
+            if '--check-clear' in args:
+                import numpy as np
+                walk.apply_pose(X)
+                bpy.context.view_layer.update()
+                P = np.array([tuple(q) for q in gym_fit.body_points()])
+                R3 = press_turns[f]
+                q = (P - np.array(centre)) @ np.array(R3) / (np.array(gym_fit.ROCK_HALF) * per_cell)
+                inside = np.sqrt(np.einsum('ij,ij->i', q, q))
+                if inside.min() < 1.0:
+                    print('ROCK into the body %.3f cells at %.2f' % ((1.0 - inside.min()) * gym_fit.ROCK_HALF[2], p))
+        else:
+            over = gym_fit.hold_rock(X, centre, per_cell)
+        if over > 0.005 * per_cell:
+            print('ROCK overreach %.3f cells at %.2f' % (over / per_cell, p))
     elif plan is not None:     # --fit front_bar: the planned, smoothed push (gym_fit.plan_bar)
         push, up = plan[int(round(p * frames)) % frames]
         centre = gym_fit.hold_bar(X, push, up, gym_fit.grip_half(per_cell), gym_fit.BAR_HALF * per_cell)
@@ -191,6 +248,8 @@ def place(X):
         fwd = up.cross(side).normalized()
         side = fwd.cross(up).normalized()
         rot = Matrix((side, fwd, up)).transposed().to_4x4()
+    elif centre_turn[0] is not None:
+        rot = centre_turn[0].to_4x4()
     else:
         rot = Matrix.Identity(4)
     prop.matrix_world = Matrix.Translation(mid) @ rot
@@ -198,12 +257,38 @@ def place(X):
 
 if fit in ('front_bar', 'front_bar_plain', 'front_bar_palms'):
     plan = gym_fit.plan_bar(raw_pose, frames, per_cell, reach=fit == 'front_bar')
+press_leans = None
+press_turns = None
+press_lifts = [None]     # the stone's lift off the arms by frame, found then smoothed (below), for --press
+lifts_found = {}
+if fit == 'rock_hold' and '--press' in args:   # --press: following the take's hands up over the head, leant back
+    plan, press_turns, press_leans = gym_fit.rock_follow_plan(raw_pose, frames, per_cell)
+elif fit == 'rock_hold' and '--press-front' in args:   # the earlier press: up in front of the face (rock_press_plan)
+    plan, press_leans = gym_fit.rock_press_plan(raw_pose, frames, per_cell)
+elif fit == 'rock_hold':
+    # Leant back as the stone comes up (gym_fit.CARRY_LEAN), as the press is; --no-lean for the old upright carry.
+    if '--no-lean' not in args:
+        press_leans = [(gym_fit.CARRY_LEAN * u, gym_fit.CARRY_LOOK * u) for u in gym_fit._take_lift(raw_pose, frames)]
+    plan = gym_fit.rock_centres(raw_pose, frames, per_cell, loop='--once' not in args, leans=press_leans)
 if fit == 'front_bar_palms':
     palms = gym_fit.plan_palms(raw_pose, frames, plan, gym_fit.BAR_HALF * per_cell, per_cell)
     print('PALMS round the bar: %.0f .. %.0f degrees' % (min(a[0] for a in palms), max(a[0] for a in palms)))
     print('PLAN push (cells) max %.3f, lift max %.3f' % (max(a for a, _ in plan) / per_cell, max(b for _, b in plan) / per_cell))
     shifts = gym_fit.ground_shifts(raw_pose, frames, plan, palms, per_cell, draw_cell)
     print('SIZE %.2f: the bar moved %.3f .. %.3f cells near the floor' % (size, min(shifts) / draw_cell, max(shifts) / draw_cell))
+
+if press_turns:
+    # Each frame's lift off the arms found first, then max-held and blurred round the loop (found frame by frame it
+    # jumped up to 0.05 cells between frames).
+    for f in range(frames):
+        pose_at(f / frames)
+    v = [lifts_found.get(f, 0.0) for f in range(frames)]
+    hold, blur = 4, 5
+    v = [max(v[(i + k) % frames] for k in range(-hold, hold + 1)) for i in range(frames)]
+    for _ in range(2):
+        v = [sum(v[(i + k) % frames] for k in range(-blur, blur + 1)) / (2 * blur + 1) for i in range(frames)]
+    press_lifts[0] = v
+    print('ROCK lifted off the arms: most %.3f cells, mean %.3f' % (max(v) / per_cell, sum(v) / frames / per_cell))
 
 # One camera framing for the whole clip, from the figure's and the prop's reach over it.
 pts = []
@@ -226,8 +311,16 @@ if '--close' in args:     # close on the hands, where they are on average over t
         hands += [palm(X, 'L'), palm(X, 'R')]
     target = sum(hands, Vector()) / len(hands)
     span = height * 1.0
+if '--close-on' in args:  # --close-on bone: close on that bone's average place over the clip
+    nb = opt('--close-on')
+    ps = [pose_at(f / frames)[nb] @ walk.head[nb] for f in range(0, frames, max(1, frames // 12))]
+    target = sum(ps, Vector()) / len(ps)
+    span = height * 0.8
+if '--span' in args:      # --span s: the cameras' width in figure heights
+    span = height * float(opt('--span'))
 cams = []
-for yaw in (30, 90):
+# --cams yaw,yaw: the views' ways round from in front, in degrees (default 30,90; 135 is a back corner)
+for yaw in [float(v) for v in (opt('--cams') or '30,90').split(',')]:
     cd = bpy.data.cameras.new('c%d' % yaw)
     cd.type = 'ORTHO'
     cd.ortho_scale = span

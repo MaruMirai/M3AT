@@ -67,9 +67,12 @@ namespace M3AT
             {
                 return null;
             }
-            float scale = SizeOf(pawn);                  // cells per model unit
+            // SizeOf includes KeptHeight, the growth that makes a pawn with a shrunk head stand as tall as with the full
+            // head; the figure it grows is that much shorter, so it adds nothing to the height drawn and is taken out
+            // here (counting it drew a 113% pawn as 132% at the default head shrink).
+            float scale = SizeOf(pawn) / KeptHeight(pawn);   // cells per model unit, of the full-head figure's height
             float standard = ScaleUp * PawnSize;         // the same for a grown pawn of the standard size at the options' height
-            float tall = StandardHeight / ScaleUp;       // the figure's standing height, model units
+            float tall = StandardHeight / ScaleUp;       // the figure's standing height with the full head, model units
             float share = standard > 0f ? scale / standard : 1f;
             float cells = scale * tall;
             string value = "M3AT_SizeValue".Translate(share.ToStringPercent(), cells.ToString("0.00"));

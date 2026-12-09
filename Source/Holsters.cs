@@ -166,6 +166,42 @@ namespace M3AT
 
         private readonly Dictionary<string, float> drawSlides = new Dictionary<string, float>();
 
+        // A draw played from a tracker take (walk.DRAW_TAKE_SLOTS, its draw_take line): x where its hand closes on the
+        // handle, y where the stance's own hold (both hands onto the weapon) starts easing in, z and w where the weapon
+        // goes from the left hand that drew it to the right one (less than 0: drawn by the hand that holds it).
+        private readonly Dictionary<string, Vector4> drawTakes = new Dictionary<string, Vector4>();
+
+        // Where this draw clip's hand closes on the handle, a share of the clip.
+        public float DrawGrabOf(string clip)
+        {
+            Vector4 take;
+            return clip != null && drawTakes.TryGetValue(clip, out take) ? take.x : DrawGrab;
+        }
+
+        // Where the stance (and with it the hold of both hands on the weapon, HandContact.cs) starts easing in while this
+        // draw clip plays: at the grab for a keyed draw, later for a take's, whose other hand comes to the weapon only in
+        // front of the body.
+        public float DrawJoinOf(string clip)
+        {
+            Vector4 take;
+            return clip != null && drawTakes.TryGetValue(clip, out take) ? take.y : DrawGrab;
+        }
+
+        // Whether this draw clip's weapon is drawn by the left hand and passed to the right one, between from and to
+        // (shares of the clip).
+        public bool DrawPassOf(string clip, out float from, out float to)
+        {
+            Vector4 take;
+            from = to = -1f;
+            if (clip == null || !drawTakes.TryGetValue(clip, out take) || take.z < 0f || take.w <= take.z)
+            {
+                return false;
+            }
+            from = take.z;
+            to = take.w;
+            return true;
+        }
+
         private void ReadHolster(string[] p)
         {
             int b;
@@ -1155,7 +1191,7 @@ namespace M3AT
                 e.drafted = target;
                 return;
             }
-            e.drafted = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(skin.DrawGrab, 1f, e.drawAt));
+            e.drafted = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(skin.DrawJoinOf(e.drawClip), 1f, e.drawAt));
         }
 
         // Whether the pawn is walking to this work and will be there within the time it takes to put its weapon away, so
@@ -1199,6 +1235,18 @@ namespace M3AT
             return Mathf.SmoothStep(0f, 1f, at / DrawIn) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(DrawOut, 1f, at)));
         }
 
+        // While a draw that is passed from the left hand to the right plays (SkinnedFigure.DrawPassOf), how far it has gone
+        // to the right hand (0: in the left); 1 otherwise.
+        private static float DrawPassShare(Ease e)
+        {
+            float from, to;
+            if (e == null || e.drawAt < 0f || !skin.DrawPassOf(e.drawClip, out from, out to))
+            {
+                return 1f;
+            }
+            return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(from, to, e.drawAt));
+        }
+
         // While a draw plays, how far the weapon has come from the slot to the hand: none before it starts to swing, all
         // from when the hand has closed on it.
         private static float DrawnShare(Ease e)
@@ -1207,9 +1255,9 @@ namespace M3AT
             {
                 return 1f;
             }
-            float slide = skin.DrawSlide(e.drawClip);
-            return slide > 0f ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(skin.DrawGrab - slide, skin.DrawGrab, e.drawAt))
-                : e.drawAt >= skin.DrawGrab ? 1f : 0f;
+            float slide = skin.DrawSlide(e.drawClip), grab = skin.DrawGrabOf(e.drawClip);
+            return slide > 0f ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(grab - slide, grab, e.drawAt))
+                : e.drawAt >= grab ? 1f : 0f;
         }
     }
 }

@@ -468,12 +468,29 @@ namespace M3AT
         private const string ChestBone = "spine.002";   // the joint someone working on a lying body faces (WorkOf)
         private const float TrackTurn = 500f;   // degrees per real second IsoRim's tracker turns a figure
         private const float TurnLate = 0.1f;   // game seconds a figure takes to come round to its target once it is already firing
+        // Turning on the spot at peace (not drafted, aiming or fighting): IsoRim's tracker turns the figure at TrackTurn,
+        // a quarter turn in under a fifth of a second at full speed from the first frame, which reads as a snap (Maru,
+        // 2026-12-08, sweeping from one patch of dirt to the next). So the trunk follows it as a damped spring instead
+        // (CalmTurnOf): it starts gently, is quickest midway and settles, CalmTurnTime the spring's time (most of a quarter
+        // turn in about 0.6 s, as a person turns on the spot; at 0.16 an eighth of a turn was done in 0.15 s, still a snap
+        // to Maru), at most CalmTurnMost; the head leads, turned CalmLead of what is left toward the new
+        // way (at most LookMost), and the feet step round after the trunk as ever (StepOf). On the move (a step or two to
+        // the next patch of dirt, where most of a cleaner's turns are) the spring is quicker, CalmMoveTime, so the body
+        // doesn't go sideways for long.
+        private const float CalmTurnTime = 0.35f;   // game seconds
+        private const float CalmMoveTime = 0.15f;   // game seconds
+        private const float CalmTurnMost = 160f;   // degrees per game second
+        private const float CalmLead = 0.8f;
         private const float StepSlack = 40f;   // degrees the trunk turns over planted feet (to track an aim, a foe) before they step round
         private const float StepDone = 4f;   // and within how many degrees of the trunk's way they stop stepping
         private const float StepSettle = 0.75f;   // real seconds the trunk holds its way (StepHeld degrees a second or less) before the feet square up under it
         private const float StepHeld = 20f;
         private const float TwistMost = 70f;   // degrees the trunk turns over the feet at most: past it, the feet are swung round with it
-        private const float StepSpeed = 240f;   // degrees per real second the feet turn while stepping round
+        private const float StepSpeed = 240f;   // degrees per game second the feet turn while stepping round
+        // ... and at peace (CalmTurnOf). At StepSpeed the feet caught the trunk up with a swing of the whole lower body in a
+        // tenth of a second, which was the snap Maru saw when a sweeper turned to the next patch of dirt (2026-12-09; on
+        // real time it was a single frame in the autotest's videos, whose capture pauses leak real time).
+        private const float CalmStepSpeed = 90f;
         private const float StepTurn = 45f;   // degrees turned per step (half a walk cycle, one foot)
         private const float StepShare = 0.6f;   // the walk's weight on the legs while stepping round, against the standing pose's 1
         private const float StepEase = 8f;   // how fast the steps come in and out, per real second
@@ -487,8 +504,8 @@ namespace M3AT
         private const float StrikeHit = 0.5f;   // lands (or lets go)
         private const float StrikeThrough = 0.6f;   // and has followed through
         private const float PackTake = 0.15f;   // walk.PACK_TAKE['at']: how far through throw_pack the right hand is at the pack
-        private const int WindTicks = 12;   // game ticks a melee blow is wound up and brought down over, ending on the tick it lands (MeleeOf)
-        private const int RecoverTicks = 36;   // and from there through and back to the guard (less if the cool-down is short)
+        private const int WindTicks = 20;   // game ticks a melee blow is wound up and brought down over, ending on the tick it lands (MeleeOf); 12 until 2026-12-09 (Maru: "slowing it down a little")
+        private const int RecoverTicks = 48;   // and from there through and back to the guard (less if the cool-down is short); 36 until 2026-12-09
         private const int ThrowRecover = 40;   // game ticks a throw takes from leaving the hand back to the guard
 
         private static ModContentPack content;
@@ -720,8 +737,13 @@ namespace M3AT
             public int upFrame = -99;   // when it was last drawn standing on its feet (a fall starts from there)
             public float upYaw;   // and the way it faced then
             public float? turnYaw;   // aiming: the way it is drawn facing, ahead of the tracker's (TurnedFor); null: the tracker's
+            public float? calmYaw;   // standing at peace: the way its trunk is drawn facing, behind the tracker's (CalmTurnOf); null: the tracker's
+            public float calmRate;   // and how fast that turns, degrees per game second
+            public float calmLead;   // degrees the head is turned ahead of the trunk, toward where it is turning
+            public int calmFrame = -99;   // when it was last turned so
             public float? footYaw;   // standing: the way its feet face, the trunk turned from it to the way it faces (StepOf); null: as it faces
             public bool stepping;   // its feet are stepping round to face the way the trunk does
+            public bool calmOn;   // turned at peace this frame (CalmTurnOf): the feet step round at CalmStepSpeed
             public float step;   // 0 .. 1: how far the steps are shown
             public float stepCycle;   // 0 .. 1 round the walk the steps are played from
             public float stepYaw;   // the way the trunk faced when last moved on
@@ -7380,6 +7402,21 @@ namespace M3AT
                 AutoFistArt[pawn.thingIDNumber] = note;
             }
 #endif
+            // Drawn by the left hand and passed to the right (a mirrored take draw, SkinnedFigure.DrawPassOf: a two-handed
+            // weapon over the left shoulder or by the left side of a pack): the weapon as the right hand holds it, mirrored
+            // onto the left hand (each hand's move from rest, the rest pose being the same either side of x = 0), moved
+            // from there to where the right hand holds it over the pass, as the clip brings the hands together in front.
+            float passed = DrawPassShare(drawing);
+            Matrix4x4 rightMove, leftMove;
+            if (passed < 1f && !left && skin.BoneOf(fig, "hand.R", out rightMove) && skin.BoneOf(fig, "hand.L", out leftMove))
+            {
+                Matrix4x4 mirror = leftMove * Matrix4x4.Scale(new Vector3(-1f, 1f, 1f)) * rightMove.inverse;
+                Vector3 leftA = mirror.MultiplyVector(a).normalized, leftTop = mirror.MultiplyVector(top).normalized;
+                Quaternion passing = Quaternion.Slerp(Quaternion.LookRotation(leftA, leftTop), Quaternion.LookRotation(a, top), passed);
+                hand = Vector3.Lerp(mirror.MultiplyPoint3x4(hand), hand, passed);
+                a = passing * Vector3.forward;
+                top = passing * Vector3.up;
+            }
             float behind = hold.behind;
             // Coming out of its holster or going back: on its way from the slot to the hand, which closes the gap to whatever
             // the clip couldn't reach or wasn't made for (this weapon's own length, a coat, a backpack).
@@ -7511,6 +7548,58 @@ namespace M3AT
             return turned;
         }
 
+        // The way a figure standing at peace is drawn facing as it turns on the spot: behind the tracker's yaw, on a damped
+        // spring (CalmTurnTime, CalmTurnMost), the head turned ahead of it (ease.calmLead, added to the look). On the move,
+        // drafted, aiming, at melee or anything but standing, the tracker's as it is.
+        private static float CalmTurnOf(Pawn pawn, Ease ease, float yaw, bool upright, float gait)
+        {
+            int frame = Time.frameCount;
+            if (frame == ease.calmFrame && ease.calmYaw.HasValue)
+            {
+                return ease.calmYaw.Value;   // drawn again this frame (another camera's picture): turned once a frame
+            }
+            bool fresh = frame - ease.calmFrame <= 2;
+            ease.calmFrame = frame;
+            bool moving = gait >= 0.05f || (pawn.pather != null && pawn.pather.MovingNow);
+            bool calm = upright && fresh && ease.calmYaw.HasValue && !pawn.Drafted && !MeleeBusy(pawn);
+            ease.calmOn = calm;
+            if (!calm)
+            {
+                ease.calmYaw = yaw;
+                ease.calmRate = 0f;
+                ease.calmLead = Mathf.MoveTowards(ease.calmLead, 0f, LookSpeed * Time.deltaTime);
+                return yaw;
+            }
+            // On game time, as the work it turns between plays (paused, it holds; at a higher speed it turns that much
+            // quicker, keeping step with the strokes).
+            float dt = Time.deltaTime * Find.TickManager.TickRateMultiplier;
+            float current = ease.calmYaw.Value;
+            if (dt <= 0f)
+            {
+                return current;
+            }
+            // Unity's SmoothDamp (a critically damped spring), on the angle the short way round.
+            float time = moving ? CalmMoveTime : CalmTurnTime;
+            float omega = 2f / time;
+            float x = omega * dt;
+            float decay = 1f / (1f + x + 0.48f * x * x + 0.235f * x * x * x);
+            float change = Mathf.DeltaAngle(yaw, current);
+            float most = CalmTurnMost * time;
+            change = Mathf.Clamp(change, -most, most);
+            float target = current - change;
+            float temp = (ease.calmRate + omega * change) * dt;
+            ease.calmRate = (ease.calmRate - omega * temp) * decay;
+            float turned = target + (change + temp) * decay;
+            if (Mathf.Abs(Mathf.DeltaAngle(turned, yaw)) < 0.3f && Mathf.Abs(ease.calmRate) < 1f)
+            {
+                turned = yaw;
+                ease.calmRate = 0f;
+            }
+            ease.calmYaw = Mathf.Repeat(turned, 360f);
+            ease.calmLead = Mathf.Clamp(Mathf.DeltaAngle(turned, yaw) * CalmLead, -LookMost, LookMost);
+            return turned;
+        }
+
         // Standing, the way its feet face, which is drawn as its yaw; the trunk is turned from there to yaw, the way the
         // tracker has it face (its aim, a foe, its work), by twist (SkinnedFigure.Twist). The feet stay planted while the trunk
         // turns up to StepSlack, or has held its way for StepSettle, then step round (the walk played on the spot, StepTurn a
@@ -7519,6 +7608,11 @@ namespace M3AT
         private static float StepOf(Ease ease, float yaw, bool upright, float gait, out float twist)
         {
             int frame = Time.frameCount;
+            if (frame == ease.stepFrame && upright && ease.footYaw.HasValue)
+            {
+                twist = Mathf.DeltaAngle(ease.footYaw.Value, yaw);   // drawn again this frame (another camera's picture): stepped once a frame
+                return ease.footYaw.Value;
+            }
             bool fresh = frame - ease.stepFrame <= 2;
             ease.stepFrame = frame;
             if (!upright || !fresh || !ease.footYaw.HasValue)
@@ -7531,7 +7625,8 @@ namespace M3AT
                 twist = 0f;
                 return yaw;
             }
-            float dt = Time.deltaTime;
+            // On game time, as the turn above it is (CalmTurnOf): paused, the feet hold.
+            float dt = Time.deltaTime * Find.TickManager.TickRateMultiplier;
             float feet = ease.footYaw.Value;
             float off = Mathf.Abs(Mathf.DeltaAngle(feet, yaw));
             bool still = gait < 0.05f;
@@ -7548,7 +7643,7 @@ namespace M3AT
             float before = feet;
             if (ease.stepping)
             {
-                feet = Mathf.MoveTowardsAngle(feet, yaw, (still ? StepSpeed : 4f * StepSpeed) * dt);
+                feet = Mathf.MoveTowardsAngle(feet, yaw, (still ? (ease.calmOn ? CalmStepSpeed : StepSpeed) : 4f * StepSpeed) * dt);
             }
             float left = Mathf.DeltaAngle(feet, yaw);
             if (Mathf.Abs(left) > TwistMost)
@@ -7799,6 +7894,11 @@ namespace M3AT
             }
             DrawGarments(pawn, wornBuffer, fig, at, yaw, size);
             skin.DrawHair(fig, hair, mask, at, yaw, size, hairColour, skinColour);
+            if (!headless && !skin.HidesFace(mask, wornBuffer))
+            {
+                skin.DrawFaceShade(fig, at, yaw, size, skinColour, pawn.gender == Gender.Male);   // the face's cel-shaded skin (FaceShading.cs)
+                skin.DrawHairShadow(fig, at, yaw, size, skinColour);   // the hair's shadow on the face (HairShadow.cs)
+            }
             string ridgeDesign = headless ? null : RidgesOf(pawn);
             if (ridgeDesign != null && !skin.HidesFace(mask, wornBuffer))
             {
@@ -9492,6 +9592,7 @@ namespace M3AT
                 }
                 bool upright = !lying && !crawling && !seated && flight < 0f && swim <= 0f && rise <= 0f && duck <= 0f;
                 yaw = TurnedFor(pawn, ease, yaw, face, aiming, upright);
+                yaw = CalmTurnOf(pawn, ease, yaw, upright && !aiming, gait);
                 yaw = StepOf(ease, yaw, upright, gait, out twist);
                 // Seated at a shared reading: the reader and its watcher drawn together (below) and turned on their seats
                 // toward each other.
@@ -9548,7 +9649,7 @@ namespace M3AT
                 skin.Begin(fig);
                 CutLimbs(pawn, fig);
                 skin.Twist(fig, twist);
-                skin.Look(fig, ease.look);
+                skin.Look(fig, Mathf.Clamp(ease.look + ease.calmLead, -LookMost, LookMost));
                 skin.Nod(fig, nodded);
                 // Old age, a bad back or frailty: the upper back bent forward on its feet or seated (Aging.cs), less in a
                 // drafted stance and less again aiming, as the trunk's bend takes the arms and weapon down with it.

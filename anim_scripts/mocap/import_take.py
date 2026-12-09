@@ -2,7 +2,7 @@
 # clips import_pluck.py takes out of glTFs.
 #   blender -b Models/v2body.blend --python anim_scripts/mocap/import_take.py -- <take.csv> [from to] [--as name]
 #       [--once] [--loop shortest longest] [--fps n] [--wrist share] [--tool [--calibrate from to] [--hands right left]
-#       [--swap]] [--stick] [--barrel] [--out file.json]
+#       [--swap]] [--held-tool] [--stick] [--barrel] [--out file.json]
 # from .. to (seconds into the take) is the stretch taken; without them, from just after the rest pose to where the stop
 # gesture began. --loop finds the cycle in that stretch that closes best, shortest .. longest seconds long; without it the
 # stretch is taken whole, and unless --once the turn left between its last frame and its first is spread over it so it
@@ -51,6 +51,12 @@
 # the right fist (from the right shoulder in arm lengths, as a wrist is placed), the handle's way toward the head, the
 # way its point faces and each elbow tracker's way from the middle of its arm, all in the chest's rest frame (so the
 # whole-figure moves walk.py makes leave them where they are on the body).
+#
+# --held-tool: the wands held in the fists on a long-handled tool with its head below the hands (a broom or mop, the right
+# hand on top), not taped to it, after an ordinary rest pose (arms down, wands forward). The body and hands are imported as
+# without a tool, and the clip gets the same 'tool' entry per frame as --tool: the right fist (the right wrist), the
+# handle's way toward the head (from the right wrist down through the left), the way the head's face looks (the chest's
+# forward, square to the handle: a broom's bristles face away from the body) and the elbow trackers' ways.
 #
 # A lost foot tracker is filled straight across its gap, as a foot is lost mostly while the other steps and it stays
 # planted (the mining take's turned only 4 to 11 cm); carried with the hips, it slid as the body leant.
@@ -125,6 +131,7 @@ swap = option('--swap', 0) is not None
 # calibrating, across the ground, rather than from the hips tracker to the chest's (for a take with the hips tracker
 # worn at the front, under the chest).
 forward_tool = option('--forward-tool', 0) is not None
+held_tool = option('--held-tool', 0) is not None
 stick = option('--stick', 0) is not None
 barrel = option('--barrel', 0) is not None
 out_path = option('--out', 1)   # --out file.json: written there instead of beside walk.py (a viewer's cache)
@@ -546,6 +553,32 @@ if loop:
 frames = max(2, int(round((last_t - first_t) * FPS)))
 poses = [chibi(sample_at(first_t + f / FPS)) for f in range(frames + (0 if once else 1))]
 
+if held_tool:
+    # The handle runs through both fists (the right on top, the head below the left); the head's face looks the way the
+    # chest faces (forward, -y in the performer's space, in the chest tracker's frame at rest), square to the handle.
+    la = (walk.tail['upper_arm.R'] - walk.head['upper_arm.R']).length
+    lf = (walk.tail['forearm.R'] - walk.head['forearm.R']).length
+    stretch = (la + lf) / (arms[0] + arms[1])
+    face_local = qrot(qinv(Q['chest'][rest_b - 1]), np.array([0.0, -1.0, 0.0]))
+    tools = []
+    for f, X in enumerate(poses):
+        i = sample_at(first_t + f / FPS)
+        chest = X[walk.CHEST_BONE]
+        R3 = chest.to_3x3().normalized().inverted()
+        fist = X['shoulder.R'] @ walk.head['upper_arm.R'] + (joint('wrist_R', i) - joint('shoulder_R', i)) * stretch
+        way = (joint('wrist_L', i) - joint('wrist_R', i)).normalized()
+        edge = Vector(qrot(Q['chest'][i], face_local))
+        edge = (edge - edge.dot(way) * way).normalized()
+        entry = {'fist': list(chest.inverted() @ fist), 'way': list(R3 @ way), 'edge': list(R3 @ edge)}
+        for side in 'LR':
+            sh, wr = joint('shoulder_' + side, i), joint('wrist_' + side, i)
+            line = (wr - sh).normalized()
+            off = at('elbow_' + side, i)[0] - (sh + wr) / 2
+            entry['pole_' + side] = list(R3 @ (off - off.dot(line) * line).normalized())
+        tools.append(entry)
+    gaps = [(joint('wrist_L', sample_at(first_t + f / FPS)) - joint('wrist_R', sample_at(first_t + f / FPS))).length
+            for f in range(len(poses))]
+    print('IMPORT held tool: the fists %.2f .. %.2f m apart' % (min(gaps), max(gaps)))
 if tool:
     # The way the tool's point faces, in the head wand's own frame: across the handle the way its head moves on the
     # downswing (the point leads), averaged over every sample moving fast enough.
@@ -614,7 +647,7 @@ if not once:
         turns[n] = [Quaternion().slerp(left, f / frames) @ q for f, q in enumerate(turns[n][:frames])]
     gap = hips[0] - hips[frames]
     hips = [h + gap * (f / frames) for f, h in enumerate(hips[:frames])]
-    if tool:
+    if tool or held_tool:
         for key in tools[0]:
             gap = Vector(tools[0][key]) - Vector(tools[frames][key])
             for f in range(frames):
@@ -626,7 +659,7 @@ out = {'source': os.path.relpath(path), 'action': 'mocap', 'first': int(round(fi
        'last': int(round(last_t * FPS)) - 1, 'frames': frames, 'fps': FPS, 'ground': 0.0,
        'turns': {n: [[round(c, 6) for c in q] for q in turns[n]] for n in names},
        'hips': [[round(c, 6) for c in h] for h in hips]}
-if tool:
+if tool or held_tool:
     out['tool'] = [{k: [round(c, 6) for c in v] for k, v in e.items()} for e in tools]
 if stick:
     ways = []

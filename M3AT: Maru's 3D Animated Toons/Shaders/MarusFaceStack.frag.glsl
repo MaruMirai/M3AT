@@ -18,6 +18,9 @@ layout(location = 1) in vec2 vUv;
 layout(location = 2) in vec3 vWorldPos;
 layout(location = 3) in vec3 vSmoothNormal;   // the patch's normal, drawn space (squashed), not normalised
 layout(location = 4) in vec2 vLocal;   // a wound's place in its own square (mode 6)
+layout(location = 6) in vec3 vAxisX;   // the model's own axes where the patch is posed, drawn space (CelFace)
+layout(location = 7) in vec3 vAxisY;
+layout(location = 8) in vec3 vAxisZ;
 layout(location = 5) in float vUnder;   // how far the patch turns under here: 1 - 1 / the art's stretch down it (FaceLayers.UnderOf)
 
 layout(location = 0) out vec4 outColor;
@@ -27,6 +30,7 @@ layout(set = 2, binding = 0) uniform MaterialUniforms
     vec4 _IsoSun;     // global, no default: xyz = direction toward IsoRim's sun (or moon)
     vec4 _IsoView;    // global, no default: xyz = true-space direction toward the camera, w = Squash
     vec4 _IsoEye;     // global, no default: xyz = the eye in drawn space, w = 1 with a perspective camera (IsoRim's figure shader contract)
+    vec4 _MarusCelFrame;   // global, no default (FaceShading.cs): x the ball's middle's v, yz its radius in u and v (texture places, signed), w the nose's v (ball radii from the middle); y 0: off
     vec4 _MouthMap;   // @default = vec4(1.0, 1.0, 0.0, 0.0)   the mouth's texture places from the face's: xy scale, zw offset (FaceLayers.Zoomed)
     vec4 _Q0;         // @default = vec4(0.0, 0.0, 0.0, 0.0)   layers 0 .. 3: each 0 (not in use) or 1 + mode + 8 cut + 32 on the mouth's places
     vec4 _Q1;         // @default = vec4(0.0, 0.0, 0.0, 0.0)   layers 4 .. 7
@@ -55,7 +59,6 @@ layout(set = 2, binding = 0) uniform MaterialUniforms
     vec4 _T7_ST; // @default = vec4(0.0, 0.0, 1.0, 1.0)   its texture's place (the engine's: a tile of an atlas)
     vec4 _M7_ST; // @default = vec4(0.0, 0.0, 1.0, 1.0)
     float _Smooth;    // @default = 0.0   1: shade by vSmoothNormal (the skinned chibi)
-    float _ShadeBands; // @default = 0.0  as MarusSmooth.frag.glsl
     float _IsoFlash;   // @default = 0.0   per draw (FaceLayers.Flash): how red a hit figure is now
     float _MarusFaceSharp;   // global, no default (FaceLayers.SetSharpness): 1 reads the art sharper (FaceArt), 0 as it was, the sharpFaceArt mod option
     float _MarusShadeLow;    // global, no default (SkinnedFigure.SetFacet): as MarusSmooth.frag.glsl's FigureShade, so the face shades as the head
@@ -168,6 +171,9 @@ float ModelShade(vec3 n, vec3 L)
 }
 
 // MarusSmooth.frag.glsl Banded (keep in step): the shade rounded to bands levels, called before any discard.
+// SkinnedFigure.ShadeBands (0, smooth), a constant here rather than a uniform: this shader's uniforms are at the engine's
+// 512 bytes (MaterialLayout.MaxUniformBytes) with the cel shade's frame. Make it a uniform again if ShadeBands changes.
+const float StackShadeBands = 0.0;
 float Banded(float shade, float bands)
 {
     if (bands < 1.5)
@@ -186,6 +192,48 @@ vec3 ToEye(vec3 p)
     if (eye.w > 0.5)
         return vec3(eye.x, eye.y * uMaterial._IsoView.w, eye.z) - p;
     return uMaterial._IsoView.xyz;
+}
+
+// The face's cel shade (FaceShading.cs, the celFace option; keep MarusFace.frag.glsl's and MarusFaceStack.frag.glsl's
+// copies in step, and CelTone with FaceLayers.ShadowShade): instead of the patch's own normals, whose few broad planes
+// drew a straight line down the face, the face is shaded as a ball round the head's middle, worked out per pixel from its
+// texture place (a projection from the front), in two tones: lit, and the skin times CelTone, eased across the edge over
+// CelSoft of the sun's dot. A little shadow under the nose's tip.
+// weight: how much the cel shade takes over from the head's own shading here, all of it in the face's middle, none from
+// the ball's rim (eased from CelFadeFrom of its radius), so the head's sides shade as before. Its numbers are constants,
+// as the stacked shader's uniforms are near the engine's 512 bytes.
+const vec3 CelTone = vec3(0.82, 0.72, 0.73);
+const float CelEdge = -0.08;      // the sun's dot with the ball's normal where lit turns to shadow (below 0: more of the face lit)
+const float CelSoft = 0.03;       // eased over this much either side
+const float CelFadeFrom = 0.72;   // share of the ball's radius where it starts giving way to the head's own shading
+const float NoseHalf = 0.045;     // the nose shadow's half width (half as tall), ball radii
+const float NoseStrength = 0.85;  // how much of the shadow's shade it takes
+const float NoseInShadow = 0.6;   // how much deeper it is in the shadow
+const float NoseFront = 0.7;      // of that with the sun straight in front (all of it to one side)
+vec3 CelFace(vec2 place, vec3 sun, out float weight)
+{
+    vec4 frame = uMaterial._MarusCelFrame;
+    weight = 0.0;
+    if (abs(frame.y) < 1e-6 || abs(frame.z) < 1e-6)
+        return vec3(1.0);
+    vec2 e = (place - vec2(0.5, frame.x)) / frame.yz;
+    float r = length(e);
+    weight = 1.0 - smoothstep(CelFadeFrom, 1.0, r);
+    if (weight <= 0.0)
+        return vec3(1.0);
+    float squash = uMaterial._IsoView.w;
+    vec3 ax = normalize(vec3(vAxisX.x, vAxisX.y * squash, vAxisX.z));
+    vec3 ay = normalize(vec3(vAxisY.x, vAxisY.y * squash, vAxisY.z));
+    vec3 az = normalize(vec3(vAxisZ.x, vAxisZ.y * squash, vAxisZ.z));
+    vec3 ball = normalize(ax * e.x + ay * e.y + az * sqrt(max(0.0, 1.0 - r * r)));
+    float lit = smoothstep(CelEdge - CelSoft, CelEdge + CelSoft, dot(ball, sun));
+    // Always there, as drawn noses are: in the middle, its top at the nose's tip (_MarusCelFrame.w), whatever the sun.
+    float turned = smoothstep(0.05, 0.5, abs(dot(sun, ax)));
+    vec2 tick = (e - vec2(0.0, frame.w - NoseHalf * 0.5)) / vec2(NoseHalf, NoseHalf * 0.5);
+    float noseShade = (1.0 - smoothstep(0.6, 1.0, length(tick))) * mix(NoseFront, 1.0, turned) * NoseStrength;
+    // On the lit side it takes the shadow's shade; in the shadow, a deeper one (NoseInShadow more of it), so it still shows.
+    vec3 shade = mix(CelTone, vec3(1.0), min(lit, 1.0 - noseShade));
+    return shade * mix(vec3(1.0), CelTone, noseShade * (1.0 - lit) * NoseInShadow);
 }
 
 // Reading the face art (keep in step with MarusFace.frag.glsl). Facial Animation's art is 512 px for a 2D head, and
@@ -328,7 +376,7 @@ void main()
     vec3 sn = vec3(vSmoothNormal.x, vSmoothNormal.y * squash, vSmoothNormal.z);
     float snLen = length(sn);
     bool smoothed = uMaterial._Smooth > 0.5 && snLen > 1e-6;
-    float smoothShade = Banded(ModelShade(smoothed ? sn / snLen : n, uMaterial._IsoSun.xyz), uMaterial._ShadeBands);
+    float smoothShade = Banded(ModelShade(smoothed ? sn / snLen : n, uMaterial._IsoSun.xyz), StackShadeBands);
 
     vec2 uvDx = dFdx(vUv);
     vec2 uvDy = dFdy(vUv);
@@ -382,6 +430,10 @@ void main()
     vec3 colour = rgb / alpha;
     colour.gb *= 1.0 - uMaterial._IsoFlash;   // the game's damage flash (HitFlash), as the head under it
     if (squash > 0.0)
-        colour *= smoothed ? smoothShade : ModelShade(BinNormal(n), uMaterial._IsoSun.xyz);
+    {
+        float celWeight;
+        vec3 cel = CelFace(vUv, uMaterial._IsoSun.xyz, celWeight);
+        colour *= mix(vec3(smoothed ? smoothShade : ModelShade(BinNormal(n), uMaterial._IsoSun.xyz)), cel, celWeight);
+    }
     outColor = vec4(colour, alpha);
 }

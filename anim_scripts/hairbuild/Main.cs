@@ -260,6 +260,17 @@ namespace M3AT
             HairBuilder.ForeOn = string.IsNullOrEmpty(Environment.GetEnvironmentVariable("M3AT_NO_FORE"));
             HairBuilder.FringeOn = string.IsNullOrEmpty(Environment.GetEnvironmentVariable("M3AT_NO_FRINGE"));
             HairBuilder.HugOn = string.IsNullOrEmpty(Environment.GetEnvironmentVariable("M3AT_NO_HUG"));
+            HairBuilder.LookOn = string.IsNullOrEmpty(Environment.GetEnvironmentVariable("M3AT_NO_LOOK"));   // the hair's look (HairBuilder.Looked, Rounded)
+            if (int.TryParse(Environment.GetEnvironmentVariable("M3AT_INK_KEEP"), out int inkKeep)) HairBuilder.InkKeep = inkKeep;
+            foreach (var (name, set) in new (string, Action<float>)[] {
+                ("M3AT_ROUND", x => HairBuilder.RoundShare = x), ("M3AT_LOOK_BASE", x => HairBuilder.LookBase = x),
+                ("M3AT_STRAND_AMP", x => HairBuilder.StrandAmp = x), ("M3AT_CROWN_TILT", x => HairBuilder.CrownTilt = x),
+                ("M3AT_RING_AT", x => HairBuilder.RingAt = x), ("M3AT_RING_WIDTH", x => HairBuilder.RingWidth = x),
+                ("M3AT_RING_JAG", x => HairBuilder.RingJag = x), ("M3AT_RING_LEVEL", x => HairBuilder.RingLevel = x),
+                ("M3AT_TIP_DARK", x => HairBuilder.TipDark = x) })
+            {
+                if (float.TryParse(Environment.GetEnvironmentVariable(name), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float value)) set(value);
+            }
             HairBuilder.BeardlessOn = string.IsNullOrEmpty(Environment.GetEnvironmentVariable("M3AT_NO_BEARDLESS"));   // a beard drawn into the hair cleared
             if (int.TryParse(Environment.GetEnvironmentVariable("M3AT_HUG_GAP"), out int hugGap)) HairBuilder.HugGap = hugGap;
             if (float.TryParse(Environment.GetEnvironmentVariable("M3AT_EYE_MATCH"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float eyeMatch)) HairBuilder.EyeMatch = eyeMatch;
