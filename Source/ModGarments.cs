@@ -353,6 +353,8 @@ namespace M3AT
                 normal = b.normal,
                 normalFix = b.normalFix,
                 glass = b.glass,
+                glassColour = file.glassColour ?? b.glassColour,   // a retexture may give the glass a look of its own
+                glassEdge = file.glassEdge >= 0f ? file.glassEdge : b.glassEdge,
                 weightsGiven = true,
             };
             foreach (KeyValuePair<string, Vector3[]> k in b.keys)

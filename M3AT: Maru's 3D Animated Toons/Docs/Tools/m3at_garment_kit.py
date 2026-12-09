@@ -49,7 +49,7 @@ import bmesh
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
-KIT_VERSION = 4   # 4: writes the body line (the body it was made on)
+KIT_VERSION = 5   # 4: writes the body line (the body it was made on); 5: the visor_glass line (a visor's own glass)
 # Off the skin by apparel layer, cells (M3AT's make_from_groups.py LAYER_OFFSET, 0.1 of its Blender units a layer):
 # far enough apart that each layer's garment covers the one under it, close enough that nothing shows a gap.
 LAYER_OFFSET = {'Underwear': 0.0030, 'OnSkin': 0.0042, 'Middle': 0.0085, 'Shell': 0.0127, 'Webbing': 0.0170}
@@ -195,6 +195,11 @@ class M3ATGarment(bpy.types.PropertyGroup):
     hide_clothes: bpy.props.BoolProperty(name='Hides clothes under it', description='Garments on lower layers covering its groups are left off (full body armour)')
     frame: bpy.props.FloatProperty(name="Wearer's frame", default=0.0, min=0.0, max=1.0, step=5, precision=2,
                                    description="Power armour: how much broader and bigger its wearer is drawn (M3AT's Armoured body shape; recon armour 0.25, marine 0.5, cataphract 1). Tick Hard too, so the armour is fitted to it")
+    use_glass: bpy.props.BoolProperty(name='Own glass', description="Its glass (faces on a material named Visor) in its own colour and opacity, not M3AT's dark blue-grey")
+    glass_colour: bpy.props.FloatVectorProperty(name='Glass', subtype='COLOR', size=4, min=0, max=1, default=(0.10, 0.17, 0.23, 0.35),
+                                                description='The glass colour, and its opacity (alpha) where it faces the camera')
+    glass_edge: bpy.props.FloatProperty(name='Glass edges', default=0.55, min=0.0, max=1.0, step=5, precision=2,
+                                        description='How much more opaque the glass gets toward its edges, where it is seen at a slant (0 the same all over)')
     own_weights: bpy.props.BoolProperty(name='Own weights', description="Keep this mesh's vertex groups (named for bones) as its weights, not the skin's under it: long skirts, capes")
     base: bpy.props.StringProperty(name='Based on', description="The M3AT garment it was imported from")
     retexture_only: bpy.props.BoolProperty(name='Retexture only', description='Write only the image and settings, on the M3AT garment it is based on: for a mesh left as it was imported')
@@ -367,6 +372,12 @@ def import_garment(context, path):
     s.hide_clothes = g['lines'].get('hide_clothes') == 'yes'
     frame = g['lines'].get('wearer_key', '').split()
     s.frame = float(frame[1]) if len(frame) == 2 and frame[0] == 'Armoured' else 0.0
+    glass = g['lines'].get('visor_glass', '').split()
+    if len(glass) >= 4:
+        s.use_glass = True
+        s.glass_colour = tuple(float(x) for x in glass[:4])
+        if len(glass) >= 5:
+            s.glass_edge = float(glass[4])
     context.view_layer.objects.active = o
     return o
 
@@ -955,6 +966,8 @@ def setting_lines(o):
         out.append('groups %s' % ' '.join(s.groups.split()))
     if s.use_colour or (s.kind == 'GENE' and s.colour_from == 'own'):
         out.append('colour %.3f %.3f %.3f' % tuple(s.colour))
+    if s.use_glass:
+        out.append('visor_glass %.3f %.3f %.3f %.3f %.3f' % (tuple(s.glass_colour) + (s.glass_edge,)))
     if s.tint != 'auto':
         out.append('tint %s' % s.tint)
     if s.hide_hair != 'auto':
@@ -1213,6 +1226,12 @@ class M3AT_PT_kit(bpy.types.Panel):
                 row.operator('m3at.clear_frame')
             box.prop(s, 'tint')
             box.prop(s, 'cutout')
+            if any(m and m.name.lower().split('.')[0] == 'visor' for m in o.data.materials):
+                row = box.row()
+                row.prop(s, 'use_glass')
+                if s.use_glass:
+                    row.prop(s, 'glass_colour', text='')
+                    row.prop(s, 'glass_edge', text='Edges')
             box.prop(s, 'on_head')
             box.prop(s, 'hard')
             box.prop(s, 'own_weights')

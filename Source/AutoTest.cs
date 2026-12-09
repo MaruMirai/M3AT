@@ -1017,6 +1017,7 @@ namespace M3AT
                 case "facetgrid": return FacetGridTest();
                 case "tintmask": return TintMaskTest();
                 case "armourgrid": return ArmourGridTest();
+                case "visorglass": return VisorGlassTest();
                 case "underwear": return UnderwearTest();
                 case "raceclothes": return RaceClothesTest();
                 case "clothesdevlog": return ClothesDevlogTest(DevlogOutfits, "clothesdevlog");
@@ -7862,6 +7863,99 @@ namespace M3AT
             SkinnedFigure.RimLight = 0f;
             SkinnedFigure.Crease = 0f;
             SkinnedFigure.Facet = -1f;   // back to the option
+            oneView = oneWas;
+            lookDistance = LookDistance;
+            lookHeight = LookHeight;
+        }
+
+        // Helmet visors' glass (SkinnedFigure.DrawVisor) at trial looks, for choosing its defaults: each helmet with glass on
+        // one pawn facing south-east, close and as the game shows it (IsoRim's camera at the player's pitch and play zoom),
+        // at 11:00 in clear weather. Columns: opacity where the glass faces the camera, and how much more opaque toward its
+        // edges; "was" is the look before 2026-12-09; the last two the visorOpacity option at 50% and 0% of the new default.
+        private static IEnumerator VisorGlassTest()
+        {
+            bool oneWas = oneView;
+            oneView = true;
+            int hour = GenLocalDate.HourOfDay(map);
+            Find.TickManager.DebugSetTicksGame(Find.TickManager.TicksGame + ((11 - hour + 24) % 24) * GenDate.TicksPerHour);
+            map.weatherManager.curWeather = WeatherDefOf.Clear;
+            map.weatherManager.lastWeather = WeatherDefOf.Clear;
+            Rand.PushState(20261209);
+            Pawn pawn;
+            try
+            {
+                pawn = NewPawn(middle, null);
+            }
+            finally
+            {
+                Rand.PopState();
+            }
+            string[] helmets = { "Apparel_ArmorHelmetRecon", "Apparel_PowerArmorHelmet", "Apparel_ArmorHelmetMechCommander", "Apparel_VacsuitHelmet", "Apparel_ArmorHelmetReconPrestige" };
+            Color tint = new Color(0.10f, 0.17f, 0.23f, 1f);
+            // M3AT_VISORGLASS=isorim: our look against IsoRim's own glass (IsoRim.Glass: its pale tint at its opacity, no
+            // edge), that with our edge, and at a lower opacity (2026-12-09, a Discord suggestion).
+            bool isoRimSet = LaunchEnv.Get("M3AT_VISORGLASS") == "isorim";
+            Color iso = IsoRim.Glass.Tint;
+            var columns = isoRimSet
+                ? new[] { ("now", -1f, -1f, -1f), ("isorim30", 0.30f, 0f, -1f), ("isorim40", IsoRim.Glass.Opacity, 0f, -1f) }
+                : new[] { ("was", 0.35f, 0.55f, -1f), ("a35e30", 0.35f, 0.30f, -1f), ("a25e30", 0.25f, 0.30f, -1f),
+                ("a25e15", 0.25f, 0.15f, -1f), ("a20e00", 0.20f, 0.0f, -1f), ("now", -1f, -1f, -1f), ("now50", -1f, -1f, 0.5f), ("now0", -1f, -1f, 0f) };
+            Note("visorglass columns: " + string.Join(", ", columns.Select(c => c.Item1)));
+            string play = Path.Combine(outDir, "visorglass_play");
+            Directory.CreateDirectory(play);
+            string free = Path.Combine(outDir, "visorglass_free");
+            Directory.CreateDirectory(free);
+            float isoPitch = Mathf.Clamp(IsoRim.IsoRimMod.Settings.isoPitch, 1f, 89f);
+            ThingDef shirt = DefDatabase<ThingDef>.GetNamed("Apparel_BasicShirt"), pants = DefDatabase<ThingDef>.GetNamed("Apparel_Pants");
+            foreach (string name in helmets)
+            {
+                ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(name);
+                if (def == null)
+                {
+                    Note("visorglass: not loaded: " + name);
+                    continue;
+                }
+                pawn.apparel.DestroyAll();
+                foreach (ThingDef under in new[] { shirt, pants })
+                {
+                    pawn.apparel.Wear((Apparel)ThingMaker.MakeThing(under, GenStuff.DefaultStuffFor(under)), false);
+                }
+                pawn.apparel.Wear((Apparel)ThingMaker.MakeThing(def, GenStuff.DefaultStuffFor(def)), false);
+                pawn.jobs.StopAll();
+                pawn.drafter.Drafted = false;
+                pawn.Position = middle;
+                pawn.Notify_Teleported();
+                pawn.Rotation = Rot4.South;
+                lookDistance = 1.3f;
+                lookHeight = 1.0f;
+                Look(pawn, 30f);
+                yield return Ticks(30, "visorglass_" + name, pawn);
+                foreach (var (tag, alpha, edge, option) in columns)
+                {
+                    Color look = tag.StartsWith("isorim") ? iso : tint;
+                    SkinnedFigure.GlassTestColour = alpha >= 0f ? new Color(look.r, look.g, look.b, alpha) : (Color?)null;
+                    SkinnedFigure.GlassTestEdge = edge;
+                    SkinnedFigure.VisorOpacityOverride = option >= 0f ? option : 1f;
+                    yield return Ticks(1, "visorglass_" + name, pawn);
+                    yield return Shot(name + "_" + tag);
+                    Vector3 f = pawn.DrawPos;
+                    yield return Photo(Path.Combine(play, name + "_" + tag + ".png"),
+                        IsoRim.ViewPose.Orbit(new Vector3(f.x, 0f, f.z + 0.4f), 0f, isoPitch, false, 3.5f));
+                    if (isoRimSet)
+                    {
+                        // Free camera eyes (perspective): near and mid distance, from the front and three quarters round.
+                        foreach (var (view, yaw, back, up, pitch) in new[] { ("near", 0f, 1.6f, 1.25f, 10f), ("near35", 35f, 1.6f, 1.25f, 10f),
+                            ("mid", 0f, 4f, 2.6f, 25f), ("mid35", 35f, 4f, 2.6f, 25f) })
+                        {
+                            Vector3 eye = new Vector3(f.x, 0f, f.z) + Quaternion.Euler(0f, yaw, 0f) * new Vector3(0f, up, -back);
+                            yield return Photo(Path.Combine(free, name + "_" + tag + "_" + view + ".png"), IsoRim.ViewPose.FromEye(eye, yaw, pitch, 50f));
+                        }
+                    }
+                }
+            }
+            SkinnedFigure.GlassTestColour = null;
+            SkinnedFigure.GlassTestEdge = -1f;
+            SkinnedFigure.VisorOpacityOverride = -1f;
             oneView = oneWas;
             lookDistance = LookDistance;
             lookHeight = LookHeight;

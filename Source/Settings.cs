@@ -263,6 +263,7 @@ namespace M3AT
         public const float DefaultShadeClothes = 0.35f;
         public float shadeArmour = DefaultShadeArmour;     // the same on armour, 0.2 to 0.5 (SkinnedFigure.ShadeLowArmour)
         public const float DefaultShadeArmour = 0.25f;
+        public float visorOpacity = 1f;   // how opaque helmet visors' glass is, 0 to 1.5 of how each garment makes it (SkinnedFigure.VisorOpacity)
         public float rigDistance = DefaultRigDistance;   // cells: a figure farther from the camera skips the rig's helper bones (RigProgram.cs); RigDistanceAlways never skips
         public bool fewerPoses = false;   // with many pawns on screen, each one's limbs move every second or third frame (SkinnedFigure.FewerPoses)
         public bool gpuSkinning = true;   // pawns' bodies, clothes and hair posed by the graphics card (SkinnedFigure.GpuSkinning); off: on the CPU
@@ -464,6 +465,7 @@ namespace M3AT
             Scribe_Values.Look(ref armourShading, "armourShading", ArmourShading.AutoSmooth);
             Scribe_Values.Look(ref shadeClothes, "shadeClothes", DefaultShadeClothes);
             Scribe_Values.Look(ref shadeArmour, "shadeArmour", DefaultShadeArmour);
+            Scribe_Values.Look(ref visorOpacity, "visorOpacity", 1f);
             Scribe_Values.Look(ref fewerPoses, "fewerPoses", false);
             // Saved under a new key since it went from size on screen (a share, "rigDetail") to camera distance (cells).
             Scribe_Values.Look(ref rigDistance, "rigDistance", DefaultRigDistance);
@@ -1203,6 +1205,8 @@ namespace M3AT
                 1f - Settings.shadeClothes, 0.5f, 0.7f, "M3AT_ShadeClothesTip".Translate()) * 100f) / 100f;
             Settings.shadeArmour = 1f - Mathf.Round(Slider(list, "M3AT_ShadeArmour".Translate(), (1f - Settings.shadeArmour).ToStringPercent(),
                 1f - Settings.shadeArmour, 0.5f, 0.8f, "M3AT_ShadeArmourTip".Translate()) * 100f) / 100f;
+            Settings.visorOpacity = Mathf.Round(Slider(list, "M3AT_VisorOpacity".Translate(), Settings.visorOpacity.ToStringPercent(),
+                Settings.visorOpacity, 0f, 1.5f, "M3AT_VisorOpacityTip".Translate()) * 20f) / 20f;
         }
 
         // Falls, flings and weapons.

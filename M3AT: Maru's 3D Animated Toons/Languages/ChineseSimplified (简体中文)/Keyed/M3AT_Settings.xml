@@ -159,6 +159,8 @@
   <M3AT_ShadeClothesTip>衣服、头发和皮肤背光一侧的暗度。阴影越深，角色越有立体感；50% 与 IsoRim 世界的其他部分一致。</M3AT_ShadeClothesTip>
   <M3AT_ShadeArmour>护甲阴影深度</M3AT_ShadeArmour>
   <M3AT_ShadeArmourTip>护甲和护甲头盔的同一设置，可以比布料更深。50% 与 IsoRim 世界的其他部分一致。</M3AT_ShadeArmourTip>
+  <M3AT_VisorOpacity>面罩玻璃不透明度</M3AT_VisorOpacity>
+  <M3AT_VisorOpacityTip>头盔面罩的透明程度：100% 为每个头盔的原样，调低可以更清楚地看到玻璃后的脸，0% 除反光外完全透明。</M3AT_VisorOpacityTip>
   <M3AT_Combat>战斗</M3AT_Combat>
   <M3AT_Ragdolls>布娃娃物理</M3AT_Ragdolls>
   <M3AT_RagdollsTip>在原地被击倒或击杀的小人会在自身重量下瘫软倒地，落地是什么样就保持什么样。关闭：改为播放固定的倒地动画。</M3AT_RagdollsTip>

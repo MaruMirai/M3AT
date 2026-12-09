@@ -85,6 +85,7 @@ layout(set = 2, binding = 0) uniform MaterialUniforms
     float _MarusCreaseArmour; // global, no default (SkinnedFigure.SetFacet): the same on armour (_FacetArmour 1; the armourShading option's Auto smooth)
     float _MarusFacetOnArmour; // global, no default (SkinnedFigure.SetFacet): _MarusFacet's place on armour (Faceted and Flat planes 1, else 0)
     float _MarusRim;       // global, no default (SkinnedFigure.SetFacet): a light rim round the figure's edges, strongest on dark colours; 0 none
+    float _GlassEdge; // @default = 0.55  a visor's glass (_Glass 1): how much more opaque it gets at its edges, of what is left (SkinnedFigure.GlassEdge, a garment's visor_glass line, the visorOpacity option)
 } uMaterial;
 
 layout(set = 2, binding = 1) uniform sampler2D _MainTex;
@@ -111,9 +112,8 @@ layout(std430, set = 2, binding = 6) readonly buffer _MarusBones
 const float DEG = 0.017453292519943295;
 
 // A visor's glass (_Glass 1): _Color's rgb shaded by the sun where it faces the camera, _Color's alpha its opacity there;
-// toward its edges, where the camera looks through more of it, more opaque and lighter (GlassRim); and a glint where it
+// toward its edges, where the camera looks through more of it, more opaque (_GlassEdge) and lighter; and a glint where it
 // mirrors the sun (GlassShine, GlassGlint). Not this mod's own colour maths, so nothing of IsoRim's to keep in step.
-const float GlassRim = 0.55;     // how much more opaque the glass gets at its edges, of what is left
 const float GlassRimLight = 0.3; // and how much lighter
 const float GlassShine = 40.0;   // the glint's sharpness (a power)
 const float GlassGlint = 0.85;   // and its strength
@@ -448,7 +448,7 @@ void main()
         float glint = pow(max(dot(gn, normalize(uMaterial._IsoSun.xyz + view)), 0.0), GlassShine) * GlassGlint;
         vec4 glass = uMaterial._Color;
         vec3 rgb = glass.rgb * smoothShade + vec3(rim * GlassRimLight + glint);
-        float alpha = glass.a + (1.0 - glass.a) * (rim * GlassRim + glint);
+        float alpha = glass.a + (1.0 - glass.a) * (rim * uMaterial._GlassEdge + glint);
         outColor = vec4(min(rgb, vec3(1.0)), clamp(alpha, 0.0, 1.0));
         return;
     }

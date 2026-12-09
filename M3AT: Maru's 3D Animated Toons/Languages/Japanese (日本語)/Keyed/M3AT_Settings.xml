@@ -159,6 +159,8 @@
   <M3AT_ShadeClothesTip>服・髪・肌で、太陽と反対側がどれだけ暗くなるか。深いほど立体感が増します。50% で IsoRim の世界と同じです。</M3AT_ShadeClothesTip>
   <M3AT_ShadeArmour>鎧の陰影の深さ</M3AT_ShadeArmour>
   <M3AT_ShadeArmourTip>鎧と防具の兜について同じ設定。布より深い陰影が合います。50% で IsoRim の世界と同じです。</M3AT_ShadeArmourTip>
+  <M3AT_VisorOpacity>バイザーの不透明度</M3AT_VisorOpacity>
+  <M3AT_VisorOpacityTip>ヘルメットのバイザーの透け具合。100% で各ヘルメットの作りどおり、下げるとガラス越しの顔がよく見え、0% で反射以外は透明になります。</M3AT_VisorOpacityTip>
   <M3AT_Combat>戦闘</M3AT_Combat>
   <M3AT_Ragdolls>ラグドール</M3AT_Ragdolls>
   <M3AT_RagdollsTip>その場で倒れたり殺されたりしたポーンは、自分の重みで力なく倒れ、着地したままの姿で横たわります。オフ：決まった倒れる動作を再生します。</M3AT_RagdollsTip>

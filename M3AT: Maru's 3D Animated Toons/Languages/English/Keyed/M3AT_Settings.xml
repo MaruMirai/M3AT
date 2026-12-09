@@ -159,6 +159,8 @@
   <M3AT_ShadeClothesTip>How dark the side away from the sun gets on clothes, hair and skin. Deeper shading gives the figures more volume; 50% matches the rest of IsoRim's world.</M3AT_ShadeClothesTip>
   <M3AT_ShadeArmour>Armour shading depth</M3AT_ShadeArmour>
   <M3AT_ShadeArmourTip>The same for armour and armoured helmets, which can take deeper shading than cloth. 50% matches the rest of IsoRim's world.</M3AT_ShadeArmourTip>
+  <M3AT_VisorOpacity>Visor glass opacity</M3AT_VisorOpacity>
+  <M3AT_VisorOpacityTip>How see-through helmet visors are: 100% as each helmet is made, lower to see more of the face behind the glass, 0% clear but for its shine.</M3AT_VisorOpacityTip>
   <M3AT_Combat>Combat</M3AT_Combat>
   <M3AT_Ragdolls>Ragdolls</M3AT_Ragdolls>
   <M3AT_RagdollsTip>Pawns knocked down or killed where they stand fall limp under their own weight and lie as they land. Off: they play a set fall instead.</M3AT_RagdollsTip>

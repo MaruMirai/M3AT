@@ -173,6 +173,8 @@ namespace M3AT
             public bool[] glass;      // a garment's: which of its triangles are glass (a helmet's visor), drawn see-through (DrawVisor); null: none
             public int[] shellTris;   // and its triangles that aren't glass, which its solid mesh draws
             public Piece visor;       // and the glass as a piece of its own (VisorOf), posed as the hair is
+            public Color? glassColour;   // its glass's look (its visor_glass line: r g b and the opacity where it faces the camera); null: GlassColour
+            public float glassEdge = -1f; // and how much more opaque the glass gets toward its edges, 0 to 1 (visor_glass's fifth number); below 0: GlassEdge
             public bool[] unlined;    // a garment's: which of its triangles its image's alpha cuts out (the skeleton's painted
                                       // parts, its unlined lines), left out of its outline, which can't follow the cut; null: none
             public int[] linedTris;   // and its triangles that aren't, which its outline mesh draws
@@ -1550,6 +1552,17 @@ namespace M3AT
                         for (int i = 1; i < p.Length; i++)
                         {
                             glass.Add(int.Parse(p[i]));
+                        }
+                        break;
+                    case "visor_glass":
+                        // r g b opacity [edge]: the look of the glass (DrawVisor), in place of GlassColour and GlassEdge.
+                        if (p.Length > 4)
+                        {
+                            piece.glassColour = new Color(Num(p[1]), Num(p[2]), Num(p[3]), Mathf.Clamp01(Num(p[4])));
+                        }
+                        if (p.Length > 5)
+                        {
+                            piece.glassEdge = Mathf.Clamp01(Num(p[5]));
                         }
                         break;
                     case "unlined":
@@ -4685,7 +4698,8 @@ namespace M3AT
         // inside behind it keep the depth, so their light passes (queue 3099) light the glass with them.
         private void DrawVisor(Posed p, Piece garment, Vector3 position, float yaw, float size)
         {
-            Material glass = GlassMaterial();
+            Material glass = GlassMaterial(garment.glassColour ?? GlassTestColour ?? GlassColour,
+                garment.glassEdge >= 0f ? garment.glassEdge : GlassTestEdge >= 0f ? GlassTestEdge : GlassEdge);
             if (glass == null)
             {
                 return;
@@ -4779,32 +4793,83 @@ namespace M3AT
             return v;
         }
 
-        // The tint and opacity of a visor's glass where it faces the camera; it is more opaque, and lighter, toward its
-        // edges (MarusSmooth.frag.glsl's glass), and catches the sun.
-        private static readonly Color GlassColour = new Color(0.10f, 0.17f, 0.23f, 0.35f);
-        private static Material glassMaterial;
-        private static bool glassTried;
+        // The tint and opacity of a visor's glass where it faces the camera, and how much more opaque it gets toward its
+        // edges, where the camera looks through more of it (MarusSmooth.frag.glsl's glass, which also lightens the edges and
+        // gives a glint of the sun). A garment's visor_glass line sets its own; the visorOpacity option scales either.
+        // IsoRim's own glass (its tint at its opacity, as on its buildings' glass), with no extra edge: chosen 2026-12-09
+        // (Maru, after a Discord suggestion) over 30% and over the dark tint before (0.10 0.17 0.23 at 0.35, edge 0.55),
+        // which hardly read as glass (visorglass autotest with M3AT_VISORGLASS=isorim, previews/visorglass_2026-12-09/isorim/).
+        private static readonly Color GlassColour = new Color(IsoRim.Glass.Tint.r, IsoRim.Glass.Tint.g, IsoRim.Glass.Tint.b, IsoRim.Glass.Opacity);
+        private const float GlassEdge = 0f;
+        // The autotest's trials of the defaults (visorglass): null and below 0, GlassColour and GlassEdge.
+        internal static Color? GlassTestColour;
+        internal static float GlassTestEdge = -1f;
+        // A material for each look of glass worn (MarusGlass), as the colour is the material's. The visorOpacity option
+        // scales every one's opacity and edge; seenOpacity is the scale they were last set to.
+        private static readonly Dictionary<Vector4, GlassLook> glassMaterials = new Dictionary<Vector4, GlassLook>();
+        private static float seenOpacity = -1f;
+        private static bool glassMissing;
 
-        // The visors' material (MarusGlass); null until IsoRim's materials exist, or if the shader is missing (the glass is
-        // then left out: the face shows through an open visor).
-        private static Material GlassMaterial()
+        private sealed class GlassLook
         {
-            if (glassMaterial != null || glassTried)
+            public Color colour;   // as the garment gives it, before the option's scale
+            public float edge;
+            public Material material;
+        }
+
+        // The visorOpacity option (1 as made; 0 clear but for the glint and the lighter edges); M3AT_VISOR_OPACITY at launch,
+        // or the autotest, overrides it (below 0: the option).
+        internal static float VisorOpacityOverride = float.TryParse(LaunchEnv.Get("M3AT_VISOR_OPACITY") ?? "", System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture, out float visorOpacity) ? visorOpacity : -1f;
+
+        internal static float VisorOpacity
+        {
+            get
             {
-                return glassMaterial;
+                if (VisorOpacityOverride >= 0f)
+                {
+                    return VisorOpacityOverride;
+                }
+                return SettingsMod.Settings == null ? 1f : Mathf.Clamp(SettingsMod.Settings.visorOpacity, 0f, 1.5f);
+            }
+        }
+
+        // The visors' material for this look (the colour's alpha its opacity, the edge 0 to 1); null until IsoRim's materials
+        // exist, or if the shader is missing (the glass is then left out: the face shows through an open visor).
+        private static Material GlassMaterial(Color colour, float edge)
+        {
+            if (glassMissing)
+            {
+                return null;
+            }
+            float scale = VisorOpacity;
+            if (scale != seenOpacity)
+            {
+                seenOpacity = scale;
+                foreach (GlassLook made in glassMaterials.Values)
+                {
+                    SetGlass(made, scale);
+                }
+            }
+            Vector4 key = new Vector4(colour.r, colour.g, colour.b, colour.a + 2f * edge);   // the opacity and edge are each 0 to 1
+            GlassLook look;
+            if (glassMaterials.TryGetValue(key, out look))
+            {
+                return look.material;
             }
             ShaderDef def = DefDatabase<ShaderDef>.GetNamedSilentFail(GlassDef);
             if (def == null || def.Shader == null)
             {
-                glassTried = true;
+                glassMissing = true;
                 Log.Warning(Tag + "the " + GlassDef + " shader is missing, so helmet visors are drawn without their glass.");
                 return null;
             }
             Material m = new Material(def.Shader);
             m.name = "Marus_Glass";
-            m.color = GlassColour;
             m.SetFloat("_Glass", 1f);
             m.SetFloat("_ShadeBands", ShadeBands);
+            look = new GlassLook { colour = colour, edge = edge, material = m };
+            SetGlass(look, scale);
             if (!Api.ConfigureFigureMaterial(m, FigureMaterialKind.Unlit))
             {
                 return null;   // IsoRim's materials aren't made yet: again next time
@@ -4812,8 +4877,15 @@ namespace M3AT
             // The model curve, but no light pass of its own: the head's and the helmet's behind it light it (DrawVisor).
             m.SetFloat("_LightMode", LightModelCurve);
             m.SetFloat("_GlowMode", GlowOverlay);
-            glassMaterial = m;
-            return glassMaterial;
+            glassMaterials[key] = look;
+            return m;
+        }
+
+        // A glass material's colour and edge, its opacity and edge scaled by the visorOpacity option.
+        private static void SetGlass(GlassLook look, float scale)
+        {
+            look.material.color = new Color(look.colour.r, look.colour.g, look.colour.b, Mathf.Clamp01(look.colour.a * scale));
+            look.material.SetFloat("_GlassEdge", Mathf.Clamp01(look.edge * scale));
         }
 
         // True if this textured garment, worn as this apparel, is tinted by the apparel's colour: as its file says, else if
