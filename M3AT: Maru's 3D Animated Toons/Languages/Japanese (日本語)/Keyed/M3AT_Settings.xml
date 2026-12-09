@@ -21,6 +21,8 @@
   <M3AT_SleepPajamas>パジャマ</M3AT_SleepPajamas>
   <M3AT_SleepNothing>服なし</M3AT_SleepNothing>
   <M3AT_BeardsOff>オフ</M3AT_BeardsOff>
+  <M3AT_BeardsPainted>2D 描画</M3AT_BeardsPainted>
+  <M3AT_BeardsSprite>2D スプライト</M3AT_BeardsSprite>
   <M3AT_DefaultsRestored>M3AT の設定を初期値に戻しました。</M3AT_DefaultsRestored>
   <M3AT_Pawns>ポーン</M3AT_Pawns>
   <M3AT_PawnSize>ポーンの身長</M3AT_PawnSize>
@@ -61,7 +63,7 @@
   <M3AT_HairDetail>髪の細かさ</M3AT_HairDetail>
   <M3AT_HairDetailTip>スプライトから作る髪型の形をどれだけ残すか（初期値 {0}）。高いほど滑らかで絵に忠実になりますが、画面に多くのポーンがいると負荷が増えます。MOD が 3D モデルとして用意した髪は常にすべて描かれます。このウィンドウを閉じたときに反映されます。</M3AT_HairDetailTip>
   <M3AT_Beards>ひげ</M3AT_Beards>
-  <M3AT_BeardsTip>2D（初期値）：ひげのスプライトを顔に平らに貼ります。軽いですが正面からしか見えず、あごで切れます。\n\n3D：ひげを初めて生やしたときに、スプライトから 3D メッシュとして作るので、どの方向からも見えます。\n\nオフ：ひげを描かず、作りもしません。</M3AT_BeardsTip>
+  <M3AT_BeardsTip>2D 描画（初期値）：ひげのスプライトの形をもとに、このMODのトゥーン調で描いた平らなひげです。あごから耳まで回り込み、口元にはすき間があります。軽いですが、顔に描くので長いひげはあごで止まります。\n\n2D スプライト：ひげのスプライトそのものを顔に平らに貼ります。正面からしか見えず、あごで切れます。\n\n3D：ひげを初めて生やしたときに、スプライトから 3D メッシュとして作るので、どの方向からも見えます。\n\nオフ：ひげを描かず、作りもしません。</M3AT_BeardsTip>
   <M3AT_EyeMovement>目の動き</M3AT_EyeMovement>
   <M3AT_EyeMovementTip>Facial Animation でポーンの目がちらっと見たり見回したりする幅を、2D の顔での動きに対する割合で（初期値 {0}）。元の動きは 1 ピクセルほどと小さいので、高くすると大きな 3D の顔でも見やすくなります。0%：目は動きません。眉、まぶた、口はこの値にかかわらず Facial Animation どおりに動きます。</M3AT_EyeMovementTip>
   <M3AT_TalkingMouths>話すときの口</M3AT_TalkingMouths>

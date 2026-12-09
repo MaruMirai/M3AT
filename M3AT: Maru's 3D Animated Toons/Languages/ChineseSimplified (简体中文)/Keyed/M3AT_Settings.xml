@@ -21,6 +21,8 @@
   <M3AT_SleepPajamas>睡衣</M3AT_SleepPajamas>
   <M3AT_SleepNothing>不穿衣服</M3AT_SleepNothing>
   <M3AT_BeardsOff>关闭</M3AT_BeardsOff>
+  <M3AT_BeardsPainted>2D 手绘</M3AT_BeardsPainted>
+  <M3AT_BeardsSprite>2D 贴图</M3AT_BeardsSprite>
   <M3AT_DefaultsRestored>M3AT 的设置已恢复为默认值。</M3AT_DefaultsRestored>
   <M3AT_Pawns>小人</M3AT_Pawns>
   <M3AT_PawnSize>小人身高</M3AT_PawnSize>
@@ -61,7 +63,7 @@
   <M3AT_HairDetail>头发细节</M3AT_HairDetail>
   <M3AT_HairDetailTip>由贴图生成的发型保留多少形状细节（默认 {0}）。越高越平滑、越贴近原画，但屏幕上小人多时开销更大。模组自带的 3D 发型模型总是完整绘制。关闭此窗口后生效。</M3AT_HairDetailTip>
   <M3AT_Beards>胡子</M3AT_Beards>
-  <M3AT_BeardsTip>2D（默认）：胡子的贴图平铺在脸上。开销小，但只能从正面看到，且在下巴处截断。\n\n3D：每种胡子在首次出现时由其贴图生成 3D 网格，从各个角度都能看到。\n\n关闭：不绘制也不生成胡子。</M3AT_BeardsTip>
+  <M3AT_BeardsTip>2D 手绘（默认）：按胡子贴图的形状，以本模组的卡通风格绘制的平面胡子，从下巴一直包到耳朵，并为嘴留出空隙。开销小；由于贴在脸上，长胡子会止于下颌。\n\n2D 贴图：把胡子自己的贴图平铺在脸上。只能从正面看到，且在下巴处截断。\n\n3D：每种胡子在首次出现时由其贴图生成 3D 网格，从各个角度都能看到。\n\n关闭：不绘制也不生成胡子。</M3AT_BeardsTip>
   <M3AT_EyeMovement>眼球转动</M3AT_EyeMovement>
   <M3AT_EyeMovementTip>使用 Facial Animation 时，小人眼睛四处张望的幅度，相对于其 2D 面部上的幅度（默认 {0}）。原本的动作很小，大约一个像素，调高后在更大的 3D 面部上更容易看出。0%：眼睛不动。眉毛、眼睑和嘴巴始终按 Facial Animation 的方式活动，不受此项影响。</M3AT_EyeMovementTip>
   <M3AT_TalkingMouths>说话口型</M3AT_TalkingMouths>

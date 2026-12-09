@@ -799,8 +799,13 @@ namespace M3AT
 
     public sealed partial class SkinnedFigure
     {
-        // Development: the flat beard drawn as before, the sprite laid on the face patch (HairBuilder.FlatFace), to compare.
+        // The beard's sprite laid on the face patch (HairBuilder.FlatFace) instead of painted: the Beards option's 2D sprite,
+        // or M3AT_OLD_FLAT_BEARDS=1 whatever it is.
         internal static bool OldFlatBeards = LaunchEnv.Get("M3AT_OLD_FLAT_BEARDS") == "1";
+        private static bool SpriteBeards
+        {
+            get { return OldFlatBeards || (SettingsMod.Settings != null && SettingsMod.Settings.beardMode == BeardMode.Sprite); }
+        }
         // Cells a painted beard stands off the head along its normals: over the face patch (export_frames.py's
         // FACE_LIFT, 0.002) and the face's layers on it.
         private const float PaintedLift = 0.004f;
@@ -827,7 +832,7 @@ namespace M3AT
         // texture), and the caller draws it as before.
         internal bool DrawPaintedBeard(Posed p, BeardDef style, Vector3 position, float yaw, float size, Color tint)
         {
-            if (OldFlatBeards || p.face == null)
+            if (SpriteBeards || p.face == null)
             {
                 return false;
             }

@@ -37,11 +37,14 @@ namespace M3AT
         ScreenSpace
     }
 
+    // How beards are drawn. Flat is the painted 2D beard (FlatBeards.cs), Sprite the beard's own sprite laid flat on the face as
+    // before it; added last, so a saved choice keeps its meaning.
     public enum BeardMode
     {
         Flat,
         ThreeD,
-        Off
+        Off,
+        Sprite
     }
 
     // What a pawn lying in a bed is drawn wearing (WalkFigures.SleepWearOf), wherever its body shows (IsoRim's blanket is
@@ -999,7 +1002,8 @@ namespace M3AT
 
         private static string BeardName(BeardMode mode)
         {
-            return mode == BeardMode.Flat ? "2D" : mode == BeardMode.ThreeD ? "3D" : "M3AT_BeardsOff".Translate();
+            return mode == BeardMode.Flat ? "M3AT_BeardsPainted".Translate() : mode == BeardMode.Sprite ? "M3AT_BeardsSprite".Translate()
+                : mode == BeardMode.ThreeD ? "3D" : "M3AT_BeardsOff".Translate();
         }
 
         // How pawns are built: size, head, build, hair, beard and eyes.
@@ -1051,7 +1055,7 @@ namespace M3AT
                 "M3AT_BeardsTip".Translate()))
             {
                 List<FloatMenuOption> modes = new List<FloatMenuOption>();
-                foreach (BeardMode mode in new[] { BeardMode.Flat, BeardMode.ThreeD, BeardMode.Off })
+                foreach (BeardMode mode in new[] { BeardMode.Flat, BeardMode.Sprite, BeardMode.ThreeD, BeardMode.Off })
                 {
                     BeardMode picked = mode;
                     modes.Add(new FloatMenuOption(BeardName(mode), () => Settings.beardMode = picked));

@@ -12334,7 +12334,7 @@ namespace M3AT
         }
 
         // Flat beards painted on their own patch round the jaw (FlatBeards.cs) against the sprite laid on the face patch as
-        // before (SkinnedFigure.OldFlatBeards) and the 3D beard: a man with nothing on, bald and then in a short
+        // before (the Beards option's 2D sprite) and the 3D beard: a man with nothing on, bald and then in a short
         // hairstyle, in each beard from the front, 45 degrees and the side close up, and from further off at a play-like
         // pitch. M3AT_BEARDS: other defNames, comma separated.
         private static IEnumerator PaintedBeardTest()
@@ -12353,7 +12353,6 @@ namespace M3AT
             Hold(pawn);
             Note("Pawn: " + pawn.gender + ", head " + pawn.story.headType?.defName + ", body " + pawn.story.bodyType?.defName);
             BeardMode mode = SettingsMod.Settings.beardMode;
-            bool old = SkinnedFigure.OldFlatBeards;
             float distance = lookDistance, pitch = lookPitch, height = lookHeight;
             string only = LaunchEnv.Get("M3AT_BEARDS");
             string[] names = string.IsNullOrEmpty(only)
@@ -12380,8 +12379,7 @@ namespace M3AT
                     pawn.Drawer.renderer.SetAllGraphicsDirty();
                     foreach (string how in new[] { "old", "painted", "3d" })
                     {
-                        SettingsMod.Settings.beardMode = how == "3d" ? BeardMode.ThreeD : BeardMode.Flat;
-                        SkinnedFigure.OldFlatBeards = how == "old";
+                        SettingsMod.Settings.beardMode = how == "3d" ? BeardMode.ThreeD : how == "old" ? BeardMode.Sprite : BeardMode.Flat;
                         yield return Ticks(3, "paintedbeard", pawn);
                         if (how == "3d")
                         {
@@ -12408,7 +12406,6 @@ namespace M3AT
                 }
             }
             SettingsMod.Settings.beardMode = mode;
-            SkinnedFigure.OldFlatBeards = old;
             lookDistance = distance;
             lookPitch = pitch;
             lookHeight = height;

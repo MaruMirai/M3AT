@@ -400,9 +400,9 @@ namespace M3AT
         {
             get { return SettingsMod.Settings == null || SettingsMod.Settings.beardMode != BeardMode.Off; }
         }
-        public static bool FlatBeards   // true: beards are the sprite drawn flat on the face patch, not 3D meshes (DrawDressed)
+        public static bool FlatBeards   // true: beards are drawn flat on the face, painted or as their sprite, not as 3D meshes (DrawDressed)
         {
-            get { return SettingsMod.Settings == null ? true : SettingsMod.Settings.beardMode == BeardMode.Flat; }
+            get { return SettingsMod.Settings == null || SettingsMod.Settings.beardMode == BeardMode.Flat || SettingsMod.Settings.beardMode == BeardMode.Sprite; }
         }
         public static bool FlingWeapons   // the weapon dropped on going down flies from the hand (Flings); ragdolls only
         {

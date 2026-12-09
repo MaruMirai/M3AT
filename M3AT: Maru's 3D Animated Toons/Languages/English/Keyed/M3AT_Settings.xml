@@ -21,6 +21,8 @@
   <M3AT_SleepPajamas>Pajamas</M3AT_SleepPajamas>
   <M3AT_SleepNothing>No clothes</M3AT_SleepNothing>
   <M3AT_BeardsOff>Off</M3AT_BeardsOff>
+  <M3AT_BeardsPainted>2D painted</M3AT_BeardsPainted>
+  <M3AT_BeardsSprite>2D sprite</M3AT_BeardsSprite>
   <M3AT_DefaultsRestored>M3AT's options are back to their defaults.</M3AT_DefaultsRestored>
   <M3AT_Pawns>Pawns</M3AT_Pawns>
   <M3AT_PawnSize>Pawn height</M3AT_PawnSize>
@@ -61,7 +63,7 @@
   <M3AT_HairDetail>Hair detail</M3AT_HairDetail>
   <M3AT_HairDetailTip>How much of the shape of each hairstyle made from its sprites is kept (default {0}). Higher looks smoother and follows the art more closely, but costs more with many pawns on screen. Hair a mod supplies as a 3D model is always drawn in full. Takes effect when this window closes.</M3AT_HairDetailTip>
   <M3AT_Beards>Beards</M3AT_Beards>
-  <M3AT_BeardsTip>2D (default): the beard's sprite is laid flat on the face. Cheap, but only seen from the front, and cut off at the chin.\n\n3D: each beard is built as a 3D mesh from its sprites the first time it is worn, so it is seen from every side.\n\nOff: no beards are drawn or built.</M3AT_BeardsTip>
+  <M3AT_BeardsTip>2D painted (default): a flat beard painted in the mod's toon style from the beard's sprite, wrapped round the jaw to the ears, with a gap for the mouth. Cheap; as it lies on the face, long beards stop at the jaw.\n\n2D sprite: the beard's own sprite laid flat on the face. Only seen from the front, and cut off at the chin.\n\n3D: each beard is built as a 3D mesh from its sprites the first time it is worn, so it is seen from every side.\n\nOff: no beards are drawn or built.</M3AT_BeardsTip>
   <M3AT_EyeMovement>Eye movement</M3AT_EyeMovement>
   <M3AT_EyeMovementTip>How far pawns' eyes glance and look about with Facial Animation, against how far they move on its 2D faces (default {0}). Its movements are small, a pixel or so, so higher makes them easier to see on the bigger 3D faces. 0%: the eyes stay still. Brows, eyelids and mouths move as Facial Animation moves them, whatever this is.</M3AT_EyeMovementTip>
   <M3AT_TalkingMouths>Talking mouths</M3AT_TalkingMouths>
