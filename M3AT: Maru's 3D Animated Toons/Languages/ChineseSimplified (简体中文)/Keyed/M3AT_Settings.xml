@@ -85,6 +85,8 @@
   <M3AT_EarHidingTip>是否在小人头戴物品时隐藏猫耳、猪耳或垂耳，否则耳朵会穿模。\n\n任意头饰（默认）：头盔，以及盖住头顶的帽子。\n\n仅头盔：护甲头盔（简易、高级、动力装甲、侦察、重装甲等）；耳朵会从其他帽子中穿出。\n\n从不：始终显示耳朵。</M3AT_EarHidingTip>
   <M3AT_WornGear>穿戴的背包、腰带和头戴装备</M3AT_WornGear>
   <M3AT_WornGearTip>小人穿戴的跳跃背包、护盾腰带以及其他背包、腰带和长矛显示在背上或腰间，耳机、面具、王冠、眼罩和奴隶项圈显示在头部和颈部，使用 IsoRim 的模型。关闭：不显示。</M3AT_WornGearTip>
+  <M3AT_BuiltHats>根据图片生成帽子</M3AT_BuiltHats>
+  <M3AT_BuiltHatsTip>没有自己3D模型的模组帽子或头盔会根据它自己的图片生成3D形状（包括帽檐），而不是显示为最接近的M3AT帽子。在服装工具中为其选择过模型的帽子会保持你的选择。</M3AT_BuiltHatsTip>
   <M3AT_SpriteClothes>用服装自身贴图绘制替代服装</M3AT_SpriteClothes>
   <M3AT_SpriteClothesTip>其他模组中没有专属 3D 模型的服装，会以 M3AT 最接近的服装代替（连衣裙、半身裙、夹克等）。开启后，该服装会用这件衣物自身的正面、侧面和背面贴图上色，保留其颜色、饰边和图案。关闭：使用该服装的素色纹理并染成衣物的颜色。</M3AT_SpriteClothesTip>
   <M3AT_GroundGarments>地上的服装使用 M3AT 模型</M3AT_GroundGarments>

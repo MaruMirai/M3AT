@@ -85,6 +85,8 @@
   <M3AT_EarHidingTip>Whether cat, pig or floppy ears are hidden under what a pawn wears on its head, as they would otherwise go through it.\n\nAny headgear (default): helmets, and hats that cover the top of the head.\n\nHelmets only: armour helmets (simple, advanced, power armour, recon, cataphract and the like); the ears poke through other hats.\n\nNever: the ears are always shown.</M3AT_EarHidingTip>
   <M3AT_WornGear>Worn packs, belts and headwear</M3AT_WornGear>
   <M3AT_WornGearTip>Jump packs, shield belts and the other packs, belts and lances a pawn wears are shown on its back or waist, and headsets, masks, crowns, blindfolds and slave collars on its head and neck, with IsoRim's models of them. Off: they are not shown.</M3AT_WornGearTip>
+  <M3AT_BuiltHats>Hats from their pictures</M3AT_BuiltHats>
+  <M3AT_BuiltHatsTip>A modded hat or helmet with no 3D model of its own is built in 3D from its own pictures, brim and all, rather than drawn as the nearest M3AT hat. Hats you chose a model for in the clothing tool keep it.</M3AT_BuiltHatsTip>
   <M3AT_SpriteClothes>Paint stand-in clothes with their own art</M3AT_SpriteClothes>
   <M3AT_SpriteClothesTip>Clothes from other mods that have no 3D garment of their own are drawn as the nearest one M3AT has (a dress, a skirt, a jacket). With this on, that garment is painted with the clothing's own sprites, front, sides and back, so it keeps its colours, trim and patterns. Off: the garment's plain texture in the clothing's colour.</M3AT_SpriteClothesTip>
   <M3AT_GroundGarments>M3AT apparel on the ground</M3AT_GroundGarments>

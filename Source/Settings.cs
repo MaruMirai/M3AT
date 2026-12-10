@@ -224,6 +224,7 @@ namespace M3AT
         public bool bedBlankets = false;   // IsoRim's blanket over the body in a bed that shows only the head (WalkFigures.BedBlankets); off: lying on top
         public HelmetStow helmetStow = HelmetStow.Worn;   // a colonist's helmet while undrafted (WalkFigures.HelmetStowOf)
         public SleepWear sleepWear = SleepWear.NoEquipment;   // what a pawn in bed is drawn wearing (WalkFigures.SleepWearOf)
+        public bool builtHats = true;   // headgear with no garment of its own built in 3D from its own sprites, not drawn as the nearest garment (BuiltHats.cs)
         public bool spriteClothes = true;   // a garment standing in for another mod's apparel is painted with that apparel's own sprites (SpriteClothes.cs, WalkFigures.SpriteClothes)
         public bool groundGarments = false;   // apparel lying on the map is drawn as the chibi's own garment for it (WalkFigures.GroundGarments); off: IsoRim's look
         public bool injuryAnims = true;   // pawns limp on a bad leg and hold where they are hurt (WalkFigures.InjuryAnims); a missing leg hops regardless
@@ -386,6 +387,7 @@ namespace M3AT
             Scribe_Values.Look(ref retexturedWeaponModels, "retexturedWeaponModels", true);
             Scribe_Values.Look(ref autoGrips, "autoGrips", true);
             Scribe_Values.Look(ref spriteClothes, "spriteClothes", true);
+            Scribe_Values.Look(ref builtHats, "builtHats", true);
             Scribe_Values.Look(ref groundGarments, "groundGarments", false);
             Scribe_Values.Look(ref bedBlankets, "bedBlankets", false);
             Scribe_Values.Look(ref sleepWear, "bedClothes", SleepWear.NoEquipment);
@@ -1129,6 +1131,13 @@ namespace M3AT
                 "M3AT_WornGearTip".Translate());
             list.CheckboxLabeled("M3AT_SpriteClothes".Translate(), ref Settings.spriteClothes,
                 "M3AT_SpriteClothesTip".Translate());
+            bool builtHats = Settings.builtHats;
+            list.CheckboxLabeled("M3AT_BuiltHats".Translate(), ref Settings.builtHats,
+                "M3AT_BuiltHatsTip".Translate());
+            if (builtHats != Settings.builtHats)
+            {
+                WalkFigures.BuiltHatsChanged();
+            }
             list.CheckboxLabeled("M3AT_GroundGarments".Translate(), ref Settings.groundGarments,
                 "M3AT_GroundGarmentsTip".Translate());
             list.CheckboxLabeled("M3AT_BedBlankets".Translate(), ref Settings.bedBlankets,

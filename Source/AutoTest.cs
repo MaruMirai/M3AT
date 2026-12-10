@@ -1056,6 +1056,7 @@ namespace M3AT
                 case "facepins": return FacePinsTest();
                 case "racefaces": return RaceFacesTest(FaceRaces, FacesPerRace, true);
                 case "humanfaces": return RaceFacesTest(new[] { "Human" }, 8, false);
+                case "builthats": return BuiltHatsTest();
                 case "racecovers": return RaceFacesTest(new[] { "Human", "Wolfein_Race", "Ratkin" }, 2, false, true);
                 case "racecovers_Wolfein": return RaceFacesTest(new[] { "Wolfein_Race" }, 2, false, true);
                 case "facedev": return FaceDevTest();

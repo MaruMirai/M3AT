@@ -402,6 +402,7 @@ namespace M3AT
             internal Piece hairShownPiece;   // the hair DrawHair drew on its last call (null: none), and its shape, for its
             internal PieceShape hairShown;   // shadow on the face (HairShadow.cs)
             internal Piece hairOver;    // the hair a hat worn over it is pushed out past (HairUnderHats)
+            internal Piece builtHat;    // the hat built from its sprites that it wears, if any (HatBuilder.cs, WalkFigures.BuiltHats): the hair is tucked under it
             internal PieceMeshes hair;
             internal readonly Dictionary<Piece, PieceMeshes> visors = new Dictionary<Piece, PieceMeshes>();   // the glass of each worn garment with a visor (DrawVisor)
             internal Piece beardPiece;   // and the beard its beard meshes are for
@@ -597,6 +598,13 @@ namespace M3AT
         // Sorts out which garments leave the hair and the face layers off while worn: as their files say, else the ones
         // that hide (hides) more than half the scalp's vertices, or of the face patch's triangles (those only for apparel
         // the game itself draws without eyes, HidesFace).
+        // A garment hiding most of the face leaves the face layers off only if it hides the eyes too: CE's plate helmet
+        // (drawn for VAE's plate helmet, which the game draws over the eyes) hides the face round its T slit, but the eyes
+        // show through it, and they were left off (Maru, 2026-12-09).
+        private const float EyeBandV = 1f - 70.6f / 128f;   // the face patch's eye line, in its texture places (v up)
+        private const float EyeBandHalf = 0.05f;
+        private const float EyeBandAcross = 0.25f;
+
         private void FindHeadHiders()
         {
             bool[] scalp = Scalp();
@@ -617,11 +625,19 @@ namespace M3AT
                         scalpGone += gone[i] ? 1 : 0;
                     }
                 }
-                int faceAll = 0, faceGone = 0;
+                int faceAll = 0, faceGone = 0, eyesAll = 0, eyesGone = 0;
                 for (int k = 0; faceTris != null && k + 2 < faceTris.Length; k += 3)
                 {
                     faceAll++;
-                    faceGone += gone[faceFrom[faceTris[k]]] && gone[faceFrom[faceTris[k + 1]]] && gone[faceFrom[faceTris[k + 2]]] ? 1 : 0;
+                    bool hidden = gone[faceFrom[faceTris[k]]] && gone[faceFrom[faceTris[k + 1]]] && gone[faceFrom[faceTris[k + 2]]];
+                    faceGone += hidden ? 1 : 0;
+                    // The eyes' band: Facial Animation's eye line (v 1 - 70.6/128, up from the chin) and across the eyes.
+                    Vector2 mid = (faceUvs[faceTris[k]] + faceUvs[faceTris[k + 1]] + faceUvs[faceTris[k + 2]]) / 3f;
+                    if (Mathf.Abs(mid.y - EyeBandV) <= EyeBandHalf && Mathf.Abs(mid.x - 0.5f) <= EyeBandAcross)
+                    {
+                        eyesAll++;
+                        eyesGone += hidden ? 1 : 0;
+                    }
                 }
                 if (piece.hideHair == 1 || (piece.hideHair == -1 && scalpGone * 2 > scalpAll && scalpAll > 0))
                 {
@@ -636,7 +652,7 @@ namespace M3AT
                 {
                     faceHiders |= GarmentBit(g);
                 }
-                else if (piece.hideFace == -1 && faceGone * 2 > faceAll && faceAll > 0)
+                else if (piece.hideFace == -1 && faceGone * 2 > faceAll && faceAll > 0 && (eyesAll == 0 || eyesGone * 2 > eyesAll))
                 {
                     faceIfFull |= GarmentBit(g);
                 }

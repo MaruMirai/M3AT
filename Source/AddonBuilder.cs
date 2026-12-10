@@ -934,7 +934,7 @@ namespace M3AT
         // pictures go clear, isn't striped black (the figure has an outline of its own). Ink with no colour inside it near
         // enough (a stroke that is all outline) is kept. sum gathers the colour inside (rgb times count, count), which the
         // part's outline is drawn in, as a garment's is its image's mean colour.
-        private static Color32[] Bled(Color32[] px, int s, ref Vector4 sum)
+        private static Color32[] Bled(Color32[] px, int s, ref Vector4 sum, float inkReach = AddonInkReach)
         {
             Color32[] o = (Color32[])px.Clone();
             bool[] solid = new bool[o.Length];
@@ -952,10 +952,10 @@ namespace M3AT
             {
                 lights.Sort();
                 float dark = AddonInkDark * lights[lights.Count / 2];
-                float[] edge = Distances(px);
+                float[] edge = Distances(px, s);
                 for (int i = 0; i < o.Length; i++)
                 {
-                    ink[i] = solid[i] && edge[i] < AddonInkReach && Light(o[i]) < dark;
+                    ink[i] = solid[i] && edge[i] < inkReach && Light(o[i]) < dark;
                     solid[i] &= !ink[i];
                 }
             }
@@ -971,7 +971,7 @@ namespace M3AT
                 }
             }
             sum += new Vector4(r / 255f, g / 255f, b / 255f, n);
-            for (int pass = 0; pass < AddonBleed + (int)AddonInkReach; pass++)
+            for (int pass = 0; pass < AddonBleed + (int)inkReach; pass++)
             {
                 bool[] next = (bool[])solid.Clone();
                 for (int y = 0; y < s; y++)

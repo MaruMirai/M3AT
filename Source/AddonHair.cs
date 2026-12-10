@@ -1048,6 +1048,44 @@ namespace M3AT
             return def ?? own;
         }
 
+        // A hat's sprites for the wearer's head (HatBuilder.cs, WalkFigures.BuiltHatOf): as they are on a head like the
+        // human one, else fitted from that head's box to the human one, as a race's hairstyle is (RaceFitted). headKey
+        // names the head the result is for ("" for the human one), for the built hat's cache.
+        internal static Sprites HatForHead(Sprites sp, Pawn pawn, out string headKey)
+        {
+            headKey = "";
+            if (sp == null || pawn == null || pawn.def == ThingDefOf.Human || pawn.story == null || pawn.story.headType == null || !HumanBoxes())
+            {
+                return sp;
+            }
+            string headPath = pawn.story.headType.graphicPath;
+            bool alike;
+            Color32[][] headPx = null;
+            if (!headsAlike.TryGetValue(headPath, out alike))
+            {
+                headPx = HeadPixels(pawn);
+                alike = headPx == null || HeadLikeHuman(headPx);
+                headsAlike[headPath] = alike;
+            }
+            if (alike)
+            {
+                return sp;
+            }
+            headPx = headPx ?? HeadPixels(pawn);
+            if (headPx == null)
+            {
+                return sp;
+            }
+            headKey = headPath;
+            Color32[][] fitted = new Color32[4][];
+            for (int v = 0; v < 3; v++)
+            {
+                fitted[v] = FitToHuman(sp.px[v], headPx[v], humanBoxes[v]);
+            }
+            fitted[3] = sp.west ? FitToHuman(sp.px[3], headPx[1], humanBoxes[1]) : null;   // laid out as the east one
+            return From(fitted[0], fitted[1], fitted[2], false, fitted[3]);
+        }
+
         // Whether a head's box is the human head's in every view, within RaceHeadSlack.
         private static bool HeadLikeHuman(Color32[][] headPx)
         {
@@ -1190,7 +1228,7 @@ namespace M3AT
             return false;
         }
 
-        private static int[] BoxOf(Color32[] px)
+        internal static int[] BoxOf(Color32[] px)
         {
             bool[] m = new bool[Size * Size];
             for (int i = 0; i < m.Length; i++)
@@ -1203,7 +1241,7 @@ namespace M3AT
 
         // The layer moved and scaled (across and down apart) so the race's head box in it lands on the human one,
         // bilinear, straight alpha weighted by alpha so clear pixels don't darken the edges.
-        private static Color32[] FitToHuman(Color32[] layer, Color32[] head, int[] human)
+        internal static Color32[] FitToHuman(Color32[] layer, Color32[] head, int[] human)
         {
             int[] race = BoxOf(head);
             Color32[] o = new Color32[Size * Size];

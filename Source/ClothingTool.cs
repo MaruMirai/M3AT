@@ -129,6 +129,7 @@ namespace M3AT
         internal static void ClothingChoicesChanged()
         {
             wornCaches.Clear();
+            BuiltHatsChanged();   // a choice made for headgear takes it off the built hats
             if (GroundGarments)
             {
                 RebakeGroundClothes();

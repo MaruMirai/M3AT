@@ -6251,6 +6251,9 @@ namespace M3AT
             public GarmentMask mask;
             public int version;   // new each time an answer is worked out (wornVersions), for HideGarments
             public int hemTries;  // answers worked out again while a skirt's or dress's length couldn't be read yet
+            public int builtVersion;   // BuiltHatsVersion when worked out: a hat built since, and it is worked out again
+            public SkinnedFigure.Piece builtHat;   // the hat built from its sprites it wears, if any (BuiltHats.cs)
+            public Apparel builtApparel;           // and the apparel it is for
         }
         private const int HemTriesMost = 30;   // draws a skirt's length is looked at again for, until the body's picture is made
         private static readonly Dictionary<int, WornCache> wornCaches = new Dictionary<int, WornCache>();
@@ -6263,6 +6266,7 @@ namespace M3AT
         {
             // In a vat (a growth vat, a biosculpter pod): no baby romper, and the clothes only with the vatClothes option.
             // In a bed, what the sleepWear option has it wear (SleepWear.cs): pajamas in the romper's place, or nothing.
+            TakeInBuiltHats();   // a hat built since the last draw (BuiltHats.cs)
             bool inVat = InVat(pawn);
             SleepWear sleep = inVat ? SleepWear.Dressed : SleepWearOf(pawn);
             List<Apparel> all = DressedIn(pawn, inVat, sleep);
@@ -6281,7 +6285,7 @@ namespace M3AT
             }
             else if (c.skin == skin && c.shieldShows == shieldShows && c.shoes == shoes && c.romper == romper
                 && c.worn != null && c.worn.Length == worn.Length && SameApparel(c.apparel, all)
-                && (c.hemTries == 0 || c.hemTries >= HemTriesMost))
+                && (c.hemTries == 0 || c.hemTries >= HemTriesMost) && c.builtVersion == BuiltHatsVersion)
             {
                 Array.Copy(c.worn, worn, worn.Length);
                 version = c.version;
@@ -6289,7 +6293,10 @@ namespace M3AT
             }
             bool sameApparel = c.worn != null && SameApparel(c.apparel, all);
             SkinnedFigure.HemUnread = false;
+            c.builtVersion = BuiltHatsVersion;   // (before: a build finishing while it is worked out raises it again)
             GarmentMask mask = WornGarmentsNow(pawn, all, worn, shieldShows, shoes, romper);
+            c.builtHat = lastBuiltHat;
+            c.builtApparel = lastBuiltApparel;
             // A skirt or dress whose length waits on the pawn's body picture (not made until the game first resolves its
             // render tree) is worked out again on the next draws, a few at most (HemLengths.cs).
             c.hemTries = !SkinnedFigure.HemUnread ? 0 : sameApparel ? c.hemTries + 1 : 1;
@@ -6335,8 +6342,15 @@ namespace M3AT
         }
 
         // Works WornGarments out (all: the worn apparel; romper: BabyRomperOf's, null for none).
+        private static SkinnedFigure.Piece lastBuiltHat;   // the built hat WornGarmentsNow found worn, and its apparel
+        private static Apparel lastBuiltApparel;
+
         private static GarmentMask WornGarmentsNow(Pawn pawn, List<Apparel> all, Apparel[] worn, bool shieldShows, bool shoes, Apparel romper)
         {
+            // Headgear drawn as a hat built from its sprites (BuiltHats.cs) takes no stand-in once its hat is made.
+            SkinnedFigure.Piece builtHat;
+            lastBuiltApparel = BuiltHatWorn(pawn, all, out builtHat);
+            lastBuiltHat = builtHat;
             for (int g = 1; g < skin.Pieces; g++)
             {
                 worn[g] = null;
@@ -6355,7 +6369,7 @@ namespace M3AT
             // Extended's Backpack layer), which DrawWornGear draws.
             for (int i = 0; all != null && i < all.Count; i++)
             {
-                if (skin.GarmentOf(all[i].def) >= 0 || GearMountOf(all[i]) != null)
+                if (skin.GarmentOf(all[i].def) >= 0 || GearMountOf(all[i]) != null || all[i] == lastBuiltApparel)
                 {
                     continue;
                 }
@@ -7816,6 +7830,8 @@ namespace M3AT
             Color skinColour = SkinOf(pawn);
             int wornVersion;
             GarmentMask mask = WornGarments(pawn, wornBuffer, out wornVersion);
+            Apparel builtApparel;
+            fig.builtHat = BuiltHatOn(pawn, out builtApparel);   // before the hair is chosen: it is tucked under it
             skin.Wearing(fig, mask, WearsGear(pawn, "pack"), PackScaleOf(size), PackScaleOf(size) * (skin.BorrowsPack(mask, wornBuffer) ? KidPackSize : 1f));
             if (skin.CarriesShield(mask))
             {
@@ -7829,13 +7845,18 @@ namespace M3AT
                 skin.HideGarments(fig, mask, wornBuffer, wornVersion);
                 skin.Draw(fig, skin.SkeletonPiece, at, yaw, size, Color.white);
                 DrawGarments(pawn, wornBuffer, fig, at, yaw, size);
+                if (fig.builtHat != null)
+                {
+                    skin.DrawBuiltHat(fig, fig.builtHat, at, yaw, size, builtApparel.DrawColor);
+                }
                 FaceLayers.Flash = 0f;
                 return mask;
             }
             // A full helmet or armour that hides the head leaves the hair (and its scalp colour) or the face off, as does
             // having no head at all (CutLimbs has cut it off). A baby has none. A hat only cuts it (DrawHair).
             bool headless = pawn.health != null && !pawn.health.hediffSet.HasHead;
-            HairDef hair = skin.HidesHair(mask) || headless || Baby(pawn) ? null : HairBuilder.HairOf(pawn);   // with a race's hair add-ons (AddonHair.cs)
+            bool builtHides = fig.builtHat != null && fig.builtHat.hideHair == 1;   // a hood or full helmet built from its sprites (BuiltHats.cs)
+            HairDef hair = skin.HidesHair(mask) || builtHides || headless || Baby(pawn) ? null : HairBuilder.HairOf(pawn);   // with a race's hair add-ons (AddonHair.cs)
             skin.HairUnderHats(fig, hair, mask);
             // Greyed with age (GreyingHair.cs); white for a race's hair painted in its own colours (Maru's), as HAR draws it.
             Color hairColour = HairBuilder.UntintedHair(hair) ? Color.white : HairColourOf(pawn);
@@ -7893,6 +7914,10 @@ namespace M3AT
                 skin.Draw(fig, part, at, yaw, size, tint, from == 0);
             }
             DrawGarments(pawn, wornBuffer, fig, at, yaw, size);
+            if (fig.builtHat != null)
+            {
+                skin.DrawBuiltHat(fig, fig.builtHat, at, yaw, size, builtApparel.DrawColor);   // a hat built from its sprites (BuiltHats.cs)
+            }
             skin.DrawHair(fig, hair, mask, at, yaw, size, hairColour, skinColour);
             if (!headless && !skin.HidesFace(mask, wornBuffer))
             {

@@ -48,6 +48,10 @@ namespace M3AT
             {
                 return null;
             }
+            if (p != null && p.builtHat != null)
+            {
+                return UnderBuiltHat(hair, p.builtHat);   // a hat built from its sprites tucks it as a hand-made one does
+            }
             if (under == 0)
             {
                 return hair;
@@ -63,6 +67,32 @@ namespace M3AT
             {
                 cut = TuckedUnder(hair, RimOf(g));
                 tucked[key] = cut;
+            }
+            return cut;
+        }
+
+        private readonly Dictionary<Piece, Rim> builtRims = new Dictionary<Piece, Rim>();
+        private readonly Dictionary<KeyValuePair<Piece, Piece>, Piece> tuckedBuilt = new Dictionary<KeyValuePair<Piece, Piece>, Piece>();
+
+        // The hair cut at a built hat's rim and drawn in under it (once per style and hat).
+        private Piece UnderBuiltHat(Piece hair, Piece hat)
+        {
+            KeyValuePair<Piece, Piece> key = new KeyValuePair<Piece, Piece>(hair, hat);
+            Piece cut;
+            if (!tuckedBuilt.TryGetValue(key, out cut))
+            {
+                Rim rim;
+                if (!builtRims.TryGetValue(hat, out rim))
+                {
+                    rim = MeasureRim(hat.rest, hat.tris);
+                    builtRims[hat] = rim;
+                }
+                cut = TuckedUnder(hair, rim);
+                if (tuckedBuilt.Count > 256)
+                {
+                    tuckedBuilt.Clear();
+                }
+                tuckedBuilt[key] = cut;
             }
             return cut;
         }

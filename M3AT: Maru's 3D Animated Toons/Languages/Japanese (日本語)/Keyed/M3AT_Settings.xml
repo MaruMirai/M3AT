@@ -85,6 +85,8 @@
   <M3AT_EarHidingTip>猫耳、豚耳、垂れ耳を、頭にかぶったものの下に隠すかどうか（隠さないと突き抜けます）。\n\nすべての頭装備（初期値）：ヘルメットと、頭頂部を覆う帽子。\n\nヘルメットのみ：鎧のヘルメット（簡易、高性能、パワーアーマー、偵察、カタフラクトなど）。他の帽子からは耳が突き出ます。\n\n隠さない：耳は常に表示されます。</M3AT_EarHidingTip>
   <M3AT_WornGear>身に着けたパック、ベルト、頭装備</M3AT_WornGear>
   <M3AT_WornGearTip>ジャンプパック、シールドベルト、その他ポーンが身に着けるパック、ベルト、ランスを背中や腰に、ヘッドセット、マスク、冠、目隠し、奴隷の首輪を頭や首に、IsoRim のモデルで表示します。オフ：表示しません。</M3AT_WornGearTip>
+  <M3AT_BuiltHats>帽子を絵から作る</M3AT_BuiltHats>
+  <M3AT_BuiltHatsTip>専用の 3D モデルがない MOD の帽子やヘルメットを、一番近い M3AT の帽子で代用せず、その帽子自身の絵からつばまで含めて 3D の形に作ります。服装ツールでモデルを選んだ帽子はその選択のままです。</M3AT_BuiltHatsTip>
   <M3AT_SpriteClothes>代用の服をその服自身の絵で塗る</M3AT_SpriteClothes>
   <M3AT_SpriteClothesTip>専用の 3D 衣服がない他の MOD の服は、M3AT にある一番近い衣服（ドレス、スカート、ジャケット）で描かれます。これをオンにすると、その衣服を服自身のスプライト（正面、側面、背面）で塗るので、色、縁取り、模様が保たれます。オフ：衣服の無地のテクスチャを服の色で。</M3AT_SpriteClothesTip>
   <M3AT_GroundGarments>地面の衣服を M3AT で描く</M3AT_GroundGarments>

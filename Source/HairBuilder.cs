@@ -675,6 +675,51 @@ namespace M3AT
             return w;
         }
 
+        // Where a point of the chibi's model space is in sprite space (X the south sprite's column, Y its row, Z the east
+        // sprite's column), for what is built against the same frame as the hair: hats (HatBuilder.cs). The rows are the
+        // hair's but for the eye line, pinned lift higher (HatEyeLift, but none for a helmet over the face: HatBuilder.cs):
+        // headgear sprites come down to the 2D head's eye line (a cap's peak, a helmet's rim), and Facial Animation's eyes
+        // on the chibi are far taller than the 2D head's, so on the eye line itself a cap hid half of them. False if no
+        // head is ready.
+        internal static float HatEyeLift = 0.03f;   // cells (harness: M3AT_HAT_EYE_LIFT)
+
+        internal bool SpritePlace(Vector3 p, float lift, out float X, out float Y, out float Z)
+        {
+            X = Y = Z = 0f;
+            if (!HeadReady())
+            {
+                return false;
+            }
+            float pin = HatPin(lift);
+            float y = p.y;
+            Y = y <= chin ? hy1 + (chin - y) / sy : y >= pin ? hy0 + (top - y) * (EyeRow - hy0) / (top - pin) : EyeRow + (pin - y) * (hy1 - EyeRow) / (pin - chin);
+            X = midX - (p.x - cx) / sx;
+            Z = hz0 + (p.z - back) / sz;
+            return true;
+        }
+
+        // A sprite place in the chibi's model space by the hats' rows (SpritePlace's inverse).
+        internal Vector3 GamePlace(float X, float Y, float Z, float lift)
+        {
+            float pin = HatPin(lift);
+            float y = Y <= EyeRow ? top - (Y - hy0) * (top - pin) / (EyeRow - hy0) : Y <= hy1 ? pin - (Y - EyeRow) * (pin - chin) / (hy1 - EyeRow) : chin - (Y - hy1) * sy;
+            return new Vector3(cx - (X - midX) * sx, y, back + (Z - hz0) * sz);
+        }
+
+        private float HatPin(float lift)
+        {
+            return Mathf.Min(EyePin() + lift, top - 0.1f * (top - chin));
+        }
+
+        internal const float HatEyeRow = EyeRow;   // the sprites' eye line's row, for HatBuilder.cs
+
+        // The drawn-over head's outline in view v (HairBuilder.Sprites' order; Size x Size, rows top first, grown by
+        // HeadGrow), for fitting hats to the chibi's head; null if no head is ready.
+        internal bool[] HeadMask(int v)
+        {
+            return HeadReady() ? headMask[v] : null;
+        }
+
         // The scale across of sprite row Y on the chibi.
         private float AcrossAt(float Y)
         {

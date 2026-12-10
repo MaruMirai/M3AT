@@ -39,6 +39,9 @@ How to keep it:
 - Hair looks drawn rather than pasted on: the hairstyle art's black outline no longer smears across the 3D hair (the band along fringes, the black curves over the back of ponytails and the crown), strands run out from the crown, there is a soft highlight round the top of the head, and the tips are a little darker. Lines a hairstyle draws between its locks are kept. Hair already built is made again the first time it is worn
 - Flat beards (the default "Beards" setting) are painted in the toon style rather than being the beard's sprite pasted onto the face: no black band under the jaw, no smearing towards the sides, tufted ends, a band of light strands near the top that shows even on black hair and darker ends, a gap for the mouth with the moustache hanging over it, and they wrap round the jaw, with sideburns running up past the ear to the hair instead of stopping short of it. Stubble shows as a light shadow of specks instead of a solid black shape. The old flat look, the beard's sprite laid on the face, stays as "2D sprite" under Beards ("2D painted" is the default)
 
+### Other mods
+- Modded hats and helmets with no 3D model of their own (Vanilla Apparel Expanded's, Vanilla Armour Expanded's and the like) are built in 3D from their own pictures, brims and all, instead of being drawn as the nearest M3AT hat; the hair tucks under them as under M3AT's own hats (hoods and full helmets hide it), and a race's hats are fitted from its own head. Hats you chose a model for in the clothing tool keep it. Option "Hats from their pictures" (on)
+
 ### Options
 - Helmet visors are now pale glass like IsoRim's windows and vats, so they read as glass instead of a dark tint over the face. New option "Visor glass opacity" (in Drawing) makes them clearer or more opaque. Modders can give a helmet's glass its own colour and opacity in the garment kit ("Own glass")
 - New option under the screen-space outline: Outline brightness, from black to each part's own colour (15% by default, a little darker than before's 25%).
@@ -46,6 +49,7 @@ How to keep it:
 - Shadows on clothes are a little stronger by default ("Strength on clothes" 50%, was 40%)
 
 ### Fixes
+- Eyes show through the plate helmet's eye slit instead of the face being left off under it (Vanilla Armour Expanded's plate helmet)
 - In the mod options, clicking a button or tick just under a slider no longer moves the slider; sliders sit level with their names
 - The chibi size on a pawn's info card no longer overstates it when the mod options shrink the head (it counted the growth that keeps such a pawn's height as extra height); pawns were always drawn at the right height
 - A pawn height of 1.30 or 1.55 chosen with a smaller head is now carried across to the new head sizing like any other, if the mod options were opened before a map loaded; until now those pawns came out taller than before
