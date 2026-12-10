@@ -52,6 +52,11 @@ namespace M3AT
             {
                 return UnderBuiltHat(hair, p.builtHat);   // a hat built from its sprites tucks it as a hand-made one does
             }
+            int squasher = SquasherIn(mask);
+            if (squasher > 0)
+            {
+                return SquashedUnder(hair, squasher);   // under a helmet's glass (HairUnderGlass.cs)
+            }
             if (under == 0)
             {
                 return hair;

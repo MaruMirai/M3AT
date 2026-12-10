@@ -1018,6 +1018,7 @@ namespace M3AT
                 case "tintmask": return TintMaskTest();
                 case "armourgrid": return ArmourGridTest();
                 case "visorglass": return VisorGlassTest();
+                case "hairglass": return HairGlassTest();
                 case "underwear": return UnderwearTest();
                 case "raceclothes": return RaceClothesTest();
                 case "clothesdevlog": return ClothesDevlogTest(DevlogOutfits, "clothesdevlog");

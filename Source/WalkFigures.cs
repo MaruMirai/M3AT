@@ -7856,7 +7856,7 @@ namespace M3AT
             // having no head at all (CutLimbs has cut it off). A baby has none. A hat only cuts it (DrawHair).
             bool headless = pawn.health != null && !pawn.health.hediffSet.HasHead;
             bool builtHides = fig.builtHat != null && fig.builtHat.hideHair == 1;   // a hood or full helmet built from its sprites (BuiltHats.cs)
-            HairDef hair = skin.HidesHair(mask) || builtHides || headless || Baby(pawn) ? null : HairBuilder.HairOf(pawn);   // with a race's hair add-ons (AddonHair.cs)
+            HairDef hair = skin.LeavesHairOff(mask) || builtHides || headless || Baby(pawn) ? null : HairBuilder.HairOf(pawn);   // with a race's hair add-ons (AddonHair.cs)
             skin.HairUnderHats(fig, hair, mask);
             // Greyed with age (GreyingHair.cs); white for a race's hair painted in its own colours (Maru's), as HAR draws it.
             Color hairColour = HairBuilder.UntintedHair(hair) ? Color.white : HairColourOf(pawn);
@@ -7951,7 +7951,7 @@ namespace M3AT
             }
             else if (beard != null)
             {
-                skin.DrawBeard(fig, beard, at, yaw, size, hairColour);
+                skin.DrawBeard(fig, beard, mask, at, yaw, size, hairColour);
             }
             if (earFile != null)
             {
@@ -7998,7 +7998,7 @@ namespace M3AT
             {
                 for (int i = 0; i < worn.Count; i++)
                 {
-                    if (SkinnedFigure.HidesBeard(worn[i].def))
+                    if (SkinnedFigure.HidesBeard(worn[i].def) && !skin.BeardUnderGlass(mask, wornBuffer, worn[i]))
                     {
                         return null;
                     }

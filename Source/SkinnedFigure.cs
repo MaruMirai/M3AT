@@ -183,7 +183,7 @@ namespace M3AT
             public int[] firstWeight;   // vertex i's weights are weightBone/weight[firstWeight[i] .. firstWeight[i + 1])
             public int[] weightBone;
             public float[] weight;
-            public readonly Dictionary<string, Vector3[]> keys = new Dictionary<string, Vector3[]>(StringComparer.OrdinalIgnoreCase);   // each vertex's move, cells
+            public Dictionary<string, Vector3[]> keys = new Dictionary<string, Vector3[]>(StringComparer.OrdinalIgnoreCase);   // each vertex's move, cells
             public Vector2[] uvs;       // texture places (hair); null: none
             public float[] shade;       // each vertex's colour against the tint (the Furskin tufts on the coat, CoatTufts); null: the tint alone
             public Vector3[] normal;    // normals from the file (hair, whose vertices are split where its sprites meet); null: worked out
@@ -645,6 +645,10 @@ namespace M3AT
                 if (piece.hideHair == 1 || (piece.hideHair == -1 && scalpGone * 2 > scalpAll && scalpAll > 0))
                 {
                     hairHiders |= GarmentBit(g);
+                    if (piece.visor != null)
+                    {
+                        hairSquashers |= GarmentBit(g);   // seen through its glass: squashed under it (HairUnderGlass.cs)
+                    }
                 }
                 if (piece.hideHair == 2)
                 {
@@ -1253,6 +1257,9 @@ namespace M3AT
                         + ": those past it (by name, from " + all[MaxHiding + 1].name + ") hide nothing and are hidden by nothing.");
                 }
                 s.ReadCoat();
+#if AUTOTEST
+                s.TestGlassFront();   // a mock-up helmet with a big face glass (HairUnderGlass.cs)
+#endif
                 s.FindHeadHiders();
                 s.ReadAnim(animPath);
                 s.ReadDeadFalls(Path.Combine(folder, "dead_falls.txt"));
@@ -5079,14 +5086,17 @@ namespace M3AT
 
         // Draws the beard of this style as DrawHair draws hair; its outline is from its own mesh, as it has no shell. Nothing
         // while it is being built or if there is none to be had.
-        public void DrawBeard(Posed p, BeardDef style, Vector3 position, float yaw, float size, Color tint)
+        // Squashed under a helmet's glass in mask (HairUnderGlass.cs).
+        public void DrawBeard(Posed p, BeardDef style, GarmentMask mask, Vector3 position, float yaw, float size, Color tint)
         {
-            Piece beard = Beard(style);
-            Material solid = beard != null ? TexturedMaterial(beard) : null;
+            Piece whole = Beard(style);
+            Material solid = whole != null ? TexturedMaterial(whole) : null;
             if (solid == null)
             {
                 return;
             }
+            Piece beard = WornBeard(whole, mask);
+            beard.mark = whole.mark;
             if (p.beardPiece != beard)
             {
                 if (p.beard != null)

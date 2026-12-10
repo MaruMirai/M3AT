@@ -38,6 +38,7 @@ How to keep it:
 ### Hair
 - Hair looks drawn rather than pasted on: the hairstyle art's black outline no longer smears across the 3D hair (the band along fringes, the black curves over the back of ponytails and the crown), strands run out from the crown, there is a soft highlight round the top of the head, and the tips are a little darker. Lines a hairstyle draws between its locks are kept. Hair already built is made again the first time it is worn
 - Flat beards (the default "Beards" setting) are painted in the toon style rather than being the beard's sprite pasted onto the face: no black band under the jaw, no smearing towards the sides, tufted ends, a band of light strands near the top that shows even on black hair and darker ends, a gap for the mouth with the moustache hanging over it, and they wrap round the jaw, with sideburns running up past the ear to the hair instead of stopping short of it. Stubble shows as a light shadow of specks instead of a solid black shape. The old flat look, the beard's sprite laid on the face, stays as "2D sprite" under Beards ("2D painted" is the default)
+- Helmets with a glass visor no longer show a bald head through the glass: the hair is drawn squashed down inside the helmet, and long hair hangs out under an open one. Beards show behind the glass too
 
 ### Other mods
 - Hair packs made for M3AT (such as AFU Men's and Women's Hairstyles - M3AT) are listed in the content packs window, with how many styles they have and what they cost, and their hair can be switched back to M3AT's own there
