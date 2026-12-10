@@ -40,6 +40,7 @@ How to keep it:
 - Flat beards (the default "Beards" setting) are painted in the toon style rather than being the beard's sprite pasted onto the face: no black band under the jaw, no smearing towards the sides, tufted ends, a band of light strands near the top that shows even on black hair and darker ends, a gap for the mouth with the moustache hanging over it, and they wrap round the jaw, with sideburns running up past the ear to the hair instead of stopping short of it. Stubble shows as a light shadow of specks instead of a solid black shape. The old flat look, the beard's sprite laid on the face, stays as "2D sprite" under Beards ("2D painted" is the default)
 
 ### Other mods
+- Hair packs made for M3AT (such as AFU Men's and Women's Hairstyles - M3AT) are listed in the content packs window, with how many styles they have and what they cost, and their hair can be switched back to M3AT's own there
 - Modded hats and helmets with no 3D model of their own (Vanilla Apparel Expanded's, Vanilla Armour Expanded's and the like) are built in 3D from their own pictures, brims and all, instead of being drawn as the nearest M3AT hat; the hair tucks under them as under M3AT's own hats (hoods and full helmets hide it), and a race's hats are fitted from its own head. Hats you chose a model for in the clothing tool keep it. Option "Hats from their pictures" (on)
 
 ### Options

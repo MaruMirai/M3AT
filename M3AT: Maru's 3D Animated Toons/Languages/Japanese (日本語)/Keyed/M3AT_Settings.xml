@@ -532,6 +532,9 @@
   <M3AT_NoteBuiltEars>自動生成（開発中）</M3AT_NoteBuiltEars>
   <M3AT_HintHair>M3AT が種族の髪の絵から髪を作ります。</M3AT_HintHair>
   <M3AT_NoteHair>自動生成</M3AT_NoteHair>
+  <M3AT_HintHairPictures>M3AT が各髪型の絵から髪を作ります。</M3AT_HintHairPictures>
+  <M3AT_NoteHairPictures>自動生成</M3AT_NoteHairPictures>
+  <M3AT_HintHairModels>パック独自の 3D 髪モデルをそのまま描きます。「髪の細かさ」オプションでは簡略化されません。</M3AT_HintHairModels>
   <M3AT_HintHeadwearFit>髪と耳の上に帽子やヘルメットを載せる M3AT 自身の調整。</M3AT_HintHeadwearFit>
   <M3AT_NoteHeadwearFit>–</M3AT_NoteHeadwearFit>
   <M3AT_HintSkinColour>M3AT のものは、ゲームがその種族に表示する色に従います。</M3AT_HintSkinColour>
@@ -582,6 +585,7 @@
   <M3AT_GarmentDetailUpTo>{0}（最大 {1} ポリゴン）</M3AT_GarmentDetailUpTo>
   <M3AT_GarmentDetailTip>ポリゴン数の多い MOD のモデルを、似た衣服の M3AT のポリゴン数を基に、より少ないポリゴンで作り直します。また、一辺が {4} ピクセルを超える画像は縮小します。\n\n低ポリゴン：M3AT の最大 {1} 倍。最も多く削り、遅いコンピューター向けです。\n初期値：M3AT の最大 {0} 倍。\n高ポリゴン：M3AT の最大 {2} 倍。作者の細部をより多く残します。\nなし：作者が作ったまま、最大 {5} ポリゴン、画像サイズは 2 倍まで。\n\nこのセッションで最適化したもの：{6}。コンテンツ切り替えとバグ報告に一覧があります。再起動後に反映されます。</M3AT_GarmentDetailTip>
   <M3AT_ContentPatches>M3AT 自身のメソッドを {0} 個変更します。その一部は毎フレーム実行されます。M3AT の API を使うパックには必要ありません。</M3AT_ContentPatches>
+  <M3AT_ContentHairStyles>髪型とひげ {0} 種の 3D モデル、平均 {1} ポリゴン、そのまま描画（「髪の細かさ」では簡略化されません）。</M3AT_ContentHairStyles>
   <M3AT_HintOther>M3AT が特定できない方法で M3AT のコードを変更します。M3AT のものに切り替えるとそれらの変更が外れます。</M3AT_HintOther>
   <M3AT_CostTris>{0} ポリゴン</M3AT_CostTris>
   <M3AT_GarmentDetailBody>&lt;color=#ffcc59&gt;{0} は M3AT の体を変更します：体は {1} ポリゴンから現在 {2}、M3AT 自身の衣服は {3} から現在 {4}。M3AT はどのレベルでもこれらを自動最適化できません：この設定が軽くするのは他の MOD 自身の衣服だけです。元に戻すにはコンテンツ切り替えで M3AT の体を選んでください。&lt;/color&gt;</M3AT_GarmentDetailBody>

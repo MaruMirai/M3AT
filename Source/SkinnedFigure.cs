@@ -278,7 +278,10 @@ namespace M3AT
         private readonly List<int> scalpGiven = new List<int>();
         private readonly List<Vector3> hairlineGiven = new List<Vector3>();   // skin.txt's hairline line (the rig's Hairline curve), in order round it   // the body's scalp vertices from skin.txt's scalp line (the rig's Scalp group)
         private readonly Dictionary<bool[], int[]> faceTrisOff = new Dictionary<bool[], int[]>();   // by scalp (FaceTrisOff)
-        private List<string> hairRoots;   // where finished hair files are looked for, in order (the cache not among them)
+        private List<KeyValuePair<string, ModContentPack>> hairRoots;   // where finished hair files are looked for, in order, with their mods (the cache not among them)
+        private string hairRootsUsed;   // the hair roots in use when hairs was filled (TakeHairPacks), to read them again when that changes
+        private int hairRootsVersion = -1;   // the AddOns.Version it was worked out at
+        private readonly Dictionary<string, string> hairFrom = new Dictionary<string, string>();   // by style: the M3AThair folder it was read from, for tests (HairSourceOf)
         private int finishedAt = -1;   // the frame the builder's finished styles were last taken in
 
         private class Clip
@@ -5694,6 +5697,7 @@ namespace M3AT
             }
             TakeBuilt();
             TakeHairDetail();
+            TakeHairPacks();
             Piece h;
             if (hairs.TryGetValue(style, out h))
             {
@@ -5704,12 +5708,13 @@ namespace M3AT
             {
                 return null;
             }
-            foreach (string root in HairRoots())
+            foreach (KeyValuePair<string, ModContentPack> root in HairRoots())
             {
-                if (File.Exists(Path.Combine(root, style + ".txt")))
+                if (HairRootUsed(root.Value) && File.Exists(Path.Combine(root.Key, style + ".txt")))
                 {
-                    h = LoadHair(root, style, false, beard);
+                    h = LoadHair(root.Key, style, false, beard);
                     hairs[style] = h;
+                    hairFrom[style] = root.Key;
                     return h;
                 }
             }
@@ -5757,7 +5762,76 @@ namespace M3AT
                     hairImages[hair.Key] = hair.Value;
                 }
             }
+            ForgetHair();
+        }
+
+        // When a hair pack is switched (the content packs window, a benchmark turn), every style is read again from where
+        // it now comes from. The textures kept by style (hairImages) go too: a style of the same name from the other
+        // source has art of its own (a pack's strand texture, or the built hair's sprite atlas).
+        private void TakeHairPacks()
+        {
+            if (hairRootsVersion == AddOns.Version)
+            {
+                return;
+            }
+            hairRootsVersion = AddOns.Version;
+            string used = "";
+            foreach (KeyValuePair<string, ModContentPack> root in HairRoots())
+            {
+                if (HairRootUsed(root.Value))
+                {
+                    used += root.Key + "|";
+                }
+            }
+            if (hairRootsUsed == null)
+            {
+                hairRootsUsed = used;
+                return;
+            }
+            if (used != hairRootsUsed)
+            {
+                hairRootsUsed = used;
+                hairImages.Clear();
+                ForgetHair();
+            }
+        }
+
+        // A hair pack's styles are drawn unless its mod is off for a benchmark turn or the player has M3AT draw the hair.
+        private static bool HairRootUsed(ModContentPack mod)
+        {
+            return mod == null || !AddOns.IsOff(mod.PackageId) && ContentSources.UsesPack(mod.PackageId, ContentPart.Hair);
+        }
+
+        // Where a style's hair now comes from: the M3AThair folder it was read from, "built" (by M3AT, from its sprites),
+        // or null if it hasn't been read since the last change (the autotests).
+        internal string HairSourceOf(HairDef def)
+        {
+            string style = StyleOf(def);
+            Piece h;
+            if (style == null || !hairs.TryGetValue(style, out h) || h == null)
+            {
+                return null;
+            }
+            string root;
+            return hairFrom.TryGetValue(style, out root) ? root : "built";
+        }
+
+        // The styles read now and where from, for a test's report.
+        internal string HairStylesReadForTest(HairDef def)
+        {
+            List<string> said = new List<string>();
+            foreach (KeyValuePair<string, Piece> h in hairs)
+            {
+                string root;
+                said.Add(h.Key + (h.Value == null ? " (none)" : hairFrom.TryGetValue(h.Key, out root) ? " (" + root + ")" : " (built)"));
+            }
+            return "asked " + StyleOf(def) + "; read: " + (said.Count > 0 ? string.Join(", ", said.ToArray()) : "nothing");
+        }
+
+        private void ForgetHair()
+        {
             hairs.Clear();
+            hairFrom.Clear();
             tucked.Clear();
             outlineTris.Clear();
             hairShadows.Clear();   // the re-cut hair throws its own (HairShadow.cs)
@@ -5767,25 +5841,53 @@ namespace M3AT
             }
         }
 
-        // Each active mod's M3AThair folder (not this one's: it ships none).
-        private List<string> HairRoots()
+        // Each active mod's M3AThair folder (not this one's: it ships none), with its mod.
+        private List<KeyValuePair<string, ModContentPack>> HairRoots()
         {
             if (hairRoots != null)
             {
                 return hairRoots;
             }
-            hairRoots = new List<string>();
+            hairRoots = new List<KeyValuePair<string, ModContentPack>>();
             string own = Path.GetFullPath(folder);
             foreach (ModContentPack mod in LoadedModManager.RunningModsListForReading)
             {
                 string dir = Path.Combine(mod.RootDir, ModHairFolder);
                 if (Directory.Exists(dir) && !own.StartsWith(Path.GetFullPath(mod.RootDir)))
                 {
-                    hairRoots.Add(dir);
+                    hairRoots.Add(new KeyValuePair<string, ModContentPack>(dir, mod));
                     Log.Message(Tag + "hair for the chibi from " + mod.Name + " (" + dir + ").");
                 }
             }
             return hairRoots;
+        }
+
+        private static readonly Dictionary<string, int> hairStylesIn = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+        // How many hair and beard styles a mod's M3AThair folder has (its .txt meshes, beards/ too); 0 if it has none.
+        // Counted once a session, for the content packs (AddOns.Find).
+        internal static int HairStylesIn(ModContentPack mod)
+        {
+            int n;
+            if (mod == null || mod.RootDir == null)
+            {
+                return 0;
+            }
+            if (!hairStylesIn.TryGetValue(mod.RootDir, out n))
+            {
+                string dir = Path.Combine(mod.RootDir, ModHairFolder);
+                try
+                {
+                    n = Directory.Exists(dir) ? Directory.GetFiles(dir, "*.txt", SearchOption.AllDirectories).Length : 0;
+                }
+                catch (Exception e)
+                {
+                    Log.Warning(Tag + "couldn't count the hair styles in " + dir + ": " + e.Message);
+                    n = 0;
+                }
+                hairStylesIn[mod.RootDir] = n;
+            }
+            return n;
         }
 
         // The builder, made the first time a style needs building; null if it can't be.

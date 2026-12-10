@@ -10,6 +10,7 @@ namespace M3AT
     // Other mods that change how M3AT draws its chibis ("add-ons", "content packs" to the player: ContentSources.cs). What an
     // add-on is made of, by the mod it comes from:
     //   - garments and gene parts (Piece.owner: its M3ATgarments folder, or files it put on skin.txt's list);
+    //   - hair and beard models in a M3AThair folder (SkinnedFigure.HairStylesIn), drawn in place of the hair M3AT builds;
     //   - Harmony patches on M3AT's own methods (the Miho and Wolfein packs reach M3AT's ears, tail, hair, face and hats
     //     that way), the mod found by the assembly the patch method is in, each patch's part by the method it patches
     //     (ContentSources.PartOf);
@@ -25,7 +26,7 @@ namespace M3AT
         internal sealed class AddOn
         {
             public string packageId, name;
-            public int garments, geneParts, patches, posers;
+            public int garments, geneParts, patches, posers, hairStyles;
             public readonly HashSet<ContentPart> parts = new HashSet<ContentPart>();
             public readonly List<string> races = new List<string>();   // the races its IsoRim alien pack names, if any
             public Assembly[] assemblies = new Assembly[0];
@@ -102,6 +103,18 @@ namespace M3AT
                         }
                         a.parts.Add(owner.Value);   // GeneParts, Armour (armour and helmets) or Clothing
                     }
+                }
+            }
+            // Hair packs: a M3AThair folder of styles (AFU Men's and Women's Hairstyles - M3AT, the first, Dec 2026). With
+            // no patches and no garments they were used but never listed, so a player couldn't switch them off.
+            foreach (ModContentPack mod in LoadedModManager.RunningModsListForReading)
+            {
+                int styles = SkinnedFigure.HairStylesIn(mod);
+                if (styles > 0 && !Own(mod))
+                {
+                    AddOn a = of(mod);
+                    a.hairStyles = styles;
+                    a.parts.Add(ContentPart.Hair);
                 }
             }
             foreach (KeyValuePair<MethodBase, Patch> p in PatchesOnOurs().Concat(taken.Select(t => new KeyValuePair<MethodBase, Patch>(t.original, t.patch))))

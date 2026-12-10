@@ -532,6 +532,9 @@
   <M3AT_NoteBuiltEars>自动生成（开发中）</M3AT_NoteBuiltEars>
   <M3AT_HintHair>M3AT 根据该种族的发型图片生成头发。</M3AT_HintHair>
   <M3AT_NoteHair>自动生成</M3AT_NoteHair>
+  <M3AT_HintHairPictures>M3AT 根据每种发型的图片生成头发。</M3AT_HintHairPictures>
+  <M3AT_NoteHairPictures>自动生成</M3AT_NoteHairPictures>
+  <M3AT_HintHairModels>内容包自带的 3D 头发模型，完整绘制：“头发细节”选项不会简化它们。</M3AT_HintHairModels>
   <M3AT_HintHeadwearFit>M3AT 自己调整帽子和头盔在头发和耳朵上的贴合。</M3AT_HintHeadwearFit>
   <M3AT_NoteHeadwearFit>–</M3AT_NoteHeadwearFit>
   <M3AT_HintSkinColour>M3AT 的肤色与游戏中该种族显示的颜色一致。</M3AT_HintSkinColour>
@@ -582,6 +585,7 @@
   <M3AT_GarmentDetailUpTo>{0}（最多 {1} 个面）</M3AT_GarmentDetailUpTo>
   <M3AT_GarmentDetailTip>将其他模组中面数较高的模型重建为较低面数，以 M3AT 类似服装的面数为准；边长超过 {4} 像素的贴图会被缩小。\n\n较低面数：最多为 M3AT 的 {1} 倍，削减最多，适合较慢的电脑。\n默认：最多为 M3AT 的 {0} 倍。\n较高面数：最多为 M3AT 的 {2} 倍，保留更多作者的细节。\n无：按作者原样保留，最多 {5} 个面，贴图上限加倍。\n\n本次已优化：{6} 件；内容切换器和错误报告中会列出。重启游戏后生效。</M3AT_GarmentDetailTip>
   <M3AT_ContentPatches>修改了 M3AT 自己的 {0} 个方法，其中一些每帧都会运行。使用 M3AT API 的内容包无需这样做。</M3AT_ContentPatches>
+  <M3AT_ContentHairStyles>{0} 种头发和胡须的 3D 模型，平均每个 {1} 个多边形，完整绘制（“头发细节”不会简化它们）。</M3AT_ContentHairStyles>
   <M3AT_HintOther>以 M3AT 无法识别的方式修改了 M3AT 的代码；切换为 M3AT 的会移除这些修改。</M3AT_HintOther>
   <M3AT_CostTris>{0} 个面</M3AT_CostTris>
   <M3AT_GarmentDetailBody>&lt;color=#ffcc59&gt;{0} 修改了 M3AT 的身体：身体 {1} 个面，现在 {2}；M3AT 自己的服装 {3}，现在 {4}。M3AT 在任何等级下都无法自动优化这些：此选项只减轻其他模组自己的服装。在内容切换器中选择 M3AT 的身体即可撤销。&lt;/color&gt;</M3AT_GarmentDetailBody>

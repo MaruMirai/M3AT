@@ -117,6 +117,10 @@ namespace M3AT
                 {
                     list.Label("M3AT_ContentPatches".Translate(a.patches));
                 }
+                if (a.hairStyles > 0)
+                {
+                    list.Label("M3AT_ContentHairStyles".Translate(a.hairStyles, Costs.N(HairPackMean(a.packageId))));
+                }
                 GUI.color = Color.white;
                 Text.Font = GameFont.Small;
                 Costs.PackLines(list, a, pawn == null);
@@ -1098,7 +1102,13 @@ namespace M3AT
                     // Automatched where any of the pack's armour has no garment of its own; else M3AT's own armour, said only in the tooltip.
                     return pack ? null : MatchHint(a, ContentPart.Armour, "M3AT_HintArmour");
                 case ContentPart.Hair:
-                    return pack ? null : "M3AT_HintHair";   // always built from the hair pictures
+                    // A hair pack's own models (a M3AThair folder) are drawn whole; M3AT builds the same styles from
+                    // their pictures. A race's hair (a pack that patches M3AT's hair) is built from the race's pictures.
+                    if (pack)
+                    {
+                        return a.hairStyles > 0 ? "M3AT_HintHairModels" : null;
+                    }
+                    return a.hairStyles > 0 && a.races.Count == 0 ? "M3AT_HintHairPictures" : "M3AT_HintHair";
                 case ContentPart.HeadwearFit:
                     return pack ? null : "M3AT_HintHeadwearFit";   // a dash: nothing more to say of M3AT's
                 case ContentPart.SkinColour:
@@ -1237,6 +1247,43 @@ namespace M3AT
             files = n[0] + n[1];
             int kinds = (n[0] > 0 ? 1 : 0) + (n[1] > 0 ? 1 : 0);
             mean = kinds > 0 ? (int)(((n[0] > 0 ? sum[0] / n[0] : 0) + (n[1] > 0 ? sum[1] / n[1] : 0)) / kinds) : 0;
+        }
+
+        private static readonly Dictionary<string, int> hairPackMeans = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+        // A hair pack's styles' mean triangles (its M3AThair folder's .txt meshes), read once a session.
+        private static int HairPackMean(string packageId)
+        {
+            int mean;
+            if (hairPackMeans.TryGetValue(packageId, out mean))
+            {
+                return mean;
+            }
+            ModContentPack mod = AddOns.ModById(packageId);
+            string dir = mod != null ? System.IO.Path.Combine(mod.RootDir, "M3AThair") : null;
+            long sum = 0;
+            int n = 0;
+            try
+            {
+                if (dir != null && System.IO.Directory.Exists(dir))
+                {
+                    foreach (string path in System.IO.Directory.EnumerateFiles(dir, "*.txt", System.IO.SearchOption.AllDirectories))
+                    {
+                        int tris = SkinnedFigure.FileTriangles(path);
+                        if (tris > 0)
+                        {
+                            sum += tris;
+                            n++;
+                        }
+                    }
+                }
+            }
+            catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException)
+            {
+            }
+            mean = n > 0 ? (int)(sum / n) : 0;
+            hairPackMeans[packageId] = mean;
+            return mean;
         }
 
         private static string RaceLabel(string defName)
