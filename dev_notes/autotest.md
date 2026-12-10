@@ -119,6 +119,7 @@ Bodies:
 Content packs:
 - `contentnotice` (with `--screen`, as the rendered videos have no interface; `M3AT_ADD_MODS="aalummi.isorimwaylith.wolfeinpack saiha.isorimwaylith.mihopack.loadtimeart"`): the shown flag cleared and the notice queued again; checks it waits out its delay, then shows with its how-to-open line, is marked shown, and that its button opens the content manager. The game's own `--screen` recording left no video in Nov 2026 (cause not found; the window is titled as `BeginRecording` looks for), so it was recorded from outside with ffmpeg `x11grab` and cropped to the game window (`dev_notes/options.md`, Content packs).
 
+- `beautyfaces` (`--stills`, `Source/AutoTestBeautyFaces.cs`): humans by the Beauty trait, each alone at the middle in turn, close on each face with "Faces show beauty" on and off back to back; `M3AT_QUIRKS=all` for every quirk at both strengths, `M3AT_FACE_VIEWS` for the views; checks each one's quirk (`FaceLayers.QuirkOf`) and no drawing errors (`dev_notes/faces.md`).
 No pawn, notes only:
 - `standins`: the garment drawn for every apparel loaded (own, stand-ins or none), checking no belt or shield gets one and all the game's body and head wear is drawn.
 - `retextured`: every official weapon's binding (`Api.HowBound`), `WeaponRule`'s answer and whether drawn as its model, with `retexturedWeaponModels` on then off; also how many `RestoredModels` gave back (23 with the old CE pack, none with the Workshop one).

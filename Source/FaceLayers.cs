@@ -990,6 +990,7 @@ namespace M3AT
                         if (f.layers[i] == "Basic" && (open == null || IsDummy(open) || now == was))
                         {
                             TalkNoOpen++;
+            TakeQuirk(pawn);    // and set a little off for an ugly pawn (FaceQuirks.cs)
                         }
 #endif
                         if (open != null && !IsDummy(open))

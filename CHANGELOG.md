@@ -41,6 +41,7 @@ How to keep it:
 - Helmets with a glass visor no longer show a bald head through the glass: the hair is drawn squashed down inside the helmet, and long hair hangs out under an open one. Beards show behind the glass too
 
 ### Other mods
+- Vanilla Races Expanded - Insector: the spelopede and megaspider horns are drawn as M3AT's centre and demon horns instead of being built from their pictures (the spelopede horn floated above the head)
 - Hair packs made for M3AT (such as AFU Men's and Women's Hairstyles - M3AT) are listed in the content packs window, with how many styles they have and what they cost, and their hair can be switched back to M3AT's own there
 - Modded hats and helmets with no 3D model of their own (Vanilla Apparel Expanded's, Vanilla Armour Expanded's and the like) are built in 3D from their own pictures, brims and all, instead of being drawn as the nearest M3AT hat; the hair tucks under them as under M3AT's own hats (hoods and full helmets hide it), and a race's hats are fitted from its own head. Hats you chose a model for in the clothing tool keep it. Option "Hats from their pictures" (on)
 
@@ -97,6 +98,7 @@ How to keep it:
 
 ### Faces and hair
 - Pigtails, ponytails and twin tails at the sides of the head are separate tails instead of one wide mushroom of hair
+- Ugly pawns' faces show it: their eyes, brows or mouth are set a little off (eyes set high, to one side, wide- or close-set or small, brows low, the mouth to one side or big), a different way on each pawn and more for staggeringly ugly ones. Goes by the pawn's beauty, the trait and Biotech's genes (option "Faces show beauty", Faces section)
 - Flat beards fade out under the chin instead of smearing across it
 - Furskin pawns no longer have fur tufts across the corners of their eyes
 

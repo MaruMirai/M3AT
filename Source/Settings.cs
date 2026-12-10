@@ -234,6 +234,7 @@ namespace M3AT
         public bool hairShadow = true;
         public bool celFace = true;
         public bool blush = true;   // soft rosy cheeks on the face, with Anime face shading (FaceShading.cs)   // the face shaded as a rounded head in two tones, with a nose shadow (FaceShading.cs)   // the hair's shadow on the face, under the fringe as the camera sees it (HairShadow.cs)
+        public bool beautyFaces = true;   // an ugly pawn's eyes, brows or mouth set a little off (FaceQuirks.cs)
         public bool prostheticEyes = true;   // and a bionic or archotech eye's iris; off: the pawn's own eye (WalkFigures.ProstheticEyesShow)
         public bool archotechProsthetics = true;   // and an archotech one too; off: as flesh (WalkFigures.ArchotechShows)
         public bool visibleWounds = true;   // injuries, blood, bandages and scars are drawn on the pawn (WalkFigures.VisibleWounds)
@@ -424,6 +425,7 @@ namespace M3AT
             Scribe_Values.Look(ref hairShadow, "hairShadow", true);
             Scribe_Values.Look(ref celFace, "celFace", true);
             Scribe_Values.Look(ref blush, "blush", true);
+            Scribe_Values.Look(ref beautyFaces, "beautyFaces", true);
             Scribe_Values.Look(ref outlines, "outlines", true);
             Scribe_Values.Look(ref outlineMode, "outlineMode", OutlineMode.ScreenSpace);
             if (Scribe.mode == LoadSaveMode.LoadingVars)
@@ -1080,6 +1082,7 @@ namespace M3AT
             if (Settings.celFace)
             {
                 list.CheckboxLabeled("  " + "M3AT_Blush".Translate(), ref Settings.blush, "M3AT_BlushTip".Translate());
+            list.CheckboxLabeled("M3AT_BeautyFaces".Translate(), ref Settings.beautyFaces, "M3AT_BeautyFacesTip".Translate());
             }
         }
 

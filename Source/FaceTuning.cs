@@ -100,6 +100,7 @@ namespace M3AT
             bool mouth = kind == "MouthControllerComp";
             bool sized = mouth && Mathf.Abs(drawMouthScale * drawMouthShape - 1f) > 1e-4f;   // another race's mouth fitted to a human's size, a wide shape narrowed (FaceRestyle.cs)
             sized |= DevTuning;   // the dev window's numbers on every face (FaceDevTune.cs)
+            sized |= mouth && drawQuirk.Mouth;   // the pawn's quirk (FaceQuirks.cs)
             if (s == null || (!noting && !sized && s.faceTunes.Count == 0 && (!mouth || s.mouthTunes.Count == 0)))
             {
                 return Vector3.zero;
@@ -127,6 +128,10 @@ namespace M3AT
             if (!faced)
             {
                 face = new Vector3(0f, 0f, 1f);
+            }
+            if (mouth && drawQuirk.Mouth)
+            {
+                mouthTune = new Vector3(mouthTune.x + drawQuirk.mouthAcross, mouthTune.y + drawQuirk.mouthUp, mouthTune.z * drawQuirk.mouthSize);
             }
             if (DevTuning)
             {

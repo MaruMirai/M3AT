@@ -81,6 +81,13 @@ namespace M3AT
             { "AFU_BA_SnakeTail", AnimalParts.SnakeTail },
             { "AFU_HA_SpikedHorn", AnimalParts.SpikedHorns },
             { "AFU_HA_DemonHorn", AnimalParts.DemonHorns },
+            // Vanilla Races Expanded - Insector (vanillaracesexpanded.insector; 2026-12-10): its spelopede horn, one horn up
+            // from the forehead, built from its picture stood clear above the head; as the centre horn. Its megaspider
+            // horns, two wide horns curving up and out, as the demon horns. Each in its cosmetic and evolution gene.
+            { "VRE_SpelopedeHorn", AnimalParts.CenterHorns },
+            { "VRE_SpelopedeHorn_Cosmetic", AnimalParts.CenterHorns },
+            { "VRE_MegaspiderHorns", AnimalParts.DemonHorns },
+            { "VRE_MegaspiderHorns_Cosmetic", AnimalParts.DemonHorns },
         };
 
         internal sealed class CatLike

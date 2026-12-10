@@ -349,7 +349,7 @@ namespace M3AT
 
         private static float SpreadOf(string kind)
         {
-            return SpreadsWithEyes(kind) ? drawSpread + DevEyes.y : 0f;   // the dev window's on top (FaceDevTune.cs)
+            return SpreadsWithEyes(kind) ? drawSpread + DevEyes.y + drawQuirk.eyeOut : 0f;   // the dev window's and the pawn's quirk on top (FaceDevTune.cs, FaceQuirks.cs)
         }
 
         // The move up for one of the pawn being drawn's layers (its shift's y).
@@ -363,8 +363,9 @@ namespace M3AT
         // times bigger there and the player's tuning still moves it.
         private static Vector3 WithEyeFit(Vector3 tune, string kind)
         {
-            float k = drawEyeFit.scale * DevEyes.z;
-            if (!SpreadsWithEyes(kind) || k <= 0f || Mathf.Abs(k - 1f) < 1e-4f)
+            float k = drawEyeFit.scale * DevEyes.z * QuirkSizeOf(kind);
+            Vector2 d = QuirkMoveOf(kind);   // the pawn's quirk's move (FaceQuirks.cs)
+            if (!SpreadsWithEyes(kind) || k <= 0f || (Mathf.Abs(k - 1f) < 1e-4f && d == Vector2.zero))
             {
                 return tune;
             }

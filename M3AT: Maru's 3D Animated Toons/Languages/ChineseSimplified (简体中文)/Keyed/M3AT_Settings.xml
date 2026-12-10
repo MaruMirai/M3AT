@@ -74,6 +74,8 @@
   <M3AT_CelFaceTip>脸部像动漫绘画那样上色：亮部和柔和的粉色阴影两种干净的色调，沿脸颊呈弧形，鼻子旁有一小块阴影，而不是3D头部的平面。关闭：按头部形状上色。</M3AT_CelFaceTip>
   <M3AT_Blush>红润的脸颊</M3AT_Blush>
   <M3AT_BlushTip>在脸颊上画上柔和的粉色腮红，像动漫人物那样。需开启动漫风格的脸部阴影。</M3AT_BlushTip>
+  <M3AT_BeautyFaces>面容体现美丑</M3AT_BeautyFaces>
+  <M3AT_BeautyFacesTip>丑陋的小人的眼睛、眉毛或嘴巴会略微错位，每个小人各不相同，越丑越明显。依据小人的美貌（特性与基因）。</M3AT_BeautyFacesTip>
   <M3AT_Clothes>服装与装备</M3AT_Clothes>
   <M3AT_Shoes>穿衣时画上假鞋</M3AT_Shoes>
   <M3AT_ShoesTip>仅外观：衣服同时覆盖身体和双腿的小人（衬衫加裤子，或风衣、长袍、套装）会画上普通的鞋。它们不是物品：不提供防护或保暖，无法脱下或交易。穿着真正的鞋类（Boots and Stuff、本服装包或其他模组的）时会改为显示那双鞋，两者不会同时出现。关闭：赤脚，除非穿着真正的鞋类。</M3AT_ShoesTip>

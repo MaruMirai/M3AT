@@ -987,6 +987,7 @@ namespace M3AT
                 case "griptool": return GripToolTest();
                 case "shieldbelt": return ShieldBeltTest();
                 case "keptheight": return KeptHeightTest();
+                case "beautyfaces": return BeautyFacesTest();
                 case "heightconvert": return HeightConvertTest();
                 case "childheads": return ChildHeadsTest();
                 case "garmenttex": return GarmentTexTest();
