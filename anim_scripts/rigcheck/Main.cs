@@ -60,7 +60,31 @@ namespace M3AT
                     break;
                 }
             }
-            double[] shaped = rig.Heads(null);
+            // RIGCHECK_STYLE=<Style>: the shape of that body style (whole), its own limb lengths and push sizes (skin.txt's
+            // style line), as the game runs a styled pawn's rig; RIGCHECK_STYLE_PLAIN=1 leaves the push sizes out.
+            string style = Environment.GetEnvironmentVariable("RIGCHECK_STYLE");
+            double[] shaped = string.IsNullOrEmpty(style) ? rig.Heads(null) : rig.Heads(new[] { new KeyValuePair<string, float>(style, 1f) });
+            bool own = !string.IsNullOrEmpty(style);
+            if (own && Environment.GetEnvironmentVariable("RIGCHECK_STYLE_PLAIN") != "1")
+            {
+                Dictionary<string, float> scales = new Dictionary<string, float>();
+                foreach (string line in File.ReadLines(Path.Combine(folder, "skin.txt")))
+                {
+                    string[] p = line.Split(' ');
+                    if (p[0] == "style" && p.Length > 1 && p[1] == style)
+                    {
+                        for (int i = 2; i + 1 < p.Length; i += 2)
+                        {
+                            if (p[i].StartsWith("rig."))
+                            {
+                                scales[p[i].Substring(4)] = F(p[i + 1]);
+                            }
+                        }
+                    }
+                }
+                Console.WriteLine("style " + style + ": push sizes " + string.Join(", ", scales.Select(kv => kv.Key + " " + kv.Value)));
+                rig.StyleScales(shaped, scales);
+            }
             Console.WriteLine("rig: " + rig.Bones + " bones, " + rig.DeformCount + " deforming, " + rig.DriverCount + " drivers; left out as nothing drawn needs them: "
                               + rig.SkippedBones + " bones, " + rig.SkippedDrivers + " drivers");
             int deformCount = rig.DeformCount;
@@ -114,7 +138,7 @@ namespace M3AT
             {
                 var pose = poses[pi];
                 Array.Copy(pose.input, skin, deformCount);
-                rig.Run(shaped, skin);
+                rig.Run(shaped, skin, own);
                 worstLate = Math.Max(worstLate, pose.late);
                 // Every bone against Blender's (Blender units: place, and turn at a unit's reach), in the order worked out.
                 foreach (string bn in poseOrder)
@@ -193,7 +217,7 @@ namespace M3AT
                 foreach (var pose in poses)
                 {
                     Array.Copy(pose.input, skin, deformCount);
-                    rig.Run(shaped, skin);
+                    rig.Run(shaped, skin, own);
                     runs++;
                 }
             }

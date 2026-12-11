@@ -115,7 +115,7 @@ SECTIONS = [('FRAMES', 'Walk and run'), ('MALE_ARM_DOWN', 'Men'), ('IDLE_SECONDS
             ('DAZE_SECONDS', 'Stunned'), ('HAND_PALM', 'Placing a palm'),
             ('JUMP_FRAMES', 'Jumping'), ('WORK_GRIP', 'Working'), ('BEND_SECONDS', 'Bending'), ('AIM_PITCH', 'Aiming'),
             ('STRIKE_FRAMES', 'Striking'), ('DRAW_FRAMES', 'Drawing')]
-CLIP_SECTION = {'gait': 'Walk and run', 'still': 'Walk and run', 'idle': 'Idle', 'drafted': 'Drafted',
+CLIP_SECTION = {'gym': 'Rimbody workouts', 'gait': 'Walk and run', 'still': 'Walk and run', 'idle': 'Idle', 'drafted': 'Drafted',
                 'carry': 'Carrying', 'carried': 'Carrying', 'sit': 'Sitting', 'lie': 'Lying', 'crawl': 'Crawling',
                 'bend': 'Bending', 'hurt': 'Hurt', 'cower': 'Cowering', 'hunker': 'Cowering', 'cover': 'Taking cover', 'lead': 'Leading', 'rub': 'Rubbing the hands', 'talk': 'Talking', 'teach': 'Teaching', 'wave': 'Waving', 'sad': 'Sad', 'drunk': 'Drunk', 'stir': 'Stirring', 'stir_crouch': 'Stirring', 'stir_campfire': 'Roasting', 'stir_campfire_sit': 'Roasting', 'burning': 'On fire', 'reach': 'Reaching', 'reload': 'Reloading', 'eat_sit': 'Eating', 'eat_stand': 'Eating', 'smoke': 'Taking drugs', 'pill': 'Taking drugs', 'read': 'Reading', 'research': 'Researching', 'research_stand': 'Researching', 'research_floor': 'Researching', 'crouch': 'Working by place', 'sow': 'Working by place', 'plant': 'Working by place', 'bench': 'Working by place', 'bench_sit': 'Working by place', 'chair': 'Working by place', 'tame': 'Taming', 'tame_kneel': 'Taming', 'stomp': 'Beating fires', 'pat': 'Beating fires', 'piano': 'Playing music', 'piano_sit': 'Playing music', 'harp': 'Playing music', 'harp_sit': 'Playing music', 'drum': 'Playing music', 'drum_sit': 'Playing music', 'cast': 'Casting', 'gear': 'Hip gear', 'shield': 'Shield', 'flinch': 'Flinching', 'reel': 'Staggered', 'toss': 'Tossing', 'snowball': 'Tossing', **{'dress_' + k: 'Dressing' for k in ('legs', 'over', 'coat', 'head', 'belt')}, 'kiss': 'Kissing', 'wed': 'Kissing', 'daze': 'Stunned', 'jump': 'Jumping', 'land': 'Jumping', 'work': 'Working', 'pluck': 'Kneeling at work', 'tend': 'Kneeling at work', 'toys': 'Kneeling at work', 'chalk': 'Kneeling at work', 'play_sit': 'Kneeling at work', 'visit_sit': 'Kneeling at work', 'meditate': 'Meditating', 'pray_sit': 'Meditating', 'vomit': 'Vomiting', 'getup': 'Getting up', 'dive': 'Diving', 'duck': 'Hunkering', 'roll': 'Diving', 'sleep': 'Lying', 'baby': 'Lying', 'downed': 'Lying', 'downed_side': 'Lying', 'lovin': 'Lying', 'spoon': 'Lying', 'dead': 'Lying', 'ragdoll': 'Ragdoll', 'caged': 'Lying', 'tied': 'Lying', 'fall': 'Lying', 'limp': 'Limping', 'hop': 'Hopping', 'wade': 'Wading', 'swim': 'Swimming', 'tread': 'Treading water', 'pool_climb': 'Swimming', 'pool_vault': 'Swimming', 'aim': 'Aiming', 'strike': 'Striking', 'draw': 'Drawing', 'holster': 'Drawing'}
 # The clips timed by the ground covered, posed by Phase: each one's pose at a phase, with the picked kind.
@@ -312,10 +312,44 @@ def mocap_seconds(name):
     clip = getattr(walk, name, None)
     return clip['frames'] / clip['fps'] if clip is not None else None
 
+# The Rimbody gym clips (anim_scripts/mocap/gym_export.py), posed as the export bakes them: gym_procedural's pose
+# functions (each one's setup run once) or a pose dump's frames.
+_gym = {}
+def gym_names():
+    try:
+        sys.path.insert(0, os.path.join(HERE, 'mocap'))
+        import gym_export
+        return [n for n, _, _ in gym_export.PROCEDURAL] + [n for n, stem, _, _ in gym_export.DUMPS if gym_export.load_dump(stem) is not None]
+    except Exception as e:
+        print('PREVIEW gym clips not offered: %s: %s' % (type(e).__name__, e))
+        return []
+
+def gym_clip(name):
+    """(pose function of t, seconds) for a gym clip."""
+    if name not in _gym:
+        sys.path.insert(0, os.path.join(HERE, 'mocap'))
+        import gym_export
+        from mathutils import Matrix
+        for n, key, once in gym_export.PROCEDURAL:
+            if n == name:
+                import gym_procedural as G
+                at, seconds, setup, _ = G.CLIPS[key]
+                if setup:
+                    setup()
+                _gym[name] = (lambda t, at=at: at(t)[0], seconds)
+        for n, stem, _, _ in gym_export.DUMPS:
+            if n == name:
+                d = gym_export.load_dump(stem)
+                poses = [{b: Matrix([v[0:4], v[4:8], v[8:12], v[12:16]]) for b, v in fr['bones'].items()} for fr in d['frames']]
+                _gym[name] = (lambda t, poses=poses: poses[min(len(poses) - 1, int(t * len(poses)))], len(poses) / float(d.get('fps', 30)))
+    return _gym[name]
+
 def loop_seconds(what, kind=''):
     """How long a clock-timed loop is in game seconds, or None for one timed by the ground covered."""
     if what in EXPANSIONS:
         return EXPANSIONS[what].seconds(kind)
+    if what == 'gym':
+        return gym_clip(kind)[1]
     carry = walk.carry_seconds(kind) if what in ('carry', 'carried') and hasattr(walk, 'carry_seconds') else walk.CARRY_SECONDS
     return {'idle': walk.IDLE_SECONDS, 'drafted': walk.DRAFT_SECONDS, 'carry': carry,
             'carried': carry, 'sit': walk.SIT_SECONDS, 'lie': walk.LIE_SECONDS,
@@ -479,6 +513,8 @@ def loop_pose(what, kind, t):
         X, clamp, others = EXPANSIONS[what].pose(kind, t)
         state['others'] = others   # drawn by draw_others
         return X, clamp
+    if what == 'gym':
+        return gym_clip(kind)[0](t), 0.0
     if what == 'idle':
         return walk.stand_at(t)
     if what == 'drafted':
@@ -4684,7 +4720,7 @@ CATEGORIES = [('move', 'Moving', 'Walking, running, standing, swimming, crawling
               ('cast', 'Casting', 'Casting a psycast or ability'),
               ('gear', 'Hip gear', 'Taking, holding and pointing a psychic lance, orbital targeter or tornado generator'),
               ('hurt', 'Hurt and reactions', 'Holding a wound, cowering, flinching, staggered and stunned')]
-CATEGORY_OF = {'drafted': 'drafted', 'carry': 'carry', 'carried': 'carry', 'bend': 'carry', 'lead': 'carry',
+CATEGORY_OF = {'gym': 'work', 'drafted': 'drafted', 'carry': 'carry', 'carried': 'carry', 'bend': 'carry', 'lead': 'carry',
                'sit': 'rest', 'lie': 'rest', 'getup': 'rest', 'sleep': 'rest', 'baby': 'rest', 'downed': 'hurt', 'downed_side': 'hurt', 'lovin': 'rest', 'spoon': 'rest', 'dead': 'hurt', 'ragdoll': 'hurt', 'caged': 'hurt', 'tied': 'hurt', 'fall': 'hurt', 'work': 'work', 'pluck': 'work', 'tend': 'work', 'toys': 'work', 'chalk': 'work', 'play_sit': 'rest', 'visit_sit': 'rest', 'meditate': 'rest', 'pray_sit': 'rest', 'research': 'work', 'research_stand': 'work', 'research_floor': 'work', 'crouch': 'work', 'sow': 'work', 'plant': 'work', 'bench': 'work', 'bench_sit': 'work', 'chair': 'work', 'tame': 'work', 'tame_kneel': 'work', 'stomp': 'work', 'pat': 'work', 'piano': 'rest', 'piano_sit': 'rest', 'harp': 'rest', 'harp_sit': 'rest', 'drum': 'rest', 'drum_sit': 'rest', 'eat_sit': 'rest', 'eat_stand': 'rest', 'smoke': 'rest', 'pill': 'rest', 'read': 'rest', 'vomit': 'hurt', 'rub': 'hurt', 'talk': 'rest', 'teach': 'rest', 'wave': 'rest', 'sad': 'hurt', 'drunk': 'hurt', 'stir': 'work', 'stir_crouch': 'work', 'stir_campfire': 'work', 'stir_campfire_sit': 'work', 'burning': 'hurt', 'reach': 'work', 'toss': 'rest', 'snowball': 'rest', **{'dress_' + k: 'rest' for k in ('legs', 'over', 'coat', 'head', 'belt')}, 'kiss': 'rest', 'wed': 'rest', 'reload': 'aim', 'aim': 'aim', 'strike': 'strike', 'cast': 'cast', 'gear': 'gear', 'shield': 'drafted', 'draw': 'draw', 'holster': 'draw',
                'hurt': 'hurt', 'cower': 'hurt', 'hunker': 'hurt', 'cover': 'drafted', 'dive': 'hurt', 'duck': 'hurt', 'roll': 'hurt', 'flinch': 'hurt', 'reel': 'hurt', 'daze': 'hurt'}
 
@@ -4740,6 +4776,7 @@ def clip_items():
     items += [('carry:' + k, 'Carrying: ' + k, 'Carrying a load: %s (walk.CARRY)' % k) for k in walk.CARRY]
     items += [('carried:' + k, 'Carried: ' + k, 'The person carried %s, where the carrier holds it (walk.carried_at)' % k)
               for k in walk.CARRY if k != 'item' and not walk.CARRY[k].get('pet') and not walk.CARRY[k].get('self')]
+    items += [('gym:' + n, 'Rimbody: ' + n[4:], 'A Rimbody workout as exported (anim_scripts/mocap/gym_export.py)') for n in gym_names()]
     items += [('sit', 'Sitting', 'The seated loop (walk.sit_at)'),
               ('lie', 'Lying', 'The lying loop, upright: the game lays it down (walk.lie_at)'),
               ('crawl', 'Crawling', 'The crawl, upright: the game tips it face down (walk.crawl_at)')]

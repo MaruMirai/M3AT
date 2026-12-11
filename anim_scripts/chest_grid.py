@@ -4,7 +4,9 @@
 # horizontal line and a vertical one run through every cell. Neighbouring
 # triangles that share a split side are split in two, so nothing cracks.
 #
-#   blender -b Models/v2body.blend --python anim_scripts/chest_grid.py -- <out.blend> [spokes|diamond] [--flat]
+#   blender -b Models/v2body.blend --python anim_scripts/chest_grid.py -- <out.blend> [spokes|diamond] [--flat] [--chest]
+#
+# --chest: only the chest's X cells (the top two rows, 2x4 cells over both sides); the waist is left as it is.
 #
 # spokes: each small square's diagonal runs to the cell's middle (the old X kept,
 # at half size). diamond: each small square's diagonal joins the two side
@@ -21,6 +23,7 @@ argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = argv[0]
 MODE = 'diamond' if 'diamond' in argv else 'spokes'
 FLAT = '--flat' in argv
+CHEST = '--chest' in argv
 
 # The cell corners, left half (-x), rows from z 18.2 (below the collar bones)
 # down to z 13.3 (the hips' top), columns from the middle outward; the right
@@ -45,7 +48,7 @@ def mirror(v):
 RIGHT = [[mirror(v) for v in row] for row in LEFT]
 cells = []
 for grid in (LEFT, RIGHT):
-    for r in range(len(grid) - 1):
+    for r in range(2 if CHEST else len(grid) - 1):
         for c in range(len(grid[r]) - 1):
             cells.append([grid[r][c], grid[r][c + 1], grid[r + 1][c + 1], grid[r + 1][c]])
 
@@ -226,6 +229,6 @@ nv, nf = len(me.vertices), len(me.polygons)
 bm.normal_update()
 bm.to_mesh(me)
 me.update()
-print('CHESTGRID mode %s flat %s: vertices %d -> %d, triangles %d -> %d, cells %d, neighbours split %d, loose edges removed %d, most bulge off the straight line %.4f'
-      % (MODE, FLAT, nv, len(me.vertices), nf, len(me.polygons), len(cells), split, len(loose), max(bulge)))
+print('CHESTGRID mode %s flat %s chest %s: vertices %d -> %d, triangles %d -> %d, cells %d, neighbours split %d, loose edges removed %d, most bulge off the straight line %.4f'
+      % (MODE, FLAT, CHEST, nv, len(me.vertices), nf, len(me.polygons), len(cells), split, len(loose), max(bulge)))
 bpy.ops.wm.save_as_mainfile(filepath=OUT, copy=True)

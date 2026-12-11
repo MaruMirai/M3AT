@@ -24,6 +24,7 @@ The body remake that may replace the installed one (`dev_notes/garment_scripts.m
 - **The raise shared between collar bone and a shoulder-blade helper (2026-12-01, not yet judged by Maru): `Models/unused/v2body_shoulder_rhythm_hold5_hips.blend` and `_hold5_waist.blend`** (the arm's joint limited to level, last night's helpers merged; hold4: a hard limit on the bend seen between the collar bone and the arm, and the ring narrower; on `_shoulderring_hold2`; `_hold3_*` held the wrong angle; the `_hold2_*`, `_hold_*`, `_ring70_*` and `_v2_*` ones are older, before the limit). It would replace the shoulder lift's rule. "Shoulder rhythm" at the end of this file.
 - **The shoulder's outer fan made a full ring (2026-12-01, not yet judged by Maru): `Models/unused/v2body_shoulderring.blend`** (weights fitted to the flesh simulation), and mostly shoulder weighted, as Maru had the fan, `_70shoulder.blend` and `_50shoulder.blend`; **the newest is `_hold2.blend`** (`_hold.blend` with its roll mended, which twisted heavily rolled raises into an X): the 70% ring on driven bones, so the arm keeps its thickness forward and across while the cap stays; all on today's `v2body.blend` (itself unchanged). "Shoulder: the fan made a full ring" at the end of this file.
 - **A stylized body key (2026-12-08, not judged by Maru): `Models/unused/v2body_stylized_2026-12-08.blend`**, between the chibi and the realistic body, feet cut for new vertices: "A stylized body key" at the end of this file.
+- **A curvy body key fitted to a player's character (2026-12-09; not judged by Maru, nothing in the game): `Models/unused/v2body_curvy_2026-12-09.blend`**: our body and head fitted to a mesh a player sent: "A curvy body key from a player's character" at the end of this file.
 - **A realistic adult body as a shape key (2026-12-01, not yet judged by Maru): `Models/unused/v2body_night_realistic_6heads.blend`**, rebuilt on the current body as `Models/unused/v2body_realistic_2026-12-04.blend` ("On the body as it is now", below), on today's `v2body.blend`. The head keeps the chibi's shape and size, ShrinkHead sets its size (6 heads at the whole key): "The realistic body with the head by ShrinkHead" at the end of this file, with what the game would need. The first version, with its own smaller head, is `v2body_night_realistic.blend`.
 
 - **2026-12-02: `Models/v2body.blend` is now `Models/unused/v2body_articulation_midring.blend`** (the arm roll, wrist and finger work below, with the upper arm's middle ring mended: "The upper arm's middle ring stood out"), 478 vertices; then the knee's front weights ("The knee's front made round", 1.0/0.5). Maru's file before: `Models/unused/v2body_before_articulation.blend` (= `v2body_shoulder_rhythm_hold5_hips_neck.blend`). Re-dump `v2.npz` before running scripts that write vertex numbers.
@@ -555,6 +556,7 @@ Maru asked for a head better suited to the v2 body: a little finer, the detail w
 - **To take it:** copy the new `Head` (and `Hairline`) into `Models/v2body.blend` or open the candidate and save it as `v2body.blend`, then `./export_model.sh`. Hair is cached per `skin.txt` hash, so it is rebuilt by itself; the new face's vertices lie 0.028 off the old face on average (90% within 0.067, at most 0.133 outward, at the nose, and 0.057 inward; rig units, about 0.005 cells at most), so garments over the face (masks, glasses, the hood's opening) made on the old face should still fit; check them with `qa.py`. Face patches are picked from the head's front triangles, so the face patch is finer with it.
 - **What head density costs (2026-12-04, `previews/headdensity_2026-12-04/`: `make_variants.py`, `run.sh`, `compare.py`, `summary.md`):** reshape2 (`Models/unused/v2body_newhead_2026-12-04_reshape2.blend`, the same 290 vertices and 576 triangles as the new head, moved) against the old head (334) and itself split flat once (2304) and twice (9216), `perf` on `performancetest`, three rounds. Only the 9216 head stood out of the noise: about +0.6 ms a frame per chibi on screen (+236%), of which +0.09 ms CPU in our drawer, so roughly 0.07 ms per 1000 head triangles per chibi, mostly on the graphics side; 576 and 2304 are within the noise. A head vertex costs as much as any other (the shader runs all 12 bone slots), but the face patch's triangles are drawn again for each of Facial Animation's layers, so detail inside the face costs several times detail on the scalp. A split head's export says `BODY joined Body, Head into Head` when the Head was the active object: harmless, skin.txt doesn't keep the name.
 - **Maru's reshape carried to the full-poly sculpt (2026-12-05): `Models/unused/v2body_fullpolyhead_reshape2_2026-12-05.blend`**, for trying decimations of it. Maru reshaped the new head by hand (`Models/unused/v2body_newhead_2026-12-04_reshape2.blend`, saved in Edit Mode: 48 vertices of the lower face, nose to chin, moved up to 0.44, mostly forward and up; keys and the rest unchanged, mirror exact). `anim_scripts/head_remesh/reshape_sculpt.py` (header has the command) carries that move to the sculpt as a smooth field: Gaussian bumps (`sigma` 0.6) at the head's vertices near the moved ones, fitted to their moves (misses them by 0.01 at most), the sculpt's ears and the body left still. The file is Maru's reshape2 file plus `Sculpt_reshaped` (the whole sculpt, head and body, in the rig's space) and `HeadFull_reshaped` (its head alone, 6524 vertices, 12492 triangles, cut through the neck at z 19.9 and capped, closed, symmetric to 0.0005, origin where `Head`'s is so a decimated copy lines up). The reshaped sculpt lies within 0.011 of every moved head vertex. **Tried and dropped:** interpolating the moves across the head's triangles and then smoothing them over the sculpt: the triangles' edges printed into it as creases (a line down the middle of the mouth), and smoothing them out lost up to 0.12 of the moves.
+- **Where the full-poly no-neck head is (checked 2026-12-10):** `HeadFull_reshaped_noneck` (6517 vertices) is in `Models/unused/v2body_fullpolyhead_reshape2_2026-12-05.blend` (00:25) and, with 109 vertices round the mouth and muzzle moved by at most 0.053 (z 20.2-22.1, the front), in `..._reshape3_2026-12-05.blend` (00:33), the last save before Maru's decimation (`v2bodyHead.blend`, 00:38, where the object of that name is the 195-vertex result now on the rig). The rig's head lies as close to either (mean 0.040, at most 0.088), so which was decimated can't be told from it; reshape3 is the later.
 - **The same head without the neck (2026-12-05): `HeadFull_reshaped_noneck`** in that file, by `anim_scripts/head_remesh/cut_neck.py` (run on the file, saves in place): closed like the rig's `Head`, which passes under the jaw and across the neck. The sculpt is taken away as far up the neck as it stands more than 0.06 outside `Head` (307 vertices; the hole between heights 20.22 and 21.02), and the hole is filled with a patch at 0.12 spacing (rows symmetric about the middle line), smoothed into a membrane spanning it, with three rings of the sculpt round it smoothed too to round off the hole's ragged edge. 6517 vertices, 12534 triangles, closed, mirror gap 0.0005; the patch lies 0.013 off `Head` on average, 0.041 at most. **Dropped:** laying the patch on `Head`'s underside: its flat facets and a step to the sculpt (which stands a little outside `Head` there) showed as a ragged, sunken disc.
 
 ## A grid over the chest and waist (2026-12-05, Maru asked; not yet judged, not in `Models/v2body.blend`)
@@ -563,6 +565,25 @@ Maru asked for a head better suited to the v2 body: a little finer, the detail w
 - New points are on the PN-triangle curve through their ends (from each key's own smooth normals, at most 0.073 off the straight line) in every key, the centres Coons-blended; weights, UVs and seams blended from the ends. Existing vertex numbers are unchanged (505 to 566 vertices; 1006 to 1128 triangles). Checked: closed, mirror exact in Basis and every key that was (Male and Hulk were already off mirror, 0.116 and 0.016, in `v2body.blend` too), new weights sum to 1.
 - `Models/unused/v2body_chestgrid_spokes_2026-12-05.blend`, `_diamond_2026-12-05.blend`, on `v2body.blend` as saved 2026-12-04 23:03. Renders (now, spokes, diamond; Basis, Female, Fat, Hulk, a spine twist): `previews/chestgrid_2026-12-05/now_spokes_diamond.png`.
 - To take one: the loop-cut garments must be built again (`build_v2.sh`, `qa.py`) as the cells' edges changed, then `follow_body.py` for the rest; `BODY_GENERATION` needn't move (the surface moves at most 0.073 where the new points round it). Loop seeds and `{vertex: share}` places keep their numbers.
+- **Shading check (2026-12-09, Maru: the X cells shade oddly):** `anim_scripts/chest_shading/shade.py` (`blender -b <blend> --python ... -- <now|fair|dissolve|spokes|diamond|sculpt|target> <key> <outdir> <sculpt.blend>`) renders the chest with the game's own normals (area-weighted, `SkinnedFigure.Normals`) on `ModelShade`'s curve under a raking light, plus zebra stripes; sheet `previews/chest_shading_2026-12-09/sheet.png`. The X centres stand 0.03-0.09 out from their corners (tents); faring them onto the PN surface (`fair`, 0.01-0.04 Basis, 0.04-0.10 Female) leaves the notch on the Female bust. Dissolving them (each cell two triangles, the outward diagonal) shades cleanest, the Female bust a smooth curve; the 2x2 grids (re-run on the 511-vertex body) add vertices whose key places are only blended, so the bust gets a blotch under it. Normals from `Sculpt_reshaped` (nfix-style, faded out where the sculpt is over 0.18 away, as at the armpit; sculpt mean 0.11 off the body) come closest to the sculpt's soft pecs on Basis. Nothing changed in the rig.
+- **Chest only (2026-12-10, Maru asked):** `chest_grid.py ... --chest` grids just the 2x4 X cells (both sides), the waist left as it is: 511 to 533 vertices, 1018 to 1062 triangles, 12 neighbours split. Rendered as `chestspokes`/`chestdiamond` beside the others from seven angles, with wireframe (`shade.py`'s `wire` kind, `KINDS=` to pick): `previews/chest_shading_2026-12-09/chestonly_*.png` and `angles/index.html`. The Female bust still gets dents at the new points (their key places are blended, not sculpted); on Basis they give a little more pec shape than the whole grids.
+- **Rounded ring (2026-12-10, Maru said yes):** the bust's peak in Female and Hulk is vertex 57 (and 196), the corner the four X cells share; after the chest-only diamond it has four edges and a ring of eight round it (four midpoints about 0.37 out, the X centres 72-75 about 0.71). `anim_scripts/chest_ring.py` (`blender -b <chest-only diamond.blend> --python anim_scripts/chest_ring.py -- <out.blend> [--radius R] [--keep-angles]`) lays that ring out as a regular octagon at their mean distance (0.545) in the peak's tangent plane at rest, and in every key places it by a thin-plate spline through that key's own original points within 2.0 of the peak (18 a side, the old X centres' places included, so the hand-sculpted bust is kept as data). Moved at rest 0.015-0.196; mirror exact in every key that was. `Models/unused/v2body_chestring_2026-12-10.blend` (and the chest-only grids it compares with, `_chestdiamond_chestonly_`, `_chestspokes_chestonly_`); renders `previews/chest_shading_2026-12-09/ring_<Basis|Female|Hulk>_<wire|lambert|game|zebra>.png`. Female's bust reads as two round mounds with an underside, Hulk's pecs get a lower edge; a few small facets remain at the ring. Not judged; taking it means the loop-cut garments rebuilt.
+- **Faceted clothes check (2026-12-10, Maru asked whether a denser chest patch would look odd under faceted clothes):** `shade.py`'s `facet` kind (each triangle flat, the clothes' curve at the default depth 0.35, a shirt colour; the body stands in for a body-faced shirt): `previews/chest_shading_2026-12-09/facet_<Basis|Female|Hulk>.png` and `facet_playdistance.png` (the torso about 44 px across, enlarged). The chest-only grids and the ring put a cluster of small facets on the bust that reads as crumpled cloth, most on Female, still visible at play distance; now shows the X as large shards; dissolve gives the calmest large planes. So added detail should come as whole evenly spaced loops (bust and underbust rings, a vertical line through each peak), not a local subdivision.
+- **Rebuild with even loops (2026-12-10, Maru: "try a rebuild"):** the trunk's rings at 16.36, 15.46, 14.36 are closed 14-vertex loops ~0.9 apart; above 16.36 the chest rows (17.53 through the peak 57, 18.21) run into the armpit (25, 32 / 166 back), the neck rows ~0.7 above; numbered pictures `previews/chest_shading_2026-12-09/numbers_front_now.png`, `_back_`. `anim_scripts/chest_rebuild.py` (`blender -b Models/v2body.blend --python anim_scripts/chest_rebuild.py -- <out.blend> [--underbust Z] [--columns]`): takes the X centres out (dissolve; each cell a quad), takes the band's diagonals out above the 16.36 ring (keeping each ring vertex's most upright edge), cuts a whole ring round the trunk at `UNDERBUST` (16.95) through every upward edge from it (14 points, Hermite places per key from Newell-normal smooth normals, so mirror stays exact), triangulates on the short diagonal. Numbers kept: the first new points take 72-75 and 211-214, the rest follow 511 (loops.json/garments.json name 72-75/211-214 about twice: check those). `Models/unused/v2body_chestrebuild_underbust_2026-12-10.blend`: 517 vertices, 1030 triangles, closed, mirror exact; chest rows 0.6-0.7 apart like the neck's. `--columns` (`..._underbust_columns_...`, 533/1062) adds vertical lines through each chest column's middle from 18.21 to 16.36: a denser front patch again, and a fold shows below the 16.36 ring (a sliver where a column ends on it; not fixed). Sheets `rebuild_<Basis|Female|Hulk>_<facet|wire|lambert|game>.png`, `rebuild_playdistance.png`. Faceted, the underbust version is as calm as dissolve with one more row of planes (Hulk's pecs read as plates); smooth, Female's bust is softer than now (the ring's places are only Hermite midpoints: the underbust fold is there to be sculpted in the keys). Not judged; garments need rebuilding to take it.
+
+## More rings round the seat (2026-12-10, Maru: a little more detail round the butt, the widest ring split in two)
+
+- Rings (on the chest rebuild, `previews/seat_rings_2026-12-10/numbers_back.png`, `_side`): 13.31 (0, 33-38, 1), the seat ring 429, 66-71, 430 (12.0-12.7, above the legs' parting), the ring round the top of each leg 92-100 (11.2-11.75; the crotch's middle points 14 front, 15 back), the thigh ring 420-428 (10.0-10.5). The sculpt's cheek (`Sculpt_reshaped`, back profile at x 1.1) peaks at z 12.8 with the fold near 11; the body was 0.1 too flat at 12.4-12.8, too full at 11.2-11.8 (beside the leg ring) and 0.13 thin at 9.6-10.2 (all with the body's ~0.07 overall slimness).
+- `anim_scripts/seat_ring.py` (`blender -b <body.blend> --python anim_scripts/seat_ring.py -- <out.blend> --ring seat|leg [--sa S --sb S --cf F] [--search]`): cuts one more ring under the chosen one, then slides the old ring (s = sa) and the new (s = sb) along each column (u above, v, d below; a quadratic through them with knots at their distances, in every key; even knots overshot into a ledge on Fat), the rest place then taking the sculpt's relief off that curve less u's and d's (so its offset is left out). Ring points beside the crotch's middle slide only `cf` as far (full, they made 5-degree slivers with 14/15). `--search` scores by the spread (standard deviation) of the sculpt's distance to the body over the band, refusing any layout with a sharper corner, or more corners under 8 degrees, than now (4.7, 4).
+- Results (spread, lower better): now 0.081; one ring halfway, nothing moved 0.068; **leg ring split, sa 0.65 sb 1.5 cf 0.75: 0.062** (the old ring 0.65 of the way up to the seat ring, the new one halfway down to the thigh ring; nearby values within 0.001); the seat ring split was worse than now at every pair tried (0.099 at best). 517 to 535 vertices, 1066 triangles, closed, mirror exact; sharpest corner 6.3 (was 4.7). `Models/unused/v2body_chestrebuild_seatsplit_2026-12-10.blend` (on the chest rebuild). Sheets `previews/seat_rings_2026-12-10/seat_<Basis|Female|Fat>.png` (sculpt, wire, smooth, faceted; seven views round the seat): a clearer fold under each cheek on Basis and Female, Fat's ledge gone; faceted, a few thin wedges at the crotch and thin horizontal triangles across Fat's outer thigh. Not judged.
+- **The hip ring split (Maru's pick, 2026-12-10):** Maru meant the ring at 13.31 (0, 33-38, 1; its back corner 38 the hips' point in profile; `numbers_side_hips.png`), not the leg ring. `--ring hip` (above it the 14.36 ring, below the seat ring; band 11.9-14.6): now 0.130, one ring halfway 0.122, split 0.120 (sa 0.75, sb 1.6; the cheek's back profile at 12.4-13.4 within 0.03 of the sculpt, was 0.05; the side's width barely changes). Maru saw the Female key place the new ring better, not so close to the seat ring: shares of each column (above | split | new | seat ring) were Basis 0.35/0.46/0.19, the keys 0.22-0.23 for the last. `--sb-keys` sets the other keys' s apart from the rest place's: **sb 1.5 for the rest place, 1.6 for the keys** gives every key 0.22-0.23 (spread 0.1204, the same). `Models/unused/v2body_chestrebuild_hipsplit_2026-12-10.blend` (517 to 531 vertices, 1058 triangles, closed, mirror exact; on the chest rebuild, not with the leg split). Sheets `hip_vs_leg_<body>_<wire|smooth|faceted>.png` (the hip split there is the sb 1.6 one), `hip_basis_spacing.png` (Basis before and after). `gaps.py`-style check: the scratch script measured the shares from each split vertex's most upright edges. Not judged.
+
+## Merged into `Models/v2body.blend` (2026-12-10, Maru: "merge into the V2 with v2body_with_stylized")
+
+- **`Models/v2body.blend` is now `Models/unused/v2body_with_stylized_2026-12-10.blend` (the stylized merge candidate: foot cut, `Stylized` and its six corrections with drivers) plus the chest rebuild plus the hip ring split**, made by `chest_rebuild.py` then `seat_ring.py --ring hip --sa 0.75 --sb 1.5 --sb-keys 1.6` on it. The rig before: **`Models/unused/v2body_before_chestrebuild_2026-12-10.blend`** (the 2026-12-05 v2body.blend).
+- Body 551 to 571 vertices, 1098 to 1138 triangles. Numbers: old ones kept; 72-75 and 211-214 are now underbust-ring points (the X centres are gone), 551-556 the rest of the underbust ring, 557-570 the new hip ring. Only the 14 hip-ring vertices (0, 1, 33-38 and mirrors) moved, in every key (up to 0.36, their slide up the columns). Checked: closed; mirror exact in every key that was (Male 0.093 and Hulk 0.016 off as before); all 18 keys, the 6 drivers, 77 vertex groups, UVMap, attributes, `stylized_joint_moves`, texts unchanged; new vertices' bone weights sum to 1; the seat fit as on the test body. Stylized and Female renders: `previews/seat_rings_2026-12-10/merge_check_stylized.png`. `loops.json`/`garments.json` name none of 72-75/211-214.
+- **Maru's edits after the merge (2026-12-10 evening, checked):** the Female key's seat pushed back (56 vertices, z 10.1-15.5, up to 0.25, mostly z 12-13; mirror exact) and `spine.001` painted on to the hips and seat (41 vertices, z 11.3-14.4, up to +0.77, added on top, so bone sums now reach 1.77: the export and Blender both divide by the sum, so such a vertex follows spine.001 up to 44%), and 0.07 of `thigh.L`/`.R` on one middle vertex at z 13.6. Nothing else changed (topology, other keys, drivers, groups, state). Posed (sit, stride, a forward bend; Basis, Female, Stylized + Female): the sit's V under the seat and the crease across the thigh's top much softer, no notch behind the hip in the bend; `previews/seat_rings_2026-12-10/maru_edits_<Basis|Female|StylizedFemale>.png`. Stylized + Female sat still shows a small V at the cleft's foot (as before). Backup of the file before them: `Models/v2body.blend1` (Blender's, 18:09).
+- **Not exported into the mod.** Before `./export_model.sh`: rebuild the loop-cut garments (`build_v2.sh`, `qa.py`) as the chest and hip faces changed, `follow_body.py` for the rest; the stylized style then ships too (the merge candidate's notes above). `BODY_GENERATION` needn't move (the surface moves at most ~0.1 where the new rings round it, the hip ring slides along the surface).
 
 ## The no-neck head on the rig (2026-12-05)
 
@@ -575,6 +596,15 @@ Maru decimated `HeadFull_reshaped_noneck` by hand (in `Models/unused/v2bodyHead.
 - **Checked:** exported to `Models/unused/chibi_noneck` against the old rig's `chibi_noneck_base`: the body's vertices identical, the face's centre identical, the eye line within 0.0001 cells (fit noise). `humanfaces` and `beard` stills (`previews/noneckhead_2026-12-05/base`, `new`, side by side in `full/`): eyes, brows, mouth and the flat and 3D beards sit the same; the jaw and nose show Maru's reshape in profile; hair rebuilt on the new head and fits. Not checked: garments over the face (masks, glasses, the hood's opening) against the reshaped lower face, which stands up to 0.2 rig units (0.008 cells) off the old.
 - **Face garments checked (2026-12-05)** with the `masks` autotest (shipped export against `chibi_noneck_base`) and a signed-distance count off the Head (each garment's points within 1 unit of the old head, inside and outside, old head and new). Fine as they are: ClothMask, GasMask, CultistMask, CeremonialCultistMask, Glasses, Goggles (the nose bridge's few points inside were inside on the old head too), the hood and broadwrap. **Faulty: the new nose shows through** the WarVeil's top edge (ragged skin above it), under the Blindfold's lower edge (nose and nostrils), through the VisageMask (a nose-shaped patch) and a little through the WarMask beside the nose: the reshaped nose stands up to 0.18 units further out. **Fixed by `follow_body.py`** with the rig before the head as the old one (it counts the Head): `Models/unused/garments_noneck_followed_2026-12-05/` (warVeil, blindfold, visageMask, warMask, glasses, sunglasses, goggles; the war mask's 64 points pushed out up to 0.42). Exported with them (Models/garments otherwise) and seen in the game: the veil's edge clean, the visage and war masks as on the old head, the blindfold's edge below the nose tip (the lips' top still just shows, as on the old head); glasses and goggles unchanged to the eye. Copied into `Models/garments` the same day (Maru; git has the shipped ones); **not yet exported into the mod** (other work under way): the next `./export_model.sh` takes them.
 
+
+## Head tweak file (2026-12-10, Maru: a blend to tweak the stylized head's size and place and give back)
+
+- `anim_scripts/stylized/head_tweak.py make <tweak.blend>` (run on `Models/v2body.blend`) writes the rig with the stylized body shown (Stylized 1 on Body and Head, the armature at rest), Head's ShrinkHead at the style's `shrink` (slider to 1.6), wire ghosts `Head_before`/`Body_before` (collection "Before (ghost)", Body's hidden), an empty `head_joint_before` at spine.006's stylized place, Head's and Body's active key Stylized, and a text "HEAD TWEAK - read me". Made: **`Models/unused/stylized_head_tweak_2026-12-10.blend`** (shrink 1.2).
+- `head_tweak.py apply <tweak.blend> <out.blend>` (run on the rig): copies Head's and Body's Stylized keys, adds the head's mean move to spine.006's joint move in all three copies (body styles text, `Stylized joints (json)`, Body's `stylized_joint_moves`), sets the style's `shrink` from ShrinkHead; reports the move, how far the edit is from a plain move, Body vertices changed, and that Head's Basis is untouched. Tested: a made-up tweak (head +0.1 y, +0.3 z, ShrinkHead 1.1) read back exactly; the untouched file changes nothing. Head and Body sit unrotated in the rig's space (Head 0.141 up), so a key move is a world move.
+- **Maru's tweak, read back by hand (2026-12-10 evening):** the saved file had the Head *object* moved (local (0, 8.58, -2.50)) and the move and a reshape made in Edit Mode on **ShrinkHead** (the active key), not Stylized; the head was saved in Edit Mode; and the three mouth-slit vertices 91, 192, 194 (one place on the lips' middle, on purpose: the mouth parts there) were merged into 194 (195 -> 193). **Edit Mode shows the active key's own shape, not the mix**: what Maru saw (and screenshotted) was ShrinkHead's key at full strength without Stylized, placed by the moved object. Fitting that as Basis + Stylized + T + k x ShrinkHead: T (0, -0.200, +0.112) (forward and up), k 1.007 (a bigger head: 5.43 tall against 4.75 at 1.2), residual mean 0.029, at most 0.14 (the muzzle's front pushed back; cheeks and jaw drawn in a little, symmetric). Put in as: the style's **shrink 1.0**, Head's Stylized key = what was seen less 1.0 x ShrinkHead (so the reshape is kept exactly; 91 and 192 follow 194), spine.006's move + T in all three copies (now (0, -0.345, 2.407)), Body's Stylized key from the file (9 neck vertices, at most 0.28). Head's 195 vertices, faces, Basis and other keys unchanged. Rig before: `Models/unused/v2body_before_headtweak_2026-12-10.blend`. `previews/seat_rings_2026-12-10/head_tweak_result.png`. Maru will re-decimate a new head and have it transferred onto this one (its Stylized move and the shrink carry over by `fit_head.py`-style transfer). For a next tweak file: lock the Head object's transform and make Stylized the only key to edit, or read back what Edit Mode showed (the active key's shape) as here.
+- **New head t2 on the rig (2026-12-10 night):** Maru re-decimated the full-poly no-neck head: `Models/unused/heads/v2headt2.blend`, object `HeadFull_reshaped_noneck` (203 vertices, 396 faces, 6 n-gons; `v2headt1.blend` an earlier try). Put on with `fit_head.py` (weights, Scalp, every key from the nearest point of the old head, ShrinkHead by its fitted scaling, UVs per island, seams, Hairline laid on, moved 0.029 at most): 203 vertices, 402 triangles, closed, mirror exact, weights mirrored; keys' mirror gaps at most 0.013 (Nose_Pig), every key's largest move as before; the face frame pins kept (chin -0.8957, top 8.7297, figure top 29.518; the new head alone would measure -0.839 / 8.709). Against the head it replaced: chibi mean 0.015 (most 0.13), at ShrinkHead 1 and stylized at 1.0 mean 0.009 (most 0.074), so tonight's stylized move, size and reshape came across. Body, the style text (shrink 1.0, spine.006 move) and the rest unchanged. Close-ups `previews/seat_rings_2026-12-10/new_head_t2.png` (old | new, chibi and stylized, smooth and wire). The mouth slit's three vertices (old 91, 192, 194, 0.0001-0.0002 apart) have no counterpart: the new head has no coincident vertices; mouth opening and face art on it not tried in the game. Rig before: `Models/unused/v2body_before_headt2_2026-12-10.blend`.
+- **Masks on head t2 (2026-12-11, Maru: "a proportional pull outwards on the nose to maintain the shapes"):** the Dec 11 install's stills (`previews/ingame_2026-12-11/clothes/`, `masks`) showed t2's nose tip through the War Mask, the Blindfold's lower edge and the Visage mask, and a patchwork of skin and gaps in both cultist masks' mouth hole. Measured at rest (rays in and out along the head's normals from samples on each head triangle; the face layers stand about 0.07 units off the head: `FACE_LIFT` plus their 1.003-1.004 growth), the tip came through the War Veil 0.46 units, War Mask 0.33, Blindfold 0.14, Visage 0.03 (before t2: 0.38, 0.31, the Blindfold's edge below it, 0.01); the cultist masks clear. **Nose pull** (`anim_scripts/head_remesh/nose_pull.py`; the measure is `mask_clip.py` beside it, `-- <garments folder>`): each mask's points pulled forward (-y) with a smooth falloff (radius 1.6 units about the tip (0, -4.13, 22.12)) by the least amount leaving every nose sample 0.09 units behind it: War Mask 0.344 (24 points), War Veil 0.121 (19), Blindfold 0.149 (15), Visage 0.105 (31); keys untouched (the export fits a hard garment's). The masks before: `Models/unused/masks_before_nosepull_2026-12-11/`. **Mouth hole:** `export_frames.hidden_under` hid a triangle when its corners and middle were under the garment, so t2's finer triangles straddling the hole's rim were hidden with part of each behind the hole; it now also tests the edge middles and the points halfway from the middle to each corner.
+- Not covered: the stylized corrective keys at the neck (`Stylized_*`) aren't re-fitted to a moved head; `MostShrink` limits past 1.2 (body.md); hats, hair and face art at a new size are untried.
 
 ## A stylized body key (2026-12-08; not judged by Maru, nothing in the game)
 
@@ -669,3 +699,375 @@ lengths and girths, not an adult's absolute sizes, so it stays in the chibi's fa
   and the chibi's own rings are found among the old vertices only). The ball split rebuilds the faces round it and
   leaves earlier vertex references stale, so the script finds its vertices again by place. Flat-cut copy:
   `v2body_stylized_2026-12-08_cut_flat_cuts.blend`.
+
+- **How well it animates (2026-12-09, Maru asked; not judged):** measured and seen in the game.
+  - **Measured in Blender (`anim_scripts/stylized/measure.py`, about 3 minutes, 8 Blenders):** every kind of clip (218,
+    every second frame, 5,500 frames) posed on both rigs as `clip_renders.py` does; per frame and body: triangles crushed
+    (area < 0.35 of rest), stretched (> 2.2), sheared (singular values > 3:1) or turned over; hand and forearm vertices
+    inside the trunk, legs or head (nearest point against its normal, capped at 3 units, 0.127 cells); one leg in the
+    other; the neck's top (its vertices hidden in the Head at rest) out of the Head; the lowest point. Report and data:
+    `previews/stylized_2026-12-08/measure/` (`report.txt`, `measure.json`); `render_worst.py` renders chosen
+    `clip:frame`s chibi beside stylized from two sides (`hands_worst.png`, `hands_close.png`).
+  - **Results:** the skin bends as well as the chibi's: faulty triangles within a few of the chibi's in every clip
+    (more in 8, by 1-12; the worst, `pool_climb`'s hips, is as bad on the chibi). The neck's top never comes out (at most
+    0.007 cells, the chibi 0.009). Floor within 0.02 cells of the chibi's (sitting on the floor 0.015 higher). **The fault is
+    the long arms (x1.30):** in 18 clips the hand goes into the body or past its mark where the chibi's doesn't:
+    `smoke` and `pill` carry the hand past the mouth to beside the ear, `eat_sit` into the lap, `reload`,
+    `carry_cuddle_stroke`, `read_show_L`, `hip_draw`, `work_pluck`, `throw_L` into the waist, belly or chest.
+    Fix wanted for a style: hand targets kept relative to the body (an arm IK on the style's own arm, aiming the hand at
+    where the chibi's clip puts it against the nearest body landmark, scaled by the body), or shorter arms.
+  - **In the game:** exported as a body style (`anim_scripts/stylized/export_blend.py` -> 
+    `Models/unused/v2body_stylized_2026-12-09_export.blend`; `BLEND=... OUT=Models/unused/chibi_v2_stylized ./export_v2.sh`,
+    551 body vertices plus the head, garments fitted to the key as any body key). `bodystyle` autotest all PASS (hips
+    x1.099, kept height x1.105 for every grown pawn at head 1.2). Seen: garments, faces, built hair and hats on it; walking,
+    jogging, sprinting, mining, a firefight behind sandbags (crouched cover) clean. A 14-year-old keeps the chibi body
+    (by design: not grown). The Hulk's head sits low between its shoulders. **The game's `MostShrink` is 1.1 outside the
+    AUTOTEST build, so the style's 1.2 head would be drawn at 1.1 in a normal build**: raise it before shipping.
+  - `clips` video (smoke, pill, eat_stand, reload, read_show_L, carry_cuddle_stroke, hurt_belly_L, work_pickaxe, wave,
+    cower) on a stylized 51-year-old: the hand rises past the face to above the eye in smoke, pill and the cuddle stroke,
+    as measured. Videos and GIFs: `previews/stylized_2026-12-08/game_2026-12-09/` (`clips/`, `*_both.gif`).
+  - New launch setting `M3AT_BODYSTYLE` (`dev_notes/autotest.md`): any scenario with the style on.
+- **Arm IK for a style (2026-12-09, Maru: "reach for the same position relative to the body"; Blender prototype, not in
+  the game, not judged): `anim_scripts/stylized/arm_ik.py`**, used by `clip_renders.py`, `render_worst.py` and
+  `measure.py` with `STYLE_IK=1` (and `STYLE_IK_HEAD=1 STYLE_IK_CONTACT=1`, the version shown to Maru). After the clip's
+  turns: each stylized hand aimed at where the chibi's is against the chest bone (spine.003), each axis scaled by the
+  trunk (x1.086 across, x1.09 up and through); two-bone solve in the style's own lengths, the elbow bent to the chibi's
+  side, the upper arm turned through `arm_aim` (upper_arm copies it) three times as the shoulder helpers move the joint,
+  the hand given back its clip turn. Every target met within 0.1 units.
+  - **Chest alone barely helps:** the chibi's mouth is high above its chest (the big head), so a hand to its mouth lands
+    at the stylized forehead (smoke unchanged). **Head:** a hand at the chibi's face is placed against the head bone
+    instead, scaled by head size (0.5), when near the head's middle (0.9-1.4 head heights), risen past the neck's top up
+    the chest (-0.18 to -0.09 head heights; in the head's own frame a bowed head put reload's hands at its chin) and in
+    front of the face (0.1-0.3 head heights; a throw's wind-up passes just behind the big head, and placed by the small
+    one folded the arm). **Contact:** the weight is whole only when the chibi's hand is within 0.06 cells of its own body
+    (BVH without the arms or head), none past 0.2, or at the face: a free reach is left the long arm, as solving it to
+    the chibi's reach bent elbows and shoulders (faulty triangles 9,000 -> 9,564 unweighted, 9,164 weighted; the chibi
+    11,164). Remaining extra faults: lying clips with arms round a partner (lovin, spoon), work_bench_sit, throw_pack.
+  - **Results** (`previews/stylized_2026-12-08/measure_ikfinal/`, videos chibi | now | IK, front and side, normal and
+    slow, in `previews/stylized_2026-12-08/arm_ik_2026-12-09/`): hand into body or head, before -> after (chibi): pill
+    0.119 -> 0.052 (0.050), smoke 0.119 -> 0.025 (0), read_show_L 0.121 -> 0 (0), cuddle stroke 0.112 -> 0.016 (0.054),
+    hip_draw 0.083 -> 0.031; the pill's arm no longer swings out straight before the face. eat_sit, eat_stand and reload
+    still measure deep: the hand meets the mouth or chest as the chibi's does, the fingers a little in.
+  - **Head by clip list (later 2026-12-09, after Maru: "looks really good, check some more"):** 16 more clips filmed
+    (`ik_videos.py`; `arm_ik_2026-12-09/more/`) showed the geometric head test still firing where the chibi's big bowed
+    head hangs over hands at the chest: piano, drum, stirring, chalk went to the face, and the arm over the head in lovin
+    and spoon folded. Stirring measures exactly as eating does (the chibi's mouth is at the pot hand), so no geometry
+    tells them apart. Now only `HEAD_CLIPS` (eat_sit, eat_stand, smoke, pill, hurt_head_, duck_, dress_head, dress_over,
+    by the name's start) take the head's place, and in them only while the chibi's hand is at its head's surface (0.18-0.24
+    head heights). Clips whose chibi hand nears its head, from `headtouch.py`-style survey: carried_fireman, carry_cuddle*,
+    hurt_head, work_stir, work_play, duck, downed_side, spoon_little, reload, drums, melee butt strokes, dress_head...
+    Result (`measure_iklist/`): faulty triangles 8,843 (none 9,000, the chibi 11,164; most added eat_stand and
+    draw_back_rifle +13); hands into the body past the chibi in 13 clips (none 18). Better: read_show_L, cuddle stroke,
+    smoke, eat_sit, pill, work_pluck, hip_draw, downed_side, lovin_L; hurt_head and dress_head now hold the head (before:
+    above it). Instruments still reach past the chibi's hands (long arms, no body contact): a target on the instrument
+    would be the fix, not this.
+  - **In the game (2026-12-09, Maru: "go ahead"): `Source/StyleArms.cs`**, called at the end of `Chain` for a shape with a
+    style (`M3AT_STYLE_IK=off` to compare). The chibi's pose is the same model-space turns run down the base `boneHead`
+    from the same root; each hand's target is mapped through the chest as in Blender (across by the shoulder joints, up
+    and depth by spine to spine.004), then `Reach` (the existing two-bone solve, elbow kept in its plane, hand turn kept)
+    and `Reached`. Weapon grips and other reaches come after Chain, so they still win. Contact: ten capsules (spine to
+    spine.004, the hips out to each thigh, thighs, shins), each as thick as the median gap of the base mesh's vertices
+    nearest it (arms, hands, shoulders, the head and spine.005 left out); the head: the base mesh's head vertices (strongest
+    bone spine.006), nearest-vertex distance in head heights; the style's head middle and height from its own shaped rest
+    (weight > 0.99 on spine.006). Head clips by `Posed.headClipAdd` (Add's weight over total) and `headClipOver` (the most
+    Over/Top gave one), from `HeadClip(name)`.
+    Two faults found in the game: (1) `FurCoat.ClosestOnTriangle` gives NaN on the head's triangles with no area, and
+    `Mathf.Min` carried it, so the face weight was never set (compared with `<` now); (2) **the rig moves the drawn wrist**:
+    the shoulder-lift helpers raise the shoulder when the elbow comes up to bring a hand to the mouth, so the wrist Reach
+    put at the mouth was drawn up to 0.15 cells higher, over the head (the "hand flying away" Maru saw). `ReachThroughRig`
+    runs the rig on the pose and reaches again (first by the wrist's miss, which jittered: see below). Costs up to three
+    extra rig runs a pose for a styled pawn while a hand meets its body; nothing for any other pawn.
+    **Later the same evening (Maru: elbows flying up through the head in the cuddle stroke, spasms in dress_head, the
+    pill's elbow flicking, read_show_L flicking at 5 s):** measured with the trace's drawn elbow (frame-to-frame jerk,
+    `anim_scripts/stylized/trace_jitter.py <run folder>`: steps and second differences of the elbow's place, frames repeated dropped).
+    Three causes: (1) **the rig's drivers bake the chibi's limb lengths** (`rig.txt`: 18.95931 = 2 x upper arm squared and
+    3.078904 the upper arm in the shoulder lift and arm ring, 26.2628 and 141.2387 = 4 x forearm and shin squared in the
+    creases), so on the stylized arm the shoulder lift read a raise far past the real one and shrugged the shoulder up,
+    carrying the wrist up to 0.15 cells over the head, IK or not. `RigProgram` now turns those numbers (each alone in an
+    expression) into named values given at `Run`: the baked ones, or with `ownLengths` (a shape with a style: `RigOver`,
+    `ReachThroughRig`) the shape's own from its rest heads, as build_blend.py does for the posable copy. With it the pill's
+    wrist moves by the rig median 0.006 cells (was 0.04, IK off) and max 0.044 (was 0.151). (2) **the head target
+    switched in a frame or two** (the face weight 1 -> 0 as the chibi's hand left the 0.18-0.24 window, the two places 0.2
+    cells apart): the face window is 0.18-0.40 now, and each hand's move off the clip's place (chest frame) and its elbow's
+    bend are eased over time (`EaseSeconds` 0.08, by `Time.deltaTime`; reset after 30 frames unposed; `Posed.styleOffset`,
+    `styleSide`, `styleFrame`). (3) **the rig correction fed back on itself**: reaching for "target minus the wrist's
+    miss" each pass jumped between answers across the shoulder lift's kink; now each pass solves again from the shoulder
+    the rig moved (the target less the shoulder joint's own move), the elbow bent toward the chibi's side (its elbow off
+    its shoulder-wrist line), up to `RigPasses` (3; `M3AT_STYLE_RIGPASSES` in the AUTOTEST build). Jerks over 0.02 cells
+    (IK off / on): pill 12 / 0 (worst 0.018), dress_head 7 / 10, cuddle stroke 1 / 1, read_show_L 1 / 5 (its worst step,
+    0.13, is in the clip with the IK off too); the pill's drawn wrist within 0.007 cells of its aim (median, max 0.029).
+    AUTOTEST probes: the `clips` scenario notes each clip's strongest face weight and the nearest a chibi hand came to its
+    head; `M3AT_STYLE_TRACE=1` writes `style_trace_<clip>.txt` (the test pawn's right hand each pose: weights, heights
+    above the head's joint placed, aimed and drawn). Videos of the 12 clips in the game:
+    `previews/stylized_2026-12-08/arm_ik_2026-12-09/game/`.
+  - **Swinging arms keep the clip's shape (2026-12-11, Maru: "take the bend out of the arm" in the stylized walk):** the
+    chibi's swinging hand passes its hip within `ContactNear`, so the contact weight placed the style's hand at the
+    chibi's hip place (scaled by the trunk only), and the 1.3x longer arm folded at the elbow to reach it; the same lifted
+    idle's hanging hands. Now `FreeArmClips` (walk, run*, idle, limp_, hop_, wade; `Posed.freeClipAdd`, by Add's weight
+    over the total) take the contact weight off by their share, times how much of the upper arm, forearm and hand no
+    Over/Top clip took (`BaseShare`), so a carry or drafted stance over a walk still reaches. Face and object weights are
+    untouched. Seen in the game (`gifs_walk`, `M3AT_BODYSTYLE=Stylized`): fixed and `M3AT_STYLE_IK=off` match frame for frame (PSNR 43 dB); `previews/stylized_walk_2026-12-11/`. Not judged by Maru.
+
+- **Note for the 2026-12-09 night sessions (Maru, 22:45):** some of today's autotests ran with an M3AT hair mod active
+  whose hair did not scale with the body style; Maru has disabled it. Hair not following the stylized body's smaller head
+  in earlier runs and videos was that mod, not a body-style fault; runs from now on shouldn't have it.
+
+- **The style properly in the game (night of 2026-12-09, session 1_style_integration; not judged by Maru, nothing shipped).**
+  New export **`Models/unused/chibi_v2_stylized_night/`** (from `Models/unused/v2body_stylized_night_2026-12-09.blend` ->
+  `_export.blend`); `Models/unused/chibi_v2_stylized` is untouched and still fine to use (2_style_anim_qa keeps it). Pictures
+  `previews/night_2026-12-09/1_style_integration/`.
+  - **Head past the cap:** `SkinnedFigure.MostShrinkOf(style)` (BodyStyles.cs): a styled shape may take its own head size
+    past `MostShrink` (1.2 against the normal build's 1.1); `ShapeOf`'s clamp, `StyleKeptHeights` and `ArmouredHeadShrink`
+    use it. A chibi shape (no style) is clamped as before. The AUTOTEST build's cap is 1.6, so the runs before looked
+    the same; a normal build now draws the style at 1.2 too.
+  - **The rig's push sizes:** build_blend.py scales the posable copy's crease pushes (elbow x0.97, knee x0.78, both x SC),
+    arm ring pushes (x RING, 1.0889) and trunk fold pushes (x SC, which is 1.0 for this style). These are distances in
+    the rig's units, so they matter in the game too (TALL/FULL doesn't: the game's rig runs unscaled, the copy's drivers only
+    undo its object scale). `export_blend.py` now writes them into the style json (`rig`), `export_frames.py` onto the
+    style line (`style Stylized shrink 1.2 rig.<bone> f ...`), `ReadStyle` reads them and `RigProgram.StyleScales(heads,
+    byBone)` multiplies the output of every driver on those bones (either side) for that shape's heads (a Run with
+    ownLengths). **Checked against Blender:** `anim_scripts/rigcheck/run.sh` with `RIGCHECK_STYLE=Stylized
+    RIG=Models/unused/v2body_stylized_2026-12-08.blend` poses `metarig_stylized` (the armature's own space) and runs the
+    game's rig on the style's heads: 180 poses, mean 0.000017 cells, worst 0.00096 (blade; shoulder.L's rest roll differs
+    0.26 degrees, as build_blend.py's align_roll leaves it). Without the push sizes (`RIGCHECK_STYLE_PLAIN=1`) the knee crease is
+    0.006 cells off. The chibi's rig against v2body.blend is unchanged (worst 0.00006).
+  - **Body types:** `anim_scripts/stylized/type_fixes.py` adds `Stylized_<key>` for Fat, Hulk, Male, Female, Thin,
+    Pregnant (driven Stylized x key): each draws the key's move across the neck's top in as build_key.py's `NECK_TOP` does
+    (and 0.15 more toward the top), as Fat's and Hulk's thicker necks pushed the drawn-in top back out (a flat collar at the
+    nape from behind). Only the 11 neck-top vertices move (Fat at most 0.28 units, Hulk 0.11). A mild change: the Hulk's neck
+    is still thick (reads as muscle). Pictures `bodytypes/` (lineups chibi and stylized, `neck*`, `nape_hulk_compare.png`).
+  - **Style frames for what lacks the style's key (BodyStyles.cs `BuildStyleFrames`, Frames.cs `AddFramed`):** a hair
+    pack's finished hair (the AFU and Rusty's packs carry only the chibi's keys) stayed at the chibi's head, over the styled
+    face. Each style is now also a frame (as a garment's own frame): per bone, the best affine fit of the body vertices it
+    weights over 0.3 to the styled body, pulled a little toward the joint's move; any piece without the style's key is
+    skinned through it by its own weights. Test: `M3AT_STYLE_FRAMETEST=1` (AUTOTEST) strips the styles' keys from every
+    piece but the body as it loads. Run: 55 of 65 bones fitted; every garment and hair sat on the style through it
+    (`autotest/frametest_compare_front.png`; a light band showed at the Hulk's collar).
+  - **Seen in the game on the night export** (`M3AT_BODYSTYLE=Stylized`): `bodystyle` all pass (kept height x1.105),
+    `eat` (sat at the table, eating standing), `lively` (all pass), `hats` (24, sitting well on the 1.2 head), `masks` (8,
+    fitted). Sheets in `autotest/`. Two dark brow dots sit high on the forehead in `masks` (not compared with the chibi).
+    `footwear` (shoes on the floor on the cut feet, front and side) and `drawholster` (all four drawn and holstered in
+    place) look right (`autotest/feet_holster_sheet.png`). Not run on the style: `armourgrid`, sleeping, swimming, being carried.
+  - **Cost** (`perf/summary.md`, `performancetest`, about 19 drawn): on a quiet machine the drawer took 8.7 ms a frame
+    styled against 7.0 chibi (about +0.09 ms a pawn), frame time the same. Under the other sessions' load it read 31-34
+    ms, with the style's arm IK on or off alike, so benchmark only on an idle machine. `M3AT_BODYSTYLE` now also applies to
+    the save runs (`perf`, `shots`).
+  - **The Hulk's neck (2026-12-10, Maru: "a little more natural"; not judged yet):** the Hulk key nearly doubles the
+    neck's girth at its base (half width 1.11 -> 2.17 at old height 19.9, against the 1.2 head's 2.31), and lifts the
+    traps about 0.3 where they meet it; under the chibi's big head neither shows, on the style the neck was a column as
+    wide as the head with the traps running straight up into the skull. `type_fixes.py`'s `Stylized_Hulk` now also keeps
+    only part of the Hulk's move across the neck (`STYLIZED_HULK_NECK`, by old height: 1 at 19.45, 0.6 at 19.6, 0.35 at
+    19.9, 0.4 at 20.5; 28 vertices within 1.6 of the neck's axis) and 0.4 of its lift on the traps by the neck
+    (`STYLIZED_HULK_RISE`, 18 vertices). Variants A (0.75/0.5/0.5), B (C without the rise) and C (chosen) in
+    `previews/night_2026-12-09/1_style_integration/bodytypes/hulkneck/` (`hulkneck_now_B_C.png`,
+    `hulkneck_before_after.png`; `closeup.py` frames one mix by its size alone now). Files:
+    `Models/unused/v2body_stylized_2026-12-10.blend` (-> `_export.blend`), export **`Models/unused/chibi_v2_stylized_2026-12-10`**
+    (the newest; the night one has the old Hulk neck).
+  - **Merge candidate (2026-12-10, Maru: go ahead; merged into `Models/v2body.blend` the same day with the chest rebuild and hip split, below): `Models/unused/v2body_with_stylized_2026-12-10.blend`**, a copy of
+    `v2body_stylized_2026-12-10_export.blend`. `Models/v2body.blend` hasn't changed since 2026-12-05 and the stylized
+    files were built from it, so this is today's v2body.blend plus only: the foot cut (511 -> 551 Body vertices, 20 a
+    foot, old numbers kept), the `Stylized` key on Body and Head, the six `Stylized_*` corrections and their drivers, the
+    texts `M3AT body styles (json)` and `Stylized joints (json)`, and Body's `stylized_joint_moves` property (rig, drivers,
+    constraints, other keys, weights, materials checked identical). **What it changes for the chibi**, export against
+    export (`Models/unused/chibi_v2_baseline_2026-12-10`, today's v2body.blend, which matches the shipped Models/chibi
+    exactly): the body, its weights and keys identical; anim.txt and clip.txt identical; in rig.txt the ankle and toe
+    joints under Fat, Thin, Hulk and Babylimbs move by at most 0.025 units (0.001 cells: their anchors take the new foot
+    vertices) and the off-body `*_vals` bones' key moves change, which nothing reads (every driver reads their channels,
+    no constraint targets them, no child bones); garments' rest shapes identical, but in 68 garments a few vertices'
+    key moves differ by up to 0.05 cells (helmets under ShrinkHead the most): write_garment's push-out takes the
+    nearest skin triangle's normal, and where two are equally near the tie now breaks the other way. In the game the
+    chibi in all 24 hats, five views each, is pixel-identical between the two exports (`hats`;
+    `previews/stylized_merge_2026-12-10/`). The loop-cut garments don't need rebuilding for the chibi (loops are on
+    bones; the installed .glbs are fitted at export like any). Swapping it in for v2body.blend ships the style (the
+    content window shows the choice whenever the export has one): Maru's call.
+
+- **Steam stopped for the night (04:37, 2_style_anim_qa):** Steam had stuck on "waiting for user response to CreatingProcess"
+  with the monitor asleep, so every autotest's game failed to start ("The game never started") from 04:32. Steam is shut
+  down and the active Workshop mods are linked into RimWorld's `Mods/` as `m3at-ws-<id>` (not the expansions, not the
+  Workshop M3AT), so `autotest.sh` launches `./RimWorld` directly (`dev_notes/autotest.md`, "Running with the monitor off").
+  **But the direct launch hung** 30 s into the quick test's new game, twice (04:39 and 04:59; the log stops after
+  `InitNewGame`; Harmony type-load errors from Loading Progress and VFE's settings framework before it, and taking Loading
+  Progress out didn't help), unlike on 2026-12-07. So from 05:00 no autotest can run until Steam is started again with
+  the screen on: the links are removed again (05:07), the mod list and the normal build are as they were. **Maru: start
+  Steam.**
+- **Animation QA on the style (night of 2026-12-09, session 2_style_anim_qa; not judged by Maru, nothing shipped).**
+  Export used: `Models/unused/chibi_v2_stylized` (not 1_style_integration's `_night` one). Everything in
+  `previews/night_2026-12-09/2_style_anim_qa/`: `grades.html` (every clip graded, stills, links to videos), `grades.tsv`,
+  `survey/` (the `clips` runs, IK on), `survey_off/` (IK off), `fixes/` (before/after runs), `blender_*` (Blender videos
+  chibi | no IK | IK), `measure_ik/` (measure.py with the IK, all clips).
+  - **How it was surveyed:** the `clips` scenario, many clips a run (`M3AT_CLIPS`, `M3AT_STYLE_TRACE=1`), stats from the traces
+    by `anim_scripts/stylized/survey_stats.py <run>...` (trace_jitter.py's jitter plus how much the IK acted), contact
+    sheets by `clip_sheets.py <run> <out>` (8 stills through the first play, cropped to the figure), the page by
+    `grades_page.py <folder>`. The `clips` scenario lays a clip over the idle without its placing or props, so lying,
+    sitting and kneeling clips play upright and instruments, benches and partners aren't there: those were graded from
+    Blender videos (`ik_videos.py`, 30 frames each) and the `music` scenario.
+  - **Fixes in `Source/StyleArms.cs` and `anim_scripts/stylized/arm_ik.py` (kept in step):**
+    1. *Head clips place the knuckles, not the wrist.* The style's head is 0.41 of the chibi's height (0.167 against 0.403
+       cells) but its hand isn't smaller, so a wrist put where the chibi's is (scaled by head size) laid the hand over
+       the face: dress_head's hands on the eyes and cheeks. Now the knuckles (hand.X.001's head) are mapped by the head and
+       the wrist set back from them by the style's own hand (Reach keeps the hand's turn); the face weight is measured
+       from the knuckles too.
+    2. *rub is a head clip* (blowing into cold hands: the chibi bends to bring its hands to its mouth; on the style they
+       stayed at the waist). Its knuckles stay 0.27-0.33 head heights off the chibi's face, so a head clip may have its own
+       outer window (`HeadClipFar`, rub 0.55; `Posed.headClipFar`, kept like `headClipAdd`).
+    3. *Object clips* (`ObjectClips`: work_piano, work_harp, work_drum, work_bench, work_hammer_bench, work_research, by the
+       name's start): the hands work on a thing at a fixed place, which the pawn is drawn up to for the chibi's reach
+       (`InstrumentCloser`, `BenchCloser`), so the style's hands are aimed at the chibi's hands' place in the world: the
+       chibi's pose from its own (unscaled) hip move, scaled by the chibi's kept height over the style's
+       (`StyleDrawnScale`), weight whole while the clip plays (`Posed.objectClipAdd`/`objectClipOver`). Before, the long
+       arms reached past the keys into the piano, into the harp and over the drum. `M3AT_STYLE_OBJECTS=off` turns it off to
+       compare. In Blender (arm_ik.py) the target is the chibi's own hand place (the posable copy isn't grown to keep
+       height).
+  - **Chibi pawns unchanged:** StyleArms still returns at once without a style; the new Posed fields are only summed.
+    4. *The elbow's side follows the chibi's only as fast as it is clear* (`SideClear` 0.15 of the chibi's shoulder-wrist
+       line): with the chibi's arm nearly straight its elbow's offset turns over in a frame or two. Didn't change the
+       dress_head step it was aimed at (that was the next item's), kept as a guard.
+    5. *The rig re-aim's corrections are damped* (`RigDamp` 0.7 of each pass's change in the shoulder's move): across the
+       shoulder lift's kink a whole step overshot. dress_head's worst elbow jerk 0.094 -> 0.077 cells. **Tried and taken
+       out: a warm start** (each pose's re-aim starting from the last pose's shoulder move, `Posed.styleShift`, still
+       filled for the trace): most poses then needed no rig run, but in work_play (a baby lifted overhead, the shoulder
+       lift large) the carried move flipped the aim, and the arm swung between over the head and under the chin every
+       frame (elbow steps 0.38 cells; `fixes/no_warm/` without it: 0.023). The passes are again mostly three a pose
+       while a hand is placed, as before. dress_head's remaining 0.05-cell step (the near elbow swinging in under the
+       wrist as the hands slide down the face, then out as the face weight lets go) is in the motion and looks smooth.
+       The AUTOTEST trace now has a line per pose with the rig passes used and the elbow side's clearness.
+  - **Checked:** with real weapons (`drawholster`, the style on) the rifle and pistol sit in both hands on their grips:
+    the grips come after StyleArms and win. Jitter with the IK off against on (22 clips, `survey_off/`): throws and draws
+    have as many big elbow steps either way (the clips are fast); the IK adds none there. The one-off large step at a
+    clip's start in many traces is the scenario's cut from the previous clip, not the IK.
+  - **Left as they are (authored on the chibi):** `hurt_neck_R` points the hand up the throat, so the chibi-sized hand
+    reaches over the style's chin to the mouth (turn it flatter against the throat in walk.py); `hurt_head_R` holds the
+    cheek rather than the temple; `pill` passes the hand over the nose and eye at the toss (yesterday's version: the
+    forehead); `rub` bows the trunk so far that the style's head goes down to its waist (the chibi bows to bring its big
+    head to its hands; a smaller bow would suit the style).
+  - **Open:** the IK is on for every standing styled pawn: the chibi's hanging hand is within ContactNear of its thigh, so
+    the style's hand is lifted 0.035 cells to the chibi's place (the elbows a little bent at idle). Leaving the idle's
+    hands alone would need a contact rule that ignores the legs for hanging arms; Maru's call how it should look.
+    `work_bench`/`work_research` as object clips weren't checked at a real bench or desk. The partner clips (lovin,
+    spoon) were seen only in Blender, alone.
+  - **Graded 167 of 218 kinds** (149 fine, 8 small, 8 fixed, 2 children's/babies'). Not graded: about 20 mirrors and the
+    melee strikes and drafted stances with a weapon in hand (the game queue was shared by five sessions and slow, then
+    Steam stalled at 04:32). The tool and locomotion clips the queue didn't reach were graded from Blender
+    (`blender_rest/`).
+  - **Next (2026-12-10):** the clips with their props (benches, instruments, carried pawns, weapons), in Blender if it can
+    match the game: `dev_notes/handoff_style_props.md`.
+<!-- 2_style_anim_qa notes end -->
+- **The style's clips with their props, lined up with the game (2026-12-10; not judged by Maru, nothing in the game changed).**
+  Everything in `previews/style_props_2026-12-10/` (`lineup/` the line-ups, `game/` the new autotest pictures, `videos/`).
+  - **Tools:** `anim_scripts/stylized/prop_lineup.py <posable .blend> <spec .json> <out>` builds the game's scene in Blender in
+    cells (Blender (x, y, z) = game (x, z, y)): IsoRim's OBJ for each prop (z flipped as its loader does, turned by
+    `Models.Yaw`, at its DrawPos), the posed figure where WalkFigures draws it (size in cells per model unit; the style copy's
+    own object scale carries the kept height), seated by `SeatOf`'s rule (`seat`), laid over a base clip by anim.txt's `over`
+    mask (`base`, as `SkinnedFigure.Over`: turns slerped, the base's hips) or over another clip from `spine.001` up
+    (`under`, as eat_sit over the sit), a carried person on the carrier's posed `spine.002` (`held`, `HeldOn`), and
+    AutoTest.Pose's camera; it writes the game picture with the props' outline (cyan) and the figure's (magenta). With a
+    `video` block it renders chibi | style | style + IK with the props from chosen views at the clip's speed and slow.
+    `camera_fit.py` fits camera corrections shared by several views to the props' outlines (`--write` puts them in the
+    specs as `camfit`), or with `--figure` where the figure is drawn (fx, fy, fz, fsize), scoring the darkness in a band
+    just outside a silhouette: IsoRim draws its black outline outward, so darkness on the edge itself pulled fits ~4% big.
+    The numpy projection and Blender's render agree (silhouette IoU 0.995).
+  - **The autotest camera's look point is the pawn's drawn place when `Look` ran, not its cell:** 0.359 cells toward the piano
+    (`InstrumentCloser` 0.35), 0.18 at the table (the game's sitting offset, the probe's `jitter` z). With that one
+    number fitted (x and height came out 0.00), the piano and the chair and table lie in the game's outlines in both views.
+  - **How close:** piano: the prop exact; the figure within 0.04-0.06 cells (0.04 by the legs alone; shoes and trousers
+    are about that), size x1.03 (a pawn's own height spreads +-4%). Chair and table (eat_sit~2): the props exact; the
+    figure within 0.035 cells once laid as the game does (the sit's legs, eat_sit from spine.001 up, raised onto the seat).
+    Rifle (drawholster): the body and head line up with the camera fitted to the legs alone, but the weapon and hands
+    can't be matched: the game puts both hands on the grips after StyleArms (`HandContact`, `WeaponAnchors`, `DrawSlab`),
+    and preview.py's copy of that is bound to the chibi rig and walk.py's own poses, not anim.txt. Carried pawn (new
+    `carrypawn` autotest): the carriers line up; bridal's carried pawn within ~0.1 cells once the carry is laid over the
+    idle; **fireman's is 0.15-0.3 cells off** (the game drapes it higher, legs in front at the chest; cause not found);
+    the carrier's hands onto the carried (`GripCarried`) aren't reproduced. Bench: no game picture to line up with
+    (`cook` found no cooking job on seed 1 and took only its close, cluttered stove stills on seed 2).
+  - **Fault found in arm_ik.py:** the object clips' targets (piano, harp, drum, benches, desk) were the chibi's hand place
+    put straight into the style's armature, which the posable copy grows x1.106 (its kept-height scale driver), so the
+    Blender IK aimed the hands ~10% further from the feet than the game (`StyleDrawnScale`); now scaled by the chibi
+    rig's scale over the style's. The night's Blender videos of those clips had the fault; the game was right.
+
+## A curvy body key from a player's character (2026-12-09; not judged by Maru, nothing in the game)
+
+A player gave Maru "Character Export.blend" to have in the game: a curvy anime woman (541-vertex nude body, a 156-vertex
+head with eye holes, hair cards, glasses, a separate Cloth object), in a T-pose, without hands and with stub feet, 4.15
+heads. No rig in the file (a leftover `rig_ui.py` text only; opened with `--disable-autoexec`). Licence and origin not yet
+known. Built as a `Curvy` key on Body and Head, the same way as the stylized key, so the rig, weights, face patch and
+helper bones carry over; no vertices added.
+
+- **Files:** `Models/unused/v2body_curvy_2026-12-09.blend` (the key on Body and Head, and the posable copy
+  `Body_curvy`/`Head_curvy` on `metarig_curvy`, opening at the reference's head, ShrinkHead 0.818, 4.37 heads), data
+  `Models/unused/curvy_2026-12-09_data/` (`base.npz`/`head.npz` dumped from today's `Models/v2body.blend`, 511 vertices;
+  `ref_character.npz`), pictures `previews/curvy_2026-12-09/` (`lineup_*.png`: chibi, key, reference; `clips/`).
+- **Scripts (`anim_scripts/curvy/`):** `ref_character.py` (Blender: the body and head parts and the eye line from the
+  eyeballs), `build_key.py` (numpy, uses `realistic/build_key.py`'s `Source`, `limb`, `share`, `helpers`, `keep_cap`),
+  `build_blend.py` (stylized's with the names changed; crease sizes and the opening ShrinkHead from `curvy.npz`),
+  `lineup.py`, `clip_renders.py` (stylized's renamed). Re-run: dump -> `build_key.py` -> `build_blend.py` on a copy of
+  v2body.blend -> `lineup.py`, `clip_renders.py`.
+- **How:** the reference scaled to the chibi's whole height (x13.9; kept-height about 1) on its floor, hips over ours.
+  Landmarks old -> new: floor, crotch (11.44 -> 9.41), waist row (15.6 -> 16.35), chest row 17.4 -> its most forward
+  point (17.64; without it our chest landed above its low bust), shoulder top (the same rule on both: where the trunk's
+  half width falls under 0.7 of its width at the arm's joint; 18.88 -> 21.82), neck base. Bone lengths from those, every
+  direction kept (worst rest turn 0.42 degrees, shoulder.R); legs moved in 0.23 to stand in its legs. Arm: joint at the
+  trunk's edge at the raised arm's height, wrist where the stump's round end begins: x1.79 (a human's arm). Trunk rows and
+  leg girths measured off it; arm girths from its raised arm's sections (x1.24-1.39). Then the trunk, legs and neck
+  shrinkwrapped onto it (`FIT_DETAIL` 0.3; `FIT_BACK` 0.5: each of its points also pulls the vertex nearest it, which
+  fills the bust and seat that nearest points alone slide off; 0.7 and 0.85 gain little). Not fitted: the arms (raised
+  in its file), the hands (ours x1.40 along, x1.12 across), the feet (ours, x0.75 with the ankle). Head: ShrinkHead set
+  so the skull is its size above the eye line, then the whole skull fitted (`HEAD_HOLD` 0: unlike the stylized fit the
+  back isn't held, as the neck is fitted to its own, which goes up inside its head), eye line and crown held, the head
+  moved 0.72 forward on its joint to sit the chin on its chin, the neck lengthened 1.75 (directions kept).
+- **Measured:** off its surface at most 0.22 where fully fitted; bust front within 0.46 of it, seat and hips within about
+  0.3 on average. No triangle under 5 degrees.
+- **Seen:** lineups, and clips (`clips/`, 28 sheets): walks, runs, sitting, crouching, kneeling, dives and lying skin
+  cleanly. Hands that meet the body (cower, hurt belly) cross into the chest a little and the kneeling reach goes
+  into the floor (the long arms, as on the realistic body).
+- **Open:** the bust reads faint (8 vertices a side, no fold under it: a few more chest vertices would make it, as the
+  feet were cut for the stylized body); it is a woman's shape on one key (male pawns would get it too: a split into a
+  frame key and a female part driven with Female is possible); body types stacked with it (Fat, Hulk, Thin, Pregnant)
+  not checked; garments, hair and hats at this head size not tried; the game side is the list in "What it would take in
+  the game" above, not written for any of the three alternative bodies.
+
+## Body styles: shape-key bodies in the game (2026-12-09; the system in, tested on Curvy; nothing shipped)
+
+Maru: shape-key bodies in the game, chosen in the content window's body choice, but none set up to ship yet. A **body
+style** is a body key that is a whole body of its own (Curvy now; Realistic and Stylized could follow), chosen for every
+grown pawn. Nothing changes for an export without one, so the shipped body is as it was.
+
+- **Marking a style (Blender):** a text block `M3AT body styles (json)` in the exported file:
+  `{"Curvy": {"shrink": 0.8184, "moves": {bone: [x, y, z]}}}`, each bone's head's move at the whole key (Blender units,
+  world; build_blend.py's `<Style> joints (json)` text holds them). `anim_scripts/curvy/export_blend.py` writes it into a copy of
+  the curvy file with the posable copy taken out (`Models/unused/v2body_curvy_2026-12-09_export.blend`). Then
+  `BLEND=<that file> OUT=Models/unused/chibi_v2_curvy ./export_v2.sh` (`BLEND` is new: another rig file in place of v2body.blend).
+- **Exporter (`export_frames.py`):** `BODY_STYLES` from that text; a style key's `db` joint moves are its saved moves
+  (`style_joint_move`), not `anchor()`'s guess from the flesh (a style lengthens whole limbs, which the flesh round a joint
+  doesn't say), and the rig's `kh` moves the same (`style_world_move`, by the bone whose rest head it is); `skin.txt` gets
+  `style <name> shrink <s>`. Garments take the key as any body key (fitted from the skin under them), and hard ones by
+  `bone_anchors()` (anchored, still a guess); `dc`, the head's middle, anchored.
+- **Game (`Source/BodyStyles.cs`):** `SkinnedFigure` reads `style` lines (`BodyStyles`, `HasStyle`, `StyleShrink`);
+  `ShapeOf(..., style)` puts the style first in the mix, whole, with `<style>_<key>` corrections for any key it meets
+  (none made yet), and the shape carries `style` and `legScale` (the style's hip height over the chibi's, each above its
+  own lowest point, `StyleLegScale`). `Place` scales the clip's hip move from rest by `legScale`, so seats and kneels meet
+  the ground at the style's leg length (the rule clip_renders.py uses). `KeptHeightScale(shrink, style)`: the chibi's full
+  height over the styled body's at that head shrink. `WalkFigures.BodyStyleOf(pawn)` is the one test (the chosen
+  `Settings.bodyStyle`, the export has it, the pawn grown: `DevelopmentalStage.Adult` and grown share 1), asked by
+  `ShapeFor` (the style's own head size, `StyledHeadShrinkOf`, in place of the player's head shrink), `KeptHeight` and
+  the stride (`StrideScaleOf`: `ground_per_cycle` times `legScale`). Babies and children keep the chibi's body.
+- **Choosing it:** `Settings.bodyStyle` ("" the chibi's own), set in the content window's body choice
+  (`ContentWindow.BodyChoice`, now shown when the export has styles too): M3AT's, one radio row per style
+  (`M3AT_BodyStyle`, `M3AT_BodyStyleTip`), then any pack's body; a style turns a pack's body off and back. Live, no restart
+  (`M3AT_BodyChoiceStylesNote`). Kept while the export lacks it, waiting for one that has it.
+- **Not done:** the rig's drivers carry the chibi's lengths (crease sizes, the shoulder lift's arm length; build_blend.py
+  rewrites them for the posable copy only; since 2026-12-09 the game's `RigProgram` gives a styled shape its own limb
+  lengths for the baked numbers, but not the crease sizes' scale 0.8339/1.4915 nor the ring and fold push scales); a style's own head scale slider; corrections for body types (Fat, Hulk,
+  Thin, Pregnant stack on it uncorrected); hard garments and holsters by anchors; `MostShrink` for heads past 1.1 (Curvy's
+  0.82 is inside); the baked-frames path (`DrawBaked`) has no style.
+- **Test:** autotest `bodystyle` (`Source/AutoTestBodyStyle.cs`; `M3AT_MODELS` an export with a style, `M3AT_STYLE` to pick one):
+  five pawns (woman, man, Fat woman, Hulk man, child) dressed then bare, the chibi's body then the style's, front, side
+  and three-quarter; one walking; one sitting down to eat. Checks the style reaches the grown ones only and notes each
+  size against its chibi size.
+- **Run 2026-12-09 (`Models/unused/chibi_v2_curvy`, `M3AT_MODELS`): every check passed.** Hips x0.851, kept height
+  x1.009 for every grown pawn (Fat and Hulk too), the child untouched. Seen: the body as in Blender, faces and built hair
+  on the smaller head, every garment following the key (the export fits it like any body key), Fat and Hulk stacked on
+  it, the walk's feet on the ground, sitting at the chair's height with the arms reaching the table. Men get the bust
+  (one key shaped on a woman). The first export wrote the style's joints turned into the game's axes twice (fixed: 
+  `style_joint_move` returns Blender's, `write_skin` turns them); the first run's 20 s wait for the models was too short
+  (the first figure drew 17 s in), now 60. A teenager (adult by the game, not grown, 13-18) keeps the chibi's body, by design.
+

@@ -4,6 +4,9 @@
 # as the game would pose them (what RigProgram.Run reads) and every deforming bone's as Blender's rig poses it, in the
 # game's model space (cells).
 #   blender -b Models/v2body.blend --python anim_scripts/rigcheck/reference.py -- <export folder> <out file> [poses] [seed]
+# RIGCHECK_STYLE=<Style>: a body style's posable copy (metarig_<style> in its build file, as stylized/build_blend.py
+# makes it) in place of metarig, posed over its own rest heads (its object scale, the kept height, is left out: bones are
+# compared in the armature's own space, where its drivers' world distances are taken back by TALL/FULL).
 import bpy, math, os, random, sys
 from mathutils import Matrix, Quaternion, Vector
 
@@ -12,7 +15,8 @@ folder, out = args[0], args[1]
 want = int(args[2]) if len(args) > 2 else 300
 random.seed(int(args[3]) if len(args) > 3 else 1)
 
-rig = bpy.data.objects['metarig']
+STYLE = os.environ.get('RIGCHECK_STYLE', '')
+rig = bpy.data.objects['metarig_' + STYLE.lower() if STYLE else 'metarig']
 if rig.mode != 'OBJECT':
     bpy.context.view_layer.objects.active = rig
     bpy.ops.object.mode_set(mode='OBJECT')
@@ -60,6 +64,8 @@ index = {n: i for i, n in enumerate(names)}
 G = Matrix(((-1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1)))
 C = Matrix.Scale(scale, 4) @ G          # game = C @ blender
 Ci = C.inverted()
+if STYLE:   # the style's own rest heads, as the game's shape has them
+    heads = [C @ rig.data.bones[n].head_local for n in names]
 
 def game_skin(q, h, b):
     """A k line's skin matrix in the game's model space: turned by q about the rest head, which ends at h."""

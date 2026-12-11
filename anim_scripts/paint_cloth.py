@@ -448,8 +448,10 @@ def paint_file(path):
         a.select_set(skinned)
     bpy.context.view_layer.objects.active = g
     keys = me.shape_keys is not None and len(me.shape_keys.key_blocks) > 1
+    # All bone influences, as loop_cut.py writes them (a body vertex has up to 7; glTF's default keeps 4, which cost
+    # the vests their hold at the low back after the 2026-12-10 chest rebuild: qa holes 0.13 -> 1.15).
     bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_format='GLB', export_extras=True,
-                              export_skins=skinned, export_morph=keys, export_morph_normal=False,
+                              export_skins=skinned, export_all_influences=skinned, export_morph=keys, export_morph_normal=False,
                               export_animations=False, export_apply=False)
     print('PAINT %s (%s): %d -> %d vertices welded, %d open edge loops, skinned %s, shape keys %s'
           % (name, kind, nverts, len(me.vertices), len(loops), skinned, keys))

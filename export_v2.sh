@@ -6,6 +6,7 @@
 #   ./export_v2.sh && M3AT_MODELS="$PWD/Models/unused/chibi_v2" ./autotest.sh ...
 # Save the .blend in Blender first. Extra arguments go to export_frames.py (--fit, more garment files).
 #   V2_GARMENTS=<folder of .glb>: the garments in place of Models/garments (a new loop-cut set).   OUT=<folder>: where it goes.
+#   BLEND=<.blend>: another rig file in place of Models/v2body.blend (a body style's test file, anim_scripts/curvy/export_blend.py).
 # The whole of Blender's output goes to <OUT>.log. dev_notes/body_v2.md, "In the game".
 set -euo pipefail
 
@@ -13,8 +14,9 @@ BLENDER=/home/t/Programs/blender-5.2.3-linux-x64/blender
 cd "$(dirname "$0")"
 OUT="${OUT:-Models/unused/chibi_v2}"
 V2_GARMENTS="${V2_GARMENTS:-Models/garments}"
+BLEND="${BLEND:-Models/v2body.blend}"
 mkdir -p "$OUT"
 
-M3AT_GARMENTS="$V2_GARMENTS" "$BLENDER" -b Models/v2body.blend --python-exit-code 1 \
+M3AT_GARMENTS="$V2_GARMENTS" "$BLENDER" -b "$BLEND" --python-exit-code 1 \
     --python anim_scripts/export_frames.py -- "$OUT" "$@" 2>&1 \
     | tee "$OUT.log" | grep -E "^(CLIP|SKIN|RIG|BURIED|GARMENT|SEAM|BODY_CUT|FIT|SOLID|SOLE|HEM|SHIELD|HIDE_EDGES|EXPORT|WARNING)|Error|rror:"

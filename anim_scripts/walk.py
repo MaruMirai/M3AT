@@ -9973,7 +9973,7 @@ def draw_at(t, clip):
 # Drawing a two-handed melee weapon from a tracker take (2026-12-08, Maru's takes of that evening: "the low one and high
 # one, depending on whether the handle is high or low"; the high one mirrored for a handle over the left shoulder, the
 # weapon "passed into the right hand once ... in front"). By slot (DRAW_TAKE_SLOTS: the take and whether it is mirrored),
-# for the types in DRAW_TAKE_TYPES only; every other draw is draw_at's keyed one. The take is played from the waist up on
+# by type and slot; every other draw is draw_at's keyed one. The take is played from the waist up on
 # the guard's hips and legs (upper_from), both arms (the other hand comes to the weapon as the performer's did), from
 # 'start' (arms down) to 'end' (DRAW_TAKE_TIMES, seconds into the take), in 'seconds' of game time. The drawing hand is
 # pulled onto the handle where it lies in the slot at 'grab' (the take's wrist is up to 0.26 leg lengths off it: the
@@ -9986,13 +9986,20 @@ def draw_at(t, clip):
 # Mirrored: the take is laid as for the mirror image of the slot and mirrored, so the left hand draws, and from 'join' the
 # game moves the weapon from the left hand to the right one (WalkFigures.DrawWeapon, DrawPass) as the pose eases into the
 # guard, where the right hand holds it.
-DRAW_TAKE_TYPES = ('melee_2h',)
-DRAW_TAKE_SLOTS = {'back_2': ('draw2h_upright', False), 'back': ('draw2h_upright', True),
-                   'pack_R': ('draw2h_lowright', False), 'pack_L': ('draw2h_lowright', True)}
+# By type and slot. A gun on the back (the rifle's clips, which the launcher and heavy types play too) lies with its
+# handle low by the small of the back and its barrel up to a shoulder (Maru, 2026-12-09: the low take "will also be used
+# for most guns which are barrel upwards"): 'back' leans it up to the left, the low take's way, 'back_2' to the right.
+DRAW_TAKE_SLOTS = {('melee_2h', 'back_2'): ('draw2h_upright', False), ('melee_2h', 'back'): ('draw2h_upright', True),
+                   ('melee_2h', 'pack_R'): ('draw2h_lowright', False), ('melee_2h', 'pack_L'): ('draw2h_lowright', True),
+                   ('rifle', 'back'): ('draw2h_lowright', False), ('rifle', 'back_2'): ('draw2h_lowright', True)}
 DRAW_TAKE_TIMES = {
     'draw2h_upright': dict(start=0.2, grab=1.8, join=3.0, end=3.8, seconds=1.4),
     'draw2h_lowright': dict(start=0.6, grab=1.25, join=2.3, end=3.0, seconds=1.1),
 }
+# By type, the share of the way from 'grab' to 'end' over which the hand keeps the slot's hold before turning toward the
+# take's end: a gun's guard is a low ready, muzzle down, and turned from the grab on, the rifle drawn off the back swung
+# flat round the hips (2026-12-09); kept, it comes round barrel up as the sword does and is lowered into the ready.
+DRAW_TAKE_KEEP = {'rifle': 0.6}
 DRAW_TAKE_FRAMES = 36
 DRAW_TAKE_SLIDE = 0.1   # the share of the clip before 'grab' over which the game swings the weapon from the slot to the hand
 DRAW_TAKE_REACH = 1.0   # share of the way to the handle the wrist is pulled at 'grab'
@@ -10003,9 +10010,8 @@ def draw_take(clip):
     if clip not in draw_names():
         return None
     slot, kind = draw_names()[clip]
-    if kind not in DRAW_TAKE_TYPES or slot not in DRAW_TAKE_SLOTS or take_file(DRAW_TAKE_SLOTS[slot][0]) is None:
-        return None
-    return DRAW_TAKE_SLOTS[slot]
+    take = DRAW_TAKE_SLOTS.get((kind, slot))
+    return take if take is not None and take_file(take[0]) is not None else None
 
 def draw_frames(clip):
     return DRAW_TAKE_FRAMES if draw_take(clip) else DRAW_FRAMES
@@ -10055,7 +10061,7 @@ def take_draw_keys(clip):
     take's end ('grab_q', 'end_q'), how far out of reach the handle is ('gap'); 'body' and 'shoulder' none (as
     draw_keys', for the reports)."""
     slot, kind = draw_names()[clip]
-    take, mirror = DRAW_TAKE_SLOTS[slot]
+    take, mirror = DRAW_TAKE_SLOTS[(kind, slot)]
     name = HOLSTER_WEAPON[kind]
     tm = DRAW_TAKE_TIMES[take]
     key = (clip, repr(tm), repr(HOLSTERS[slot]), repr(WEAPONS[name]), repr(drafted_entry(name)), TYPE_SCALE.get(kind))
@@ -10069,10 +10075,10 @@ def take_draw_keys(clip):
     # image, as the take is laid on the right and mirrored after.
     if mirror:
         S = Matrix.Scale(-1.0, 4, Vector((1, 0, 0)))
-        at, a, top = holster_frame(slot, mirror_pose(Xg), True)
+        at, a, top = holster_frame(slot, mirror_pose(Xg), is_melee(name))
         at, a, top = S @ at, S.to_3x3() @ a, S.to_3x3() @ top
     else:
-        at, a, top = holster_frame(slot, Xg, True)
+        at, a, top = holster_frame(slot, Xg, is_melee(name))
     wrist, R = handle_in(slot, name, at, a, top)
     chest = Xg[CHEST_BONE].to_3x3().normalized().inverted()
     pull = chest @ (wrist - Xg[hn] @ head[hn]) / LEG
@@ -10107,7 +10113,7 @@ def take_clears(clip):
     """Each frame's clearing (the right-handed take before mirroring): the wrist's push (leg lengths, the chest's frame)
     and the hand's turn (a Quaternion in the chest's frame)."""
     g = take_draw_keys(clip)
-    key = (clip, repr(DRAW_TAKE_TIMES[g['take']]), DRAW_CLEAR_PUSH, DRAW_CLEAR_FAR, DRAW_CLEAR_UP, DRAW_CLEAR_STEP,
+    key = (clip, repr(DRAW_TAKE_TIMES[g['take']]), repr(DRAW_TAKE_KEEP), DRAW_CLEAR_PUSH, DRAW_CLEAR_FAR, DRAW_CLEAR_UP, DRAW_CLEAR_STEP,
            DRAW_CLEAR_MOST, DRAW_CLEAR_COST, DRAW_CLEAR_SMOOTH, DRAW_TAKE_REACH)
     if key in take_clear_cache:
         return take_clear_cache[key]
@@ -10137,7 +10143,7 @@ def take_clears(clip):
         out.z = 0.0
         out = out.normalized() + Vector((0.0, 0.0, DRAW_CLEAR_UP))
         out.normalize()
-        blade = (R @ blade_rest(name)[0]).normalized()
+        blade = (R @ (blade_rest(name)[0] if is_melee(name) else hold_rest(WEAPONS[name])[0])).normalized()
         across = blade.orthogonal().normalized()
         turns = [(0.0, Matrix.Identity(3), Vector((0.0, 0.0, 0.0)))]
         for k in range(8):
@@ -10197,7 +10203,8 @@ def take_draw_pose(clip, t, clear=True, mirrored=True):
     # The hand's turn: on to the slot's hold by the grab, then toward the take's end turn by the end.
     q0 = Quaternion().slerp(g['grab_q'], share(tm['start'], tm['grab']))
     q1 = g['end_q'] if g['grab_q'].dot(g['end_q']) >= 0 else -g['end_q']
-    q = q0.slerp(q1, share(tm['grab'], tm['end'])) if sec > tm['grab'] else q0
+    keep = tm['grab'] + (tm['end'] - tm['grab']) * DRAW_TAKE_KEEP.get(draw_names()[clip][1], 0.0)
+    q = q0.slerp(q1, share(keep, tm['end'])) if sec > keep else q0
     chest3 = X[CHEST_BONE].to_3x3().normalized()
     wrist = X[hn] @ head[hn] + chest3 @ g['pull'] * LEG * pull * DRAW_TAKE_REACH
     hq = chest_turn(X, hn) @ q

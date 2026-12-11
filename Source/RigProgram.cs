@@ -168,7 +168,53 @@ namespace M3AT
             public Func<double[], double> run;   // expr compiled (Compile), or null to walk expr
             public Var[] vars;
             public string text;
+            public int id;      // its place in drivers (the style scales' index)
         }
+
+        // The body's lengths the exporter baked into the drivers as numbers (the chibi's, in the rig's own units): the upper
+        // arm's twice squared and its length (the shoulder lift and the arm ring read the arm's raise from a chord over
+        // them), the forearm's and the shin's four times squared (the elbow and knee creases). A body style's limbs are
+        // longer, and read against the chibi's numbers its arm raised the shoulder far too much (up to 0.15 cells at the
+        // wrist bringing a hand to the mouth). Each becomes a named value in the expression, given at Run: the baked number,
+        // or with ownLengths the shape's own (anim_scripts/stylized/build_blend.py rewrites them so for its posable copy).
+        private static readonly string[] BakedNumbers = { "18.95931", "3.078904", "26.2628", "141.2387" };
+        private static readonly string[] BakedNames = { "bakedArmSq2", "bakedArm", "bakedForeSq4", "bakedShinSq4" };
+        private readonly double[] baked = { 18.95931, 3.078904, 26.2628, 141.2387 };
+        private readonly double[] lengths = new double[4];
+
+        // A body style's sizes for the pushes the drivers make (anim_scripts/stylized/export_blend.py writes them into the
+        // style's line in skin.txt, as build_blend.py scales its posable copy's drivers): the elbow and knee creases by the
+        // style's girth there, the arm ring's pushes by the arm's girth at the ring, the trunk's fold pushes by the body's
+        // scale. Each a factor on the whole output of every driver on that bone (either side), so a thicker limb is pushed
+        // as far as its flesh is deep. Kept by the shape's heads (StyleScales), used by a Run with ownLengths.
+        private readonly System.Runtime.CompilerServices.ConditionalWeakTable<double[], double[]> styleScales =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<double[], double[]>();
+        private double[] scaleNow;   // the scales of this Run, or null
+
+        public void StyleScales(double[] heads, IDictionary<string, float> byBone)
+        {
+            if (heads == null || byBone == null || byBone.Count == 0)
+            {
+                return;
+            }
+            double[] f = new double[drivers.Length];
+            for (int k = 0; k < drivers.Length; k++)
+            {
+                string bone = name[drivers[k].bone];
+                if (bone.EndsWith(".L") || bone.EndsWith(".R"))
+                {
+                    bone = bone.Substring(0, bone.Length - 2);
+                }
+                float by;
+                f[k] = byBone.TryGetValue(bone, out by) ? by : 1.0;
+            }
+            lock (styleScales)
+            {
+                styleScales.Remove(heads);
+                styleScales.Add(heads, f);
+            }
+        }
+        private int armUpper = -1, armFore = -1, armHand = -1, legShin = -1, legFoot = -1;
 
         // The rig.
         private string[] name;
@@ -277,7 +323,7 @@ namespace M3AT
                         pendingCons.Add(p);
                         break;
                     case "driver":
-                        driver = new Driver { bone = Bone(index, p[1], lineNo) };
+                        driver = new Driver { bone = Bone(index, p[1], lineNo), id = driverList.Count };
                         driver.what = p[2] == "loc" ? 0 : p[2] == "euler" ? 1 : p[2] == "quat" ? 2 : p[2] == "influence" ? 3 : -1;
                         if (driver.what < 0)
                         {
@@ -428,6 +474,16 @@ namespace M3AT
                 {
                     slots[dr.vars[k].label] = k;
                 }
+                for (int k = 0; k < BakedNumbers.Length; k++)
+                {
+                    // (as a number on its own: not inside a longer one)
+                    string t = System.Text.RegularExpressions.Regex.Replace(dr.text, @"(?<![\d.])" + System.Text.RegularExpressions.Regex.Escape(BakedNumbers[k]) + @"(?![\d])", BakedNames[k]);
+                    if (t != dr.text)
+                    {
+                        dr.text = t;
+                        slots[BakedNames[k]] = dr.vars.Length + k;
+                    }
+                }
                 dr.expr = new Parser(dr.text, slots).Parse();
                 dr.run = Compile(dr.expr);
                 if (clip[dr.bone] && dr.what != 3)
@@ -435,6 +491,12 @@ namespace M3AT
                     throw new InvalidDataException(path + ": a driver on clip bone " + name[dr.bone] + "'s channels, which the clips set");
                 }
             }
+            int found;
+            armUpper = index.TryGetValue("upper_arm.L", out found) ? found : -1;
+            armFore = index.TryGetValue("forearm.L", out found) ? found : -1;
+            armHand = index.TryGetValue("hand.L", out found) ? found : -1;
+            legShin = index.TryGetValue("shin.L", out found) ? found : -1;
+            legFoot = index.TryGetValue("foot.L", out found) ? found : -1;
             proxyOf = new int[n];
             for (int b = 0; b < n; b++)
             {
@@ -742,12 +804,38 @@ namespace M3AT
             return m;
         }
 
+        private static double HeadGap(double[] heads, int a, int b)
+        {
+            double x = heads[b * 3] - heads[a * 3], y = heads[b * 3 + 1] - heads[a * 3 + 1], z = heads[b * 3 + 2] - heads[a * 3 + 2];
+            return Math.Sqrt(x * x + y * y + z * z);
+        }
+
         // Works the rig out for one pose. heads: Heads() for the figure's shape. skin: one matrix a deforming bone (skin.txt's
         // numbers), each taking that bone's rest in the game's model space to its pose; the clip bones' are read (as the
         // figure's own posing left them) and every deforming bone's written.
-        public void Run(double[] heads, Matrix4x4[] skin)
+        public void Run(double[] heads, Matrix4x4[] skin, bool ownLengths = false)
         {
             int n = name.Length;
+            if (ownLengths && armUpper >= 0 && armFore >= 0 && armHand >= 0 && legShin >= 0 && legFoot >= 0)
+            {
+                double arm = HeadGap(heads, armUpper, armFore), fore = HeadGap(heads, armFore, armHand), shin = HeadGap(heads, legShin, legFoot);
+                lengths[0] = 2 * arm * arm;
+                lengths[1] = arm;
+                lengths[2] = 4 * fore * fore;
+                lengths[3] = 4 * shin * shin;
+            }
+            else
+            {
+                Array.Copy(baked, lengths, lengths.Length);
+            }
+            scaleNow = null;
+            if (ownLengths)
+            {
+                lock (styleScales)
+                {
+                    styleScales.TryGetValue(heads, out scaleNow);
+                }
+            }
             if (heads != restFor)
             {
                 for (int b = 0; b < n; b++)
@@ -1012,13 +1100,17 @@ namespace M3AT
 
         private void RunDriver(Driver dr)
         {
-            if (vals.Length < dr.vars.Length)
+            if (vals.Length < dr.vars.Length + lengths.Length)
             {
-                vals = new double[dr.vars.Length];
+                vals = new double[dr.vars.Length + lengths.Length];
             }
             for (int k = 0; k < dr.vars.Length; k++)
             {
                 vals[k] = Read(dr.vars[k]);
+            }
+            for (int k = 0; k < lengths.Length; k++)
+            {
+                vals[dr.vars.Length + k] = lengths[k];
             }
             double v = dr.run != null ? dr.run(vals) : dr.expr.Eval(vals);
             if (double.IsNaN(v) || double.IsInfinity(v))
@@ -1026,6 +1118,10 @@ namespace M3AT
                 // Blender leaves a driver whose expression fails at the value it had; here, as each run starts from rest, 0.
                 Failed(dr);
                 v = 0;
+            }
+            if (scaleNow != null)
+            {
+                v *= scaleNow[dr.id];   // a body style's push sizes (StyleScales)
             }
             int b = dr.bone;
             switch (dr.what)

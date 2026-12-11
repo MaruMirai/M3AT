@@ -51,6 +51,27 @@ def qmat(q):
                      [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)]])
 G = np.array([[-1, 0, 0], [0, 0, 1], [0, -1, 0.0]])   # game (x, y, z) = (-x, z, -y) of Blender's
 
+def pose_frame(rigs, names, keyed, fr, game_spine, units, hip):
+    """Poses each rig (with '_order' set) at one anim.txt frame: each keyed bone's world turn from rest, the root moved
+    by the clip's hip move times that rig's hip scale (hip, one a rig), then the view layer updated."""
+    import bpy
+    from mathutils import Matrix, Vector
+    R = [G.T @ qmat(fr[i, :4]) @ G for i in range(keyed)]
+    move = G.T @ (fr[0, 4:7] - game_spine) * units   # the root's move, Blender units at the chibi's size
+    for rig, hs in zip(rigs, hip):
+        arm = rig.data; live = 'arm_aim.L' in arm.bones; P = {}
+        for n in rig['_order']:
+            b = arm.bones[n]; pb = rig.pose.bones[n]
+            pk = P[b.parent.name] if b.parent else Matrix.Identity(4)   # the parent's move, armature space
+            at = pk if b.parent else Matrix.Translation(Vector(move * hs))   # where this bone's head is carried
+            src = 'upper_arm' + n[7:] if n.startswith('arm_aim.') else n
+            if src in names:
+                h = b.head_local; P[n] = Matrix.Translation(at @ h) @ Matrix(R[names.index(src)].tolist()).to_4x4() @ Matrix.Translation(-h)
+                if live and n.startswith('upper_arm.'): continue
+                pb.rotation_mode = 'QUATERNION'; pb.matrix_basis = b.matrix_local.inverted() @ pk.inverted() @ P[n] @ b.matrix_local
+            else: P[n] = pk
+    for _ in range(3): bpy.context.view_layer.update()
+
 def blender_main():
     import bpy, math
     from mathutils import Matrix, Vector
@@ -89,21 +110,9 @@ def blender_main():
     for c, fs in job:
         K = clips[c]
         for f in fs:
-            fr = K[f]; R = [G.T @ qmat(fr[i, :4]) @ G for i in range(keyed)]
-            move = G.T @ (fr[0, 4:7] - game_spine) * units   # the root's move, Blender units at the chibi's size
-            for rig, hs in zip(rigs, hip):
-                arm = rig.data; live = 'arm_aim.L' in arm.bones; P = {}
-                for n in rig['_order']:
-                    b = arm.bones[n]; pb = rig.pose.bones[n]
-                    pk = P[b.parent.name] if b.parent else Matrix.Identity(4)   # the parent's move, armature space
-                    at = pk if b.parent else Matrix.Translation(Vector(move * hs))   # where this bone's head is carried
-                    src = 'upper_arm' + n[7:] if n.startswith('arm_aim.') else n
-                    if src in names:
-                        h = b.head_local; P[n] = Matrix.Translation(at @ h) @ Matrix(R[names.index(src)].tolist()).to_4x4() @ Matrix.Translation(-h)
-                        if live and n.startswith('upper_arm.'): continue
-                        pb.rotation_mode = 'QUATERNION'; pb.matrix_basis = b.matrix_local.inverted() @ pk.inverted() @ P[n] @ b.matrix_local
-                    else: P[n] = pk
-            for _ in range(3): bpy.context.view_layer.update()
+            pose_frame(rigs, names, keyed, K[f], game_spine, units, hip)
+            if os.environ.get('STYLE_IK') == '1':   # arm_ik.py: the style's hands where the chibi's are, against the chest
+                sys.path.insert(0, HERE); import arm_ik; arm_ik.solve_arms(rigs[0], rigs[1], clip=c)
             for side, (objs, x) in enumerate(pairs):
                 for o in ob: o.hide_render = o.name not in objs and o.name != 'ClipFloor%d' % int(x)
                 cam.location = Vector((x, 0, 11)) + Vector((math.sin(turn), -math.cos(turn), 0.18)) * 100
