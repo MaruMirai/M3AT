@@ -131,17 +131,26 @@ namespace M3AT
         private static readonly Dictionary<string, string[]> Hints = new Dictionary<string, string[]>
         {
             { "IntegratorHeadset", new[] { "headset", "earpiece", "ear piece" } },
-            { "Vacsuit", new[] { "space suit", "spacesuit", "airtight suit", "pressure suit" } },
+            // (2026-12-10 night: a hazmat or hazard suit and an astrosuit are sealed suits too: The Dead Man's Switch's took a robe.)
+            { "Vacsuit", new[] { "space suit", "spacesuit", "airtight suit", "pressure suit", "hazmat suit", "hazard suit", "astrosuit",
+                                 "astro suit" } },
             { "VacsuitHelmet", new[] { "space suit helmet", "spacesuit helmet", "airtight helmet" } },
             { "HatLadies", new[] { "sun hat", "sunhat", "straw hat", "summer hat", "sun bonnet" } },
             { "BowlerHat", new[] { "melonik", "pith", "explorer hat", "safari", "school cap", "fedora", "trilby", "homburg", "panama hat" } },
             // A peaked (service, officer's) cap or kepi: the authority cap, not the tuque (Cane Aternitigno's army caps).
-            { "AuthorityCap", new[] { "peaked cap", "visor cap", "service cap", "officer cap", "officers cap", "officer's cap", "kepi" } },
-            { "Shadecone", new[] { "rain hat", "conical hat", "bamboo hat" } },
+            // (A marine's "cover" is its cap: URMC's utility cover took the tuque.)
+            { "AuthorityCap", new[] { "peaked cap", "visor cap", "service cap", "officer cap", "officers cap", "officer's cap", "kepi",
+                                      "utility cover", "patrol cap" } },
+            // Wide-brimmed hats (VFE Settlers' sombrero and Hats and Rags' wide hat took the tuque).
+            { "CowboyHat", new[] { "sombrero", "wide hat", "wide brim", "wide-brim", "stetson" } },
+            // A shaggy cover to the ankles (VAE Armour's ghillie suit took power armour; GrimWorld's the robe).
+            { "Robe", new[] { "ghillie suit" } },
+            { "Shadecone", new[] { "rain hat", "conical hat", "bamboo hat", "paddy hat" } },
+            { "Loincloth", new[] { "loincloth", "loin cloth", "waistcloth", "waist cloth", "breechcloth", "breechclout" } },   // (Apparello's waistcloth took the trousers)
             { "LabCoat", new[] { "lab gown", "labgown", "medical gown", "research gown", "white coat" } },
             { "Parka", new[] { "winter coat", "wintercoat", "puffer", "down jacket" } },
             { "SimpleHelmet", new[] { "miner hat", "minerhat", "hard hat", "hardhat", "safety helmet", "military helmet" } },
-            { "Coronet", new[] { "tiara", "diadem" } },
+            { "Coronet", new[] { "tiara", "diadem", "wreath" } },   // (VFE Classical's laurel wreath took the beret)
             // Knitwear and sweatshirts have no collar (Cane Aternitigno's sweater and hoodie took the collared shirt).
             { "BasicShirt", new[] { "sweater", "jumper", "pullover", "hoodie", "sweatshirt" } },
             // A side (garrison) cap is soft and has no peak: the beret, not the authority cap.
@@ -157,7 +166,7 @@ namespace M3AT
             { "Tights", new[] { "pantyhose", "pantynose", "tights", "leggings" } },
             { "Leotard", new[] { "leotard", "swimsuit", "swim suit", "bunny girl" } },
             { "ShoulderBag", new[] { "messenger", "satchel", "shoulder bag" } },
-            { "Skirt", new[] { "skirt" } },
+            { "Skirt", new[] { "skirt", "kilt" } },   // (VAE's tribal kilt took the trousers)
             { "SkirtMini", new[] { "mini skirt", "miniskirt", "micro skirt", "microskirt" } },
             { "SkirtMedium", new[] { "knee skirt", "knee length skirt", "knee-length skirt", "pencil skirt" } },
             { "SkirtMidi", new[] { "midi skirt", "midiskirt", "calf skirt" } },
@@ -233,6 +242,9 @@ namespace M3AT
         // Headgear whose label says it is one of these is a hat, even if armour: GrimWorld's Space Marine hoods cover the
         // whole head as armour and took the power armour helmet.
         private static readonly HashSet<string> HatNouns = new HashSet<string> { "hood", "cap", "hat", "beret", "bandana", "headwrap", "turban", "bonnet" };
+        // Apparel over the shoulders alone named pauldrons or shoulder pads is them, on whatever layer (VAE Armour's plate
+        // shoulderpads, on the Shell, took plate armour; Apparello's pads): matched as on ShoulderLayer, as GrimWorld's are.
+        private static readonly string[] ShoulderPadWords = { "shoulderpad", "shoulder pad", "pauldron", "spaulder" };
         private static readonly string[] WebbingWords = { "webbing", "chest rig", "load bearing", "load-bearing", "load carrier" };   // (Kiiro's load carrier took the royal vest)
 
         // Name words too common to tell garments apart.
@@ -735,7 +747,8 @@ namespace M3AT
         // Packs, webbing, pauldrons and eyewear matched as what they are, their layers and groups replaced: webbing (by
         // name) as CE's tactical vest; a pack (packLayers, or named a backpack, but not a cape or cloak) as PackLayer over
         // PackGroup; a cape or cloak on a backpack layer as on the Shell (GrimWorld's scout cape); pauldrons (worn only on
-        // a shoulder layer, GrimWorld's GW_Shoulder) as ShoulderLayer over the Shoulders; worn only over the eyes
+        // a shoulder layer, GrimWorld's GW_Shoulder, or over the shoulders alone and named shoulder pads) as ShoulderLayer
+        // over the Shoulders; worn only over the eyes
         // (EyeCover) as over the eyes alone, as goggles or a headset giving UpperHead took the simple helmet.
         private static void AsWhatItIs(Profile p, bool packLayers, bool shoulderLayers)
         {
@@ -752,7 +765,7 @@ namespace M3AT
                 p.layers.Clear();
                 p.layers.Add("Shell");
             }
-            else if (shoulderLayers)
+            else if (shoulderLayers || (p.groups.Count == 1 && p.groups.Contains("Shoulders") && Array.Exists(ShoulderPadWords, w => p.text.Contains(w))))
             {
                 Replace(p, ShoulderLayer, "Shoulders");
             }
@@ -895,8 +908,12 @@ namespace M3AT
                 {
                     return true;
                 }
-                belt |= ap.layers[i] == ApparelLayerDefOf.Belt;
-                body |= Array.IndexOf(BodyLayers, BodyLayerOf(ap.layers[i])) >= 0;
+                // A mod's own layer labelled "Belt" is the belt too (Milira Imperium's field generators and console, drawn
+                // under the skin, counted as underwear and took the chest wrap).
+                bool beltLayer = ap.layers[i] == ApparelLayerDefOf.Belt
+                    || string.Equals((ap.layers[i].label ?? "").Trim(), "belt", StringComparison.OrdinalIgnoreCase);
+                belt |= beltLayer;
+                body |= !beltLayer && Array.IndexOf(BodyLayers, BodyLayerOf(ap.layers[i])) >= 0;
             }
             for (int i = 0; def.thingCategories != null && i < def.thingCategories.Count; i++)
             {
@@ -1065,7 +1082,9 @@ namespace M3AT
                 }
                 p.name = piece.name;   // the garment's own name, which Generic goes by
                 p.namedOnly = NoStandIn.Contains(piece.name ?? "");
-                p.mask = Masks.Contains(piece.name ?? "");
+                // Another mod's mask is one too (2026-12-10: Vanilla Armour Expanded's IsoRim pack's hazmat mask stood in for
+                // Wolfein's eyepatch and head bandage, a full masked helmet over an eyepatch), by its def's name as apparel's.
+                p.mask = Masks.Contains(piece.name ?? "") || (piece.owner != null && def != null && IsMaskNamed(def, p.text));
                 standInProfiles.Add(p);
             }
             return standInProfiles;

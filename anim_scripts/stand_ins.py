@@ -7,7 +7,8 @@ game loads it for 1.7: its LoadFolders.xml's newest version up to 1.7, else its 
 roughly as the game does (lists added to, the rest overridden), and the export's garment_*.txt for each garment's defs.
 Prints each apparel with its stand-ins, best first, and the top three scores. --loo also scores the apparel that do have a
 garment as if they had none, which shows what the scoring makes of the game's own clothes. The scores shown are single
-garments'; a pair is taken when it scores more (pair_score). Combat Extended's patches are
+garments'; a pair is taken when it scores more (pair_score). --tables takes the stands_for lines from export_frames.py's
+STANDS_FOR (as the next export will write them), not the garment files. Combat Extended's patches are
 not applied, so its layers can differ from the game's (CE adds its Backpack layer to some packs). Change this with
 StandIns.cs.
 """
@@ -90,17 +91,25 @@ NAMED_BONUS = 1.0
 # helmet, their bows and hairbands as a tuque.
 HINTS = {
     'IntegratorHeadset': ('headset', 'earpiece', 'ear piece'),
-    'Vacsuit': ('space suit', 'spacesuit', 'airtight suit', 'pressure suit'),
+    # (2026-12-10 night: a hazmat or hazard suit and an astrosuit are sealed suits too: VAE Armour's, The Dead Man's
+    # Switch's and VRE Fungoid's took power armour or a robe)
+    'Vacsuit': ('space suit', 'spacesuit', 'airtight suit', 'pressure suit', 'hazmat suit', 'hazard suit', 'astrosuit',
+                'astro suit'),
     'VacsuitHelmet': ('space suit helmet', 'spacesuit helmet', 'airtight helmet'),
     'HatLadies': ('sun hat', 'sunhat', 'straw hat', 'summer hat', 'sun bonnet'),
     'BowlerHat': ('melonik', 'pith', 'explorer hat', 'safari', 'school cap', 'fedora', 'trilby', 'homburg', 'panama hat'),
     # a peaked (service, officer's) cap or kepi: the authority cap, not the tuque (Cane Aternitigno's army caps)
-    'AuthorityCap': ('peaked cap', 'visor cap', 'service cap', 'officer cap', 'officers cap', "officer's cap", 'kepi'),
-    'Shadecone': ('rain hat', 'conical hat', 'bamboo hat'),
+    'AuthorityCap': ('peaked cap', 'visor cap', 'service cap', 'officer cap', 'officers cap', "officer's cap", 'kepi',
+                     'utility cover', 'patrol cap'),   # (a marine's "cover" is its cap: URMC's took the tuque)
+    # wide-brimmed hats (VFE Settlers' sombrero, Hats and Rags' wide hat took the tuque)
+    'CowboyHat': ('sombrero', 'wide hat', 'wide brim', 'wide-brim', 'stetson'),
+    'Robe': ('ghillie suit',),   # a shaggy cover to the ankles (VAE Armour's took power armour; GrimWorld's the robe)
+    'Shadecone': ('rain hat', 'conical hat', 'bamboo hat', 'paddy hat'),
+    'Loincloth': ('loincloth', 'loin cloth', 'waistcloth', 'waist cloth', 'breechcloth', 'breechclout'),   # (Apparello's waistcloth took the trousers)
     'LabCoat': ('lab gown', 'labgown', 'medical gown', 'research gown', 'white coat'),
     'Parka': ('winter coat', 'wintercoat', 'puffer', 'down jacket'),
     'SimpleHelmet': ('miner hat', 'minerhat', 'hard hat', 'hardhat', 'safety helmet', 'military helmet'),
-    'Coronet': ('tiara', 'diadem'),
+    'Coronet': ('tiara', 'diadem', 'wreath'),   # (VFE Classical's laurel wreath took the beret)
     # knitwear and sweatshirts have no collar (Cane Aternitigno's sweater and hoodie took the collared shirt)
     'BasicShirt': ('sweater', 'jumper', 'pullover', 'hoodie', 'sweatshirt'),
     # a side (garrison) cap is soft and has no peak: the beret, not the authority cap
@@ -115,7 +124,7 @@ HINTS = {
     'Tights': ('pantyhose', 'pantynose', 'tights', 'leggings'),
     'Leotard': ('leotard', 'swimsuit', 'swim suit', 'bunny girl'),
     'ShoulderBag': ('messenger', 'satchel', 'shoulder bag'),
-    'Skirt': ('skirt',),
+    'Skirt': ('skirt', 'kilt'),   # (VAE's tribal kilt took the trousers)
     'SkirtMini': ('mini skirt', 'miniskirt', 'micro skirt', 'microskirt'),
     'SkirtMedium': ('knee skirt', 'knee length skirt', 'knee-length skirt', 'pencil skirt'),
     'SkirtMidi': ('midi skirt', 'midiskirt', 'calf skirt'),
@@ -401,6 +410,9 @@ def text_of(d):
     return words_of(d['name']) + ' ' + d['label'].lower()
 
 
+# Apparel over the shoulders alone named pauldrons or shoulder pads is them, on whatever layer (VAE Armour's plate
+# shoulderpads, on the Shell, took plate armour; Apparello's pads): matched as on SHOULDER_LAYER, as GrimWorld's are.
+SHOULDER_PAD_WORDS = ('shoulderpad', 'shoulder pad', 'pauldron', 'spaulder')
 # Named a bag of some kind (Kiiro's back bag and messenger bag, on its own Kiiro_Bag layer and Middle): a pack, not a shirt.
 BAG_WORDS = re.compile(r'\bbags?\b|satchel|rucksack|knapsack|oxygen tank')
 
@@ -428,7 +440,8 @@ def as_what_it_is(p, layers):
         p.update(layers=[PACK_LAYER], groups={PACK_GROUP})
     elif all_pack_layers(layers):
         p['layers'] = ['Shell']   # a cape or cloak worn on the backpack layer: over the clothes
-    elif layers and all('shoulder' in (x + ' ' + LAYER_LABEL.get(x, '')).lower() for x in layers):
+    elif (layers and all('shoulder' in (x + ' ' + LAYER_LABEL.get(x, '')).lower() for x in layers)) \
+            or (p['groups'] == {'Shoulders'} and any(w in p['text'] for w in SHOULDER_PAD_WORDS)):
         p.update(layers=[SHOULDER_LAYER], groups={'Shoulders'})   # pauldrons (GrimWorld's GW_Shoulder)
     elif p['layers'] and all(x == 'EyeCover' for x in p['layers']) and p['groups']:
         p['groups'] = {'Eyes'}
@@ -483,9 +496,12 @@ def never(d):
         return False
     if any('shield' in l.lower() for l in d['layers']) or any('shield' in c.lower() for c in d['cats']):
         return True
-    body = any(under(l) in BODY for l in d['layers'])
+    # A mod's own layer labelled "Belt" is the belt too (Milira Imperium's field generators and console, drawn under the
+    # skin, counted as underwear and took the chest wrap).
+    belts = [l for l in d['layers'] if l == 'Belt' or LAYER_LABEL.get(l, '').strip().lower() == 'belt']
+    body = any(under(l) in BODY for l in d['layers'] if l not in belts)
     limbs = bool({'Arms', 'Legs'} & set(d['groups']))
-    return (not body and 'Belt' in d['layers']) or ('CompProperties_Shield' in d['comps'] and not (body and limbs))
+    return (not body and bool(belts)) or ('CompProperties_Shield' in d['comps'] and not (body and limbs))
 
 
 def layer_share(a, g):
@@ -700,6 +716,13 @@ def main():
             g.update(tech=k['tech'], stuff=k['stuff'], armour=k['armour'], noble=k['noble'])
         g.update(name=name, garment=name, tokens=garment_tokens(name), named_only=name in NO_STAND_IN)
         garments.append(g)
+    if '--tables' in sys.argv:
+        # stands_for as export_frames.py's STANDS_FOR has it now, not as the last export wrote it (tuning_lines.py).
+        import tuning_lines
+        named = {}
+        for gname, xs in sorted(tuning_lines.tables()[0].items()):
+            for x in xs:
+                named.setdefault(x, []).append(gname)
     for name in sorted(defs):
         d = defs[name]
         if name in own and not loo:
