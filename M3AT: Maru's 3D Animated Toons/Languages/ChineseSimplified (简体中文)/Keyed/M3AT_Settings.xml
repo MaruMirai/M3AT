@@ -60,6 +60,8 @@
   <M3AT_VariedBodiesTip>每个小人在其体型附近有自己的体格：有的更瘦或更胖，有的更壮，因此标准体型的人不再千篇一律。瘦弱、肥胖和魁梧的小人仍以各自的体型为基础。关闭：同一体型的小人身材完全相同。</M3AT_VariedBodiesTip>
   <M3AT_BodyVariety>体格差异程度</M3AT_BodyVariety>
   <M3AT_BodyVarietyTip>小人体格偏离其体型的程度（默认 {0}）。大多数接近原体型，少数会接近相邻的体型。每个小人的体格由其 ID 推算，因此不需要存档数据。</M3AT_BodyVarietyTip>
+  <M3AT_RimbodyShapes>体型跟随 Rimbody</M3AT_RimbodyShapes>
+  <M3AT_RimbodyShapesTip>成年小人的体格随 Rimbody 的体脂和肌肉量逐渐变化：随着锻炼或懈怠慢慢变瘦、变胖或变壮，而不是在瘦弱、标准、肥胖和魁梧体型之间跳变。关闭：只按体型，与没有 Rimbody 时相同。</M3AT_RimbodyShapesTip>
   <M3AT_HairDetail>头发细节</M3AT_HairDetail>
   <M3AT_HairDetailTip>由贴图生成的发型保留多少形状细节（默认 {0}）。越高越平滑、越贴近原画，但屏幕上小人多时开销更大。模组自带的 3D 发型模型总是完整绘制。关闭此窗口后生效。</M3AT_HairDetailTip>
   <M3AT_Beards>胡子</M3AT_Beards>
@@ -69,13 +71,19 @@
   <M3AT_TalkingMouths>说话口型</M3AT_TalkingMouths>
   <M3AT_TalkingMouthsTip>使用 Facial Animation 时，小人说话时嘴巴会一张一合：聊天、参加派对、探望病人、发表演讲时。使用每张脸自带的张嘴贴图。关闭：嘴巴只按 Facial Animation 的方式活动。</M3AT_TalkingMouthsTip>
   <M3AT_HairShadow>脸上的头发阴影</M3AT_HairShadow>
-  <M3AT_HairShadowTip>刘海和发丝在脸上投下柔和的阴影，像动漫画风那样：无论从哪个角度看，阴影总是出现在你所见的头发边缘下方。关闭：头发下的脸部均匀受光。</M3AT_HairShadowTip>
-  <M3AT_CelFace>动漫风格的脸部阴影</M3AT_CelFace>
-  <M3AT_CelFaceTip>脸部像动漫绘画那样上色：亮部和柔和的粉色阴影两种干净的色调，沿脸颊呈弧形，鼻子旁有一小块阴影，而不是3D头部的平面。关闭：按头部形状上色。</M3AT_CelFaceTip>
+  <M3AT_HairShadowTip>刘海和发丝在脸上投下柔和的阴影：无论从哪个角度看，阴影总是出现在你所见的头发边缘下方。关闭：头发下的脸部均匀受光。</M3AT_HairShadowTip>
+  <M3AT_CelFace>改进的脸部阴影</M3AT_CelFace>
+  <M3AT_CelFaceTip>脸部以两种干净的色调上色：亮部和柔和的粉色阴影，沿脸颊呈弧形，而不是3D头部的平面。关闭：按头部形状上色。</M3AT_CelFaceTip>
   <M3AT_Blush>红润的脸颊</M3AT_Blush>
-  <M3AT_BlushTip>在脸颊上画上柔和的粉色腮红，像动漫人物那样。需开启动漫风格的脸部阴影。</M3AT_BlushTip>
+  <M3AT_BlushTip>在脸颊上画上柔和的粉色腮红；男性较淡。</M3AT_BlushTip>
   <M3AT_BeautyFaces>面容体现美丑</M3AT_BeautyFaces>
   <M3AT_BeautyFacesTip>丑陋的小人的眼睛、眉毛或嘴巴会略微错位，每个小人各不相同，越丑越明显。依据小人的美貌（特性与基因）。</M3AT_BeautyFacesTip>
+  <M3AT_Faces>脸部</M3AT_Faces>
+  <M3AT_FacesTip>点击显示或隐藏脸部的绘制选项：脸部阴影、头发阴影、腮红、虹膜阴影和线条粗细。</M3AT_FacesTip>
+  <M3AT_NoseMark>鼻子阴影</M3AT_NoseMark>
+  <M3AT_NoseMarkTip>在鼻尖正下方画一小块阴影。</M3AT_NoseMarkTip>
+  <M3AT_IrisShadow>虹膜阴影</M3AT_IrisShadow>
+  <M3AT_IrisShadowTip>每只虹膜的上部画得稍暗一些，像被上眼睑遮住的阴影。</M3AT_IrisShadowTip>
   <M3AT_Clothes>服装与装备</M3AT_Clothes>
   <M3AT_Shoes>穿衣时画上假鞋</M3AT_Shoes>
   <M3AT_ShoesTip>仅外观：衣服同时覆盖身体和双腿的小人（衬衫加裤子，或风衣、长袍、套装）会画上普通的鞋。它们不是物品：不提供防护或保暖，无法脱下或交易。穿着真正的鞋类（Boots and Stuff、本服装包或其他模组的）时会改为显示那双鞋，两者不会同时出现。关闭：赤脚，除非穿着真正的鞋类。</M3AT_ShoesTip>
@@ -88,6 +96,8 @@
   <M3AT_WornGear>穿戴的背包、腰带和头戴装备</M3AT_WornGear>
   <M3AT_WornGearTip>小人穿戴的跳跃背包、护盾腰带以及其他背包、腰带和长矛显示在背上或腰间，耳机、面具、王冠、眼罩和奴隶项圈显示在头部和颈部，使用 IsoRim 的模型。关闭：不显示。</M3AT_WornGearTip>
   <M3AT_BuiltHats>根据图片生成帽子</M3AT_BuiltHats>
+  <M3AT_PaintedHats>为有帽檐的帽子上色</M3AT_PaintedHats>
+  <M3AT_PaintedHatsTip>根据图片生成的有帽檐的帽子（软呢帽、遮阳帽、草帽）会以服装的卡通风格上色：干净的颜色、平整的帽带和描线的帽檐。关闭时，直接把它们的图片贴在上面。</M3AT_PaintedHatsTip>
   <M3AT_BuiltHatsTip>没有自己3D模型的模组帽子或头盔会根据它自己的图片生成3D形状（包括帽檐），而不是显示为最接近的M3AT帽子。在服装工具中为其选择过模型的帽子会保持你的选择。</M3AT_BuiltHatsTip>
   <M3AT_SpriteClothes>用服装自身贴图绘制替代服装</M3AT_SpriteClothes>
   <M3AT_SpriteClothesTip>其他模组中没有专属 3D 模型的服装，会以 M3AT 最接近的服装代替（连衣裙、半身裙、夹克等）。开启后，该服装会用这件衣物自身的正面、侧面和背面贴图上色，保留其颜色、饰边和图案。关闭：使用该服装的素色纹理并染成衣物的颜色。</M3AT_SpriteClothesTip>
@@ -160,7 +170,7 @@
   <M3AT_ArmourFaceted>分面</M3AT_ArmourFaceted>
   <M3AT_ArmourFlat>平面</M3AT_ArmourFlat>
   <M3AT_ShadeClothes>阴影深度</M3AT_ShadeClothes>
-  <M3AT_ShadeClothesTip>衣服、头发和皮肤背光一侧的暗度。阴影越深，角色越有立体感；50% 与 IsoRim 世界的其他部分一致。</M3AT_ShadeClothesTip>
+  <M3AT_ShadeClothesTip>衣服和头发背光一侧的暗度（皮肤保持 IsoRim 的 50%）。阴影越深，角色越有立体感；50% 与 IsoRim 世界的其他部分一致。</M3AT_ShadeClothesTip>
   <M3AT_ShadeArmour>护甲阴影深度</M3AT_ShadeArmour>
   <M3AT_ShadeArmourTip>护甲和护甲头盔的同一设置，可以比布料更深。50% 与 IsoRim 世界的其他部分一致。</M3AT_ShadeArmourTip>
   <M3AT_VisorOpacity>面罩玻璃不透明度</M3AT_VisorOpacity>
@@ -622,6 +632,9 @@
   <M3AT_BodyPendingRestart>在重新启动游戏之前，该模组包的身体仍会保持加载。</M3AT_BodyPendingRestart>
   <M3AT_BodyChoicePack>{0} 的</M3AT_BodyChoicePack>
   <M3AT_BodyChoiceM3ATTip>M3AT 自带的身体，原样。</M3AT_BodyChoiceM3ATTip>
+  <M3AT_BodyStyle>M3AT的{0}</M3AT_BodyStyle>
+  <M3AT_BodyStyleTip>M3AT自带的身体{0}，用于所有成年小人（儿童和婴儿保持Q版身体）。立即生效，无需重启。</M3AT_BodyStyleTip>
+  <M3AT_BodyChoiceStylesNote>成年小人。立即生效。</M3AT_BodyChoiceStylesNote>
   <M3AT_BodyChosenAbove>身体：{0}，在顶部的“身体”中选择。</M3AT_BodyChosenAbove>
   <M3AT_BodyOneOnly>同一时间只能有一个内容包改变 M3AT 的身体，两个会互相叠加：保留 {0} 的，{1} 的已改回 M3AT 的。重启后生效。</M3AT_BodyOneOnly>
   <M3AT_CostLoadShort>3D 加载用时 {0} 秒</M3AT_CostLoadShort>
@@ -634,7 +647,7 @@
   <M3AT_PartTip_Armour>内容包为护甲和头盔提供的模型（名称含护甲或头盔，或属于游戏的护甲类别）。单独成行，因为 M3AT 的护甲和头盔比最初几个内容包的效果更好（它们的头盔会遮住脸）。可在这一行的物品列表中逐件选择。</M3AT_PartTip_Armour>
   <M3AT_ItemsTitleParts>{0}：基因部件</M3AT_ItemsTitleParts>
   <M3AT_ItemsIntroPackClothes>此内容包的服装，逐件列出：每件可选内容包自带的或M3AT的。M3AT的为其自动匹配，也可点击服装选择M3AT的任意服装。右侧的勾选框会用物品自身的贴图上色。</M3AT_ItemsIntroPackClothes>
-  <M3AT_ItemsIntroModClothes>此模组的服装，逐件列出：M3AT当前如何绘制每一件（自动匹配：最接近的M3AT服装，并用物品的贴图上色）。点击服装可另选M3AT的服装。右侧的勾选框会用物品自身的贴图上色。</M3AT_ItemsIntroModClothes>
+  <M3AT_ItemsIntroModClothes>此模组的服装，逐件列出：M3AT当前如何绘制每一件（自动匹配：最接近的M3AT服装，并用物品的贴图上色；自动生成：根据帽子或头盔自身的图片生成的3D模型）。点击服装可另选M3AT的服装。右侧的勾选框会用物品自身的贴图上色。</M3AT_ItemsIntroModClothes>
   <M3AT_ItemMenuPack>内容包的服装：{0}</M3AT_ItemMenuPack>
   <M3AT_ItemMenuAuto>M3AT的自动匹配：{0}</M3AT_ItemMenuAuto>
   <M3AT_ItemButtonTip>点击选择此物品的绘制方式。</M3AT_ItemButtonTip>
@@ -725,6 +738,12 @@
   <M3AT_HintTunedArmour>M3AT 没有该模组部分护甲和头盔的专属模型：每件都以 M3AT 最接近的服装绘制。这些匹配已由AI检查并改进。</M3AT_HintTunedArmour>
   <M3AT_NoteTunedArmour>自动匹配（已调整）</M3AT_NoteTunedArmour>
   <M3AT_RaceClothesTunedTip>该模组 {1} 件服装中有 {0} 件没有 M3AT 专属服装：每件以最接近的 M3AT 服装绘制，并使用其贴图。这些匹配已由AI检查并改进。</M3AT_RaceClothesTunedTip>
+  <M3AT_NoteBuiltTunedClothes>自动生成（已调整）</M3AT_NoteBuiltTunedClothes>
+  <M3AT_RaceClothesBuiltTip>该模组 {1} 件服装中有 {0} 件是帽子和头盔，M3AT 根据它们自己的贴图生成 3D 模型（选项“根据图片生成帽子”）。仍在开发中：部分效果可能较粗糙。</M3AT_RaceClothesBuiltTip>
+  <M3AT_RaceClothesBuiltTunedTip>该模组 {1} 件服装中有 {0} 件是帽子和头盔，M3AT 根据它们自己的贴图生成 3D 模型（选项“根据图片生成帽子”）。每件都已由AI与最接近的 M3AT 服装比较，在更接近原图时采用生成的模型。</M3AT_RaceClothesBuiltTunedTip>
+  <M3AT_ItemBuiltHat>根据贴图生成</M3AT_ItemBuiltHat>
+  <M3AT_ItemMenuBuilt>根据贴图生成</M3AT_ItemMenuBuilt>
+  <M3AT_ItemBuiltHatTip>根据该物品自己的贴图生成 3D 模型（选项“根据图片生成帽子”）。生成之前或选项关闭时，绘制为：{0}</M3AT_ItemBuiltHatTip>
   <M3AT_ModRowTip>{0}：不添加自己的种族。M3AT 已为其基因或服装做过调校匹配，或根据其基因的图片生成部件。</M3AT_ModRowTip>
   <M3AT_ModDrawnTip>其人物是人类（其自有的异种），以 M3AT 人物绘制。</M3AT_ModDrawnTip>
   <M3AT_ModNoRaceTip>不添加自己的种族。</M3AT_ModNoRaceTip>

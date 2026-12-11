@@ -147,6 +147,7 @@ namespace M3AT
         public bool otherRaces = true;   // humanlike races with no IsoRim alien pack drawn as chibis rather than flat cards (OtherRaces.cs)
         public bool variedBodies = true;    // each pawn's build spread about its body type's by the Thin, Fat and Hulk keys (WalkFigures.VariedBuild)
         public float bodySpread = DefaultBodySpread;   // and the standard deviation of that spread, in key amounts
+        public bool rimbodyShapes = true;   // with Rimbody, a grown pawn's build follows its fat and muscle (WalkFigures.RimbodyBuild)
         public float bodyShapeStrength = 1f;   // how strongly the Thin, Fat and Hulk keys are applied, 0 .. BodyShapeMost of each (WalkFigures.BodyShapeStrength)
         public bool ragdolls = true;   // pawns that go down where they stand fall limp (WalkFigures.Ragdolls)
         public float flingPower = 1f;   // how far blows throw bodies and weapons, of the standard distance (WalkFigures.FlingPower)
@@ -186,6 +187,9 @@ namespace M3AT
         // content pack is loaded. Not an option. A new key, not the old fading message's contentSeen list, so players who
         // saw that get the notice once too.
         public bool contentNoticeShown;
+        // The body style every grown pawn is drawn in (BodyStyles.cs; the content window's body choice), "" for the chibi's
+        // own. Only an export with that style draws it; otherwise it waits, kept, for one that has.
+        public string bodyStyle = "";
         public bool contentButton = true;
         // Each content pack's cost as the benchmark last measured it, by packageId (lower case): "ms;noise;people;date" (Benchmark.cs). Not an option.
         public Dictionary<string, string> packCosts = new Dictionary<string, string>();   // the M3AT button on the bottom bar in game while content packs are active (ContentWindow.cs)
@@ -224,6 +228,7 @@ namespace M3AT
         public bool bedBlankets = false;   // IsoRim's blanket over the body in a bed that shows only the head (WalkFigures.BedBlankets); off: lying on top
         public HelmetStow helmetStow = HelmetStow.Worn;   // a colonist's helmet while undrafted (WalkFigures.HelmetStowOf)
         public SleepWear sleepWear = SleepWear.NoEquipment;   // what a pawn in bed is drawn wearing (WalkFigures.SleepWearOf)
+        public bool paintedHats = true;   // brimmed built hats painted in the clothes' toon style rather than with their pictures (HatPaint.cs)
         public bool builtHats = true;   // headgear with no garment of its own built in 3D from its own sprites, not drawn as the nearest garment (BuiltHats.cs)
         public bool spriteClothes = true;   // a garment standing in for another mod's apparel is painted with that apparel's own sprites (SpriteClothes.cs, WalkFigures.SpriteClothes)
         public bool groundGarments = false;   // apparel lying on the map is drawn as the chibi's own garment for it (WalkFigures.GroundGarments); off: IsoRim's look
@@ -233,8 +238,10 @@ namespace M3AT
         public bool talkingMouths = true;   // a talking pawn's mouth opens and shuts on syllables (FaceLayers.TalkingMouths)
         public bool hairShadow = true;
         public bool celFace = true;
-        public bool blush = true;   // soft rosy cheeks on the face, with Anime face shading (FaceShading.cs)   // the face shaded as a rounded head in two tones, with a nose shadow (FaceShading.cs)   // the hair's shadow on the face, under the fringe as the camera sees it (HairShadow.cs)
+        public bool blush = true;   // soft rosy cheeks on the face (FaceShading.cs)
         public bool beautyFaces = true;   // an ugly pawn's eyes, brows or mouth set a little off (FaceQuirks.cs)
+        public bool noseMark = true;   // a small shadow under the nose's tip, with Anime face shading (FaceShading.cs)
+        public bool irisShadow = true;   // the top of the iris darkened in the lid's shade (FaceInk.cs)   // the face shaded as a rounded head in two tones, with a nose shadow (FaceShading.cs)   // the hair's shadow on the face, under the fringe as the camera sees it (HairShadow.cs)
         public bool prostheticEyes = true;   // and a bionic or archotech eye's iris; off: the pawn's own eye (WalkFigures.ProstheticEyesShow)
         public bool archotechProsthetics = true;   // and an archotech one too; off: as flesh (WalkFigures.ArchotechShows)
         public bool visibleWounds = true;   // injuries, blood, bandages and scars are drawn on the pawn (WalkFigures.VisibleWounds)
@@ -261,7 +268,7 @@ namespace M3AT
         public float facetedClothes = DefaultFacetedClothes;   // 0 to 1: how far clothes, hair and gear are lit per triangle rather than smoothly (SkinnedFigure.Facet); the skin never
         public const float DefaultFacetedClothes = 1f;
         public ArmourShading armourShading = ArmourShading.AutoSmooth;   // how armour and armoured helmets are lit (SkinnedFigure.SetFacet); chosen 2026-12-08 over all 30 armours: domes stay round, plate edges crisp
-        public float shadeClothes = DefaultShadeClothes;   // the sun's shade on the side away from it, on clothes, hair, skin and the face: 0.3 to 0.5 (IsoRim's 0.5); lower gives more volume (SkinnedFigure.ShadeLowClothes)
+        public float shadeClothes = DefaultShadeClothes;   // the sun's shade on the side away from it, on clothes and hair (not the skin or face, SkinnedFigure.ShadeLowSkin): 0.3 to 0.5 (IsoRim's 0.5); lower gives more volume (SkinnedFigure.ShadeLowClothes)
         public const float DefaultShadeClothes = 0.35f;
         public float shadeArmour = DefaultShadeArmour;     // the same on armour, 0.2 to 0.5 (SkinnedFigure.ShadeLowArmour)
         public const float DefaultShadeArmour = 0.25f;
@@ -360,6 +367,7 @@ namespace M3AT
             Scribe_Values.Look(ref boldFaceLines, "boldFaceLines", true);
             Scribe_Values.Look(ref variedBodies, "variedBodies", true);
             Scribe_Values.Look(ref bodySpread, "bodySpread", DefaultBodySpread);
+            Scribe_Values.Look(ref rimbodyShapes, "rimbodyShapes", true);
             Scribe_Values.Look(ref bodyShapeStrength, "bodyShapeStrength", 1f);
             Scribe_Values.Look(ref ragdolls, "ragdolls", true);
             Scribe_Values.Look(ref flingPower, "flingPowerRescaled", 1f);   // not "flingPower": those were of a distance a sixth of this one
@@ -389,6 +397,7 @@ namespace M3AT
             Scribe_Values.Look(ref autoGrips, "autoGrips", true);
             Scribe_Values.Look(ref spriteClothes, "spriteClothes", true);
             Scribe_Values.Look(ref builtHats, "builtHats", true);
+            Scribe_Values.Look(ref paintedHats, "paintedHats", true);
             Scribe_Values.Look(ref groundGarments, "groundGarments", false);
             Scribe_Values.Look(ref bedBlankets, "bedBlankets", false);
             Scribe_Values.Look(ref sleepWear, "bedClothes", SleepWear.NoEquipment);
@@ -426,6 +435,8 @@ namespace M3AT
             Scribe_Values.Look(ref celFace, "celFace", true);
             Scribe_Values.Look(ref blush, "blush", true);
             Scribe_Values.Look(ref beautyFaces, "beautyFaces", true);
+            Scribe_Values.Look(ref noseMark, "noseMark", true);
+            Scribe_Values.Look(ref irisShadow, "irisShadow", true);
             Scribe_Values.Look(ref outlines, "outlines", true);
             Scribe_Values.Look(ref outlineMode, "outlineMode", OutlineMode.ScreenSpace);
             if (Scribe.mode == LoadSaveMode.LoadingVars)
@@ -595,6 +606,11 @@ namespace M3AT
                 contentChoices = new Dictionary<string, string>();
             }
             Scribe_Values.Look(ref contentNoticeShown, "contentNoticeShown", false);
+            Scribe_Values.Look(ref bodyStyle, "bodyStyle", "");
+            if (bodyStyle == null)
+            {
+                bodyStyle = "";
+            }
             Scribe_Values.Look(ref contentButton, "contentButton", true);
             Scribe_Collections.Look(ref packCosts, "packCosts", LookMode.Value, LookMode.Value);
             if (packCosts == null)
@@ -704,7 +720,7 @@ namespace M3AT
         };
         private static readonly System.Action<Listing_Standard> PinnedTop = FreecamSection;
         // The folded sections, last so that opening one only lengthens the column downward.
-        private static readonly System.Action<Listing_Standard>[] PinnedBottom = { DrawingSection, OutlinesSection, WeaponSizesSection, CompatibilitySection, AdvancedSection };
+        private static readonly System.Action<Listing_Standard>[] PinnedBottom = { DrawingSection, FacesSection, OutlinesSection, WeaponSizesSection, CompatibilitySection, AdvancedSection };
         private const int ColumnCount = 2;
         private const float SectionGap = 12f;   // px between two sections in a column, as the listing's own Gap
 
@@ -1057,6 +1073,11 @@ namespace M3AT
                     "M3AT_BodyVarietyTip".Translate(Settings.DefaultBodySpread.ToStringPercent())) * 20f) / 20f;
                 EndSubOptions(list);
             }
+            if (ModsConfig.IsActive("Maux36.Rimbody"))
+            {
+                list.CheckboxLabeled("M3AT_RimbodyShapes".Translate(), ref Settings.rimbodyShapes,
+                    "M3AT_RimbodyShapesTip".Translate());
+            }
             if (list.ButtonTextLabeledPct("M3AT_Beards".Translate(), BeardName(Settings.beardMode), SliderLabelShare, TextAnchor.MiddleLeft, null,
                 "M3AT_BeardsTip".Translate()))
             {
@@ -1071,19 +1092,6 @@ namespace M3AT
             // (The powerArmourBulk option, the game's own power armour bulking its wearer up, is taken out of the window for
             // now, ArmourSize.PowerArmourBulk: its soles lift the wearer instead, SkinnedFigure.SoleOf. The armoured size,
             // which only GrimWorld's Space Marines take now, is under marineBulk in Mod compatibility.)
-            Settings.gazeStrength = Mathf.Round(Slider(list, "M3AT_EyeMovement".Translate(), Settings.gazeStrength.ToStringPercent(), Settings.gazeStrength, 0f, GazeMost,
-                "M3AT_EyeMovementTip".Translate(Settings.DefaultGazeStrength.ToStringPercent())) / GazeStep) * GazeStep;
-            list.CheckboxLabeled("M3AT_TalkingMouths".Translate(), ref Settings.talkingMouths,
-                "M3AT_TalkingMouthsTip".Translate());
-            list.CheckboxLabeled("M3AT_HairShadow".Translate(), ref Settings.hairShadow,
-                "M3AT_HairShadowTip".Translate());
-            list.CheckboxLabeled("M3AT_CelFace".Translate(), ref Settings.celFace,
-                "M3AT_CelFaceTip".Translate());
-            if (Settings.celFace)
-            {
-                list.CheckboxLabeled("  " + "M3AT_Blush".Translate(), ref Settings.blush, "M3AT_BlushTip".Translate());
-            list.CheckboxLabeled("M3AT_BeautyFaces".Translate(), ref Settings.beautyFaces, "M3AT_BeautyFacesTip".Translate());
-            }
         }
 
         // What pawns are drawn wearing, and what their clothes hide.
@@ -1140,6 +1148,16 @@ namespace M3AT
             if (builtHats != Settings.builtHats)
             {
                 WalkFigures.BuiltHatsChanged();
+            }
+            if (Settings.builtHats)
+            {
+                bool painted = Settings.paintedHats;
+                list.CheckboxLabeled("  " + "M3AT_PaintedHats".Translate(), ref Settings.paintedHats,
+                    "M3AT_PaintedHatsTip".Translate());
+                if (painted != Settings.paintedHats)
+                {
+                    WalkFigures.BuiltHatsRebuild();
+                }
             }
             list.CheckboxLabeled("M3AT_GroundGarments".Translate(), ref Settings.groundGarments,
                 "M3AT_GroundGarmentsTip".Translate());
@@ -1219,6 +1237,70 @@ namespace M3AT
                 1f - Settings.shadeArmour, 0.5f, 0.8f, "M3AT_ShadeArmourTip".Translate()) * 100f) / 100f;
             Settings.visorOpacity = Mathf.Round(Slider(list, "M3AT_VisorOpacity".Translate(), Settings.visorOpacity.ToStringPercent(),
                 Settings.visorOpacity, 0f, 1.5f, "M3AT_VisorOpacityTip".Translate()) * 20f) / 20f;
+        }
+
+        // How the faces are drawn (2026-12-09, Maru: every face option in a folded section of its own): the anime shading and
+        // its parts, each its own switch (FaceShading.cs, HairShadow.cs, FaceInk.cs), the face art's restyling, the eyes' and
+        // mouths' movement, and the face tuning.
+        private static void FacesSection(Listing_Standard list)
+        {
+            FoldHeader(list, "M3AT_Faces".Translate(), "M3AT_FacesTip".Translate(), ref facesOpen);
+            if (!facesOpen)
+            {
+                return;
+            }
+            list.CheckboxLabeled("M3AT_CelFace".Translate(), ref Settings.celFace, "M3AT_CelFaceTip".Translate());
+            if (Settings.celFace)
+            {
+                list.CheckboxLabeled("  " + "M3AT_NoseMark".Translate(), ref Settings.noseMark, "M3AT_NoseMarkTip".Translate());
+            }
+            list.CheckboxLabeled("M3AT_HairShadow".Translate(), ref Settings.hairShadow, "M3AT_HairShadowTip".Translate());
+            list.CheckboxLabeled("M3AT_Blush".Translate(), ref Settings.blush, "M3AT_BlushTip".Translate());
+            list.CheckboxLabeled("M3AT_BeautyFaces".Translate(), ref Settings.beautyFaces, "M3AT_BeautyFacesTip".Translate());
+            list.CheckboxLabeled("M3AT_IrisShadow".Translate(), ref Settings.irisShadow, "M3AT_IrisShadowTip".Translate());
+            list.CheckboxLabeled("M3AT_BoldFaceLines".Translate(), ref Settings.boldFaceLines, "M3AT_BoldFaceLinesTip".Translate());
+            list.CheckboxLabeled("M3AT_SharpFaceArt".Translate(), ref Settings.sharpFaceArt, "M3AT_SharpFaceArtTip".Translate());
+            list.CheckboxLabeled("M3AT_RaceMouthInk".Translate(), ref Settings.raceMouthInk, "M3AT_RaceMouthInkTip".Translate());
+            list.CheckboxLabeled("M3AT_MouthSizeFit".Translate(), ref Settings.mouthSizeFit, "M3AT_MouthSizeFitTip".Translate());
+            list.Gap(6f);
+            Settings.gazeStrength = Mathf.Round(Slider(list, "M3AT_EyeMovement".Translate(), Settings.gazeStrength.ToStringPercent(), Settings.gazeStrength, 0f, GazeMost,
+                "M3AT_EyeMovementTip".Translate(Settings.DefaultGazeStrength.ToStringPercent())) / GazeStep) * GazeStep;
+            list.CheckboxLabeled("M3AT_TalkingMouths".Translate(), ref Settings.talkingMouths,
+                "M3AT_TalkingMouthsTip".Translate());
+            // The face tuning (FaceTuning.cs), opened over the map with the options closed so the face can be seen.
+            list.Gap(6f);
+            list.Label("M3AT_FaceTuningHeader".Translate());
+            list.Label("M3AT_FaceTuningIntro".Translate());
+            if (Current.ProgramState == ProgramState.Playing)
+            {
+                if (list.ButtonText("M3AT_FaceTuningOpen".Translate()))
+                {
+                    foreach (Window w in Find.WindowStack.Windows.ToList())
+                    {
+                        if (w.GetType().Name == "Dialog_ModSettings" || w.GetType().Name == "Dialog_Options")
+                        {
+                            w.Close(false);
+                        }
+                    }
+                    FaceTuning.Open();
+                }
+            }
+            else
+            {
+                list.Label("M3AT_FaceTuningNeedsGame".Translate());
+            }
+            int faced = Settings.faceTunes.Keys.Union(Settings.mouthTunes.Keys).Count();
+            if (faced > 0 && list.ButtonText("M3AT_FaceClearAll".Translate(faced)))
+            {
+                Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation("M3AT_FaceClearAllConfirm".Translate(faced), () =>
+                {
+                    Settings.faceTunes.Clear();
+                    Settings.mouthTunes.Clear();
+                    Settings.faceFits.Clear();
+                    Settings.faceFitRows.Clear();
+                    Settings.faceFitMouths.Clear();
+                }, true));
+            }
         }
 
         // Falls, flings and weapons.
@@ -1436,6 +1518,7 @@ namespace M3AT
         private static bool compatibilityOpen;   // and the Mod compatibility section
         private static bool outlinesOpen;   // the Outlines section
         private static bool drawingOpen;   // the Drawing section
+        private static bool facesOpen;   // the Faces section
         private static bool weaponSizesOpen;   // the Weapon sizes section
 
         // A folded section's header: its name with an arrow, opened and closed by a click.
@@ -1505,8 +1588,7 @@ namespace M3AT
         }
 
         // Tools few players need, folded away until its header is clicked: the elbow and shoulder detail's distance (at the
-        // top, only for a body with the rig), the face tuning (FaceTuning.cs), opened over the
-        // map with the options closed so the face can be seen, and the face art's restyling (crisper mouths, sharper art).
+        // top, only for a body with the rig). (The face tuning and the face art's restyling are in Faces since 2026-12-09.)
         private static void AdvancedSection(Listing_Standard list)
         {
             FoldHeader(list, "M3AT_Advanced".Translate(), "M3AT_AdvancedTip".Translate(), ref advancedOpen);
@@ -1523,48 +1605,6 @@ namespace M3AT
                     Settings.rigDistance, Settings.RigDistanceLeast, Settings.RigDistanceAlways,
                     "M3AT_RigDetailTip".Translate(Settings.DefaultRigDistance.ToString("0"))) / 5f) * 5f;
             }
-            list.Label("M3AT_FaceTuningHeader".Translate());
-            list.Label("M3AT_FaceTuningIntro".Translate());
-            if (Current.ProgramState == ProgramState.Playing)
-            {
-                if (list.ButtonText("M3AT_FaceTuningOpen".Translate()))
-                {
-                    foreach (Window w in Find.WindowStack.Windows.ToList())
-                    {
-                        if (w.GetType().Name == "Dialog_ModSettings" || w.GetType().Name == "Dialog_Options")
-                        {
-                            w.Close(false);
-                        }
-                    }
-                    FaceTuning.Open();
-                }
-            }
-            else
-            {
-                list.Label("M3AT_FaceTuningNeedsGame".Translate());
-            }
-            int faced = Settings.faceTunes.Keys.Union(Settings.mouthTunes.Keys).Count();
-            if (faced > 0 && list.ButtonText("M3AT_FaceClearAll".Translate(faced)))
-            {
-                Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation("M3AT_FaceClearAllConfirm".Translate(faced), () =>
-                {
-                    Settings.faceTunes.Clear();
-                    Settings.mouthTunes.Clear();
-                    Settings.faceFits.Clear();
-                    Settings.faceFitRows.Clear();
-                    Settings.faceFitMouths.Clear();
-                }, true));
-            }
-            // The face art's restyling, beside the face tuning: on by default and rarely worth turning off.
-            list.Gap(6f);
-            list.CheckboxLabeled("M3AT_RaceMouthInk".Translate(), ref Settings.raceMouthInk,
-                "M3AT_RaceMouthInkTip".Translate());
-            list.CheckboxLabeled("M3AT_MouthSizeFit".Translate(), ref Settings.mouthSizeFit,
-                "M3AT_MouthSizeFitTip".Translate());
-            list.CheckboxLabeled("M3AT_SharpFaceArt".Translate(), ref Settings.sharpFaceArt,
-                "M3AT_SharpFaceArtTip".Translate());
-            list.CheckboxLabeled("M3AT_BoldFaceLines".Translate(), ref Settings.boldFaceLines,
-                "M3AT_BoldFaceLinesTip".Translate());
             // Here, folded away, rather than under Performance: it is much faster and should stay on, kept only for a
             // graphics driver that poses pawns wrongly on the graphics card.
             list.Gap(6f);

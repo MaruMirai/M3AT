@@ -60,6 +60,8 @@
   <M3AT_VariedBodiesTip>各ポーンが体型を基に自分なりの体格を持ちます。細めの人、太めの人、筋肉質な人がいて、平均的な体がみな同じには見えなくなります。細身、太め、マッチョのポーンはそれぞれの体型が基になります。オフ：同じ体型のポーンはみな同じ体。</M3AT_VariedBodiesTip>
   <M3AT_BodyVariety>体型のばらつき</M3AT_BodyVariety>
   <M3AT_BodyVarietyTip>ポーンの体格が体型からどれだけ離れるか（初期値 {0}）。ほとんどは近いままで、少数が隣の体型の近くまで寄ります。各ポーンの体格はポーンの ID から決まるので、セーブデータは必要ありません。</M3AT_BodyVarietyTip>
+  <M3AT_RimbodyShapes>体型をRimbodyに合わせる</M3AT_RimbodyShapes>
+  <M3AT_RimbodyShapesTip>成人ポーンの体格がRimbodyの体脂肪と筋肉量に合わせて少しずつ変わります。鍛えたり怠けたりするにつれて、細身・標準・太め・マッチョの体を飛び移るのではなく、徐々に痩せたり、ふくよかになったり、たくましくなったりします。オフ：Rimbodyがない時と同じく体型だけで決まります。</M3AT_RimbodyShapesTip>
   <M3AT_HairDetail>髪の細かさ</M3AT_HairDetail>
   <M3AT_HairDetailTip>スプライトから作る髪型の形をどれだけ残すか（初期値 {0}）。高いほど滑らかで絵に忠実になりますが、画面に多くのポーンがいると負荷が増えます。MOD が 3D モデルとして用意した髪は常にすべて描かれます。このウィンドウを閉じたときに反映されます。</M3AT_HairDetailTip>
   <M3AT_Beards>ひげ</M3AT_Beards>
@@ -69,13 +71,19 @@
   <M3AT_TalkingMouths>話すときの口</M3AT_TalkingMouths>
   <M3AT_TalkingMouthsTip>Facial Animation があると、ポーンが話すとき（誰かとの会話、パーティー、患者の見舞い、演説）に口が開いたり閉じたりします。それぞれの顔の開いた口を使います。オフ：口は Facial Animation が動かすとおりにだけ動きます。</M3AT_TalkingMouthsTip>
   <M3AT_HairShadow>顔に落ちる髪の影</M3AT_HairShadow>
-  <M3AT_HairShadowTip>アニメの絵のように、前髪や髪の房が顔に柔らかい影を落とします。どの角度から見ても、見えている髪の縁のすぐ下に影が出ます。オフ：髪の下の顔は均一に照らされます。</M3AT_HairShadowTip>
-  <M3AT_CelFace>アニメ風の顔の陰影</M3AT_CelFace>
-  <M3AT_CelFaceTip>顔をアニメの絵のように塗ります。明るい部分とやわらかい赤みのある影の2色が頬に沿って曲線を描き、鼻の横に小さな影がつきます。3D の頭の平らな面の陰影の代わりです。オフ：頭の形どおりに陰影がつきます。</M3AT_CelFaceTip>
+  <M3AT_HairShadowTip>前髪や髪の房が顔に柔らかい影を落とします。どの角度から見ても、見えている髪の縁のすぐ下に影が出ます。オフ：髪の下の顔は均一に照らされます。</M3AT_HairShadowTip>
+  <M3AT_CelFace>改良された顔の陰影</M3AT_CelFace>
+  <M3AT_CelFaceTip>顔をくっきりした2色で塗ります。明るい部分とやわらかい赤みのある影が頬に沿って曲線を描きます。3D の頭の平らな面の陰影の代わりです。オフ：頭の形どおりに陰影がつきます。</M3AT_CelFaceTip>
   <M3AT_Blush>ほんのり赤い頬</M3AT_Blush>
-  <M3AT_BlushTip>アニメの顔のように、頬にやわらかいピンクのチークを入れます。アニメ風の顔の陰影がオンのときに表示されます。</M3AT_BlushTip>
+  <M3AT_BlushTip>頬にやわらかいピンクのチークを入れます。男性は控えめです。</M3AT_BlushTip>
   <M3AT_BeautyFaces>顔に美醜を反映</M3AT_BeautyFaces>
   <M3AT_BeautyFacesTip>醜いポーンは目・眉・口の位置や大きさが少しずれます（ポーンごとに異なり、醜いほど大きく）。ポーンの美しさ（特性と遺伝子）に基づきます。</M3AT_BeautyFacesTip>
+  <M3AT_Faces>顔</M3AT_Faces>
+  <M3AT_FacesTip>クリックで顔の描画オプション（顔の陰影、髪の影、チーク、虹彩の影、線の太さ）を表示または非表示にします。</M3AT_FacesTip>
+  <M3AT_NoseMark>鼻の影</M3AT_NoseMark>
+  <M3AT_NoseMarkTip>鼻先のすぐ下に小さな影を描きます。</M3AT_NoseMarkTip>
+  <M3AT_IrisShadow>虹彩の影</M3AT_IrisShadow>
+  <M3AT_IrisShadowTip>虹彩の上の部分を、上まぶたの影のように少し暗く描きます。</M3AT_IrisShadowTip>
   <M3AT_Clothes>服と装備</M3AT_Clothes>
   <M3AT_Shoes>着衣時にダミーの靴を表示</M3AT_Shoes>
   <M3AT_ShoesTip>見た目のみ：服で胴と脚の両方が覆われているポーン（シャツとズボン、またはダスター、ローブ、スーツ）に簡素な靴を描きます。アイテムではないので、防護や保温の効果はなく、脱いだり取引したりできません。本物の履物（Boots and Stuff、このパック、他の MOD のもの）を履いているときはそちらが描かれ、両方が同時に表示されることはありません。オフ：本物の履物を履いていなければ裸足。</M3AT_ShoesTip>
@@ -88,6 +96,8 @@
   <M3AT_WornGear>身に着けたパック、ベルト、頭装備</M3AT_WornGear>
   <M3AT_WornGearTip>ジャンプパック、シールドベルト、その他ポーンが身に着けるパック、ベルト、ランスを背中や腰に、ヘッドセット、マスク、冠、目隠し、奴隷の首輪を頭や首に、IsoRim のモデルで表示します。オフ：表示しません。</M3AT_WornGearTip>
   <M3AT_BuiltHats>帽子を絵から作る</M3AT_BuiltHats>
+  <M3AT_PaintedHats>つばのある帽子を塗る</M3AT_PaintedHats>
+  <M3AT_PaintedHatsTip>絵から作ったつばのある帽子（中折れ帽、日よけ帽、麦わら帽子）を、服と同じトゥーン調で塗ります。きれいな色、水平なリボン、線で縁取ったつば。オフにすると、帽子の絵をそのまま貼ります。</M3AT_PaintedHatsTip>
   <M3AT_BuiltHatsTip>専用の 3D モデルがない MOD の帽子やヘルメットを、一番近い M3AT の帽子で代用せず、その帽子自身の絵からつばまで含めて 3D の形に作ります。服装ツールでモデルを選んだ帽子はその選択のままです。</M3AT_BuiltHatsTip>
   <M3AT_SpriteClothes>代用の服をその服自身の絵で塗る</M3AT_SpriteClothes>
   <M3AT_SpriteClothesTip>専用の 3D 衣服がない他の MOD の服は、M3AT にある一番近い衣服（ドレス、スカート、ジャケット）で描かれます。これをオンにすると、その衣服を服自身のスプライト（正面、側面、背面）で塗るので、色、縁取り、模様が保たれます。オフ：衣服の無地のテクスチャを服の色で。</M3AT_SpriteClothesTip>
@@ -160,7 +170,7 @@
   <M3AT_ArmourFaceted>ファセット</M3AT_ArmourFaceted>
   <M3AT_ArmourFlat>平面</M3AT_ArmourFlat>
   <M3AT_ShadeClothes>陰影の深さ</M3AT_ShadeClothes>
-  <M3AT_ShadeClothesTip>服・髪・肌で、太陽と反対側がどれだけ暗くなるか。深いほど立体感が増します。50% で IsoRim の世界と同じです。</M3AT_ShadeClothesTip>
+  <M3AT_ShadeClothesTip>服と髪で、太陽と反対側がどれだけ暗くなるか（肌は IsoRim の 50% のまま）。深いほど立体感が増します。50% で IsoRim の世界と同じです。</M3AT_ShadeClothesTip>
   <M3AT_ShadeArmour>鎧の陰影の深さ</M3AT_ShadeArmour>
   <M3AT_ShadeArmourTip>鎧と防具の兜について同じ設定。布より深い陰影が合います。50% で IsoRim の世界と同じです。</M3AT_ShadeArmourTip>
   <M3AT_VisorOpacity>バイザーの不透明度</M3AT_VisorOpacity>
@@ -622,6 +632,9 @@
   <M3AT_BodyPendingRestart>パックの体は、ゲームを再起動するまで読み込まれたままです。</M3AT_BodyPendingRestart>
   <M3AT_BodyChoicePack>{0} のもの</M3AT_BodyChoicePack>
   <M3AT_BodyChoiceM3ATTip>作られたままの M3AT 自身の体。</M3AT_BodyChoiceM3ATTip>
+  <M3AT_BodyStyle>M3ATの{0}</M3AT_BodyStyle>
+  <M3AT_BodyStyleTip>M3AT独自の体「{0}」を成人のポーン全員に使います（子供と赤ちゃんはちびキャラの体のまま）。すぐに反映され、再起動は不要です。</M3AT_BodyStyleTip>
+  <M3AT_BodyChoiceStylesNote>成人のポーン。すぐに反映されます。</M3AT_BodyChoiceStylesNote>
   <M3AT_BodyChosenAbove>体：{0}（上部の「体」で選択）。</M3AT_BodyChosenAbove>
   <M3AT_BodyOneOnly>2 つが重なってしまうため、M3AT の体を変えられるコンテンツパックは一度に 1 つだけです：{0} のものを残し、{1} のものは M3AT のものに戻しました。再起動後に反映されます。</M3AT_BodyOneOnly>
   <M3AT_CostLoadShort>3D の読み込みに {0} 秒</M3AT_CostLoadShort>
@@ -634,7 +647,7 @@
   <M3AT_PartTip_Armour>鎧とヘルメット（名前に鎧やヘルメットとある衣服、またはゲームの鎧カテゴリーのもの）に対するパックの衣服。M3AT の鎧とヘルメットのほうが初期のパックのもの（ヘルメットが顔を覆っていた）より出来が良かったため、独立した行になっています。「服」の行の一覧から、アイテムを 1 つずつ選ぶこともできます。</M3AT_PartTip_Armour>
   <M3AT_ItemsTitleParts>{0}：遺伝子パーツ</M3AT_ItemsTitleParts>
   <M3AT_ItemsIntroPackClothes>パックの服をアイテムごとに、現在何として描かれているかを表示します。衣服をクリックして変更できます：パック自身のもの、M3AT の自動対応、または M3AT の任意の衣服。右端のチェックでアイテム自身の絵で塗ります。</M3AT_ItemsIntroPackClothes>
-  <M3AT_ItemsIntroModClothes>この MOD の服をアイテムごとに、現在 M3AT が何として描いているかを表示します（自動対応：M3AT の衣服の中で一番近いものをアイテムの絵で塗ったもの）。衣服をクリックして M3AT の別のものを選べます。右端のチェックでアイテム自身の絵で塗ります。</M3AT_ItemsIntroModClothes>
+  <M3AT_ItemsIntroModClothes>この MOD の服をアイテムごとに、現在 M3AT が何として描いているかを表示します（自動対応：M3AT の衣服の中で一番近いものをアイテムの絵で塗ったもの。自動生成：帽子やヘルメットをその絵から 3D で作ったもの）。衣服をクリックして M3AT の別のものを選べます。右端のチェックでアイテム自身の絵で塗ります。</M3AT_ItemsIntroModClothes>
   <M3AT_ItemMenuPack>パックの衣服：{0}</M3AT_ItemMenuPack>
   <M3AT_ItemMenuAuto>M3AT の自動対応：{0}</M3AT_ItemMenuAuto>
   <M3AT_ItemButtonTip>クリックで、このアイテムを何として描くかを選びます。</M3AT_ItemButtonTip>
@@ -725,6 +738,12 @@
   <M3AT_HintTunedArmour>このパックの鎧とヘルメットの一部には M3AT 自身のモデルがないため、それぞれ M3AT の衣服の中で一番近いもので描きます。対応付けは AI が確認・改善しています。</M3AT_HintTunedArmour>
   <M3AT_NoteTunedArmour>自動対応（調整済み）</M3AT_NoteTunedArmour>
   <M3AT_RaceClothesTunedTip>この MOD の服 {1} 着のうち {0} 着には M3AT 専用の衣服がありません：それぞれ M3AT の衣服の中で一番近いものを、その絵で塗って描きます。対応付けは AI が確認・改善しています。</M3AT_RaceClothesTunedTip>
+  <M3AT_NoteBuiltTunedClothes>自動生成（調整済み）</M3AT_NoteBuiltTunedClothes>
+  <M3AT_RaceClothesBuiltTip>この MOD の服 {1} 着のうち {0} 着は帽子やヘルメットで、M3AT がその絵から 3D で作ります（オプション「帽子を絵から作る」）。開発中のため、粗い仕上がりのものもあります。</M3AT_RaceClothesBuiltTip>
+  <M3AT_RaceClothesBuiltTunedTip>この MOD の服 {1} 着のうち {0} 着は帽子やヘルメットで、M3AT がその絵から 3D で作ります（オプション「帽子を絵から作る」）。それぞれ AI が M3AT の一番近い衣服と比べ、絵により近いものを作るようにしています。</M3AT_RaceClothesBuiltTunedTip>
+  <M3AT_ItemBuiltHat>絵から作成</M3AT_ItemBuiltHat>
+  <M3AT_ItemMenuBuilt>絵から作成</M3AT_ItemMenuBuilt>
+  <M3AT_ItemBuiltHatTip>このアイテム自身の絵から 3D で作ります（オプション「帽子を絵から作る」）。作られるまで、またはオプションがオフのときは次のように描きます：{0}</M3AT_ItemBuiltHatTip>
   <M3AT_ModRowTip>{0}：独自の種族は追加しません。M3AT はその遺伝子や服に調整済みの対応付けを持っているか、遺伝子のパーツをその絵から作ります。</M3AT_ModRowTip>
   <M3AT_ModDrawnTip>この MOD の人々は人間（独自のゼノタイプ）で、M3AT のフィギュアとして描かれます。</M3AT_ModDrawnTip>
   <M3AT_ModNoRaceTip>独自の種族は追加しません。</M3AT_ModNoRaceTip>

@@ -1548,6 +1548,7 @@ namespace M3AT
                 FaceLayers.BorrowFaces();   // a sub-race in its parent's faces (FaceStandIns.cs)
                 RomanceOnTheRim.PatchShareReading(harmony);
                 PatchTieToTree(harmony);   // its rope sprite left off a prisoner drawn tied (TieToTree.cs)
+                PatchRimbody(harmony);   // the Rimbody meshes pack's bench bar left off while we draw the lifter (RimbodyMotion.cs)
                 PatchGripTool(harmony);
                 Api.AddWeaponModelRule(WeaponRule);
                 Api.AddGroundModelRule(GroundRule);
@@ -1985,7 +1986,12 @@ namespace M3AT
                 return 1f;   // drawn as 0.4.3 drew it, the head's shrink making the pawn shorter (heightconvert)
             }
 #endif
-            return skin != null ? skin.KeptHeightScale(HeadShrinkOf(pawn, BabyLimbsOf(pawn))) : 1f;
+            if (skin == null)
+            {
+                return 1f;
+            }
+            string style = BodyStyleOf(pawn);   // a body style keeps the chibi's height at its own head size
+            return skin.KeptHeightScale(StyledHeadShrinkOf(pawn, BabyLimbsOf(pawn), style), style);
         }
 
 #if AUTOTEST
@@ -2296,7 +2302,8 @@ namespace M3AT
         private static SkinnedFigure.Shape ShapeFor(Pawn pawn)
         {
             float limbs = BabyLimbsOf(pawn);
-            float shrink = HeadShrinkOf(pawn, limbs);
+            string style = BodyStyleOf(pawn);   // a grown pawn's body style, if one is chosen (BodyStyles.cs)
+            float shrink = StyledHeadShrinkOf(pawn, limbs, style);
             List<string> genes = GeneKeysOf(pawn);
             if (Baby(pawn))
             {
@@ -2312,7 +2319,8 @@ namespace M3AT
             float spread = SettingsMod.Settings != null && SettingsMod.Settings.variedBodies ? SettingsMod.Settings.bodySpread : 0f;
             List<KeyValuePair<string, float>> builds;
             float strength = BodyShapeStrength;
-            if (spread > 0f && body != null && (builds = VariedBuild(pawn, body, spread)) != null)
+            // Rimbody's fat and muscle, when it has them for this pawn (RimbodyBuild.cs), in place of the varied build.
+            if (body != null && ((builds = RimbodyBuild(pawn, body)) != null || spread > 0f && (builds = VariedBuild(pawn, body, spread)) != null))
             {
                 for (int i = 0; i < builds.Count; i++)
                 {
@@ -2321,17 +2329,17 @@ namespace M3AT
                 // The gender's key whole, as a Male or Female body has it and a build is added on (GenderOnBuilds), and the
                 // builds on top; a child's on the base body, with no gender's.
                 string key = body == "Child" ? null : gender ?? (body == "Male" || body == "Female" ? body : null);
-                return skin.ShapeOf(key, null, 0f, shrink, 1f, PregnancyOf(pawn), limbs, WithBabyFat(WithWornKeys(bulky ? ArmouredBuild(builds, body, strength) : builds, wornKeys), babyFat), genes);
+                return skin.ShapeOf(key, null, 0f, shrink, 1f, PregnancyOf(pawn), limbs, WithBabyFat(WithWornKeys(bulky ? ArmouredBuild(builds, body, strength) : builds, wornKeys), babyFat), genes, style);
             }
             if (bulky)
             {
                 // Its body type's own key (a Thin, Fat or Hulk one) as a build, under the armour's Hulk, on its gender's shape.
                 string key = gender ?? (body == "Male" || body == "Female" ? body : null);
-                return skin.ShapeOf(key, null, 0f, shrink, 1f, PregnancyOf(pawn), limbs, WithWornKeys(ArmouredBuild(null, body, strength), wornKeys), genes);
+                return skin.ShapeOf(key, null, 0f, shrink, 1f, PregnancyOf(pawn), limbs, WithWornKeys(ArmouredBuild(null, body, strength), wornKeys), genes, style);
             }
             // A Thin, Fat or Hulk body's own key at the strength; a Male or Female one is a gender's shape, left whole.
             float bodyAmount = body != null && System.Array.IndexOf(BuildKeys, body) >= 0 ? strength : 1f;
-            return skin.ShapeOf(body, gender, GenderOnBuilds, shrink, bodyAmount, PregnancyOf(pawn), limbs, WithBabyFat(WithWornKeys(null, wornKeys, body, bodyAmount), babyFat), genes);
+            return skin.ShapeOf(body, gender, GenderOnBuilds, shrink, bodyAmount, PregnancyOf(pawn), limbs, WithBabyFat(WithWornKeys(null, wornKeys, body, bodyAmount), babyFat), genes, style);
         }
 
         // Varied bodies (the mod options): the pawn's build as amounts of the Thin, Fat and Hulk keys, spread about its body
@@ -8962,6 +8970,13 @@ namespace M3AT
                 // is inside; on another mod's host): drawn plainly where IsoRim puts it, as the rules below go by the map.
                 drewPlain = false;
                 bool climbed;
+                if (GymDraw(ctx, out climbed))
+                {
+#if AUTOTEST
+                    DrawnAs[pawn.thingIDNumber] = climbed ? "gym" : "isorim";
+#endif
+                    return climbed;   // working out in Rimbody (RimbodyMotion.cs)
+                }
                 if (PoolClimb(ctx, out climbed))
                 {
 #if AUTOTEST
@@ -9421,6 +9436,7 @@ namespace M3AT
             float ground = Mathf.Lerp(groundPerCycle[below], groundPerCycle[above], level - below);
             float favouring = limp > 0f && ease.limpClip.StartsWith("hop_", StringComparison.Ordinal) ? hopGround : limpGround;
             ground = crawling ? crawlGround : Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(ground, favouring, limp), wadeGround, wade), swimGround, swim);
+            ground *= StrideScaleOf(pawn);   // a body style's legs (BodyStyles.cs)
             // Fighting hand to hand, it faces its foe, and casting its target; at work, it turns to face the work, as IsoRim's
             // figure does. Aiming, it turns to face the aim as drawn, which IsoRim's placing does by itself (no face given);
             // whether it aims is known from the last placing until this one is read. Between attacks the game drops the aim
@@ -9467,6 +9483,7 @@ namespace M3AT
                 return DrawTied(ctx, placed, size, tiedTo, restraint);
             }
             ToolAim(pawn, ref placed);
+            GymApproach(pawn, ref placed, size);   // walking up to a Rimbody machine: to where its workout starts (RimbodyMotion.cs)
             SawAim(pawn, placed);
             // Posed by another mod (ExpansionApi): its clips at its place, none of the rules below.
             if (ExpansionApi.Any)
@@ -9965,7 +9982,7 @@ namespace M3AT
                         poolAttached ? PoolCrouch(poolAt, size) * (1f - ease.poolGait) : 0f);   // (a swimmer still in a pool: in to the shoulders, Hygiene.cs)
                     float agedCrouch = aged * notBent;
                     float splay = agedCrouch > otherCrouch ? Mathf.Lerp(AgeSplay, SkinnedFigure.CrouchSplay, otherCrouch / agedCrouch) : SkinnedFigure.CrouchSplay;
-                    skin.Crouch(fig, Mathf.Max(agedCrouch, otherCrouch), splay);
+                    skin.Crouch(fig, Mathf.Max(agedCrouch, otherCrouch), splay, cover * notBent);   // (cover's goes down onto one knee)
                     float stroke = swim > 0f ? StrokeOf(ease, moving) : moving;
                     skin.Add(fig, "swim", cycle, stroke * swim);
                     skin.Add(fig, "tread", LoopPhase(pawn, "tread"), (1f - stroke) * swim);

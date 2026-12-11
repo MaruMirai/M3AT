@@ -300,7 +300,8 @@ namespace M3AT
                 return shrink;
             }
             float wanted = SettingsMod.ShrinkFor(SettingsMod.HeadSize(shrink) / grown);
-            return Mathf.Min(SkinnedFigure.MostShrink, Mathf.Round(wanted / HeadShrinkRound) * HeadShrinkRound);
+            float most = skin != null ? skin.MostShrinkOf(BodyStyleOf(pawn)) : SkinnedFigure.MostShrink;   // a body style's own head may be past MostShrink
+            return Mathf.Min(most, Mathf.Round(wanted / HeadShrinkRound) * HeadShrinkRound);
         }
 
         // A bulked wearer's build: the Hulk key at least ArmourHulk (of the strength), its other build keys kept.

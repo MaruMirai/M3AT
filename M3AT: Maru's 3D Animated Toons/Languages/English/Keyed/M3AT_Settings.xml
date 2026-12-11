@@ -60,6 +60,8 @@
   <M3AT_VariedBodiesTip>Each pawn gets a build of its own, somewhere around its body type: some thinner or heavier, some more muscular, so not every average body looks the same. Thin, fat and hulk pawns are still based on those bodies. Off: every pawn of a body type has the same body.</M3AT_VariedBodiesTip>
   <M3AT_BodyVariety>Body variety</M3AT_BodyVariety>
   <M3AT_BodyVarietyTip>How far pawns' builds wander from their body type (default {0}). Most stay near it, a few go most of the way to the next type. Each pawn's build is derived from the pawn's id, so no save data is needed.</M3AT_BodyVarietyTip>
+  <M3AT_RimbodyShapes>Bodies follow Rimbody</M3AT_RimbodyShapes>
+  <M3AT_RimbodyShapesTip>A grown pawn's build follows its Rimbody body fat and muscle a little at a time: it slims down, fills out or bulks up as it trains or lets itself go, instead of jumping between the thin, average, fat and hulk bodies. Off: the body type alone, as without Rimbody.</M3AT_RimbodyShapesTip>
   <M3AT_HairDetail>Hair detail</M3AT_HairDetail>
   <M3AT_HairDetailTip>How much of the shape of each hairstyle made from its sprites is kept (default {0}). Higher looks smoother and follows the art more closely, but costs more with many pawns on screen. Hair a mod supplies as a 3D model is always drawn in full. Takes effect when this window closes.</M3AT_HairDetailTip>
   <M3AT_Beards>Beards</M3AT_Beards>
@@ -69,13 +71,19 @@
   <M3AT_TalkingMouths>Talking mouths</M3AT_TalkingMouths>
   <M3AT_TalkingMouthsTip>With Facial Animation, a pawn's mouth opens and shuts as it talks: chatting with someone, at a party, visiting a patient, giving a speech. Uses each face's own open mouth. Off: mouths only move as Facial Animation moves them.</M3AT_TalkingMouthsTip>
   <M3AT_HairShadow>Hair shadow on the face</M3AT_HairShadow>
-  <M3AT_HairShadowTip>A soft shadow of the fringe and locks on the face, as drawn in anime art: it always shows just under the hair's edge as you see it, from any angle. Off: the face is lit evenly under the hair.</M3AT_HairShadowTip>
-  <M3AT_CelFace>Anime face shading</M3AT_CelFace>
-  <M3AT_CelFaceTip>The face is shaded like a drawn anime face: two clean tones, lit and a soft rosy shadow, curving round the cheeks, with a little shadow beside the nose, instead of the 3D head's flat planes. Off: the face is shaded by the head's shape.</M3AT_CelFaceTip>
+  <M3AT_HairShadowTip>A soft shadow of the fringe and locks on the face: it always shows just under the hair's edge as you see it, from any angle. Off: the face is lit evenly under the hair.</M3AT_HairShadowTip>
+  <M3AT_CelFace>Improved face shading</M3AT_CelFace>
+  <M3AT_CelFaceTip>The face is shaded in two clean tones, lit and a soft rosy shadow, curving round the cheeks, instead of the 3D head's flat planes. Off: the face is shaded by the head's shape.</M3AT_CelFaceTip>
   <M3AT_Blush>Rosy cheeks</M3AT_Blush>
-  <M3AT_BlushTip>A soft pink blush on the cheeks, as anime faces are drawn. Shown with Anime face shading.</M3AT_BlushTip>
+  <M3AT_BlushTip>A soft pink blush on the cheeks; lighter on men.</M3AT_BlushTip>
   <M3AT_BeautyFaces>Faces show beauty</M3AT_BeautyFaces>
   <M3AT_BeautyFacesTip>Ugly pawns have their eyes, brows or mouth set a little off, a different way on each pawn and more so the uglier they are. Goes by the pawn's beauty (the trait and genes).</M3AT_BeautyFacesTip>
+  <M3AT_Faces>Faces</M3AT_Faces>
+  <M3AT_FacesTip>Click to show or hide how faces are drawn: face shading, the hair's shadow, blush, iris shadow and line weight.</M3AT_FacesTip>
+  <M3AT_NoseMark>Nose mark</M3AT_NoseMark>
+  <M3AT_NoseMarkTip>A small shadow just under the tip of the nose.</M3AT_NoseMarkTip>
+  <M3AT_IrisShadow>Iris shadow</M3AT_IrisShadow>
+  <M3AT_IrisShadowTip>The top of each iris is drawn a little darker, in the shade of the upper lid.</M3AT_IrisShadowTip>
   <M3AT_Clothes>Clothes and gear</M3AT_Clothes>
   <M3AT_Shoes>Draw fake shoes when dressed</M3AT_Shoes>
   <M3AT_ShoesTip>Looks only: a pawn whose clothes cover both the body and the legs (a shirt and trousers, or a duster, robe or suit) is drawn with plain shoes. They are not an item: they give no protection or warmth and can't be taken off or traded. Real footwear worn (Boots and Stuff's, this pack's, another mod's) is drawn in their place, so the two never show together. Off: bare feet unless real footwear is worn.</M3AT_ShoesTip>
@@ -88,6 +96,8 @@
   <M3AT_WornGear>Worn packs, belts and headwear</M3AT_WornGear>
   <M3AT_WornGearTip>Jump packs, shield belts and the other packs, belts and lances a pawn wears are shown on its back or waist, and headsets, masks, crowns, blindfolds and slave collars on its head and neck, with IsoRim's models of them. Off: they are not shown.</M3AT_WornGearTip>
   <M3AT_BuiltHats>Hats from their pictures</M3AT_BuiltHats>
+  <M3AT_PaintedHats>Paint brimmed hats</M3AT_PaintedHats>
+  <M3AT_PaintedHatsTip>Brimmed hats built from their pictures (fedoras, sun and straw hats) are painted in the clothes' toon style, with clean colours, a level band and an inked brim. Off: their pictures are laid over them as they are drawn.</M3AT_PaintedHatsTip>
   <M3AT_BuiltHatsTip>A modded hat or helmet with no 3D model of its own is built in 3D from its own pictures, brim and all, rather than drawn as the nearest M3AT hat. Hats you chose a model for in the clothing tool keep it.</M3AT_BuiltHatsTip>
   <M3AT_SpriteClothes>Paint stand-in clothes with their own art</M3AT_SpriteClothes>
   <M3AT_SpriteClothesTip>Clothes from other mods that have no 3D garment of their own are drawn as the nearest one M3AT has (a dress, a skirt, a jacket). With this on, that garment is painted with the clothing's own sprites, front, sides and back, so it keeps its colours, trim and patterns. Off: the garment's plain texture in the clothing's colour.</M3AT_SpriteClothesTip>
@@ -160,7 +170,7 @@
   <M3AT_ArmourFaceted>Faceted</M3AT_ArmourFaceted>
   <M3AT_ArmourFlat>Flat planes</M3AT_ArmourFlat>
   <M3AT_ShadeClothes>Shading depth</M3AT_ShadeClothes>
-  <M3AT_ShadeClothesTip>How dark the side away from the sun gets on clothes, hair and skin. Deeper shading gives the figures more volume; 50% matches the rest of IsoRim's world.</M3AT_ShadeClothesTip>
+  <M3AT_ShadeClothesTip>How dark the side away from the sun gets on clothes and hair (skin keeps IsoRim's 50%). Deeper shading gives the figures more volume; 50% matches the rest of IsoRim's world.</M3AT_ShadeClothesTip>
   <M3AT_ShadeArmour>Armour shading depth</M3AT_ShadeArmour>
   <M3AT_ShadeArmourTip>The same for armour and armoured helmets, which can take deeper shading than cloth. 50% matches the rest of IsoRim's world.</M3AT_ShadeArmourTip>
   <M3AT_VisorOpacity>Visor glass opacity</M3AT_VisorOpacity>
@@ -622,6 +632,9 @@ Before you start, point the camera at your colonists the way you usually play an
   <M3AT_BodyPendingRestart>The pack's body stays loaded until you restart the game.</M3AT_BodyPendingRestart>
   <M3AT_BodyChoicePack>{0}'s</M3AT_BodyChoicePack>
   <M3AT_BodyChoiceM3ATTip>M3AT's own body, as made.</M3AT_BodyChoiceM3ATTip>
+  <M3AT_BodyStyle>M3AT's {0}</M3AT_BodyStyle>
+  <M3AT_BodyStyleTip>A body of M3AT's own, {0}, for every grown pawn (children and babies keep the chibi's). Takes effect at once; no restart.</M3AT_BodyStyleTip>
+  <M3AT_BodyChoiceStylesNote>Grown pawns. Takes effect at once.</M3AT_BodyChoiceStylesNote>
   <M3AT_BodyChosenAbove>Body: {0}, chosen under Body at the top.</M3AT_BodyChosenAbove>
   <M3AT_BodyOneOnly>Only one content pack may change M3AT's body at a time, as two would stack on each other: {0}'s kept, {1}'s turned back to M3AT's. Takes effect after a restart.</M3AT_BodyOneOnly>
   <M3AT_CostLoadShort>3D loading took {0}s</M3AT_CostLoadShort>
@@ -634,7 +647,7 @@ Before you start, point the camera at your colonists the way you usually play an
   <M3AT_PartTip_Armour>The pack's garments for armour and helmets (apparel named armour or a helmet, or in the game's armour categories). They have a row of their own because M3AT's armour and helmets came out better than the first packs' (their helmets covered the face). Its Items list chooses them one by one.</M3AT_PartTip_Armour>
   <M3AT_ItemsTitleParts>{0}: gene parts</M3AT_ItemsTitleParts>
   <M3AT_ItemsIntroPackClothes>The pack's clothing, item by item: the pack's own garment or M3AT's for each. M3AT's is its automatic match, or click the garment to pick any of M3AT's garments. The tick at the right paints it with the item's own art.</M3AT_ItemsIntroPackClothes>
-  <M3AT_ItemsIntroModClothes>This mod's clothing, item by item: what M3AT draws each as now (Automatched: the closest of M3AT's garments, painted with the item's art). Click the garment to pick another of M3AT's. The tick at the right paints it with the item's own art.</M3AT_ItemsIntroModClothes>
+  <M3AT_ItemsIntroModClothes>This mod's clothing, item by item: what M3AT draws each as now (Automatched: the closest of M3AT's garments, painted with the item's art; Autogenerated: a hat or helmet built in 3D from its own pictures). Click the garment to pick another of M3AT's. The tick at the right paints it with the item's own art.</M3AT_ItemsIntroModClothes>
   <M3AT_ItemMenuPack>The pack's garment: {0}</M3AT_ItemMenuPack>
   <M3AT_ItemMenuAuto>M3AT's automatic match: {0}</M3AT_ItemMenuAuto>
   <M3AT_ItemButtonTip>Click to choose what this item is drawn as.</M3AT_ItemButtonTip>
@@ -725,6 +738,12 @@ Before you start, point the camera at your colonists the way you usually play an
   <M3AT_HintTunedArmour>M3AT has no models of its own for some of this pack's armour and helmets: each is drawn as the closest match among M3AT's garments. The matches have been checked and improved by AI.</M3AT_HintTunedArmour>
   <M3AT_NoteTunedArmour>Automatched (tuned)</M3AT_NoteTunedArmour>
   <M3AT_RaceClothesTunedTip>{0} of the mod's {1} pieces of clothing have no M3AT garment of their own: each is drawn as the closest of M3AT's garments, painted with its art, the matches checked and improved by AI.</M3AT_RaceClothesTunedTip>
+  <M3AT_NoteBuiltTunedClothes>Autogenerated (tuned)</M3AT_NoteBuiltTunedClothes>
+  <M3AT_RaceClothesBuiltTip>{0} of the mod's {1} pieces of clothing are hats and helmets M3AT builds in 3D from their own pictures (option &quot;Hats from their pictures&quot;). A work in progress: some may come out rough.</M3AT_RaceClothesBuiltTip>
+  <M3AT_RaceClothesBuiltTunedTip>{0} of the mod's {1} pieces of clothing are hats and helmets M3AT builds in 3D from their own pictures (option &quot;Hats from their pictures&quot;), each checked by AI against the closest of M3AT's garments and built where that looked closer to its art.</M3AT_RaceClothesBuiltTunedTip>
+  <M3AT_ItemBuiltHat>Built from its pictures</M3AT_ItemBuiltHat>
+  <M3AT_ItemMenuBuilt>Built from its pictures</M3AT_ItemMenuBuilt>
+  <M3AT_ItemBuiltHatTip>Built in 3D from the item's own pictures (option &quot;Hats from their pictures&quot;). Until it is built, or with the option off, it is drawn as: {0}</M3AT_ItemBuiltHatTip>
   <M3AT_ModRowTip>{0}: adds no race of its own. M3AT has tuned matches for its genes or clothing, or builds its genes' parts from their pictures.</M3AT_ModRowTip>
   <M3AT_ModDrawnTip>Its people are humans (its own xenotypes), drawn as M3AT figures.</M3AT_ModDrawnTip>
   <M3AT_ModNoRaceTip>Adds no race of its own.</M3AT_ModNoRaceTip>

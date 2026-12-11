@@ -55,7 +55,7 @@ seed_arg=(); [ "$seed" != none ] && seed_arg=("-isorimseed=$seed")
 # M3AT_* settings the game reads (LaunchEnv.cs) passed on as -M3AT_NAME=value: the game launched through Steam doesn't get
 # this shell's environment. Not the ones this script reads itself.
 while IFS='=' read -r name value; do
-    case "$name" in M3AT_SKIP_MODS|M3AT_ADD_MODS) ;; *) args+=("-$name=$value") ;; esac
+    case "$name" in M3AT_SKIP_MODS|M3AT_ADD_MODS|M3AT_AUTOTEST_KEEP_DAYS) ;; *) args+=("-$name=$value") ;; esac
 done < <(env | grep '^M3AT_[A-Z0-9_]*=' || true)
 # One run at a time: the test build goes into the mod's own DLL and the results are read from the one Player.log,
 # so a second run (another session) waits here for the first to finish. The lock is held until the script exits,
@@ -108,7 +108,10 @@ for m in "${add_mods[@]}"; do
 done
 trap 'cp "$mods_kept" "$mods_config" && rm -f "$mods_kept"; for l in "${added_links[@]}"; do rm -f "$l"; done; dotnet build Source/M3AT.csproj -v q -nologo 9>&- | grep -E " error |Build succeeded" | sort -u' EXIT
 log="$HOME/.config/unity3d/Ludeon Studios/RimWorld by Ludeon Studios/Logs/Player.log"
-start=(-quicktest); [ -n "$load" ] && start=("-m3atTestLoad=$load")
+# A save to load (--load) goes in the arguments file too, not on the command line, which stays the usual one (a new
+# argument there has Steam ask the player to allow it, and unanswered the game started without it): the game makes the
+# quick test's map first, then AutoTest loads the save and waits for it (2026-12-10).
+start=(-quicktest); [ -n "$load" ] && args+=("-m3atTestLoad=$load")
 # Through Steam (steam -applaunch, its own launch options added), when it is running: since the update of 2026-11-19 the
 # launcher links libsteamoverlayxlib.so, a stand-in Xlib that passes calls on only once Steam's overlay has hooked it,
 # so started any other way NVIDIA's driver calls through a null pointer in Vulkan's start-up. Straight otherwise.
@@ -187,4 +190,17 @@ if [ -z "$out" ] && [ -n "$done_dir" ] && [ -d "$done_dir" ]; then
         IFS=',' read -ra ran <<< "$which"
         for s in "${ran[@]}"; do ln -sfn "$done_dir" "autotest-by-scenario/$s"; done
     fi
+fi
+# Old runs pruned (2026-12-09: a month of runs had filled /home, 200 GB, mostly full-size stills): a run in the default
+# folder older than M3AT_AUTOTEST_KEEP_DAYS (7) is deleted, unless a file named keep is in it or autotest-by-scenario
+# points to it (each scenario's newest run stays however old). Links left pointing at nothing are taken away.
+runs_dir="$HOME/.config/unity3d/Ludeon Studios/RimWorld by Ludeon Studios/Config/M3AT/autotest"
+if [ -z "$out" ] && [ -d "$runs_dir" ]; then
+    declare -A held=()
+    for l in autotest-by-scenario/*; do [ -L "$l" ] && held["$(readlink "$l")"]=1; done
+    [ -L autotest-latest ] && held["$(readlink autotest-latest)"]=1
+    while IFS= read -r -d '' run; do
+        [ -e "$run/keep" ] || [ -n "${held[$run]:-}" ] || rm -rf -- "$run"
+    done < <(find "$runs_dir" -mindepth 1 -maxdepth 1 -type d -name '20*' -mtime +"${M3AT_AUTOTEST_KEEP_DAYS:-7}" -print0)
+    find autotest-runs autotest-by-scenario -maxdepth 1 -xtype l -delete 2>/dev/null || true
 fi

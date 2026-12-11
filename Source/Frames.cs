@@ -154,7 +154,7 @@ namespace M3AT
             for (int k = 0; k < mix.Count; k++)
             {
                 string key = mix[k].Key;
-                if (!key.StartsWith(FramePrefix, StringComparison.OrdinalIgnoreCase) || piece.keys.ContainsKey(key))
+                if (piece.keys.ContainsKey(key) || !key.StartsWith(FramePrefix, StringComparison.OrdinalIgnoreCase) && !StyleFramed(key))
                 {
                     continue;
                 }
@@ -168,6 +168,15 @@ namespace M3AT
                 {
                     rest[i] += moves[i] * amount;
                 }
+            }
+        }
+
+        // A body style's frame (BodyStyles.BuildStyleFrames), for a piece without the style's key.
+        private static bool StyleFramed(string key)
+        {
+            lock (frameDeforms)
+            {
+                return frameDeforms.ContainsKey(key);
             }
         }
 

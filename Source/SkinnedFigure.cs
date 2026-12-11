@@ -227,6 +227,8 @@ namespace M3AT
             internal readonly Dictionary<GarmentMask, ArmRoom> armRoom = new Dictionary<GarmentMask, ArmRoom>();   // the trunk's girth for the held arms, by garments worn (ArmsClear.cs)
             internal readonly Dictionary<Piece, Vector3[]> pinEdges = new Dictionary<Piece, Vector3[]>();   // each pinned garment's hem edges (PinnedHems.cs)
             internal float[] handScale;   // each hand's size against the base body's, R then L (HandSize.cs); null until asked
+            internal string style;          // its body style (BodyStyles.cs), null for none
+            internal float legScale = 1f;   // the style's hip height over the chibi's: the clips' hip moves are scaled by it (Place)
         }
 
         private Piece[] pieces;
@@ -316,6 +318,57 @@ namespace M3AT
 
         private readonly Dictionary<string, Hold> holds = new Dictionary<string, Hold>();
         private readonly Dictionary<string, Tool> tools = new Dictionary<string, Tool>();
+
+        // The Rimbody gym clips' props (anim.txt's gym_prop lines, gym_export.py): each frame's placing of the prop's model
+        // (its points as IsoRim loads them) in the clips' model space; the machine's placing (gym_fixed); one-shot clips.
+        public class GymProp
+        {
+            public string model;          // pack:<OBJ in the Rimbody meshes pack's Models>, or carried (the carried thing)
+            public Matrix4x4[] frames;
+        }
+
+        public class GymFixed
+        {
+            public string model;
+            public Matrix4x4 place;
+        }
+
+        private readonly Dictionary<string, Dictionary<string, GymProp>> gymProps = new Dictionary<string, Dictionary<string, GymProp>>();
+        private readonly Dictionary<string, GymFixed> gymFixed = new Dictionary<string, GymFixed>();
+        private readonly HashSet<string> gymOnce = new HashSet<string>();
+        private GymProp gymFill;     // reading: the prop whose p lines come next
+        private int gymFilled;
+
+        // The clip's props by slot (bar, dbL, dbR, chunk, kettle, ball, dummy), or null.
+        public Dictionary<string, GymProp> GymPropsOf(string clip)
+        {
+            Dictionary<string, GymProp> slots;
+            return gymProps.TryGetValue(clip, out slots) ? slots : null;
+        }
+
+        // The machine's placing in the clip, or null.
+        public GymFixed GymFixedOf(string clip)
+        {
+            GymFixed f;
+            return gymFixed.TryGetValue(clip, out f) ? f : null;
+        }
+
+        // A one-shot clip (a lead-in or a way out), played once rather than looped.
+        public bool GymOnce(string clip) => gymOnce.Contains(clip);
+
+        // Twelve numbers from p[at] on as the top three rows of a matrix.
+        private static Matrix4x4 Rows(string[] p, int at)
+        {
+            Matrix4x4 m = Matrix4x4.identity;
+            for (int r = 0; r < 3; r++)
+            {
+                for (int c = 0; c < 4; c++)
+                {
+                    m[r, c] = Num(p[at + r * 4 + c]);
+                }
+            }
+            return m;
+        }
 
         // The tool the work_<kind> clip holds; null for one with bare hands, or an older export without tool lines.
         public Tool ToolOf(string kind)
@@ -437,6 +490,16 @@ namespace M3AT
             public Quaternion[] turn;
             public Vector3[] head;
             public float total;
+            internal float headClipAdd;    // the weight Add gave clips meant to bring a hand to the head (StyleArms.cs)
+            internal float headClipOver;   // and the most Over or Top gave one
+            internal float headClipFar;    // the widest face window among them, head heights (StyleArms.cs, HeadClipFar)
+            internal float objectClipAdd;  // the weight Add gave clips whose hands work on a thing at a fixed place (StyleArms.cs)
+            internal float objectClipOver; // and the most Over or Top gave one
+            internal float freeClipAdd;    // the weight Add gave clips whose arms only swing or hang (StyleArms.cs, FreeArmClips)
+            internal readonly Vector3[] styleOffset = new Vector3[2];   // a body style's wrist moves, eased (StyleArms.cs), L then R, chest frame
+            internal readonly Vector3[] styleSide = new Vector3[2];     // and its elbows' bend, eased
+            internal int styleFrame = -1;                               // the frame they were last eased in
+            internal readonly Vector3[] styleShift = new Vector3[2];    // the rig's last move of each shoulder joint, model units (StyleArms.cs: ReachThroughRig starts from it)
             public Quaternion[] overTurn;   // the clips laid over it (Over), per bone
             public float[] overWeight;
             public Quaternion[] topTurn;   // the clips laid over those (Top), per bone
@@ -462,6 +525,7 @@ namespace M3AT
             public float balance;   // and how far the hips are moved over that foot (0 .. 1)
             public float crouch;   // how far the hips are let down over the planted feet (Crouch), 0 .. 1 of CrouchDrop
             public float splay;   // how far out to their own side the knees go as they fold forward in that crouch (CrouchSplay)
+            public float kneel;   // how much of that crouch is cover's, which goes down onto one knee (Crouch, LetDown)
             public float recline;   // degrees the trunk is bent forward over the hips, the thighs kept as they were (Recline)
             public Vector3[] pos;   // each bone's head as posed, cells
             public bool[] cut;   // the bones cut off at their head, with all below them (Cut): a missing limb
@@ -555,6 +619,33 @@ namespace M3AT
                     deadFalls[parts[0]] = parts[1];
                 }
             }
+        }
+
+        // Headwear whose hat built from its sprites was judged by hand against its stand-in and kept (built_hats.txt,
+        // export_frames.py's BUILT_HATS; 2026-12-10, the tuned mods' headwear): built even where a garment's stands_for
+        // names it, and shown as Autogenerated (tuned). Empty for an export without the file.
+        private readonly HashSet<string> builtHatsChecked = new HashSet<string>();
+
+        private void ReadBuiltHats(string path)
+        {
+            if (!File.Exists(path))
+            {
+                return;
+            }
+            foreach (string line in File.ReadAllLines(path))
+            {
+                string name = line.Trim();
+                if (name.Length > 0 && !name.StartsWith("#"))
+                {
+                    builtHatsChecked.Add(name);
+                }
+            }
+        }
+
+        // Whether this apparel's built hat was checked by hand and kept (built_hats.txt).
+        public bool BuiltHatChecked(ThingDef def)
+        {
+            return def != null && builtHatsChecked.Contains(def.defName);
         }
 
         // The death fall that ends in (or eases into) the corpse pose dead; null if dead_falls.txt doesn't say.
@@ -1263,7 +1354,9 @@ namespace M3AT
                 s.FindHeadHiders();
                 s.ReadAnim(animPath);
                 s.ReadDeadFalls(Path.Combine(folder, "dead_falls.txt"));
+                s.ReadBuiltHats(Path.Combine(folder, "built_hats.txt"));
                 s.BuildFrames();   // garments' frames as body keys, once the bones are known (Frames.cs)
+                s.BuildStyleFrames();   // body styles as frames for what lacks their keys (BodyStyles.cs)
                 s.GrainFur();
                 s.FindPins();   // hem points pinned to the body's edges (PinnedHems.cs)
                 LoadTotal = loading.Elapsed.TotalSeconds;
@@ -1637,6 +1730,12 @@ namespace M3AT
                     case "head":
                         headBone = int.Parse(p[1]);
                         break;
+                    case "style":
+                        if (isBody)
+                        {
+                            ReadStyle(p);   // a body style (BodyStyles.cs)
+                        }
+                        break;
                     case "generation":
                         if (isBody)
                         {
@@ -1755,6 +1854,16 @@ namespace M3AT
             {
                 piece.defs = new string[0];
             }
+#if AUTOTEST
+            if (!isBody && StyleFrameTest)
+            {
+                // (the style frames' test: every piece but the body as if made without the styles' keys, BodyStyles.cs)
+                foreach (string style in styleNames)
+                {
+                    piece.keys.Remove(style);
+                }
+            }
+#endif
             return piece;
         }
 
@@ -1901,6 +2010,30 @@ namespace M3AT
                 else if (p[0] == "weapon_type" || p[0] == "type_scale" || p[0] == "holster_weapon" || p[0] == "weapon_kind")
                 {
                     ReadType(p);
+                }
+                else if (p[0] == "gym_prop" && p.Length > 4)
+                {
+                    // A Rimbody gym clip's prop (gym_export.py): each frame's placing follows as p lines.
+                    gymFill = new GymProp { model = p[3], frames = new Matrix4x4[int.Parse(p[4])] };
+                    gymFilled = 0;
+                    Dictionary<string, GymProp> slots;
+                    if (!gymProps.TryGetValue(p[1], out slots))
+                    {
+                        gymProps[p[1]] = slots = new Dictionary<string, GymProp>();
+                    }
+                    slots[p[2]] = gymFill;
+                }
+                else if (p[0] == "p" && gymFill != null && gymFilled < gymFill.frames.Length && p.Length > 12)
+                {
+                    gymFill.frames[gymFilled++] = Rows(p, 1);
+                }
+                else if (p[0] == "gym_fixed" && p.Length > 14)
+                {
+                    gymFixed[p[1]] = new GymFixed { model = p[2], place = Rows(p, 3) };
+                }
+                else if (p[0] == "gym_once" && p.Length > 1)
+                {
+                    gymOnce.Add(p[1]);
                 }
                 else if (p[0] == "tool" && p.Length > 15)
                 {
@@ -2149,7 +2282,11 @@ namespace M3AT
         // kept a normal pawn's size however small the player has made heads (WalkFigures.ArmouredHeadShrink): the key
         // scales the head evenly, and every key is a straight-line move, so the head and all that is fitted to it (hats,
         // hair, the face) go on shrinking alike.
+#if AUTOTEST
+        public const float MostShrink = 1.6f;   // (the headshrinkhigh test: amounts past the options' top)
+#else
         public const float MostShrink = 1.1f;
+#endif
 
         // The shape for a body type's key (null or one the body lacks: the base body) with the head shrunk by shrink
         // (0 .. 1 of the Shrinkhead key). genderKey (Male or Female, or null) is added on top of a body type that is not
@@ -2163,8 +2300,12 @@ namespace M3AT
         // The most of a body type's or build's key ShapeOf takes (the options' body shape strength can carry one past 1).
         private const float MostKeyAmount = 2f;
         public Shape ShapeOf(string bodyKey, string genderKey, float genderAmount, float shrink, float bodyAmount = 1f, float pregnant = 0f,
-            float babyLimbs = 0f, List<KeyValuePair<string, float>> builds = null, List<string> geneKeys = null)
+            float babyLimbs = 0f, List<KeyValuePair<string, float>> builds = null, List<string> geneKeys = null, string style = null)
         {
+            if (!HasStyle(style))
+            {
+                style = null;
+            }
             if (!HasKey(bodyKey))
             {
                 bodyKey = null;
@@ -2175,7 +2316,7 @@ namespace M3AT
             }
             string pairKey = genderKey != null && HasKey(bodyKey + "_" + genderKey) ? bodyKey + "_" + genderKey : null;
             genderAmount = HasKey(genderKey) ? Mathf.Round(Mathf.Clamp01(genderAmount) * 100f) / 100f : 0f;
-            shrink = HasKey(ShrinkKey) ? Mathf.Round(Mathf.Clamp(shrink, 0f, MostShrink) * 100f) / 100f : 0f;
+            shrink = HasKey(ShrinkKey) ? Mathf.Round(Mathf.Clamp(shrink, 0f, MostShrinkOf(style)) * 100f) / 100f : 0f;   // a style's own head may pass MostShrink (BodyStyles.cs)
             bodyAmount = Mathf.Round(Mathf.Clamp(bodyAmount, 0f, MostKeyAmount) * 100f) / 100f;
             pregnant = HasKey(PregnantKey) ? Mathf.Round(Mathf.Clamp01(pregnant) * 100f) / 100f : 0f;
             babyLimbs = HasKey(BabyLimbsKey) ? Mathf.Round(Mathf.Clamp01(babyLimbs) * 100f) / 100f : 0f;
@@ -2186,7 +2327,8 @@ namespace M3AT
             }
             string id = (bodyKey ?? "") + "|" + bodyAmount.ToString(CultureInfo.InvariantCulture) + "|" + (genderAmount > 0f || pairKey != null ? genderKey : "") + "|"
                 + genderAmount.ToString(CultureInfo.InvariantCulture) + "|" + shrink.ToString(CultureInfo.InvariantCulture) + "|"
-                + pregnant.ToString(CultureInfo.InvariantCulture) + "|" + babyLimbs.ToString(CultureInfo.InvariantCulture);
+                + pregnant.ToString(CultureInfo.InvariantCulture) + "|" + babyLimbs.ToString(CultureInfo.InvariantCulture)
+                + (style != null ? "|style:" + style : "");
             List<KeyValuePair<string, float>> extra = new List<KeyValuePair<string, float>>();
             List<string> shownGeneKeys = null;
             if (geneKeys != null)
@@ -2244,12 +2386,20 @@ namespace M3AT
                 mix.Add(new KeyValuePair<string, float>(BabyLimbsKey, babyLimbs));
             }
             mix.AddRange(extra);
-            s = new Shape { pieces = new PieceShape[pieces.Length], mix = mix, geneKeys = shownGeneKeys };
+            if (style != null)
+            {
+                AddStyle(mix, style);   // first, whole, with its corrections (BodyStyles.cs)
+            }
+            s = new Shape { pieces = new PieceShape[pieces.Length], mix = mix, geneKeys = shownGeneKeys, style = style, legScale = StyleLegScale(style) };
             s.pieces[0] = ShapePiece(pieces[0], mix);
             s.boneHead = Mixed(boneHead, boneKeys, mix);
             if (rig != null)
             {
                 s.rigHead = rig.Heads(mix);   // every bone of the rig, its helpers' too (RigProgram.cs)
+                if (style != null)
+                {
+                    rig.StyleScales(s.rigHead, StyleRigScales(style));   // its own push sizes (BodyStyles.cs)
+                }
             }
             s.boneMove = new Vector3[boneHead.Length];
             for (int b = 0; b < boneHead.Length; b++)
@@ -2448,7 +2598,10 @@ namespace M3AT
             {
                 p.faceVerts = new Vector3[faceRest.Length];
                 p.faceNormals = new Vector3[faceRest.Length];
-                p.face = FaceLayers.NewPatch(faceRest, faceUvs, faceTris, faceCentre);
+                // The shading's edge (FaceLayers.EdgeOf) along the scalp too, where the patch is cut for a pawn with hair:
+                // without it the face's shading ended in a hard line across the forehead (Maru, Dec 9 2026). Bald heads,
+                // whose patch is whole, keep the whole patch's (FaceLayers.SetEdge, DrawBody).
+                p.face = FaceLayers.NewPatch(faceRest, faceUvs, faceTris, faceCentre, FaceTrisOff(Scalp()));
                 p.face.smooth = SmoothShading;
             }
             return p;
@@ -2517,6 +2670,12 @@ namespace M3AT
             }
             p.pylons = false;
             p.total = 0f;
+            p.headClipAdd = 0f;
+            p.headClipOver = 0f;
+            p.headClipFar = 0f;
+            p.objectClipAdd = 0f;
+            p.objectClipOver = 0f;
+            p.freeClipAdd = 0f;
             p.twist = 0f;
             p.look = 0f;
             p.nod = 0f;
@@ -2526,6 +2685,7 @@ namespace M3AT
             p.balance = 0f;
             p.crouch = 0f;
             p.splay = CrouchSplay;
+            p.kneel = 0f;
             p.recline = 0f;
         }
 
@@ -2543,6 +2703,20 @@ namespace M3AT
             return true;
         }
 
+        // The autotest's videos note which clips were posed in each frame (AutoTest's .clips.txt beside a rendered video), so
+        // a scenario's video can be cut into one per clip: the most weight each clip had since the last frame was written.
+        internal static readonly Dictionary<string, float> AutoClipsSeen = new Dictionary<string, float>();
+
+        [System.Diagnostics.Conditional("AUTOTEST")]
+        private static void SeenClip(string clip, float w)
+        {
+            float had;
+            if (!AutoClipsSeen.TryGetValue(clip, out had) || w > had)
+            {
+                AutoClipsSeen[clip] = w;
+            }
+        }
+
         // Adds clip at phase (0 .. 1 round the cycle, between frames blended) with this weight, every bone alike.
         public void Add(Posed p, string clip, float phase, float w)
         {
@@ -2551,8 +2725,22 @@ namespace M3AT
             {
                 return;
             }
+            SeenClip(clip, w);
             Sample(c, phase, w, p.turn, p.head, null, null);
             p.total += w;
+            if (HeadClip(clip))
+            {
+                p.headClipAdd += w;
+                p.headClipFar = Mathf.Max(p.headClipFar, HeadClipFar(clip));
+            }
+            if (ObjectClip(clip))
+            {
+                p.objectClipAdd += w;
+            }
+            if (FreeArmClip(clip))
+            {
+                p.freeClipAdd += w;
+            }
         }
 
         // Lays clip over what Add blended, each bone by w times the clip's own share of it (anim.txt's over line): at 1, the
@@ -2565,7 +2753,17 @@ namespace M3AT
             {
                 return;
             }
+            SeenClip(clip, w);
             Sample(c, phase, w, p.overTurn, null, c.over, p.overWeight);
+            if (HeadClip(clip))
+            {
+                p.headClipOver = Mathf.Max(p.headClipOver, w);
+                p.headClipFar = Mathf.Max(p.headClipFar, HeadClipFar(clip));
+            }
+            if (ObjectClip(clip))
+            {
+                p.objectClipOver = Mathf.Max(p.objectClipOver, w);
+            }
         }
 
         // As Over, but the arms (shoulder to hand) by arms in place of w: a hand held to a wound all the way or not at
@@ -2577,11 +2775,21 @@ namespace M3AT
             {
                 return;
             }
+            SeenClip(clip, Mathf.Max(w, arms));
             for (int b = 0; b < overMask.Length; b++)
             {
                 overMask[b] = (c.over != null ? c.over[b] : 1f) * (armBone[b] ? arms : w);
             }
             Sample(c, phase, 1f, p.overTurn, null, overMask, p.overWeight);
+            if (HeadClip(clip))
+            {
+                p.headClipOver = Mathf.Max(p.headClipOver, arms);
+                p.headClipFar = Mathf.Max(p.headClipFar, HeadClipFar(clip));
+            }
+            if (ObjectClip(clip))
+            {
+                p.objectClipOver = Mathf.Max(p.objectClipOver, arms);
+            }
         }
 
         // As Over, but laid over what the Over clips gave (they are blended with each other, by their weights): a hand raised
@@ -2593,7 +2801,17 @@ namespace M3AT
             {
                 return;
             }
+            SeenClip(clip, w);
             Sample(c, phase, w, p.topTurn, null, c.over, p.topWeight);
+            if (HeadClip(clip))
+            {
+                p.headClipOver = Mathf.Max(p.headClipOver, w);
+                p.headClipFar = Mathf.Max(p.headClipFar, HeadClipFar(clip));
+            }
+            if (ObjectClip(clip))
+            {
+                p.objectClipOver = Mathf.Max(p.objectClipOver, w);
+            }
         }
 
         // Adds clip on top of everything else with this weight, the bones in its over line only: each bone's turn at phase
@@ -2606,6 +2824,7 @@ namespace M3AT
             {
                 return;
             }
+            SeenClip(clip, w);
             int n = c.turn.Length;
             float at = phase * n;
             int f0 = Mathf.FloorToInt(at) % n, f1 = (f0 + 1) % n;
@@ -2681,11 +2900,29 @@ namespace M3AT
         // laid on top points just as it does standing.
         // splay: how far out to their own side the knees fold (CrouchSplay unless given), less for an old pawn's knees
         // giving a little, which bend forward, not apart (Aging.cs).
-        public void Crouch(Posed p, float amount, float splay = CrouchSplay)
+        // kneel: how much of the crouch is cover's (0 .. 1, WalkFigures.CoverOf), which goes down onto one knee as it deepens
+        // (LetDown, Kneel); a crouch under a ceiling, in a pool or an old pawn's knees stay on both feet.
+        public void Crouch(Posed p, float amount, float splay = CrouchSplay, float kneel = 0f)
         {
             p.crouch = Mathf.Clamp(amount, 0f, CrouchMost);
             p.splay = splay;
+            p.kneel = Mathf.Clamp01(kneel);
         }
+
+        // Behind cover the crouch goes down onto one knee as it deepens (2026-12-11, Maru: the crouched stance "twists a
+        // little strangely"; "bring the stance more centred as the crouch deepens and have it more of a one knee crouch"):
+        // the hips turned back toward the figure's front by KneelSquare of their stance's turn (the trunk kept as it was, so
+        // the aim still points the same), the forward foot planted ahead under its knee and the other knee let down to the
+        // ground under its hip, its heel up and toes on the ground. Eased in with the crouch's depth, so a shallow crouch
+        // behind tall cover is only a little of the way there. 0 is the old crouch over the stance's own feet.
+        public static float KneelShare = 1f;
+        private const float KneelSquare = 0.6f;   // share of the hips' turn from the figure's front taken out at a full kneel
+        private const float KneelAhead = 0.4f;    // leg lengths the front ankle is ahead of the middle of the hips
+        private const float KneelFrontOut = 0.1f;   // and out to its own side
+        private const float KneelThighBack = 8f;   // degrees the kneeling thigh hangs back from straight down
+        private const float KneelHeelUp = 0.15f;   // leg lengths the kneeling foot's ankle is lifted, its toes kept on the ground
+        private const float KneelKnee = 0.85f;     // the kneeling knee's joint height on the ground, of the ankle's at rest
+        private const float KneelKneeOut = 0.25f;   // the front knee's bend this much out to its own side
 
         // As far as a crouch may go past its full depth, the knees folding further: a swimmer standing still in a shallow
         // pool, down to its shoulders (WalkFigures.PoolCrouch).
@@ -3017,6 +3254,30 @@ namespace M3AT
             return clips.TryGetValue(clip, out c) ? c.head[0][boneOrder[0]] : Vector3.zero;
         }
 
+        // Where a clip puts the root's head (the hips) in its last frame, cells; zero if there is no such clip. (A one-shot
+        // way out's end: RimbodyMotion eases the figure from there back to the pawn's place.)
+        public Vector3 RootAtEndOf(string clip)
+        {
+            Clip c;
+            return clips.TryGetValue(clip, out c) ? c.head[c.head.Length - 1][boneOrder[0]] : Vector3.zero;
+        }
+
+        // How far the hips of a clip's last frame face round from those of another's first frame (degrees about the
+        // vertical, as a figure's yaw turns it), as FacingFrom.
+        public float FacingAtEndFrom(string clip, string from)
+        {
+            Clip c, f;
+            if (!clips.TryGetValue(clip, out c) || !clips.TryGetValue(from, out f))
+            {
+                return 0f;
+            }
+            int root = boneOrder[0];
+            Vector3 a = f.turn[0][root] * Vector3.forward;
+            Vector3 b = c.turn[c.turn.Length - 1][root] * Vector3.forward;
+            a.y = b.y = 0f;
+            return a.sqrMagnitude < 1e-6f || b.sqrMagnitude < 1e-6f ? 0f : Vector3.SignedAngle(a, b, Vector3.up);
+        }
+
         // Where a clip puts a bone's head in its first frame, cells for a figure of size 1 (the export's, in the base shape);
         // zero if there is no such clip or bone.
         public Vector3 HeadOf(string clip, string bone)
@@ -3076,7 +3337,14 @@ namespace M3AT
             {
                 Bend(p, p.recline);
             }
-            Place(p, whole, p.head[root] / p.total + p.shape.boneMove[root], p.twist, p.look, p.lean, p.nod, p.stoop);
+            // The clip's hip place, its move from rest scaled by a body style's hip height (a seat or a kneel then meets the
+            // ground at that body's leg length; 1 for every other shape).
+            Vector3 hips = p.head[root] / p.total;
+            if (p.shape.legScale != 1f)
+            {
+                hips = boneHead[root] + (hips - boneHead[root]) * p.shape.legScale;
+            }
+            Place(p, whole, hips + p.shape.boneMove[root], p.twist, p.look, p.lean, p.nod, p.stoop);
             if (p.standOn >= 0)
             {
                 OverFoot(p, whole);
@@ -3085,6 +3353,7 @@ namespace M3AT
             {
                 LetDown(p, whole);
             }
+            StyleArms(p, whole);   // a body style's hands put where the chibi's are (StyleArms.cs)
         }
 
         // Bends the trunk forward over the hips by degrees (about the figure's x, its side to side) whatever the clips do,
@@ -3263,57 +3532,162 @@ namespace M3AT
             int root = boneOrder[0];
             Vector3[] rest = p.shape.boneHead;
             float shift = 0f;
-            int[] legs = new int[6];
-            int n = 0;
-            foreach (string side in new[] { "L", "R" })
+            int[] legs = new int[8];
+            for (int s = 0; s < 2; s++)
             {
-                int thigh, shin, foot;
+                string side = s == 0 ? "L" : "R";
+                int thigh, shin, foot, toe;
                 if (!boneIndex.TryGetValue("thigh." + side, out thigh) || !boneIndex.TryGetValue("shin." + side, out shin) || !boneIndex.TryGetValue("foot." + side, out foot))
                 {
                     return;
                 }
-                legs[n++] = thigh;
-                legs[n++] = shin;
-                legs[n++] = foot;
+                legs[s * 4] = thigh;
+                legs[s * 4 + 1] = shin;
+                legs[s * 4 + 2] = foot;
+                legs[s * 4 + 3] = boneIndex.TryGetValue("toe." + side, out toe) ? toe : -1;
                 shift += (rest[shin] - rest[thigh]).magnitude + (rest[foot] - rest[shin]).magnitude;
             }
-            shift *= 0.5f * p.crouch;   // leg lengths to cells, by how deep
-            // Back along the way the hips face (flat), not the figure's: a stance turned side on goes back over its heels.
+            float leg = shift * 0.5f;   // a leg's length, cells
+            shift = leg * p.crouch;   // leg lengths to cells, by how deep
+            float kneel = KneelShare * p.kneel;
+            kneel = kneel * kneel * (3f - 2f * kneel);
+            // The planted feet as the stance has them, before the hips are squared (Kneel).
+            Vector3[] planted = { p.pos[legs[2]], p.pos[legs[6]] };
+            Quaternion[] plantedTurn = { p.turn[legs[2]], p.turn[legs[6]] };
+            Quaternion[] plantedToe = { legs[3] >= 0 ? p.turn[legs[3]] : Quaternion.identity, legs[7] >= 0 ? p.turn[legs[7]] : Quaternion.identity };
             Vector3 facing = p.turn[root] * Vector3.forward;
             facing.y = 0f;
             facing = facing.sqrMagnitude > 1e-6f ? facing.normalized : Vector3.forward;
-            Vector3 move = Vector3.down * (shift * CrouchDrop) - facing * (shift * CrouchBack);
-            for (int i = 0; i < 6; i += 3)
+            if (kneel > 0f)
             {
-                int thigh = legs[i], shin = legs[i + 1], foot = legs[i + 2];
+                // Kneeling: the hips (and the legs on them, put back on the ground below) turned back toward the figure's
+                // front about the vertical through the hips; the trunk keeps its turn in model space.
+                float yaw = Mathf.Atan2(facing.x, facing.z) * Mathf.Rad2Deg;
+                Quaternion square = Quaternion.AngleAxis(-yaw * KneelSquare * kneel, Vector3.up);
+                Vector3 pivot = p.pos[root];
+                bool[] trunk = TrunkBones();
+                for (int i = 0; i < boneOrder.Length; i++)
+                {
+                    int b = boneOrder[i];
+                    if (!trunk[b])
+                    {
+                        p.turn[b] = square * p.turn[b];
+                        p.pos[b] = pivot + square * (p.pos[b] - pivot);
+                    }
+                }
+                facing = square * facing;
+            }
+            // Back along the way the hips face (flat), not the figure's: a stance turned side on goes back over its heels.
+            Vector3 move = Vector3.down * (shift * CrouchDrop) - facing * (shift * CrouchBack);
+            Vector3 right = new Vector3(facing.z, 0f, -facing.x);
+            // Which foot goes forward when kneeling: the one the stance has ahead (the left, a right-hander's, when even).
+            int front = Vector3.Dot(planted[1] - planted[0], facing) > 0.02f * leg ? 1 : 0;
+            Vector3 kneelKnee = Vector3.zero, kneelAnkle = Vector3.zero;
+            if (kneel > 0f)
+            {
+                // The kneeling knee hangs from its hip joint, let down onto the ground at the full kneel (the hips a little
+                // lower than the crouch takes them, as much as it needs).
+                int thigh = legs[(1 - front) * 4], shin = legs[(1 - front) * 4 + 1], foot = legs[(1 - front) * 4 + 2];
+                float upper = (rest[shin] - rest[thigh]).magnitude;
+                float kneeGround = rest[foot].y * KneelKnee;
+                Vector3 hang = Quaternion.AngleAxis(-KneelThighBack, right) * Vector3.down;
+                float low = (p.pos[thigh] + move + hang * upper).y - kneeGround;
+                float k4 = kneel * kneel * kneel * kneel;
+                move.y -= Mathf.Max(0f, low) * k4;
+            }
+            Vector3 middle = (p.pos[legs[0]] + p.pos[legs[4]]) * 0.5f + move;
+            for (int s = 0; s < 2; s++)
+            {
+                int thigh = legs[s * 4], shin = legs[s * 4 + 1], foot = legs[s * 4 + 2], toe = legs[s * 4 + 3];
                 Vector3 hip = p.pos[thigh], knee = p.pos[shin], ankle = p.pos[foot];
                 float upper = (rest[shin] - rest[thigh]).magnitude, lower = (rest[foot] - rest[shin]).magnitude, reach = (upper + lower) * 0.999f;
                 Vector3 to = hip + move;
-                Vector3 line = ankle - to;
+                Vector3 outward = p.turn[root] * new Vector3(rest[thigh].x - rest[root].x, 0f, 0f);
+                Vector3 goal = planted[s];
+                Quaternion footTurn = plantedTurn[s];
+                Vector3 kneelBend = facing;
+                if (kneel > 0f)
+                {
+                    // The foot turned to the way the hips now face, about the vertical.
+                    Vector3 toes = plantedTurn[s] * Vector3.forward;
+                    toes.y = 0f;
+                    Quaternion yawTo = toes.sqrMagnitude > 1e-6f ? Quaternion.FromToRotation(toes.normalized, facing) : Quaternion.identity;
+                    Quaternion turned = yawTo * plantedTurn[s];
+                    Vector3 kneelGoal;
+                    if (s == front)
+                    {
+                        kneelGoal = middle + facing * (KneelAhead * leg) + outward.normalized * (KneelFrontOut * leg);
+                        kneelGoal.y = planted[s].y;
+                        kneelBend = facing + outward.normalized * KneelKneeOut;
+                    }
+                    else
+                    {
+                        // The knee under the hip, hanging back a little, no lower than the ground; the shin back from it to
+                        // the ankle lifted by KneelHeelUp; the foot pitched toes down until the toes are on the ground.
+                        Vector3 hang = Quaternion.AngleAxis(-KneelThighBack, right) * Vector3.down;
+                        Vector3 k = to + hang * upper;
+                        float kneeGround = rest[foot].y * KneelKnee;
+                        if (k.y < kneeGround)
+                        {
+                            float drop = Mathf.Min(upper, to.y - kneeGround);
+                            k = to + Vector3.down * drop - facing * Mathf.Sqrt(Mathf.Max(0f, upper * upper - drop * drop));
+                        }
+                        float ay = planted[s].y + KneelHeelUp * leg;
+                        float rise = ay - k.y;
+                        kneelGoal = Mathf.Abs(rise) < lower ? k - facing * Mathf.Sqrt(lower * lower - rise * rise) + Vector3.up * rise : k + Vector3.down * lower;
+                        kneelBend = (k - (to + kneelGoal) * 0.5f).normalized;
+                        kneelKnee = k;
+                        kneelAnkle = kneelGoal;
+                        if (toe >= 0)
+                        {
+                            Vector3 f = turned * (rest[toe] - rest[foot]);
+                            float fore = Vector3.Dot(f, facing), up = f.y, r = Mathf.Sqrt(fore * fore + up * up);
+                            float want = Mathf.Asin(Mathf.Clamp((rest[toe].y - kneelGoal.y) / Mathf.Max(r, 1e-5f), -1f, 1f));
+                            float pitch = (Mathf.Atan2(up, fore) - want) * Mathf.Rad2Deg;
+                            turned = Quaternion.AngleAxis(pitch, right) * turned;
+                        }
+                    }
+                    goal = Vector3.Lerp(goal, kneelGoal, kneel);
+                    footTurn = Quaternion.Slerp(footTurn, turned, kneel);
+                    if (toe >= 0)
+                    {
+                        p.turn[toe] = Quaternion.Slerp(Quaternion.identity, yawTo, kneel) * plantedToe[s];   // (turned with the foot, still flat)
+                    }
+                }
+                Vector3 line = goal - to;
                 float d = line.magnitude;
                 if (d > reach || d < 1e-4f)
                 {
                     continue;   // left as the clip had it: the other leg's bend still lets the hips down
                 }
                 Vector3 along = line / d;
-                Vector3 outward = p.turn[root] * new Vector3(rest[thigh].x - rest[root].x, 0f, 0f);
                 Vector3 bend = Vector3.ProjectOnPlane(knee - hip, along);
-                Vector3 front = Vector3.ProjectOnPlane(facing, along).normalized;
+                Vector3 ahead = Vector3.ProjectOnPlane(facing, along).normalized;
                 // The knee bends the way it points across the hip-to-ankle line, but never back: let down past the full
                 // crouch (a swimmer in a shallow pool), the line tips forward under the hips gone back over the heels, and a
                 // thigh still pointing down reads as pointing back across it, which folded the legs round behind.
-                bend = bend.sqrMagnitude > 1e-8f && Vector3.Dot(bend, front) > 0f ? bend.normalized : front;
+                bend = bend.sqrMagnitude > 1e-8f && Vector3.Dot(bend, ahead) > 0f ? bend.normalized : ahead;
                 bend = Vector3.ProjectOnPlane(bend + outward.normalized * p.splay, along);
+                if (kneel > 0f)
+                {
+                    bend = Vector3.Lerp(bend.normalized, Vector3.ProjectOnPlane(kneelBend, along).normalized, kneel);
+                    bend = Vector3.ProjectOnPlane(bend, along);
+                }
                 if (bend.sqrMagnitude < 1e-8f)
                 {
-                    bend = front;
+                    bend = ahead;
                 }
                 float a = (upper * upper - lower * lower + d * d) / (2f * d);
                 Vector3 bent = to + along * a + bend.normalized * Mathf.Sqrt(Mathf.Max(0f, upper * upper - a * a));
                 p.turn[thigh] = Quaternion.FromToRotation(knee - hip, bent - to) * p.turn[thigh];
-                p.turn[shin] = Quaternion.FromToRotation(ankle - knee, ankle - bent) * p.turn[shin];
-                // (the foot keeps its turn in model space, so it stays flat as it was)
+                p.turn[shin] = Quaternion.FromToRotation(ankle - knee, goal - bent) * p.turn[shin];
+                p.turn[foot] = footTurn;   // (in model space: flat as it was, or turned and pitched onto its toes kneeling)
             }
+#if AUTOTEST
+            lastKneel = kneel;
+            lastKneelKnee = kneelKnee;
+            lastKneelAnkle = kneelAnkle;
+#endif
             // Back to each bone's turn on its parent's, children first, for Place to put together again (the twist is in them).
             for (int i = boneOrder.Length - 1; i > 0; i--)
             {
@@ -3322,6 +3696,42 @@ namespace M3AT
             }
             Place(p, whole, p.pos[root] + move, 0f);
         }
+
+#if AUTOTEST
+        public static float lastKneel;
+        public static Vector3 lastKneelKnee, lastKneelAnkle;
+#endif
+
+        // Which bones are the trunk's (the root's child that leads to the head and every bone below it), which a kneel's
+        // squaring of the hips leaves turned as they were. Worked out once.
+        private bool[] TrunkBones()
+        {
+            if (trunkBones != null)
+            {
+                return trunkBones;
+            }
+            int root = boneOrder[0];
+            bool[] trunk = new bool[boneParent.Length];
+            int top;
+            if (boneIndex.TryGetValue("spine.004", out top))
+            {
+                int b = top;
+                while (boneParent[b] >= 0 && boneParent[b] != root)
+                {
+                    b = boneParent[b];
+                }
+                int start = b;
+                for (int i = 0; i < boneOrder.Length; i++)
+                {
+                    int c = boneOrder[i];
+                    trunk[c] = c == start || boneParent[c] >= 0 && trunk[boneParent[c]];
+                }
+            }
+            trunkBones = trunk;
+            return trunk;
+        }
+
+        private bool[] trunkBones;
 
         // Moves the figure sideways so its hips are over the foot it stands on (Balance), the foot staying just where and
         // how the clips put it and that leg bent to reach it, its knee in the same plane; let down if it can't reach. A clip
@@ -3463,7 +3873,7 @@ namespace M3AT
                 Quaternion q = p.turn[b];
                 rigSkin[b] = Matrix4x4.TRS(p.pos[b] - q * shapedHead[b], q, Vector3.one);
             }
-            rig.Run(p.shape.rigHead, rigSkin);
+            rig.Run(p.shape.rigHead, rigSkin, p.shape.style != null);   // a body style's own limb lengths in the drivers (RigProgram's baked numbers)
             bool blend = weight < 0.999f;
             for (int i = 0; i < n; i++)
             {
@@ -3569,6 +3979,9 @@ namespace M3AT
             {
                 RigOver(p, p.placedWhole, p.shape.boneHead, p.rigWeight);
             }
+#if AUTOTEST
+            TraceDrawn(p);
+#endif
             Array.Copy(p.bones, p.shownBones, p.bones.Length);
             Array.Copy(p.whole, p.shownWhole, p.whole.Length);
             Array.Copy(p.pos, p.shownPos, p.pos.Length);
@@ -4946,6 +5359,7 @@ namespace M3AT
                 p.face.face.SetTriangles(tris, 0, false);
                 p.face.mouth.SetTriangles(tris, 0, false);
                 p.face.mouthLow.SetTriangles(tris, 0, false);
+                FaceLayers.SetEdge(p.face, scalp != null);
                 p.faceScalp = scalp;
             }
             PieceMeshes body = Pose(p, 0);
@@ -5387,6 +5801,36 @@ namespace M3AT
             smooth = m;
             return smooth;
         }
+
+        // The body's skin's material: the solid one's (SolidMaterial) marked as skin (MarusSmooth's _IsSkin), so its shade
+        // on the side away from the sun can be set apart from the clothes' (SkinnedFigure.ShadeLowSkin).
+        private static Material SkinMaterial()
+        {
+            if (skinSolid != null || skinSolidTried)
+            {
+                return skinSolid ?? SolidMaterial();
+            }
+            Material solid = SolidMaterial();
+            if (solid == null)
+            {
+                return null;   // (tried again next time)
+            }
+            skinSolidTried = true;
+            Material m = new Material(solid.shader);
+            m.name = "Marus_Skin";
+            m.SetFloat("_ShadeBands", ShadeBands);
+            m.SetFloat("_FacetKeep", 0f);   // the skin stays smooth when faceting (Facet)
+            m.SetFloat("_IsSkin", 1f);
+            if (!Api.ConfigureFigureMaterial(m, FigureMaterialKind.Solid, SkinMarkShader()))
+            {
+                skinSolidTried = false;
+                return solid;
+            }
+            skinSolid = m;
+            return skinSolid;
+        }
+        private static Material skinSolid;
+        private static bool skinSolidTried;
 
         // Whether the figure's own materials can be had now: IsoRim's are made (after the 3D view first comes up) and ours'
         // shaders are there. Until then (or for good, a shader missing) IsoRim draws its own figures.

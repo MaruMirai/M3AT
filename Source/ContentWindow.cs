@@ -263,7 +263,10 @@ namespace M3AT
         {
             List<AddOns.AddOn> bodies = packs.Where(a => MeshBody(a, ContentPart.BodyShape)).ToList();
             string copy = WalkFigures.CopyName;
-            if (bodies.Count == 0 && copy == null)
+            // M3AT's own body styles (BodyStyles.cs): whole bodies of keys the export has, for grown pawns, live.
+            SkinnedFigure skin = WalkFigures.SkinForAddOns;
+            IList<string> styles = skin != null ? skin.BodyStyles : (IList<string>)new string[0];
+            if (bodies.Count == 0 && copy == null && styles.Count == 0)
             {
                 return;
             }
@@ -281,7 +284,7 @@ namespace M3AT
             TextAnchor oldAnchor = Text.Anchor;
             Text.Anchor = TextAnchor.LowerLeft;
             Text.WordWrap = false;
-            Widgets.Label(note, "M3AT_BodyChoiceNote".Translate());
+            Widgets.Label(note, bodies.Count > 0 ? "M3AT_BodyChoiceNote".Translate() : "M3AT_BodyChoiceStylesNote".Translate());
             Text.WordWrap = true;
             Text.Anchor = oldAnchor;
             GUI.color = Color.white;
@@ -293,15 +296,34 @@ namespace M3AT
                 list.Label(Costs.CopyLine(copy));
                 GUI.color = Color.white;
             }
-            if (bodies.Count == 0)
+            if (bodies.Count == 0 && styles.Count == 0)
             {
                 list.GapLine(10f);
                 return;
             }
+            Settings settings = SettingsMod.Settings;
+            string chosen = settings != null && on == null && skin != null && skin.HasStyle(settings.bodyStyle) ? settings.bodyStyle : null;
             Rect ours = list.GetRect(RowHeight);
-            if (RadioCell(ours, on == null, "M3AT_SourceM3AT".Translate(), !bodies.Any(b => ContentSources.Default(b.packageId, ContentPart.BodyShape)), "M3AT_BodyChoiceM3ATTip".Translate()) && on != null)
+            if (RadioCell(ours, on == null && chosen == null, "M3AT_SourceM3AT".Translate(), !bodies.Any(b => ContentSources.Default(b.packageId, ContentPart.BodyShape)), "M3AT_BodyChoiceM3ATTip".Translate())
+                && (on != null || chosen != null))
             {
-                ContentSources.SetBody(null);
+                SetStyle(null);
+                if (on != null)
+                {
+                    ContentSources.SetBody(null);
+                }
+            }
+            foreach (string style in styles)
+            {
+                Rect row = list.GetRect(RowHeight);
+                if (RadioCell(row, on == null && chosen == style, "M3AT_BodyStyle".Translate(style), false, "M3AT_BodyStyleTip".Translate(style)) && chosen != style)
+                {
+                    SetStyle(style);
+                    if (on != null)
+                    {
+                        ContentSources.SetBody(null);   // a style is a shape of M3AT's own body, not a pack's
+                    }
+                }
             }
             foreach (AddOns.AddOn a in bodies)
             {
@@ -323,6 +345,19 @@ namespace M3AT
                 GUI.color = Color.white;
             }
             list.GapLine(10f);
+        }
+
+        // A body style chosen (null: the chibi's own), saved; it takes effect at once, as every draw asks for its shape.
+        private static void SetStyle(string style)
+        {
+            Settings s = SettingsMod.Settings;
+            if (s == null)
+            {
+                return;
+            }
+            s.bodyStyle = style ?? "";
+            s.Write();
+            Log.Message(WalkFigures.Tag + "body style: " + (style ?? "M3AT's own"));
         }
 
         // While a pack's body is chosen: the warning, under the choice that undoes it. Once that body is loaded, with what

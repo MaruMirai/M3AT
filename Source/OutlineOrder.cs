@@ -87,14 +87,24 @@ namespace M3AT
         {
             get { return Crease > 0f ? Crease : ArmourStyle == ArmourShading.AutoSmooth ? ArmourCrease : 0f; }
         }
-        // The sun's shade facing away from it (IsoRim's 0.5; lower is deeper shade and more volume): clothes, hair, skin and
-        // the face by the shadeClothes option, armour (IsArmour) by shadeArmour. M3AT_SHADE_LOW at launch, or the
+        // The sun's shade facing away from it (IsoRim's 0.5; lower is deeper shade and more volume): clothes and hair by
+        // the shadeClothes option (skin and face: ShadeLowSkin), armour (IsArmour) by shadeArmour. M3AT_SHADE_LOW at launch, or the
         // autotest, sets both (-1: the options decide). And a trial, launch setting only: a light rim round the figure's
         // edges, mostly on dark colours (barely showed at 0.6, 2026-12-08).
         public static float ShadeLow = ParseFacet(LaunchEnv.Get("M3AT_SHADE_LOW")) is float low && low > 0f ? low : -1f;
         public static float ShadeLowClothes
         {
             get { return ShadeLow > 0f ? ShadeLow : SettingsMod.Settings == null ? Settings.DefaultShadeClothes : Mathf.Clamp(SettingsMod.Settings.shadeClothes, 0.3f, 0.5f); }
+        }
+        // The skin's and the face's (the body's own material, SkinMaterial, and the face shaders): IsoRim's 0.5, not the
+        // clothes' option. Deeper, the ears and neck in shade went far darker than the face's anime shadow beside them, and
+        // the join showed where the face patch ends (Maru chose 0.5 with the face's shadow halfway to it, Dec 9 2026,
+        // previews/hairshadow_2026-12-09/skintone_*.png). M3AT_SKIN_SHADE_LOW at launch sets it for a test.
+        public const float SkinShadeLow = 0.5f;
+        public static float ShadeLowSkinGiven = ParseFacet(LaunchEnv.Get("M3AT_SKIN_SHADE_LOW"));
+        public static float ShadeLowSkin
+        {
+            get { return ShadeLowSkinGiven > 0f ? ShadeLowSkinGiven : SkinShadeLow; }
         }
         public static float ShadeLowArmour
         {
@@ -114,6 +124,7 @@ namespace M3AT
         private static readonly int facetSnapArmourId = Shader.PropertyToID("_MarusFacetSnapArmour");
         private static readonly int shadeLowId = Shader.PropertyToID("_MarusShadeLow");
         private static readonly int shadeLowArmourId = Shader.PropertyToID("_MarusShadeLowArmour");
+        private static readonly int shadeLowSkinId = Shader.PropertyToID("_MarusShadeLowSkin");
         private static readonly int rimId = Shader.PropertyToID("_MarusRim");
 
         private static float ParseFacet(string v)
@@ -130,6 +141,7 @@ namespace M3AT
             Shader.SetGlobalFloat(facetSnapArmourId, FacetSnapArmour ? 1f : 0f);
             Shader.SetGlobalFloat(shadeLowId, ShadeLowClothes);
             Shader.SetGlobalFloat(shadeLowArmourId, ShadeLowArmour);
+            Shader.SetGlobalFloat(shadeLowSkinId, ShadeLowSkin);
             Shader.SetGlobalFloat(rimId, RimLight);
             Shader.SetGlobalFloat(creaseId, Crease);
             Shader.SetGlobalFloat(creaseArmourId, CreaseArmour);
@@ -168,6 +180,12 @@ namespace M3AT
             return false;
         }
 
+        // The plain solid material, or the skin's copy of it (SkinMaterial): drawn, slotted and lit alike.
+        private static bool IsSolid(Material m)
+        {
+            return m != null && (m == smooth || m == skinSolid);
+        }
+
         // This slot's copy of one of the chibi's own materials, at its step's queue; anything else as it is.
         private static Material Slotted(Material m)
         {
@@ -176,7 +194,7 @@ namespace M3AT
                 return null;
             }
             int step;
-            if (m == smooth)
+            if (IsSolid(m))
             {
                 step = PlainStep;
             }
@@ -212,7 +230,7 @@ namespace M3AT
                 c = new Material(m);
                 c.name = m.name + "_" + slot;
                 c.renderQueue = FirstQueue + slot * Steps + step;
-                if (m == smooth)
+                if (IsSolid(m))
                 {
                     // Its own light pass: IsoRim keeps one per material. Ours, as it is skinned on the graphics card.
                     Api.ConfigureFigureMaterial(c, FigureMaterialKind.Solid, SkinMarkShader());
@@ -320,8 +338,8 @@ namespace M3AT
                 }
             }
             bool textured = hairShader != null && solid.shader == hairShader;
-            Shader shader = soft ? (textured ? softTexShader : solid == smooth ? softShader : null)
-                : textured ? afterTexShader : solid == smooth ? afterShader : null;
+            Shader shader = soft ? (textured ? softTexShader : IsSolid(solid) ? softShader : null)
+                : textured ? afterTexShader : IsSolid(solid) ? afterShader : null;
             if (shader != null)
             {
                 m = new Material(shader);
@@ -337,6 +355,7 @@ namespace M3AT
                 m.SetFloat("_Lining", solid.GetFloat("_Lining"));   // an ear's pale inside (EarLining.cs)
                 m.SetFloat("_FacetKeep", solid.GetFloat("_FacetKeep"));   // the body's redraw as smooth as the body
                 m.SetFloat("_FacetArmour", solid.GetFloat("_FacetArmour"));
+                m.SetFloat("_IsSkin", solid.GetFloat("_IsSkin"));   // the skin's own shade (SkinMaterial)
                 m.SetFloat("_TintMask", solid.GetFloat("_TintMask"));
                 if (soft)
                 {
@@ -360,7 +379,7 @@ namespace M3AT
         private static void SetSlot(PieceMeshes m, Material solid, Material line)
         {
             m.parts[0].material = Slotted(solid);
-            m.parts[0].lit = solid == smooth;   // IsoRim's light pass of it (a textured one's is a part of its own)
+            m.parts[0].lit = IsSolid(solid);   // IsoRim's light pass of it (a textured one's is a part of its own)
             m.parts[1].material = Slotted(line);
             // Clothes and hair with ClothesOcclusion on take the blended redraw (with the strength full, none: DrawMeshes).
             Material after = AfterOcclusion(solid, ClothesOcclusion && !m.isSkin);

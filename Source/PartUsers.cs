@@ -88,6 +88,12 @@ namespace M3AT
             { "VRE_SpelopedeHorn_Cosmetic", AnimalParts.CenterHorns },
             { "VRE_MegaspiderHorns", AnimalParts.DemonHorns },
             { "VRE_MegaspiderHorns_Cosmetic", AnimalParts.DemonHorns },
+            // Alpha Genes (sarg.alphagenes; 2026-12-10 night): most of its parts are named as what they are and taken by
+            // GeneMatcher's words. Two it can't place, by their pictures: the radyak ears stand tall and upright with
+            // rounded tips, as the lean rabbit ears do; its ear wings are small membranes at the side of the head, the fin
+            // ears. Its single ear, nereid (fish) tail, tentacles and eldritch horns are left built from their pictures.
+            { "AG_RadYakEars", AnimalParts.RabbitEars + "#lean" },
+            { "AG_EarWings", AnimalParts.FinEars },
         };
 
         internal sealed class CatLike

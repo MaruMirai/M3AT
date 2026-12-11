@@ -55,6 +55,8 @@ namespace M3AT
         private static bool video, quit;
         private static readonly Stack<IEnumerator> stack = new Stack<IEnumerator>();
         private static bool started;
+        private static string loadAfterQuickTest;   // -m3atTestLoad with -quicktest: loaded once the quick test's map is up
+        private static Game quickTestGame;          // that quick test's game, until the loaded one replaces it
         private static IDisposable pose;
         private static bool poseOff;   // the test's camera pose lets go of the view (Pose gives none)
         private static bool oneView;   // Shot takes only the scenario's own side, not the second view 90 degrees round
@@ -116,7 +118,16 @@ namespace M3AT
             string save;
             if (LaunchEnv.TestArg("m3atTestLoad", out save) && !string.IsNullOrEmpty(save))
             {
-                LongEventHandler.ExecuteWhenFinished(() => GameDataSaveLoader.LoadGame(save));
+                // Started with -quicktest (autotest.sh since 2026-12-10, so Steam sees the usual command line): the quick
+                // test's map is made first and the save loaded from it (Frame); else at once from the main menu.
+                if (GenCommandLine.CommandLineArgPassed("quicktest"))
+                {
+                    loadAfterQuickTest = save;
+                }
+                else
+                {
+                    LongEventHandler.ExecuteWhenFinished(() => GameDataSaveLoader.LoadGame(save));
+                }
             }
             Log.Message(Tag + "will run " + string.Join(", ", wanted) + (video ? " (video)" : "") + " into " + outDir);
         }
@@ -131,6 +142,22 @@ namespace M3AT
                 if (Current.ProgramState != ProgramState.Playing || Find.CurrentMap == null)
                 {
                     return;
+                }
+                if (loadAfterQuickTest != null)
+                {
+                    // The quick test's game is up: the save asked for loaded from it, and the run started only once that
+                    // game (a new Game) is playing with its map.
+                    if (quickTestGame == null)
+                    {
+                        quickTestGame = Current.Game;
+                        Log.Message(Tag + "loading " + loadAfterQuickTest + " from the quick test's map");
+                        GameDataSaveLoader.LoadGame(loadAfterQuickTest);
+                        return;
+                    }
+                    if (Current.Game == quickTestGame)
+                    {
+                        return;
+                    }
                 }
                 started = true;
                 stack.Push(Run());
@@ -159,6 +186,11 @@ namespace M3AT
                 report.AppendLine().AppendLine("**The driver failed:** " + e.Message);
                 stack.Clear();
                 Finish();
+                if (quit)
+                {
+                    // (else the game stayed open until autotest.sh's 30 minutes ran out, holding the lock: 2026-12-10)
+                    Root.Shutdown();
+                }
             }
         }
 
@@ -231,9 +263,17 @@ namespace M3AT
             report.AppendLine(seed.HasValue ? "Seed: " + seed.Value + " (IsoRim's -isorimseed: the world, colonists and every tick's random numbers the same each run)."
                 : "Seed: none (IsoRim older than Api 72, or no -isorimseed): the world and colonists differ each run.").AppendLine();
             probe = new StreamWriter(Path.Combine(outDir, "probe.txt"));
-            if (wanted.Count == 1 && (wanted[0] == "shots" || wanted[0] == "perf"))
+            if (wanted.Count == 1 && (wanted[0] == "shots" || wanted[0] == "perf" || wanted[0] == "showbase"))
             {
-                yield return wanted[0] == "perf" ? Perf() : Shots();
+                // (M3AT_BODYSTYLE in a save's run too: its grown pawns drawn in that style, the player's choice put back)
+                string saveStyle = LaunchEnv.Get("M3AT_BODYSTYLE"), keptStyle = SettingsMod.Settings.bodyStyle;
+                if (!string.IsNullOrEmpty(saveStyle))
+                {
+                    SettingsMod.Settings.bodyStyle = saveStyle;
+                    report.AppendLine("Body style for the whole run: " + saveStyle + ".").AppendLine();
+                }
+                yield return wanted[0] == "perf" ? Perf() : wanted[0] == "showbase" ? ShowBase() : Shots();
+                SettingsMod.Settings.bodyStyle = keptStyle;
                 Finish();
                 if (quit)
                 {
@@ -248,6 +288,24 @@ namespace M3AT
             Find.TickManager.CurTimeSpeed = TimeSpeed.Paused;
             middle = FindPatch();
             Log.Message(Tag + "test patch at " + middle);
+            // M3AT_BODYSTYLE: every grown pawn of the run drawn in that body style (BodyStyles.cs), to film any scenario
+            // in it (with M3AT_MODELS an export that has it); the player's own choice is put back at the end.
+            string runStyle = LaunchEnv.Get("M3AT_BODYSTYLE");
+            string playerStyle = SettingsMod.Settings.bodyStyle;
+            if (!string.IsNullOrEmpty(runStyle))
+            {
+                SettingsMod.Settings.bodyStyle = runStyle;
+                report.AppendLine("Body style for the whole run: " + runStyle + ".").AppendLine();
+                // The models load on the first figure drawn, and a pawn's style can't be told before (NewPawn picks
+                // grown ones by it): one drawn and waited for first.
+                Pawn warm = NewPawn(middle, null);
+                Look(warm, 0f);
+                for (int i = 0; i < 60 && WalkFigures.Skin == null; i++)
+                {
+                    yield return WaitReal(1f);
+                }
+                warm.Destroy();
+            }
             yield return WaitReal(1f);
             foreach (string name in wanted)
             {
@@ -290,6 +348,7 @@ namespace M3AT
                 report.AppendLine();
                 File.WriteAllText(Path.Combine(outDir, "report.md"), report.ToString());
             }
+            SettingsMod.Settings.bodyStyle = playerStyle;
             Finish();
             if (quit)
             {
@@ -904,6 +963,8 @@ namespace M3AT
                 case "hack": return HackTest();
                 case "horseshoes": return TossTest();
                 case "hunker": return HunkerTest();
+                case "cover_old": return CoverTest(false);
+                case "cover_kneel": return CoverTest(true);
                 case "cuddle": return CuddleTest();
                 case "read": return ReadTest();
                 case "carryitems": return CarryItemsTest();
@@ -945,6 +1006,7 @@ namespace M3AT
                 case "tail": return TailTest();
                 case "romance": return RomanceTest(null);
                 case "readroom": return ReadRoomTest();
+                case "showcase": return ShowcaseTest(null);
                 case "preview": return PreviewTest();
                 case "gifs": return GifsTest(null);
                 case "gifs_camp": return GifsTest("camp");
@@ -987,7 +1049,13 @@ namespace M3AT
                 case "griptool": return GripToolTest();
                 case "shieldbelt": return ShieldBeltTest();
                 case "keptheight": return KeptHeightTest();
+                case "bodystyle": return BodyStyleTest();
+                case "rimbodyshape": return RimbodyShapeTest();
+                case "gym": return GymTest();
+                case "gymvideos": return GymVideosTest();
+                case "headshrinkhigh": return HeadShrinkHighTest();
                 case "beautyfaces": return BeautyFacesTest();
+                case "carrypawn": return CarryPawnTest();
                 case "heightconvert": return HeightConvertTest();
                 case "childheads": return ChildHeadsTest();
                 case "garmenttex": return GarmentTexTest();
@@ -1059,7 +1127,9 @@ namespace M3AT
                 case "racefaces": return RaceFacesTest(FaceRaces, FacesPerRace, true);
                 case "humanfaces": return RaceFacesTest(new[] { "Human" }, 8, false);
                 case "builthats": return BuiltHatsTest();
+                case "hairshadow": return HairShadowTest();
                 case "hairpack": return HairPackTest();
+                case "skinshade": return SkinShadeTest();
                 case "racecovers": return RaceFacesTest(new[] { "Human", "Wolfein_Race", "Ratkin" }, 2, false, true);
                 case "racecovers_Wolfein": return RaceFacesTest(new[] { "Wolfein_Race" }, 2, false, true);
                 case "facedev": return FaceDevTest();
@@ -1087,11 +1157,20 @@ namespace M3AT
             {
                 return AgingStripTest(name.Substring("agingstrip_".Length), -32f, 14f);
             }
+            // showcase[_<scene>]: staged scenes for the Workshop gallery (AutoTestShowcase.cs).
+            if (name.StartsWith("showcase_"))
+            {
+                return ShowcaseTest(name.Substring("showcase_".Length));
+            }
             // cutposes[_<scene>], cutanims[_<take>]: pawns photographed with and without themselves for cut-outs
             // (AutoTestCutouts.cs, dev_notes/previews.md).
             if (name == "cutposes" || name.StartsWith("cutposes_"))
             {
                 return CutPosesTest(name.Length > "cutposes_".Length ? name.Substring("cutposes_".Length) : null);
+            }
+            if (name == "stylefilm" || name.StartsWith("stylefilm_"))
+            {
+                return StyleFilmTest(name.Length > "stylefilm_".Length ? name.Substring("stylefilm_".Length) : null);
             }
             if (name == "cutanims" || name.StartsWith("cutanims_"))
             {
@@ -3073,7 +3152,27 @@ namespace M3AT
                 WalkFigures.TalkTestClip = clip;
                 WalkFigures.TalkTestSeconds = seconds > 0f ? 0f : slow;
                 WalkFigures.AutoTalkAfresh(pawn);
-                yield return Ticks(Mathf.RoundToInt(played_s * 2f * 60f), "clip_" + clip, pawn);
+                int clipTicks = Mathf.RoundToInt(played_s * 2f * 60f);
+                SkinnedFigure.StyleArmsMostFace[0] = SkinnedFigure.StyleArmsMostFace[1] = -1f;
+                SkinnedFigure.StyleArmsNearest[0] = SkinnedFigure.StyleArmsNearest[1] = 9f;
+                SkinnedFigure.StyleArmsTrace = LaunchEnv.Get("M3AT_STYLE_TRACE") == "1" ? new List<string>() : null;
+                SkinnedFigure.StyleArmsTraceId = pawn.thingIDNumber;
+                yield return Ticks(clipTicks * 3 / 8, "clip_" + clip, pawn);
+                if (SkinnedFigure.StyleArmsProbe != null)
+                {
+                    Note("style arms in " + clip + " (3/8 through): " + SkinnedFigure.StyleArmsProbe);   // a body style's (StyleArms.cs)
+                }
+                yield return Ticks(clipTicks - clipTicks * 3 / 8, "clip_" + clip, pawn);
+                if (SkinnedFigure.StyleArmsTrace != null)
+                {
+                    File.WriteAllLines(Path.Combine(outDir, "style_trace_" + clip + ".txt"), SkinnedFigure.StyleArmsTrace);
+                    SkinnedFigure.StyleArmsTrace = null;
+                }
+                if (SkinnedFigure.StyleArmsMostFace[0] >= 0f)
+                {
+                    Note("style arms in " + clip + ", strongest face weight: L " + SkinnedFigure.StyleArmsMost[0] + "; R " + SkinnedFigure.StyleArmsMost[1]
+                         + "; nearest a chibi hand came to its head: L " + SkinnedFigure.StyleArmsNearest[0].ToString("0.000") + ", R " + SkinnedFigure.StyleArmsNearest[1].ToString("0.000") + " head heights");
+                }
                 WalkFigures.TalkTestClip = null;
                 WalkFigures.TalkTestSeconds = 0f;
                 yield return Ticks(45, "clip_" + clip + "_after", pawn);
@@ -3509,6 +3608,13 @@ namespace M3AT
         // tick each blow lands (its cool-down starts) the drawn blow should be at the hit (StrikeHit, 0.5), and the tick
         // before nearly there; only the first of each run, with nothing to foresee it by, is caught up from the guard.
         // Each blow's foreseen landing tick against the real one, and its clip, go in the report.
+        // A meleetiming camera setting from the launch settings (MeleeTimingTest), else the view's own.
+        private static float MeleeView(string name, float own)
+        {
+            float v;
+            return float.TryParse(LaunchEnv.Get(name) ?? "", System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) ? v : own;
+        }
+
         private static IEnumerator MeleeTimingTest()
         {
             ClearPatch();
@@ -3562,6 +3668,12 @@ namespace M3AT
                     lookDistance = 2.6f;
                     lookHeight = 0.6f;
                 }
+                // Closer still, to judge the hands on the weapon (2026-12-09): M3AT_MELEE_DISTANCE (cells from the pawn),
+                // M3AT_MELEE_HEIGHT (cells up it looks at) and M3AT_MELEE_PITCH (degrees down), each in place of the
+                // view's own; e.g. 1.1, 0.5 and 5 frames a grown pawn's hands at the guard side on.
+                lookDistance = MeleeView("M3AT_MELEE_DISTANCE", lookDistance);
+                lookHeight = MeleeView("M3AT_MELEE_HEIGHT", lookHeight);
+                lookPitch = MeleeView("M3AT_MELEE_PITCH", lookPitch);
                 yield return Ticks(30, "meleetiming_" + name, pawn);
                 Job job = JobMaker.MakeJob(JobDefOf.AttackMelee, wall);
                 job.playerForced = true;
@@ -5049,8 +5161,43 @@ namespace M3AT
         // faces some face mod leaves, the retexture's left out).
         // covers: racecovers, the lid cover and each head cover and emotion forced, in Facial Animation's skin colour and in
         // the head's (FaceLayers.TestFaCover, SkinOverlays), close up and from the play camera.
+        // Mod options set for one run from a launch setting (name: e.g. M3AT_FACEOPTS="sharpFaceArt=false,celFace=false"),
+        // each a Settings field by its name, noted in the report; returns what they were, for PutTestOptionsBack.
+        private static Dictionary<System.Reflection.FieldInfo, object> SetTestOptions(string name)
+        {
+            Dictionary<System.Reflection.FieldInfo, object> were = new Dictionary<System.Reflection.FieldInfo, object>();
+            string spec = LaunchEnv.Get(name);
+            if (string.IsNullOrEmpty(spec))
+            {
+                return were;
+            }
+            foreach (string pair in spec.Split(','))
+            {
+                string[] kv = pair.Split('=');
+                System.Reflection.FieldInfo f = kv.Length == 2 ? typeof(Settings).GetField(kv[0].Trim()) : null;
+                if (f == null)
+                {
+                    Note("no option " + pair + " (" + name + ")");
+                    continue;
+                }
+                were[f] = f.GetValue(SettingsMod.Settings);
+                f.SetValue(SettingsMod.Settings, Convert.ChangeType(kv[1].Trim(), f.FieldType, System.Globalization.CultureInfo.InvariantCulture));
+                Note("option " + f.Name + " = " + f.GetValue(SettingsMod.Settings) + " for the run (" + name + ")");
+            }
+            return were;
+        }
+
+        private static void PutTestOptionsBack(Dictionary<System.Reflection.FieldInfo, object> were)
+        {
+            foreach (KeyValuePair<System.Reflection.FieldInfo, object> kv in were)
+            {
+                kv.Key.SetValue(SettingsMod.Settings, kv.Value);
+            }
+        }
+
         private static IEnumerator RaceFacesTest(string[] faceRaces, int perRace, bool compare, bool covers = false)
         {
+            Dictionary<System.Reflection.FieldInfo, object> optionsWere = SetTestOptions("M3AT_FACEOPTS");
             bool otherRacesWas = SettingsMod.Settings.otherRaces;
             SettingsMod.Settings.otherRaces = true;
             WalkFigures.OtherRacesChanged();
@@ -5219,6 +5366,7 @@ namespace M3AT
             lookDistance = LookDistance;
             lookHeight = LookHeight;
             lookPitch = LookPitch;
+            PutTestOptionsBack(optionsWere);
             SettingsMod.Settings.otherRaces = otherRacesWas;
             WalkFigures.OtherRacesChanged();
             foreach (string id in facePacks)
@@ -8646,6 +8794,14 @@ namespace M3AT
                 {
                     Check("itemsui_lines_" + r.label, counted == parts.Count + own, "lines count " + counted + ", the window " + parts.Count + " and own models " + own);
                 }
+                // The clothes cell: a tuned mod's lines all say (tuned), never beside an untuned Automatched or
+                // Autogenerated (WIP) line (Maru, 2026-12-10).
+                List<RaceSupport.Note> clothLines = r.clothes.lines ?? new List<RaceSupport.Note> { r.clothes };
+                string tunedMatch = "M3AT_NoteTunedClothes".Translate(), tunedBuilt = "M3AT_NoteBuiltTunedClothes".Translate();
+                string plainMatch = "M3AT_NoteMatchedClothes".Translate(), plainBuilt = "M3AT_NoteBuiltEars".Translate();
+                bool anyTuned = clothLines.Any(l => l.text != null && (l.text.StartsWith(tunedMatch) || l.text.StartsWith(tunedBuilt)));
+                bool anyPlain = clothLines.Any(l => l.text != null && ((l.text.StartsWith(plainMatch) && !l.text.StartsWith(tunedMatch)) || l.text.StartsWith(plainBuilt)));
+                Check("itemsui_clothes_" + r.label, !(anyTuned && anyPlain), string.Join(" / ", clothLines.Select(l => l.text)));
             }
             RaceSupport.Row raceParts = rows.FirstOrDefault(r => r.race != null && r.partItems > 0);
             RaceSupport.Row modParts = rows.FirstOrDefault(r => r.race == null && r.partItems > 0);
@@ -11950,7 +12106,8 @@ namespace M3AT
             }
             foreach (string name in items)
             {
-                ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail("Apparel_" + name);
+                // (A full defName works too, for other mods' apparel: 2026-12-10 night.)
+                ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail("Apparel_" + name) ?? DefDatabase<ThingDef>.GetNamedSilentFail(name);
                 if (def == null)
                 {
                     Note(name + ": not loaded, skipped.");
@@ -12456,6 +12613,10 @@ namespace M3AT
             string[] names = string.IsNullOrEmpty(only)
                 ? new[] { "Full", "MuttonChops", "SideWhiskers", "Stubble", "Circle", "Anchor", "Moustache", "Boxed", "Wizard" }
                 : only.Split(',');
+            // M3AT_BEARD_HOWS: which drawings, comma separated, of old (the 2D sprite), was (painted as before
+            // 2026-12-09, without the cheek line), painted and 3d.
+            string howsOnly = LaunchEnv.Get("M3AT_BEARD_HOWS");
+            string[] hows = string.IsNullOrEmpty(howsOnly) ? new[] { "old", "painted", "3d" } : howsOnly.Split(',');
             HairDef bald = DefDatabase<HairDef>.GetNamedSilentFail("Bald");
             HairDef hair = DefDatabase<HairDef>.GetNamedSilentFail("Mop") ?? pawn.story.hairDef;
             foreach (HairDef h in new[] { bald, hair })
@@ -12475,9 +12636,10 @@ namespace M3AT
                     }
                     pawn.style.beardDef = def;
                     pawn.Drawer.renderer.SetAllGraphicsDirty();
-                    foreach (string how in new[] { "old", "painted", "3d" })
+                    foreach (string how in hows)
                     {
                         SettingsMod.Settings.beardMode = how == "3d" ? BeardMode.ThreeD : how == "old" ? BeardMode.Sprite : BeardMode.Flat;
+                        HairBuilder.CheekLine = how != "was";
                         yield return Ticks(3, "paintedbeard", pawn);
                         if (how == "3d")
                         {
@@ -12508,7 +12670,8 @@ namespace M3AT
             lookPitch = pitch;
             lookHeight = height;
             lookYaw = 0f;
-            Note("Look: _painted against _old: no black band under the jaw, no smear or slicing at the sides, sideburns running past the ear to the hair (MuttonChops, SideWhiskers, Boxed), stubble as specks not a black shape; _play: the beard still reads at play distance.");
+            HairBuilder.CheekLine = true;
+            Note("Look: _painted against _was (the cheek line, 2026-12-09) and _old: no black band under the jaw, no smear or slicing at the sides, sideburns running past the ear to the hair (MuttonChops, SideWhiskers, Boxed), stubble as specks not a black shape; _play: the beard still reads at play distance.");
         }
 
         // The painted flat beard's texturing (its tone and sheen, FlatBeards.cs) in a range of hair colours: a bald man in
@@ -15700,6 +15863,128 @@ namespace M3AT
             return null;
         }
 
+        // Taking cover (WalkFigures.CoverOf, SkinnedFigure.LetDown): three drafted colonists (autopistol, assault rifle, LMG)
+        // behind a row of sandbags facing two unarmed raiders held twelve cells north, then with the sandbags taken away (the
+        // full crouch), each first waiting (fire at will off: the drafted stance) and then shooting (the aim's turned stance),
+        // the camera going once round each. kneel: the one-knee kneel (SkinnedFigure.KneelShare 1) or the old crouch over
+        // the stance's own feet (0), to set side by side.
+        private static IEnumerator CoverTest(bool kneel)
+        {
+            float shareWas = SkinnedFigure.KneelShare;
+            SkinnedFigure.KneelShare = kneel ? 1f : 0f;
+            ClearPatch();
+            List<Thing> bags = new List<Thing>();
+            for (int x = -4; x <= 4; x++)
+            {
+                Thing t = ShowBags(new IntVec3(x, 0, 0), Faction.OfPlayer);
+                if (t != null)
+                {
+                    bags.Add(t);
+                }
+            }
+            string[] guns = { "Gun_Autopistol", "Gun_AssaultRifle", "Gun_LMG" };
+            Pawn[] ours = new Pawn[guns.Length];
+            for (int i = 0; i < guns.Length; i++)
+            {
+                ours[i] = NewPawn(middle + new IntVec3(-2 + 2 * i, 0, -1), guns[i]);
+                GiveAmmo(ours[i]);
+            }
+            Pawn[] theirs = { NewRaider("Mercenary_Gunner", middle + new IntVec3(-2, 0, 12), false), NewRaider("Mercenary_Gunner", middle + new IntVec3(2, 0, 12), false) };
+            foreach (Pawn r in theirs)
+            {
+                r.equipment.DestroyAllEquipment();
+            }
+            HoldOthersAway(ours);
+            foreach (Pawn p in ours)
+            {
+                p.drafter.Drafted = true;
+                p.drafter.FireAtWill = false;
+                p.Rotation = Rot4.North;
+            }
+            float pitchWas = lookPitch, distanceWas = lookDistance, heightWas = lookHeight;
+            lookAt = middle.ToVector3Shifted() + new Vector3(0f, 0f, -1f);
+            lookPitch = 14f;
+            lookDistance = 7.5f;
+            lookHeight = 0.45f;
+            lookYaw = 200f;
+            Action keep = () =>
+            {
+                foreach (Pawn r in theirs)
+                {
+                    ShowHeal(r);
+                    if (r.Spawned && !r.Dead && r.CurJobDef != JobDefOf.Wait)
+                    {
+                        Hold(r);
+                    }
+                }
+                foreach (Pawn p in ours)
+                {
+                    ShowHeal(p);
+                }
+            };
+            string[] phases = { "behind sandbags, waiting", "behind sandbags, shooting", "in the open, waiting", "in the open, shooting" };
+            for (int phase = 0; phase < phases.Length; phase++)
+            {
+                if (phase == 2)
+                {
+                    foreach (Thing t in bags)
+                    {
+                        if (t.Spawned)
+                        {
+                            t.Destroy();
+                        }
+                    }
+                }
+                bool shooting = phase % 2 == 1;
+                foreach (Pawn p in ours)
+                {
+                    p.drafter.FireAtWill = shooting;
+                    if (!shooting && p.CurJobDef == JobDefOf.AttackStatic)
+                    {
+                        p.jobs.EndCurrentJob(JobCondition.InterruptForced);
+                    }
+                }
+                Log.Message(Tag + "at cover " + (kneel ? "kneel" : "old") + ": " + phases[phase]);
+                for (int i = 0; i < 60; i++)
+                {
+                    keep();
+                    if (shooting)
+                    {
+                        foreach (Pawn p in ours)
+                        {
+                            KeepAttacking(p, theirs, false);
+                        }
+                    }
+                    yield return Ticks(2, "cover", null);
+                }
+                // Once round, 8 game seconds.
+                for (int i = 0; i < 240; i++)
+                {
+                    keep();
+                    if (shooting)
+                    {
+                        foreach (Pawn p in ours)
+                        {
+                            KeepAttacking(p, theirs, false);
+                        }
+                    }
+                    lookYaw += 1.5f;
+                    yield return Ticks(2, "cover", null);
+                    if (i == 120)
+                    {
+                        Note("cover " + (kneel ? "kneel" : "old") + ", " + phases[phase] + ": " + string.Join(", ", ours.Select(p => p.LabelShort + " "
+                            + (p.CurJobDef?.defName ?? "none") + " cover " + Field<float>(p, "cover").ToString("F2"))) + "; last kneel " + SkinnedFigure.lastKneel.ToString("F2"));
+                    }
+                }
+                Check("cover " + (kneel ? "kneel" : "old") + ": crouched, " + phases[phase], ours.Any(p => Field<float>(p, "cover") > 0.2f),
+                    string.Join(", ", ours.Select(p => Field<float>(p, "cover").ToString("F2"))));
+            }
+            lookPitch = pitchWas;
+            lookDistance = distanceWas;
+            lookHeight = heightWas;
+            SkinnedFigure.KneelShare = shareWas;
+        }
+
         // Hunkering under fire (Combat Extended's HunkerDown) and stop, drop and roll (ExtinguishSelf).
         private static IEnumerator HunkerTest()
         {
@@ -16420,7 +16705,10 @@ namespace M3AT
             for (int i = 0; i < 20; i++)
             {
                 pawn = PawnGenerator.GeneratePawn(PawnKindDefOf.Colonist, Faction.OfPlayer);
-                if (!pawn.WorkTagIsDisabled(WorkTags.Firefighting) && !pawn.WorkTagIsDisabled(WorkTags.Violent))
+                // With a run-wide body style (M3AT_BODYSTYLE) only a grown pawn, as a teenager keeps the chibi's body.
+                bool grownWanted = !string.IsNullOrEmpty(LaunchEnv.Get("M3AT_BODYSTYLE")) && WalkFigures.Skin != null && i < 19;
+                if (!pawn.WorkTagIsDisabled(WorkTags.Firefighting) && !pawn.WorkTagIsDisabled(WorkTags.Violent)
+                    && (!grownWanted || WalkFigures.BodyStyleOf(pawn) != null))
                 {
                     break;
                 }
@@ -16433,6 +16721,10 @@ namespace M3AT
                 pawn.equipment.AddEquipment(gun);
             }
             pawn.Rotation = Rot4.South;
+            if (!string.IsNullOrEmpty(LaunchEnv.Get("M3AT_BODYSTYLE")))
+            {
+                Note(pawn.LabelShort + ": " + pawn.ageTracker.AgeBiologicalYears + " years, body style " + (WalkFigures.BodyStyleOf(pawn) ?? "none (the chibi's)"));
+            }
             return pawn;
         }
 
@@ -16766,11 +17058,13 @@ namespace M3AT
                 {
                     rawOut.Write(pixels, 0, pixels.Length);
                     renderFrames++;
+                    ClipsLine();
                 }
                 else if (renderer != null && got.width == renderWidth && got.height == renderHeight && pixels.Length == renderWidth * renderHeight * 4)
                 {
                     renderer.StandardInput.BaseStream.Write(pixels, 0, pixels.Length);
                     renderFrames++;
+                    ClipsLine();
                 }
             }
             catch (Exception e)
@@ -16834,6 +17128,8 @@ namespace M3AT
 
         private static void StopRenderer()
         {
+            clipsOut?.Dispose();
+            clipsOut = null;
             if (rawOut != null)
             {
                 rawOut.Dispose();
@@ -16878,12 +17174,46 @@ namespace M3AT
 
         // ---- what is written ----
 
+        private static string probeWhat;   // the step last probed, for the video's .clips.txt (ClipsLine)
+        private static StreamWriter clipsOut;   // beside a rendered video: each frame's tick, step and the clips posed in it
+
+        // A frame of the video written: its tick, the scenario's step and every clip posed since the last (weight over 0.05).
+        private static void ClipsLine()
+        {
+            try
+            {
+                if (clipsOut == null && renderFile != null)
+                {
+                    clipsOut = new StreamWriter(renderFile + ".clips.txt");
+                }
+                if (clipsOut != null)
+                {
+                    StringBuilder line = new StringBuilder();
+                    line.Append(renderFrames).Append(' ').Append(Find.TickManager.TicksGame).Append(' ').Append(probeWhat ?? "-");
+                    foreach (KeyValuePair<string, float> seen in SkinnedFigure.AutoClipsSeen)
+                    {
+                        if (seen.Value > 0.05f)
+                        {
+                            line.Append(' ').Append(seen.Key).Append('=').Append(seen.Value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
+                        }
+                    }
+                    clipsOut.WriteLine(line.ToString());
+                }
+            }
+            catch (Exception e)
+            {
+                Log.Warning(Tag + "writing the clips line: " + e.Message);
+            }
+            SkinnedFigure.AutoClipsSeen.Clear();
+        }
+
         private static void Probe(string what, Pawn pawn)
         {
             if (probe == null || pawn == null)
             {
                 return;
             }
+            probeWhat = what;
             probe.WriteLine(Find.TickManager.TicksGame + " " + what + " " + pawn.LabelShort + " " + WalkFigures.AutoProbe(pawn));
         }
 
