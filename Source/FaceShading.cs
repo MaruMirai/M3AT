@@ -106,6 +106,8 @@ namespace M3AT
         // option, "Rosy cheeks").
         internal static float BlushStrength = 0.55f, BlushStrengthMale = 0.25f;
         public static bool BlushOn { get { return SettingsMod.Settings == null || SettingsMod.Settings.blush; } }
+        // The nose mark under the nose's tip (the noseMark option), with the cel shade.
+        public static bool NoseMarkOn { get { return SettingsMod.Settings == null || SettingsMod.Settings.noseMark; } }
         private Vector4 celFrame;   // the ball in the patch's texture places (u, v middle; u, v radius), made once from the base shape
         private bool celFrameMade;
         private static Material celSkin;
@@ -135,21 +137,24 @@ namespace M3AT
                     celFrame = new Vector4(a * faceCentre.x + b, c * faceCentre.y + d, a * radius, c * radius);
                 }
             }
-            bool on = CelFaceOn && celFrame.z != 0f && celFrame.w != 0f;
+            bool made = celFrame.z != 0f && celFrame.w != 0f;
             float noseV = NoseTipV();
-            // x the ball's middle's v, yz its radius (u, v), w the nose tip's v in ball radii from the middle; y 0 is off.
-            Shader.SetGlobalVector(celFrameId, on ? new Vector4(celFrame.y, celFrame.z, celFrame.w, (noseV - celFrame.y) / celFrame.w) : Vector4.zero);
+            // x the ball's middle's v, yz its radius (u, v), w the nose tip's v in ball radii from the middle; all zero
+            // without a face patch. The switches ride on signs, as the stacked shader's uniforms are full: x below zero is
+            // the cel shade off (the blush still reads the ball), z below zero the nose mark off.
+            Shader.SetGlobalVector(celFrameId, made ? new Vector4(CelFaceOn ? celFrame.y : -celFrame.y, celFrame.z,
+                NoseMarkOn ? celFrame.w : -celFrame.w, (noseV - celFrame.y) / celFrame.w) : Vector4.zero);
         }
 
         // Draws the face's cel-shaded skin on the patch (mode 9), over the head's own shading, under the face layers.
         public void DrawFaceShade(Posed p, Vector3 position, float yaw, float size, Color skin, bool male)
         {
             SetCelGlobals();
-            if (p.face == null || !CelFaceOn || celFrame.z == 0f)
+            if (p.face == null || celFrame.z == 0f)
             {
                 return;
             }
-            if (!celSkinTried)
+            if (CelFaceOn && !celSkinTried)
             {
                 celSkinTried = true;
                 celSkin = FaceLayers.FlatMaterial(Texture2D.whiteTexture);
@@ -160,7 +165,7 @@ namespace M3AT
                     celSkin.SetFloat("_FaceMode", 9f);
                 }
             }
-            if (celSkin != null)
+            if (CelFaceOn && celSkin != null)
             {
                 FaceLayers.DrawFlat(p.face, celSkin, Shade(Rounded(skin), 1f), position, yaw, size);
             }

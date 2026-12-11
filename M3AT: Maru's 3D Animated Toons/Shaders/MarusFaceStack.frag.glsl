@@ -61,7 +61,7 @@ layout(set = 2, binding = 0) uniform MaterialUniforms
     float _Smooth;    // @default = 0.0   1: shade by vSmoothNormal (the skinned chibi)
     float _IsoFlash;   // @default = 0.0   per draw (FaceLayers.Flash): how red a hit figure is now
     float _MarusFaceSharp;   // global, no default (FaceLayers.SetSharpness): 1 reads the art sharper (FaceArt), 0 as it was, the sharpFaceArt mod option
-    float _MarusShadeLow;    // global, no default (SkinnedFigure.SetFacet): as MarusSmooth.frag.glsl's FigureShade, so the face shades as the head
+    float _MarusShadeLowSkin;    // global, no default (SkinnedFigure.SetFacet): the skin's, as MarusSmooth.frag.glsl's FigureShade on it, so the face shades as the head
 } uMaterial;
 
 layout(set = 2, binding = 1) uniform sampler2D _T0; // @default = black
@@ -166,7 +166,7 @@ vec3 BinNormal(vec3 n)
 float ModelShade(vec3 n, vec3 L)
 {
     float d = max(0.0, dot(n, L));
-    float low = uMaterial._MarusShadeLow > 0.0 ? uMaterial._MarusShadeLow : 0.5;
+    float low = uMaterial._MarusShadeLowSkin > 0.0 ? uMaterial._MarusShadeLowSkin : 0.5;
     return low + (1.0 - low) * clamp(d / max(0.2, L.y), 0.0, 1.0);
 }
 
@@ -200,25 +200,39 @@ vec3 ToEye(vec3 p)
 // texture place (a projection from the front), in two tones: lit, and the skin times CelTone, eased across the edge over
 // CelSoft of the sun's dot. A little shadow under the nose's tip.
 // weight: how much the cel shade takes over from the head's own shading here, all of it in the face's middle, none from
-// the ball's rim (eased from CelFadeFrom of its radius), so the head's sides shade as before. Its numbers are constants,
+// past the ball's rim (CelFadeFrom .. CelFadeTo of its radius) and at the patch's edge, so the head's sides shade as before. Its numbers are constants,
 // as the stacked shader's uniforms are near the engine's 512 bytes.
 const vec3 CelTone = vec3(0.82, 0.72, 0.73);
+// How far the shadow's tone goes from CelTone toward the skin's own shadow (_MarusShadeLowSkin, IsoRim's 0.5)
+// in CelTone's tint: 0 CelTone (about twice as light as the head's shadow beside the face), 1 as dark as the body's.
+const float CelToneMatch = 0.5;   // halfway (Maru, Dec 9 2026, with the skin at IsoRim's 0.5)
+vec3 CelShadowTone()
+{
+    float low = uMaterial._MarusShadeLowSkin > 0.0 ? uMaterial._MarusShadeLowSkin : 0.5;
+    return mix(CelTone, low * CelTone / CelTone.r, CelToneMatch);
+}
 const float CelEdge = -0.08;      // the sun's dot with the ball's normal where lit turns to shadow (below 0: more of the face lit)
 const float CelSoft = 0.03;       // eased over this much either side
-const float CelFadeFrom = 0.72;   // share of the ball's radius where it starts giving way to the head's own shading
+// Where it gives way to the head's own shading, in the ball's radii: only past the ball (the patch's corners), as the
+// patch's own edge fades it too (FaceLayers.EdgeOf). From 0.72 inside it, the upper forehead (to about 1.0) took the
+// head's flat facets and showed their edge as a straight line across it (Maru, Dec 9 2026).
+const float CelFadeFrom = 1.0;
+const float CelFadeTo = 1.35;
 const float NoseHalf = 0.045;     // the nose shadow's half width (half as tall), ball radii
 const float NoseStrength = 0.85;  // how much of the shadow's shade it takes
 const float NoseInShadow = 0.6;   // how much deeper it is in the shadow
 const float NoseFront = 0.7;      // of that with the sun straight in front (all of it to one side)
-vec3 CelFace(vec2 place, vec3 sun, out float weight)
+// edge: how near the patch's edge this point is (FaceLayers.EdgeOf, vLocal.x on the patch; 0 elsewhere), the weight
+// gone at 1, so the face's shading meets the head's where the patch ends rather than in a line.
+vec3 CelFace(vec2 place, vec3 sun, float edge, out float weight)
 {
-    vec4 frame = uMaterial._MarusCelFrame;
+    vec4 frame = uMaterial._MarusCelFrame;   // x below zero: the cel shade off; z below zero: the nose mark off (FaceShading.cs)
     weight = 0.0;
-    if (abs(frame.y) < 1e-6 || abs(frame.z) < 1e-6)
+    if (frame.x <= 0.0 || abs(frame.y) < 1e-6 || abs(frame.z) < 1e-6)
         return vec3(1.0);
-    vec2 e = (place - vec2(0.5, frame.x)) / frame.yz;
+    vec2 e = (place - vec2(0.5, frame.x)) / vec2(frame.y, abs(frame.z));
     float r = length(e);
-    weight = 1.0 - smoothstep(CelFadeFrom, 1.0, r);
+    weight = (1.0 - smoothstep(CelFadeFrom, CelFadeTo, r)) * (1.0 - clamp(edge, 0.0, 1.0));
     if (weight <= 0.0)
         return vec3(1.0);
     float squash = uMaterial._IsoView.w;
@@ -230,9 +244,9 @@ vec3 CelFace(vec2 place, vec3 sun, out float weight)
     // Always there, as drawn noses are: in the middle, its top at the nose's tip (_MarusCelFrame.w), whatever the sun.
     float turned = smoothstep(0.05, 0.5, abs(dot(sun, ax)));
     vec2 tick = (e - vec2(0.0, frame.w - NoseHalf * 0.5)) / vec2(NoseHalf, NoseHalf * 0.5);
-    float noseShade = (1.0 - smoothstep(0.6, 1.0, length(tick))) * mix(NoseFront, 1.0, turned) * NoseStrength;
+    float noseShade = frame.z > 0.0 ? (1.0 - smoothstep(0.6, 1.0, length(tick))) * mix(NoseFront, 1.0, turned) * NoseStrength : 0.0;
     // On the lit side it takes the shadow's shade; in the shadow, a deeper one (NoseInShadow more of it), so it still shows.
-    vec3 shade = mix(CelTone, vec3(1.0), min(lit, 1.0 - noseShade));
+    vec3 shade = mix(CelShadowTone(), vec3(1.0), min(lit, 1.0 - noseShade));
     return shade * mix(vec3(1.0), CelTone, noseShade * (1.0 - lit) * NoseInShadow);
 }
 
@@ -262,6 +276,36 @@ const float SharpEdge = 0.9;
 const float SharpMost = 6.0;
 const float SharpFaint = 0.04;
 
+// Face lines stored as distance fields (FaceEdges.cs, keep in step with it and the other face shader): 0.5 on the
+// edge, EdgeSpread texels either way to 0 and 1. Which kind a texture is, from its corner texel (red 1, green 0, alpha
+// 0, blue the kind), as there is no room for a uniform: 1 art (its alpha), 2 a grey mask (ink in red, the rest's
+// brightness in green, the ink's in blue, the shape in alpha), 3 the same with its alpha as drawn, 4 a coloured mask
+// (its alpha); 0 any other texture.
+const float EdgeSpread = 4.0;
+
+int EdgeKind(sampler2D tex)
+{
+    vec4 m = texelFetch(tex, ivec2(0, 0), 0);
+    if (m.r < 0.99 || m.g > 0.01 || m.a > 0.01)
+        return 0;
+    if (m.b > 0.9)
+        return 1;   // 255
+    if (m.b > 0.6)
+        return 4;   // 192
+    if (m.b > 0.4)
+        return 2;   // 128
+    if (m.b > 0.15)
+        return 3;   // 64
+    return 0;
+}
+
+// How much of a screen pixel a distance field s covers, texels: the texture's texels a screen pixel, so the edge is
+// about a pixel wide at any size.
+float EdgeCover(float s, float texels)
+{
+    return clamp((s - 0.5) * 2.0 * EdgeSpread / max(texels, 1e-3) + 0.5, 0.0, 1.0);
+}
+
 // A cubic B-spline read of the top mip at uv (size: the texture's texels), from four bilinear taps.
 vec4 BSpline(sampler2D tex, vec2 uv, vec2 size)
 {
@@ -290,6 +334,13 @@ vec4 FaceArt(sampler2D tex, vec2 uv, vec2 dx, vec2 dy)
     vec4 t = textureGrad(tex, uv, dx * bias, dy * bias);
     vec2 size = vec2(textureSize(tex, 0));
     float texels = max(length(dx * size), length(dy * size));
+    if (EdgeKind(tex) == 1)
+    {
+        // A distance field's alpha (FaceEdges.cs), its smooth B-spline read close up.
+        float s = mix(t.a, BSpline(tex, uv, size).a, smoothstep(1.0, 2.0, 1.0 / max(texels, 1e-4)));
+        t.a = EdgeCover(s, texels);
+        return t;
+    }
     float strength = on * smoothstep(SharpFrom, SharpFull, 1.0 / max(texels, 1e-4));
     if (strength > 0.0)
     {
@@ -311,7 +362,21 @@ vec4 FaceArt(sampler2D tex, vec2 uv, vec2 dx, vec2 dy)
 vec4 FaceMask(sampler2D tex, vec2 uv, vec2 dx, vec2 dy)
 {
     float bias = exp2(ArtMipBias * clamp(uMaterial._MarusFaceSharp, 0.0, 1.0));
-    return textureGrad(tex, uv, dx * bias, dy * bias);
+    vec4 m = textureGrad(tex, uv, dx * bias, dy * bias);
+    int kind = EdgeKind(tex);
+    if (kind >= 2)
+    {
+        // A lid cover's mask as distance fields (FaceEdges.cs): a grey one's ink (red, its brightness in blue) over
+        // the rest's brightness (green); its shape (alpha) unless kept soft.
+        vec2 size = vec2(textureSize(tex, 0));
+        float texels = max(length(dx * size), length(dy * size));
+        vec4 b = mix(m, BSpline(tex, uv, size), smoothstep(1.0, 2.0, 1.0 / max(texels, 1e-4)));
+        if (kind == 2 || kind == 3)
+            m.rgb = vec3(mix(m.g, m.b, EdgeCover(b.r, texels)));
+        if (kind == 2 || kind == 4)
+            m.a = EdgeCover(b.a, texels);
+    }
+    return m;
 }
 
 // One layer's colour (MarusFace.frag.glsl's modes 0, 1, 3 and 5), false where it draws nothing (cut away or discarded).
@@ -432,7 +497,7 @@ void main()
     if (squash > 0.0)
     {
         float celWeight;
-        vec3 cel = CelFace(vUv, uMaterial._IsoSun.xyz, celWeight);
+        vec3 cel = CelFace(vUv, uMaterial._IsoSun.xyz, vLocal.x, celWeight);
         colour *= mix(vec3(smoothed ? smoothShade : ModelShade(BinNormal(n), uMaterial._IsoSun.xyz)), cel, celWeight);
     }
     outColor = vec4(colour, alpha);

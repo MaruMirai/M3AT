@@ -370,10 +370,10 @@ namespace M3AT
                 return tune;
             }
             // About the race's own eye row (a human's eyes, with no fit, about HumanEyeRow), moved up with the dev window's
-            // rise as the eyes are, so its size slider doesn't move them.
+            // rise as the eyes are, so its size slider doesn't move them. Then moved by d: read at P + (t - d - P) / k.
             Vector2 middle = new Vector2(0.5f, (drawEyeFit.row > 0f ? drawEyeFit.row : HumanEyeRow) + DevEyes.x);
             float a = (1f + tune.x) / k;
-            Vector2 b = new Vector2(tune.y, tune.z) / k + middle * (1f - 1f / k);
+            Vector2 b = new Vector2(tune.y, tune.z) / k + middle * (1f - 1f / k) - d / k;
             return new Vector3(a - 1f, b.x, b.y);
         }
 

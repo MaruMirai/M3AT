@@ -79,7 +79,9 @@ layout(set = 2, binding = 0) uniform MaterialUniforms
     float _MarusFacetSnapArmour; // global, no default (SkinnedFigure.SetFacet): the same for armour (_FacetArmour 1; the armourShading option's Flat planes)
     float _TintMask;  // @default = 0.0   1: a garment's texture alpha says how much of the apparel's colour (the vertex colour) each pixel takes, 0 none (buttons, zips, buckles keep their painted colour); no cut-out (SkinnedFigure.Piece.tintMask, its garment file's tint_mask line)
     float _FacetArmour; // @default = 0.0   1: this material is armour (SkinnedFigure.IsArmour), lit by the armour globals (_MarusFacetOnArmour, _MarusCreaseArmour, _MarusFacetSnapArmour, _MarusShadeLowArmour)
-    float _MarusShadeLow;  // global, no default (SkinnedFigure.SetFacet): the sun's shade facing away from it (IsoRim's 0.5; lower is deeper shade, more volume) on clothes, hair, skin (the shadeClothes option)
+    float _MarusShadeLow;  // global, no default (SkinnedFigure.SetFacet): the sun's shade facing away from it (IsoRim's 0.5; lower is deeper shade, more volume) on clothes and hair (the shadeClothes option; the skin's is _MarusShadeLowSkin)
+    float _MarusShadeLowSkin;   // global, no default (SkinnedFigure.SetFacet): the skin's (_IsSkin 1): IsoRim's 0.5, apart from the clothes' shadeClothes (M3AT_SKIN_SHADE_LOW at launch)
+    float _IsSkin;    // @default = 0.0   1: this material is the body's skin (SkinnedFigure.SkinMaterial), shaded by _MarusShadeLowSkin
     float _MarusShadeLowArmour; // global, no default (SkinnedFigure.SetFacet): the same on armour (_FacetArmour 1; the shadeArmour option)
     float _MarusCrease;    // global, no default (SkinnedFigure.SetFacet): auto smooth's angle on clothes, degrees; 0 off. Where faces meet at more than it the edge stays hard (not on the skin, _FacetKeep)
     float _MarusCreaseArmour; // global, no default (SkinnedFigure.SetFacet): the same on armour (_FacetArmour 1; the armourShading option's Auto smooth)
@@ -313,7 +315,7 @@ float ModelShade(vec3 n, vec3 L)
 // unset or 0 read as that), to 1.
 float FigureShade(vec3 n, vec3 L)
 {
-    float low = uMaterial._FacetArmour > 0.5 ? uMaterial._MarusShadeLowArmour : uMaterial._MarusShadeLow;
+    float low = uMaterial._FacetArmour > 0.5 ? uMaterial._MarusShadeLowArmour : uMaterial._IsSkin > 0.5 ? uMaterial._MarusShadeLowSkin : uMaterial._MarusShadeLow;
     low = low > 0.0 ? low : 0.5;
     float d = max(0.0, dot(n, L));
     return low + (1.0 - low) * clamp(d / max(0.2, L.y), 0.0, 1.0);

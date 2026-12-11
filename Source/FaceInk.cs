@@ -39,6 +39,11 @@ namespace M3AT
         // it can't be read.
         internal static Texture Thicker(Texture tex, bool mask = false)
         {
+            Texture edges = EdgeField(tex, mask, BoldFaceLines);   // with sharper face art: the lines as a distance field (FaceEdges.cs)
+            if (edges != null)
+            {
+                return edges;
+            }
             if (tex == null || !BoldFaceLines || tex.width < 16)
             {
                 return tex;
@@ -147,7 +152,7 @@ namespace M3AT
             return t;
         }
 
-        // ---- The lid's shadow on the iris (with Anime face shading, FaceShading.cs): anime eyes are drawn with the top of
+        // ---- The lid's shadow on the iris (the irisShadow option, "Iris shadow"): anime eyes are drawn with the top of
         // the iris darker, in the upper lid's shade, which made Facial Animation's look flat on the chibi. Each eyeball's
         // art (the iris, moved as the eye looks) is copied once with every iris (a piece of solid art) darkened across its
         // top IrisShadeShare of its height, IrisShadeMost at its top edge, easing to none.
@@ -158,6 +163,9 @@ namespace M3AT
         // Development: M3AT_NO_IRIS_SHADE leaves the irises as drawn, for before and after pictures.
         private static readonly bool NoIrisShade = LaunchEnv.Get("M3AT_NO_IRIS_SHADE") != null;
 
+        // The irisShadow option ("Iris shadow").
+        internal static bool IrisShadowOn { get { return SettingsMod.Settings == null || SettingsMod.Settings.irisShadow; } }
+
         internal static bool IsIris(string kind, string layer)
         {
             return kind == "EyeballControllerComp" && layer != null && layer.EndsWith("Basic", StringComparison.Ordinal) && layer != "Basic";
@@ -165,7 +173,7 @@ namespace M3AT
 
         internal static Texture IrisShaded(Texture tex)
         {
-            if (tex == null || !SkinnedFigure.CelFaceOn || tex.width < 16 || NoIrisShade)
+            if (tex == null || !IrisShadowOn || tex.width < 16 || NoIrisShade)
             {
                 return tex;
             }

@@ -45,6 +45,11 @@ namespace M3AT
             public Mesh mouthLow;   // the mouth's copy moved down for the pig snout (MouthRaisePig)
             public bool lowUsed;    // mouthLow has been drawn, so a moving patch keeps its vertices posed (SkinnedFigure)
             public Vector3 centre;
+            // The shading's edge (EdgeOf) for a head with hair (the patch less the scalp, which DrawBody cuts away) and
+            // a bald one (the whole patch), the meshes' texture places they ride with, and which the meshes hold (SetEdge).
+            public float[] edgeHair, edgeBald;
+            public List<Vector2> faceUv, mouthUv, mouthLowUv;
+            public bool edgeIsHair;
             public bool smooth;   // carries normals (SkinnedFigure): shaded smoothly as the body is (MarusFace.frag.glsl _Smooth)
             // Posed on the graphics card (SkinnedFigure.FaceOnGpu): the pawn's bones (three rows each, null when posed on the
             // CPU), counted up whenever they change, and its own blocks carrying them (BlockFor), each with the count it last
@@ -441,13 +446,19 @@ namespace M3AT
 
         // A patch whose vertices are moved every frame (SkinnedFigure), made from its rest pose. The face and mouth meshes
         // share the vertex order, so both take the same posed vertices.
-        public static Patch NewPatch(Vector3[] verts, Vector2[] uvs, int[] tris, Vector3 centre)
+        // edgeTris (null: tris): the triangles whose outline is the patch's edge for its shading (EdgeOf): the patch less
+        // the scalp's, which a pawn with hair has cut away (SkinnedFigure.FaceTrisOff).
+        public static Patch NewPatch(Vector3[] verts, Vector2[] uvs, int[] tris, Vector3 centre, int[] edgeTris = null)
         {
             List<Vector3> v = new List<Vector3>(verts);
             List<Vector2> uv = new List<Vector2>(uvs);
             List<Vector2> placed = Tuned(uv);
             List<int> t = new List<int>(tris);
-            Patch p = new Patch { face = MeshOf(v, placed, t), mouth = MeshOf(v, Zoomed(placed, MouthRaise), t), mouthLow = MeshOf(v, Zoomed(placed, MouthRaisePig), t), centre = centre };
+            float[] bald = EdgeOf(v, t);
+            float[] hair = edgeTris != null ? EdgeOf(v, new List<int>(edgeTris)) : bald;
+            List<Vector2> mouthUv = Zoomed(placed, MouthRaise), mouthLowUv = Zoomed(placed, MouthRaisePig);
+            Patch p = new Patch { face = MeshOf(v, placed, t, bald), mouth = MeshOf(v, mouthUv, t, bald), mouthLow = MeshOf(v, mouthLowUv, t, bald), centre = centre,
+                edgeHair = hair, edgeBald = bald, faceUv = placed, mouthUv = mouthUv, mouthLowUv = mouthLowUv };
             p.face.MarkDynamic();
             p.mouth.MarkDynamic();
             p.mouthLow.MarkDynamic();
@@ -496,13 +507,18 @@ namespace M3AT
             return float.Parse(s, CultureInfo.InvariantCulture);
         }
 
-        private static Mesh MeshOf(List<Vector3> verts, List<Vector2> uvs, List<int> tris)
+        private static Mesh MeshOf(List<Vector3> verts, List<Vector2> uvs, List<int> tris, float[] edge = null)
         {
             List<Color32> colors = new List<Color32>(verts.Count);
             List<Vector4> tags = new List<Vector4>(verts.Count);
             float[] under = UnderOf(verts, uvs, tris);
+            edge = edge ?? EdgeOf(verts, tris);
+            List<Vector4> places = new List<Vector4>(verts.Count);
             for (int i = 0; i < verts.Count; i++)
             {
+                // The texture place (xy) and how near the patch's edge the vertex is (z, EdgeOf), which the shaders read
+                // as vLocal.x (the wounds' place in their square, on meshes of their own).
+                places.Add(new Vector4(uvs[i].x, uvs[i].y, edge[i], 0f));
                 colors.Add(new Color32(255, 255, 255, 255));
                 // Clipped under the roof over where it is drawn, as IsoRim's moving models are (xyz; IsoRim reads no more),
                 // and how far the patch turns under there (w).
@@ -512,11 +528,115 @@ namespace M3AT
             Mesh m = new Mesh();
             m.SetVertices(verts);
             m.SetColors(colors);
-            m.SetUVs(0, uvs);
+            m.SetUVs(0, places);
             m.SetUVs(1, tags);
             m.SetTriangles(tris, 0);
             m.RecalculateBounds();
             return m;
+        }
+
+        // Puts the shading's edge for a head with hair or a bald one (Patch.edgeHair, edgeBald) in the patch's meshes, when
+        // it changes (SkinnedFigure.DrawBody, as it cuts the scalp's triangles away or puts them back). A bald head's patch
+        // runs whole up over the crown: given the hair's edge, its shading gave way to the head's own along the scalp's
+        // line, a dark band with the head's lit top above it (Maru, Dec 9 2026).
+        public static void SetEdge(Patch p, bool hair)
+        {
+            if (p == null || p.edgeHair == null || p.edgeIsHair == hair)
+            {
+                return;
+            }
+            p.edgeIsHair = hair;
+            float[] edge = hair ? p.edgeHair : p.edgeBald;
+            p.face.SetUVs(0, PlacesOf(p.faceUv, edge));
+            p.mouth.SetUVs(0, PlacesOf(p.mouthUv, edge));
+            p.mouthLow.SetUVs(0, PlacesOf(p.mouthLowUv, edge));
+            p.face.bounds = p.mouth.bounds = p.mouthLow.bounds = PatchBounds;   // (the engine works its own out again)
+        }
+
+        private static List<Vector4> PlacesOf(List<Vector2> uvs, float[] edge)
+        {
+            List<Vector4> places = new List<Vector4>(uvs.Count);
+            for (int i = 0; i < uvs.Count; i++)
+            {
+                places.Add(new Vector4(uvs[i].x, uvs[i].y, edge[i], 0f));
+            }
+            return places;
+        }
+
+        // Cells in from the patch's edge over which its own shading (the cel shade, CelFace, and the hair's shadow) gives
+        // way to the head's: faded by a ball round the head's middle alone, it still had some strength where the patch
+        // ends inside that ball (the temples, the jaw), and stopped there in a hard line against the head beside it
+        // (Maru, Dec 9 2026).
+        internal static float EdgeEase = 0.06f;
+
+        // How near the patch's edge each vertex is: 1 on it (a vertex of an edge only one triangle has), easing to 0 at
+        // EdgeEase cells in, by the shortest way along the patch's edges (rest pose).
+        private static float[] EdgeOf(List<Vector3> verts, List<int> tris)
+        {
+            int n = verts.Count;
+            Dictionary<long, int> uses = new Dictionary<long, int>();
+            List<int>[] next = new List<int>[n];
+            for (int i = 0; i < n; i++)
+            {
+                next[i] = new List<int>();
+            }
+            for (int t = 0; t + 2 < tris.Count; t += 3)
+            {
+                for (int k = 0; k < 3; k++)
+                {
+                    int a = tris[t + k], b = tris[t + (k + 1) % 3];
+                    long key = a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a;
+                    int count;
+                    uses.TryGetValue(key, out count);
+                    uses[key] = count + 1;
+                    if (count == 0)
+                    {
+                        next[a].Add(b);
+                        next[b].Add(a);
+                    }
+                }
+            }
+            float[] far = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                far[i] = float.MaxValue;
+            }
+            foreach (KeyValuePair<long, int> e in uses)
+            {
+                if (e.Value == 1)
+                {
+                    far[(int)(e.Key >> 32)] = 0f;
+                    far[(int)(e.Key & 0xffffffff)] = 0f;
+                }
+            }
+            // Relaxed until settled (a patch has a hundred or so vertices, made once).
+            bool moved = true;
+            for (int pass = 0; moved && pass < n; pass++)
+            {
+                moved = false;
+                for (int i = 0; i < n; i++)
+                {
+                    foreach (int j in next[i])
+                    {
+                        if (far[j] == float.MaxValue)
+                        {
+                            continue;
+                        }
+                        float d = far[j] + Vector3.Distance(verts[i], verts[j]);
+                        if (d < far[i] - 1e-7f)
+                        {
+                            far[i] = d;
+                            moved = true;
+                        }
+                    }
+                }
+            }
+            float[] edge = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                edge[i] = far[i] == float.MaxValue ? 0f : 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(far[i] / EdgeEase));
+            }
+            return edge;
         }
 
         // How far the patch turns under at each vertex: 1 - 1 / the stretch of the art down the surface there, 0 facing the
@@ -870,6 +990,7 @@ namespace M3AT
             }
             drawSkinFrom = pawn.story != null ? pawn.story.SkinColor : Color.white;
             TakeEyeFit(pawn);   // its eyes' layers fitted to a human's (FaceGaze.cs), whichever comes first
+            TakeQuirk(pawn);    // and set a little off for an ugly pawn (FaceQuirks.cs)
             drawMouthScale = 1f;
             drawMouthShape = 1f;
             mouthShaped = false;
@@ -990,7 +1111,6 @@ namespace M3AT
                         if (f.layers[i] == "Basic" && (open == null || IsDummy(open) || now == was))
                         {
                             TalkNoOpen++;
-            TakeQuirk(pawn);    // and set a little off for an ugly pawn (FaceQuirks.cs)
                         }
 #endif
                         if (open != null && !IsDummy(open))
@@ -1072,6 +1192,13 @@ namespace M3AT
 #if AUTOTEST
         internal static int StackSize = 8;   // (settable by the test: -m3atStackSize)
         internal static bool StackLogged;
+
+        // A texture's size as the game holds it (width x height, mips, filter), for the face log: whether the art
+        // reaches the shader at its file's size.
+        private static string TexSize(Texture t)
+        {
+            return t.width + "x" + t.height + " mips " + t.mipmapCount + " " + t.filterMode + (t is Texture2D t2 ? " " + t2.format : "");
+        }
 #else
         private const int StackSize = 8;   // the engine's 16 textures a material: a texture and a mask each
 #endif
@@ -1211,12 +1338,12 @@ namespace M3AT
                 foreach (LayerCall call in calls)
                 {
                     Material cm = call.g != null ? call.g.MatSouth : null;
-                    sb.Append("\n  call " + call.kind + "/" + call.layer + " cut " + call.cut + " mat " + (cm != null ? cm.name + " shader " + (cm.shader != null ? cm.shader.name : "null") + " mode " + ModeOf(cm.shader) + " tex " + (cm.mainTexture != null ? cm.mainTexture.name + " " + cm.mainTexture.GetType().Name : "null") : "null") + " dummy " + IsDummy(call.g));
+                    sb.Append("\n  call " + call.kind + "/" + call.layer + " cut " + call.cut + " mat " + (cm != null ? cm.name + " shader " + (cm.shader != null ? cm.shader.name : "null") + " mode " + ModeOf(cm.shader) + " tex " + (cm.mainTexture != null ? cm.mainTexture.name + " " + cm.mainTexture.GetType().Name + " " + TexSize(cm.mainTexture) : "null") : "null") + " dummy " + IsDummy(call.g));
                 }
                 for (int i = 0; i < stack.Count; i++)
                 {
                     Stacked l = stack[i];
-                    sb.Append("\n  layer " + i + " mode " + l.mode + " cut " + l.cut + " mouth " + l.mouth + " tex " + (l.tex != null ? l.tex.name : "null") + " mask " + (l.mask != null ? l.mask.name : "null") + " colour " + l.colour + " two " + l.colourTwo);
+                    sb.Append("\n  layer " + i + " mode " + l.mode + " cut " + l.cut + " mouth " + l.mouth + " tex " + (l.tex != null ? l.tex.name + " " + TexSize(l.tex) : "null") + " mask " + (l.mask != null ? l.mask.name + " " + TexSize(l.mask) : "null") + " colour " + l.colour + " two " + l.colourTwo);
                 }
                 Log.Message(sb.ToString());
             }

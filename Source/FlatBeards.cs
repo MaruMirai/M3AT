@@ -222,6 +222,10 @@ namespace M3AT
         private const float PaintSmooth = 2.5f;     // face texels the silhouette is smoothed over
         private const float PaintTip = 0.55f;       // how far tufts reach where the strands end (of the smoothed field)
         private const float PaintFade = 3.5f;         // face texels the edge fades over where the beard starts on the skin
+        // Face texels the beard's top edge fades over, whichever way its strands run there: under the nose the moustache's
+        // run sideways, so the fade by the flow alone left its top as a hard straight line across the face. Short: at 7 the
+        // tops of the beards came out as a light smudge (Maru, 2026-12-09: the old edge looked better).
+        private const float PaintTopFade = 2.5f;
         // Tones (red: multiplied into the hair colour) and sheens (green: of the way to the shader's lighter tone of it).
         private const float ToneBase = 0.92f, ToneHalf = 0.8f, ToneShadow = 0.66f, ToneStroke = 0.74f, ToneRim = 0.5f, ToneStubble = 0.42f;
         private const float SheenStreak = 0.9f, SheenBand = 0.35f;
@@ -252,6 +256,25 @@ namespace M3AT
             float k = s.perCell / FaceTexelsPerCell;
             float[] art = new float[n];
             float[] room = new float[n];
+            float[] trimmed = new float[n];   // 1 where the cheek line took art away
+            FaceFrame(out float lowest, out float highest);
+            float span = FaceSpan * (highest - lowest);   // the face art's texture width, cells
+            // Each column's top row on the patch: art that reaches it in front (a tall beard running on up the nose) was
+            // cut there in a hard line, so it is cut a little short instead (PatchTopTrim) and fades in from there.
+            int[] topRow = new int[w];
+            for (int c = 0; c < w; c++)
+            {
+                topRow[c] = h;
+                for (int r = 0; r < h; r++)
+                {
+                    if (s.inside[r * w + c])
+                    {
+                        topRow[c] = r;
+                        break;
+                    }
+                }
+            }
+            float topTrim = PatchTopTrim * k;
             for (int t = 0; t < n; t++)
             {
                 if (!s.inside[t])
@@ -260,6 +283,10 @@ namespace M3AT
                 }
                 room[t] = 1f;
                 Vector3 p = s.at[t], nm = s.normal[t];
+                // Nothing above the cheek line (CheekDepth): the sprites' beards start at their eye line, and the
+                // chibi's Facial Animation eyes reach well below it, so the beard was painted over the lower lids.
+                float u = Mathf.Abs(p.x - cx) / span;
+                bool aboveCheek = CheekLine && (eyes - p.y < CheekDepth(u) * span || u < CheekFree && t / w - topRow[t % w] < topTrim);
                 // The front read across at one scale (not Widen, which spreads the 3D beard's upper rows out round the
                 // sides): widened, the cheeks between the mouth and the eyes took the bare face beside the sprite's nose.
                 float frontA = Alpha(sp.px[0], new Vector2(midX + (cx - p.x) / sx, RowOf(p.y)));
@@ -271,8 +298,26 @@ namespace M3AT
                 float turned = nm.z > 1e-3f ? Mathf.Abs(nm.x) / nm.z : 1e3f;
                 float fromFront = turned < FrontSees ? frontA : 0f, fromSide = turned > SideSees ? sideA : 0f;
                 art[t] = PaintView == 1 ? frontA : PaintView == 2 ? sideA : Mathf.Max(fromFront, fromSide);
+                if (aboveCheek)
+                {
+                    // Trimmed: only here does the top get the soft edge (Painter.trimmed), so a beard the line doesn't
+                    // reach is painted as it was (Maru, 2026-12-09: most styles looked better untouched).
+                    trimmed[t] = art[t] > PaintFaint ? 1f : 0f;
+                    art[t] = 0f;
+                }
             }
-            Painter pt = new Painter(w, h, k, s.midCol, s.mouthRow, Seed(style));
+            if (TrimLog)
+            {
+                int cut = 0;
+                foreach (float v in trimmed)
+                {
+                    cut += v > 0f ? 1 : 0;
+                }
+                string line = Tag + "painted beard " + style + ": " + cut + " texels trimmed by the cheek line";
+                Log.Message(line);
+                Console.WriteLine(line);   // the hairbuild harness
+            }
+            Painter pt = new Painter(w, h, k, s.midCol, s.mouthRow, Seed(style)) { trimmed = trimmed };
             float[] tone, sheen, alpha;
             pt.Paint(art, room, out tone, out sheen, out alpha);
             Color32[] px = new Color32[n];
@@ -289,6 +334,35 @@ namespace M3AT
                 }
             }
             return px;
+        }
+
+        // The cheek line: how far below Facial Animation's eye line the beard may start at u texture widths off the face's
+        // middle. Facial Animation's eyes (both in one texture) reach 0.085 out and 0.025 below the line, so across them
+        // (from CheekEyeFrom to CheekEyeTo) the beard may come right up to CheekUnder, just under the lids (Maru,
+        // 2026-12-09: a beard that comes up to the eyes is fine, painted over them is not). Between the eyes, over the
+        // nose, there is none: the line rises from the inner corners to CheekRise by CheekNoseIn, and a beard that
+        // runs on up the nose is only cut short of the patch's top (PatchTopTrim). Past the eyes' outer corners it rises
+        // to CheekRise by CheekFree, where sideburns climb toward the hair, and on up freely.
+        private const float CheekUnder = 0.028f, CheekRise = -0.1f;
+        private const float CheekNoseIn = 0.01f, CheekEyeFrom = 0.03f, CheekEyeTo = 0.1f, CheekFree = 0.13f;
+        private const float PatchTopTrim = 3f;   // face texels
+
+        // Development: false paints as before 2026-12-09, without the cheek line or the soft top (the paintedbeard
+        // autotest's _was pictures).
+        internal static bool CheekLine = LaunchEnv.Get("M3AT_CHEEK_LINE") != "0";
+        internal static bool TrimLog = LaunchEnv.Get("M3AT_TRIM_LOG") == "1";   // development: how much each style is trimmed
+
+        private static float CheekDepth(float u)
+        {
+            if (u >= CheekFree)
+            {
+                return float.NegativeInfinity;
+            }
+            if (u < CheekEyeFrom)
+            {
+                return Mathf.Lerp(CheekRise, CheekUnder, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(CheekNoseIn, CheekEyeFrom, u)));
+            }
+            return u <= CheekEyeTo ? CheekUnder : Mathf.Lerp(CheekUnder, CheekRise, Mathf.SmoothStep(0f, 1f, (u - CheekEyeTo) / (CheekFree - CheekEyeTo)));
         }
 
         // How far round the head each sprite is read, as the surface's sideways share over its forward one: the front
@@ -328,6 +402,8 @@ namespace M3AT
                 this.mouthRow = mouthRow;
                 random = new System.Random(seed);
             }
+
+            public float[] trimmed;   // 1 where the cheek line took art away: the top fades only near those
 
             public void Paint(float[] art, float[] room, out float[] tone, out float[] sheen, out float[] alpha)
             {
@@ -382,7 +458,13 @@ namespace M3AT
                 float[] strokes = Normalised(Lic(Blur(Noise(), 0.8f * k), Mathf.RoundToInt(18f * k)));   // long thin strands
                 // Where the strands run out through the edge (tips: tufts and the rim) or in from the skin (a soft start).
                 float[] Sg = Blur(S, 2.5f * k);
-                float[] tips = new float[n], enters = new float[n], hard = new float[n];
+                // Near where the cheek line cut the art (just above the edge it left).
+                float[] near = trimmed != null ? Blur(trimmed, 3f * k) : new float[n];
+                for (int t = 0; t < n; t++)
+                {
+                    near[t] = Step(0.05f, 0.25f, near[t]);
+                }
+                float[] tips = new float[n], enters = new float[n], tops = new float[n], hard = new float[n];
                 for (int r = 0; r < h; r++)
                 {
                     for (int c = 0; c < w; c++)
@@ -394,6 +476,7 @@ namespace M3AT
                         float exits = Mathf.Clamp(-(gx * dx[t] + gy * dy[t]) / gl, -1f, 1f);
                         tips[t] = Step(0.1f, 0.6f, exits);
                         enters[t] = Step(0.2f, 0.7f, -exits);
+                        tops[t] = Step(0.3f, 0.8f, gy / gl) * near[t];   // the edge faces up where the cheek line cut it
                         hard[t] = Step(0.44f, 0.56f, S[t] + tips[t] * PaintTip * 0.22f * clump[t]);
                     }
                 }
@@ -408,7 +491,7 @@ namespace M3AT
                 {
                     hard[t] *= 1f - Step(0.12f, 0.3f, gap[t]);
                 }
-                float[] soft = Blur(S, PaintFade * k);
+                float[] soft = Blur(S, PaintFade * k), topSoft = Blur(S, PaintTopFade * k);
                 float[] deepB = Blur(hard, 3f * k);
                 // How far along its strand each texel is: traced back up the flow to where the beard starts and on down
                 // to where it ends, 0 at the root and 1 at the tip. Toon hair is lit by that: a band of sheen a little
@@ -424,6 +507,10 @@ namespace M3AT
                         int t = r * w + c;
                         float sf = Step(0.3f, 0.75f, soft[t]);
                         alpha[t] = hard[t] * (1f - enters[t]) + Mathf.Min(hard[t], sf) * enters[t];
+                        if (CheekLine)
+                        {
+                            alpha[t] = Mathf.Min(alpha[t], Mathf.Lerp(1f, Step(0.25f, 0.9f, topSoft[t]), tops[t]));
+                        }
                         float deep = Step(0.5f, 0.97f, deepB[t]);
                         float along = up[t] / Mathf.Max(1f, up[t] + down[t]);
                         // Jagged by the clumps, so the bands' edges break into locks rather than running as smooth curves.
@@ -867,7 +954,8 @@ namespace M3AT
         private Material PaintedBeardOf(BeardDef def, HairBuilder.BeardSurface s)
         {
             string name = BeardStyleOf(def);
-            if (paintedBeards.TryGetValue(name, out Material mat))
+            string key = HairBuilder.CheekLine ? name : name + "|was";
+            if (paintedBeards.TryGetValue(key, out Material mat))
             {
                 return mat;
             }
@@ -892,7 +980,7 @@ namespace M3AT
                     mat.SetFloat(FaceModeId, PaintedMode);   // tone and sheen (MarusFace.frag.glsl mode 11)
                 }
             }
-            paintedBeards[name] = mat;
+            paintedBeards[key] = mat;
             return mat;
         }
 
