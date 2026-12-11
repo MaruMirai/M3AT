@@ -1,4 +1,4 @@
-"""Corrections for the body types stacked on the Stylized key ('Stylized_<key>' on Body, driven by Stylized x <key> as
+"""Corrections for the body types stacked on the Humanoid key ('Humanoid_<key>' on Body, driven by Humanoid x <key> as
 build_blend.py drives its own; the game adds one at the other key's amount wherever the style is mixed with it,
 BodyStyles.AddStyle).
 
@@ -12,7 +12,7 @@ top keeps the style's proportion.
   blender -b <stylized .blend> --python type_fixes.py -- <out.blend>   (never writes over its input)
 The Hulk's neck (2026-12-10, Maru: "a little more natural"): the Hulk key nearly doubles the neck's girth at its base
 (half width 1.11 -> 2.17 at old height 19.9, the head's own half width 2.31 at ShrinkHead 1.2), which the chibi's big head
-hides; on the style it read as a column as wide as the head. Stylized_Hulk also keeps only HULK_NECK of the Hulk's move
+hides; on the style it read as a column as wide as the head. Humanoid_Hulk also keeps only HULK_NECK of the Hulk's move
 across the neck, by old height (linear between the table's rows, whole below the first and the top term above 20.6), on
 the neck's own vertices (within NECK_REACH of its axis), so the neck stays thick and runs into the traps.
 
@@ -62,25 +62,25 @@ def corrections(o):
             neck = (V[:, 2] > zs[0]) & (V[:, 2] < zs[-1]) & (reach < NECK_REACH) & ~top
             keep = np.interp(V[:, 2], zs, keeps)
             c[neck, :2] += move[neck, :2] * (keep[neck, None] - 1)
-            print('FIX Stylized_Hulk neck: %d vertices' % int(neck.sum()))
+            print('FIX Humanoid_Hulk neck: %d vertices' % int(neck.sum()))
             if HULK_RISE != 1.0:
                 rise = (V[:, 2] > 19.1) & (V[:, 2] < 19.75) & (reach < HULK_RISE_REACH)
                 c[rise, 2] += move[rise, 2] * (HULK_RISE - 1)
-                print('FIX Stylized_Hulk rise: %d vertices kept %.2f of their lift' % (int(rise.sum()), HULK_RISE))
+                print('FIX Humanoid_Hulk rise: %d vertices kept %.2f of their lift' % (int(rise.sum()), HULK_RISE))
         found[name] = c @ inv.T
-        print('FIX Stylized_%s: %d vertices, at most %.3f' % (name, int((np.linalg.norm(c, axis=1) > 1e-6).sum()), np.linalg.norm(c, axis=1).max()))
+        print('FIX Humanoid_%s: %d vertices, at most %.3f' % (name, int((np.linalg.norm(c, axis=1) > 1e-6).sum()), np.linalg.norm(c, axis=1).max()))
     return found
 def put(o, found):
     kbs = o.data.shape_keys.key_blocks
     basis = np.array([tuple(p.co) for p in kbs[0].data])
     for name, c in found.items():
-        key = 'Stylized_' + name
+        key = 'Humanoid_' + name
         kb = kbs.get(key) or o.shape_key_add(name=key, from_mix=False)
         kb.relative_key = kbs[0]; kb.slider_min, kb.slider_max, kb.value = 0, 1, 0
         kb.data.foreach_set('co', (basis + c).astype(np.float32).ravel())
         ad = o.data.shape_keys.animation_data
         if ad is None or not any(d.data_path == 'key_blocks["%s"].value' % key for d in ad.drivers):
-            driver(o.data, key, [(o.data, 'Stylized'), (o.data, name)])
+            driver(o.data, key, [(o.data, 'Humanoid'), (o.data, name)])
 found = corrections(bpy.data.objects['Body'])
 for n in ('Body', 'Body_stylized'):
     if n in bpy.data.objects:

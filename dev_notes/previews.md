@@ -220,7 +220,7 @@ Maru asked for many animated cut-out characters to assemble the Workshop thumbna
 stylized body. Output: `previews/night_2026-12-10/3_thumb_cutouts/library/` (`index.html` to pick from).
 
 - **Bodies.** Tonight's export into `Models/chibi` carries the `Stylized` style (skin.txt `style Stylized`), so both bodies
-  come from the shipped export with today's garments: the chibi plainly, the stylized one with `M3AT_BODYSTYLE=Stylized`
+  come from the shipped export with today's garments: the chibi plainly, the humanoid one with `M3AT_BODYSTYLE=Humanoid` (formerly Stylized)
   (children keep the chibi's body, so `runchild` is filmed once).
 - **New takes** (`AutoTestCutouts.cs`, `CutNightTakes`, run as `cutanims_<take>`, also `cutposes_<take>` for stills):
   guns `minigun`, `lance`, `pistol`, `shotgun`, `sniper`, `reload` (CE's empty gun: the reload filmed, not waited out),
@@ -263,7 +263,7 @@ stylized body. Output: `previews/night_2026-12-10/3_thumb_cutouts/library/` (`in
 
 ## Workshop gallery screenshots (2026-12-10 night, 2_screenshots)
 
-Whole scenes for the Steam gallery (not the thumbnail), on the default chibi and the stylized body (`M3AT_BODYSTYLE=Stylized`:
+Whole scenes for the Steam gallery (not the thumbnail), on the default chibi and the stylized body (`M3AT_BODYSTYLE=Humanoid`, formerly Stylized:
 the mod's own export has carried the `Stylized` style since the chest rebuild export of 2026-12-11, so it needs no
 `M3AT_MODELS`). Scenarios `showbase` (a loaded save) and `showcase[_<scene>]` (staged on the quick test map),
 `Source/AutoTestShowcase.cs`; how to run them in `dev_notes/autotest.md`. Output, the picking page and tools:

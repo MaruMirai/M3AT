@@ -611,6 +611,7 @@ namespace M3AT
             {
                 bodyStyle = "";
             }
+            bodyStyle = WalkFigures.RenamedStyle(bodyStyle);
             Scribe_Values.Look(ref contentButton, "contentButton", true);
             Scribe_Collections.Look(ref packCosts, "packCosts", LookMode.Value, LookMode.Value);
             if (packCosts == null)

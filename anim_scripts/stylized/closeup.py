@@ -1,6 +1,6 @@
 """Close-ups of part of the figure at several key mixes side by side (as lineup.py, each mix scaled to the first's
 height by the game's kept-height rule), from the front, side, back and three-quarter, with the wire.
-blender -b <file with Stylized keys> --python closeup.py -- <out prefix> <centre height> <view size> "<k=v,k=v>" ...
+blender -b <file with Humanoid keys> --python closeup.py -- <out prefix> <centre height> <view size> "<k=v,k=v>" ...
 ('-' for the chibi; centre height in Blender units over the floor of the first mix; writes <prefix>_<view>.png)"""
 import bpy, sys, math, numpy as np
 from mathutils import Vector, Matrix

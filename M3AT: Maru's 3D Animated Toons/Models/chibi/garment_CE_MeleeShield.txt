@@ -3082,7 +3082,7 @@ d 292 -0.00000 0.00031 -0.00024
 key Hands_Pig
 key ElongatedFingers
 key WebbedPhalanges
-key Stylized
+key Humanoid
 d 0 -0.00000 0.06298 -0.00624
 d 1 -0.00000 0.06298 -0.00624
 d 2 -0.00000 0.06298 -0.00624
@@ -3376,12 +3376,12 @@ d 289 -0.00000 0.06298 -0.00624
 d 290 -0.00000 0.06298 -0.00624
 d 291 -0.00000 0.06298 -0.00624
 d 292 -0.00000 0.06298 -0.00624
-key Stylized_Fat
-key Stylized_Hulk
-key Stylized_Male
-key Stylized_Female
-key Stylized_Thin
-key Stylized_Pregnant
+key Humanoid_Fat
+key Humanoid_Hulk
+key Humanoid_Male
+key Humanoid_Female
+key Humanoid_Thin
+key Humanoid_Pregnant
 key ShrinkHead
 key Nose_Pig
 key Ears_Pointed

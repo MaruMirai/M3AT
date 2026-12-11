@@ -55,8 +55,8 @@ def blender_main():
         r['_order'] = [b.name for b in sorted(r.data.bones, key=lambda b: len(b.parent_recursive))]
     for o in ('Body', 'Body_stylized'):
         for kb in ob[o].data.shape_keys.key_blocks[1:]:
-            if not kb.name.startswith('Stylized'): kb.value = 0
-    ob['Body_stylized'].data.shape_keys.key_blocks['Stylized'].value = 1
+            if not kb.name.startswith(('Humanoid', 'Stylized')): kb.value = 0   # (posable files before 2026-12-11 name it Stylized)
+    kbs = ob['Body_stylized'].data.shape_keys.key_blocks; (kbs.get('Humanoid') or kbs['Stylized']).value = 1
     fig = spec['figure']; style = fig.get('body', 'style') == 'style'
     rig = rigs[1] if style else rigs[0]
     meshes = {'Body_stylized', 'Head_stylized'} if style else {'Body', 'Head'}

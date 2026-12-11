@@ -4,14 +4,14 @@
 #   make:  blender -b Models/v2body.blend --python anim_scripts/stylized/head_tweak.py -- make <tweak.blend>
 #   apply: blender -b Models/v2body.blend --python anim_scripts/stylized/head_tweak.py -- apply <tweak.blend> <out.blend>
 #
-# The tweak file is the rig with the stylized body shown (Stylized at 1 on Body and Head, the armature at rest) and
+# The tweak file is the rig with the stylized body shown (Humanoid at 1 on Body and Head, the armature at rest) and
 # the head at the style's own size (Head's ShrinkHead set to the style's "shrink", its slider opened to 1.6). Maru moves
-# the head in Head's Stylized key (Edit Mode with that key active; Basis left alone), may reshape the neck in Body's
-# Stylized key, and sets the size with ShrinkHead. A wire ghost (Head_before, Body_before) shows how it was; the empty
+# the head in Head's Humanoid key (Edit Mode with that key active; Basis left alone), may reshape the neck in Body's
+# Humanoid key, and sets the size with ShrinkHead. A wire ghost (Head_before, Body_before) shows how it was; the empty
 # head_joint_before marks where the head turns now.
-# apply reads it against the rig: Head's and Body's Stylized keys are copied as they are; the head's move is the mean
+# apply reads it against the rig: Head's and Body's Humanoid keys are copied as they are; the head's move is the mean
 # of its vertices' moves (reported, with how far from a plain move the edit is), added to spine.006's joint move (the
-# head turns about its new place) in all three copies (the "M3AT body styles (json)" text's moves, the "Stylized joints
+# head turns about its new place) in all three copies (the "M3AT body styles (json)" text's moves, the "Humanoid joints
 # (json)" text's moves, Body's stylized_joint_moves); ShrinkHead's value becomes the style's "shrink". Nothing else in
 # the rig changes. The game reads all of it at the next export.
 import bpy, sys, json
@@ -21,8 +21,8 @@ from mathutils import Vector
 argv = sys.argv[sys.argv.index('--') + 1:]
 MODE = argv[0]
 STYLE_TEXT = 'M3AT body styles (json)'
-JOINTS_TEXT = 'Stylized joints (json)'
-STYLE = 'Stylized'
+JOINTS_TEXT = 'Humanoid joints (json)'
+STYLE = 'Humanoid'
 HEAD_JOINT = 'spine.006'
 
 def key_coords(ob, name):
@@ -64,20 +64,20 @@ if MODE == 'make':
     head.active_shape_key_index = list(head.data.shape_keys.key_blocks.keys()).index(STYLE)
     body.active_shape_key_index = list(body.data.shape_keys.key_blocks.keys()).index(STYLE)
     t = bpy.data.texts.new('HEAD TWEAK - read me')
-    t.write('''Stylized head tweak (2026-12-10). Change what you like below, save, and hand the file back.
+    t.write('''Humanoid head tweak (2026-12-10). Change what you like below, save, and hand the file back.
 
-MOVE THE HEAD: select Head, check its active shape key is "Stylized" (Object Data > Shape Keys), Tab into Edit
+MOVE THE HEAD: select Head, check its active shape key is "Humanoid" (Object Data > Shape Keys), Tab into Edit
 Mode, select all (A) and move (G). Only move it (and small reshapes); its size is the slider below. Leave Basis alone.
 
 SIZE: Head > Shape Keys > ShrinkHead. Now %.2f (the game's value for this style). Lower = bigger head.
 About 1.0 = 5.2 heads tall, 1.2 = 5.7. Past about 1.3 the neck top may show through the jaw.
 
-NECK (optional): select Body, active key "Stylized", Edit Mode, reshape the neck top to meet the head.
+NECK (optional): select Body, active key "Humanoid", Edit Mode, reshape the neck top to meet the head.
 
 GHOST: "Before (ghost)" collection: Head_before (wire) is the head as it is now, Body_before (hidden) the body;
 head_joint_before marks where the head turns now. I move the turning point with the head when I apply it.
 
-Don't change other keys or weights here: only the Head and Body "Stylized" keys and ShrinkHead are read back.
+Don't change other keys or weights here: only the Head and Body "Humanoid" keys and ShrinkHead are read back.
 ''' % shrink)
     bpy.ops.wm.save_as_mainfile(filepath=OUT, copy=True)
     print('HEADTWEAK made', OUT, 'shrink', shrink)
@@ -100,7 +100,7 @@ elif MODE == 'apply':
     mv = d.mean(0); rest = np.linalg.norm(d - mv, axis=1)
     print('HEADTWEAK head move (x, y, z) %.3f %.3f %.3f; beyond a plain move: mean %.3f, most %.3f' % (*mv, rest.mean(), rest.max()))
     db = np.linalg.norm(bs - bb, axis=1)
-    print('HEADTWEAK Body Stylized: %d vertices changed (most %.3f)' % ((db > 1e-4).sum(), db.max()))
+    print('HEADTWEAK Body Humanoid: %d vertices changed (most %.3f)' % ((db > 1e-4).sum(), db.max()))
     new_shrink = round(float(tk['ShrinkHead'].value), 4)
     # Head and Body keys, the joint moves, the shrink.
     for ob, arr in ((head, hs), (body, bs)):
@@ -117,7 +117,7 @@ elif MODE == 'apply':
     bpy.data.texts[STYLE_TEXT].clear(); bpy.data.texts[STYLE_TEXT].write(json.dumps(s))
     j = json.loads(bpy.data.texts[JOINTS_TEXT].as_string()); j['moves'][HEAD_JOINT] = jm
     bpy.data.texts[JOINTS_TEXT].clear(); bpy.data.texts[JOINTS_TEXT].write(json.dumps(j, indent=1))
-    p = json.loads(body['stylized_joint_moves']); p[HEAD_JOINT] = jm; body['stylized_joint_moves'] = json.dumps(p)
+    p = json.loads(body['humanoid_joint_moves']); p[HEAD_JOINT] = jm; body['humanoid_joint_moves'] = json.dumps(p)
     print('HEADTWEAK shrink %s -> %s; %s move -> %s' % (old_shrink, new_shrink, HEAD_JOINT, jm))
     bpy.ops.wm.save_as_mainfile(filepath=OUT, copy=True)
     print('HEADTWEAK applied into', OUT)

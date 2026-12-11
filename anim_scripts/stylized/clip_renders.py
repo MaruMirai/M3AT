@@ -85,8 +85,8 @@ def blender_main():
     for o in ob: o.hide_render = o.name not in show
     for o in ('Body', 'Body_stylized'):
         for kb in ob[o].data.shape_keys.key_blocks[1:]:
-            if not kb.name.startswith('Stylized'): kb.value = 0
-    ob['Body_stylized'].data.shape_keys.key_blocks['Stylized'].value = 1
+            if not kb.name.startswith(('Humanoid', 'Stylized')): kb.value = 0   # (posable files before 2026-12-11 name it Stylized)
+    kbs = ob['Body_stylized'].data.shape_keys.key_blocks; (kbs.get('Humanoid') or kbs['Stylized']).value = 1
     # The floor, a flat dark square under each figure.
     if 'ClipFloor' not in bpy.data.meshes:
         me = bpy.data.meshes.new('ClipFloor'); me.from_pydata([(-9, -9, 0), (9, -9, 0), (9, 9, 0), (-9, 9, 0)], [], [(0, 1, 2, 3)])

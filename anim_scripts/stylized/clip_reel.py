@@ -143,7 +143,7 @@ def main():
     ap.add_argument("folder")
     ap.add_argument("--grades")
     ap.add_argument("--clips", help="anim.txt, for the clip list and order")
-    ap.add_argument("--title", default="Stylized body: every clip in the game")
+    ap.add_argument("--title", default="Humanoid body: every clip in the game")
     ap.add_argument("--intro", default="")
     ap.add_argument("--recut", action="store_true")
     a = ap.parse_args()

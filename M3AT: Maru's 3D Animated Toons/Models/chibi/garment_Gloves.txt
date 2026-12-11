@@ -2966,7 +2966,7 @@ d 216 -0.00014 -0.00111 -0.00057
 d 217 0.00089 0.00366 -0.00280
 d 218 0.00089 0.00366 -0.00280
 d 219 0.00089 0.00366 -0.00280
-key Stylized
+key Humanoid
 d 0 -0.05316 0.05364 -0.00979
 d 1 -0.05304 0.05395 -0.00992
 d 2 -0.05304 0.05395 -0.00992
@@ -3187,12 +3187,12 @@ d 216 0.05157 0.05274 -0.00893
 d 217 0.04990 0.05270 -0.00803
 d 218 0.04990 0.05270 -0.00803
 d 219 0.04990 0.05270 -0.00803
-key Stylized_Fat
-key Stylized_Hulk
-key Stylized_Male
-key Stylized_Female
-key Stylized_Thin
-key Stylized_Pregnant
+key Humanoid_Fat
+key Humanoid_Hulk
+key Humanoid_Male
+key Humanoid_Female
+key Humanoid_Thin
+key Humanoid_Pregnant
 key ShrinkHead
 key Nose_Pig
 key Ears_Pointed

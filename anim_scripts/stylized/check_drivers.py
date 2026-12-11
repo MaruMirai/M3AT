@@ -10,7 +10,7 @@ print('CHECK invalid drivers', bad[:10], len(bad))
 hk = ob['Head_stylized'].data.shape_keys.key_blocks
 def own(n): r = rig2.evaluated_get(dg()); return (ev(n) - np.array(r.matrix_world.translation)) / np.array(r.scale)
 kb = ob['Body_stylized'].data.shape_keys.key_blocks
-key = np.array([tuple(p.co) for p in kb['Stylized'].data])
+key = np.array([tuple(p.co) for p in (kb.get('Humanoid') or kb['Stylized']).data])
 for sh in (0, 1):
     hk['ShrinkHead'].value = sh
     print('CHECK rest shrink %d: stylized off its key %.5f; chibi off its basis %.5f' % (sh, np.abs(own('Body_stylized') - key).max(), np.abs(ev('Body') - np.array([tuple(p.co) for p in ob['Body'].data.shape_keys.key_blocks[0].data])).max()))

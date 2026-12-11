@@ -266,7 +266,7 @@ namespace M3AT
             if (wanted.Count == 1 && (wanted[0] == "shots" || wanted[0] == "perf" || wanted[0] == "showbase"))
             {
                 // (M3AT_BODYSTYLE in a save's run too: its grown pawns drawn in that style, the player's choice put back)
-                string saveStyle = LaunchEnv.Get("M3AT_BODYSTYLE"), keptStyle = SettingsMod.Settings.bodyStyle;
+                string saveStyle = WalkFigures.RenamedStyle(LaunchEnv.Get("M3AT_BODYSTYLE")), keptStyle = SettingsMod.Settings.bodyStyle;
                 if (!string.IsNullOrEmpty(saveStyle))
                 {
                     SettingsMod.Settings.bodyStyle = saveStyle;
@@ -290,7 +290,7 @@ namespace M3AT
             Log.Message(Tag + "test patch at " + middle);
             // M3AT_BODYSTYLE: every grown pawn of the run drawn in that body style (BodyStyles.cs), to film any scenario
             // in it (with M3AT_MODELS an export that has it); the player's own choice is put back at the end.
-            string runStyle = LaunchEnv.Get("M3AT_BODYSTYLE");
+            string runStyle = WalkFigures.RenamedStyle(LaunchEnv.Get("M3AT_BODYSTYLE"));
             string playerStyle = SettingsMod.Settings.bodyStyle;
             if (!string.IsNullOrEmpty(runStyle))
             {
@@ -15864,7 +15864,7 @@ namespace M3AT
         }
 
         // Taking cover (WalkFigures.CoverOf, SkinnedFigure.LetDown): three drafted colonists (autopistol, assault rifle, LMG)
-        // behind a row of sandbags facing two unarmed raiders held twelve cells north, then with the sandbags taken away (the
+        // behind a row of sandbags facing two unarmed raiders held eight cells north (in the autopistol's range), then with the sandbags taken away (the
         // full crouch), each first waiting (fire at will off: the drafted stance) and then shooting (the aim's turned stance),
         // the camera going once round each. kneel: the one-knee kneel (SkinnedFigure.KneelShare 1) or the old crouch over
         // the stance's own feet (0), to set side by side.
@@ -15889,7 +15889,7 @@ namespace M3AT
                 ours[i] = NewPawn(middle + new IntVec3(-2 + 2 * i, 0, -1), guns[i]);
                 GiveAmmo(ours[i]);
             }
-            Pawn[] theirs = { NewRaider("Mercenary_Gunner", middle + new IntVec3(-2, 0, 12), false), NewRaider("Mercenary_Gunner", middle + new IntVec3(2, 0, 12), false) };
+            Pawn[] theirs = { NewRaider("Mercenary_Gunner", middle + new IntVec3(-2, 0, 8), false), NewRaider("Mercenary_Gunner", middle + new IntVec3(2, 0, 8), false) };
             foreach (Pawn r in theirs)
             {
                 r.equipment.DestroyAllEquipment();
@@ -15903,9 +15903,9 @@ namespace M3AT
             }
             float pitchWas = lookPitch, distanceWas = lookDistance, heightWas = lookHeight;
             lookAt = middle.ToVector3Shifted() + new Vector3(0f, 0f, -1f);
-            lookPitch = 14f;
-            lookDistance = 7.5f;
-            lookHeight = 0.45f;
+            lookPitch = 10f;
+            lookDistance = 4.6f;
+            lookHeight = 0.35f;
             lookYaw = 200f;
             Action keep = () =>
             {

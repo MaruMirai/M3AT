@@ -1,5 +1,5 @@
 """Front and side renders of the figure at several key mixes side by side, the chibi first.
-blender -b <file with Stylized keys> --python lineup.py -- <out.png> "<k=v,k=v>" ...  ('-' for the chibi)"""
+blender -b <file with Humanoid keys> --python lineup.py -- <out.png> "<k=v,k=v>" ...  ('-' for the chibi)"""
 import bpy, sys, math, numpy as np
 from mathutils import Vector, Matrix
 args = sys.argv[sys.argv.index('--') + 1:]; out = args[0]; mixes = args[1:]

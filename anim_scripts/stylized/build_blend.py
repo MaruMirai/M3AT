@@ -1,7 +1,7 @@
 """Copied from anim_scripts/realistic/build_blend.py with the names changed; the crease sizes are the stylized
 elbow's and knee's girths (0.97, 0.78).
 """
-"""Writes the stylized body's .blend from v2body.blend: its keys on Body and Head (corrections driven by Stylized
+"""Writes the stylized body's .blend from v2body.blend: its keys on Body and Head (corrections driven by Humanoid
 times their key), and beside them a copy, Body_stylized and Head_stylized on metarig_stylized, whose joints are the
 stylized body's, to pose. The copy's rig takes the game's kept-height rule: Head_stylized's ShrinkHead also
 scales it to the chibi's height.   blender -b <copy of v2body.blend> --python build_blend.py -- <out.blend>"""
@@ -23,17 +23,18 @@ def add(o, part):
     basis = np.array([tuple(p.co) for p in o.data.shape_keys.key_blocks[0].data])
     for n in K.files:
         p, k = n.split('__', 1)
+        if k.startswith('Stylized'): k = 'Humanoid' + k[len('Stylized'):]   # (data written before the 2026-12-11 rename)
         if p != part: continue
         kb = o.shape_key_add(name=k, from_mix=False); kb.relative_key = o.data.shape_keys.key_blocks[0]
         kb.slider_min, kb.slider_max, kb.value = 0, 1, 0   # (world moves are the mesh's own: the objects are only shifted)
         kb.data.foreach_set('co', (basis + K[n]).astype(np.float32).ravel())
 add(body, 'body'); add(head, 'head')
 def drive(bo, he):
-    for k in [x.name for x in bo.data.shape_keys.key_blocks if x.name.startswith('Stylized_')]:
-        driver(bo.data, k, [(bo.data, 'Stylized'), (bo.data, k[len('Stylized_'):])])
-    driver(he.data, 'Stylized', [(bo.data, 'Stylized')])
+    for k in [x.name for x in bo.data.shape_keys.key_blocks if x.name.startswith('Humanoid_')]:
+        driver(bo.data, k, [(bo.data, 'Humanoid'), (bo.data, k[len('Humanoid_'):])])
+    driver(he.data, 'Humanoid', [(bo.data, 'Humanoid')])
 # The copy to pose
-coll = bpy.data.collections.new('Stylized (pose this one)'); bpy.context.scene.collection.children.link(coll)
+coll = bpy.data.collections.new('Humanoid (pose this one)'); bpy.context.scene.collection.children.link(coll)
 rig2 = rig.copy(); rig2.data = rig.data.copy(); rig2.name = 'metarig_stylized'; rig2.data.name = 'metarig_stylized'; coll.objects.link(rig2)
 pair = []
 for o, n in ((body, 'Body_stylized'), (head, 'Head_stylized')):
@@ -43,7 +44,7 @@ for o, n in ((body, 'Body_stylized'), (head, 'Head_stylized')):
         if m.type == 'ARMATURE': m.object = rig2
     pair.append(c)
 drive(body, head); drive(*pair)
-pair[0].data.shape_keys.key_blocks['Stylized'].value = 1
+pair[0].data.shape_keys.key_blocks['Humanoid'].value = 1
 bpy.ops.object.select_all(action='DESELECT'); rig2.select_set(True); bpy.context.view_layer.objects.active = rig2
 names = [str(n) for n in r['bones']]
 # (X-axis mirror editing off while placing them, or setting a .R bone also moves its .L one, and the shoulder's helpers
@@ -118,8 +119,8 @@ print('BUILT opens at %.2f heads: ShrinkHead %.4f' % (DEFAULT_HEADS, hk['ShrinkH
 rig2.location.x = 24.0
 moves = {n: [round(float(x), 5) for x in r['heads'][i] - np.array(rig.matrix_world @ rig.data.bones[n].head_local)] for i, n in enumerate(names)}
 extra = {k.replace('__', '.'): [round(float(x), 5) for x in X[k]] for k in X.files}
-body['stylized_joint_moves'] = json.dumps(moves)
-t = bpy.data.texts.new('Stylized joints (json)')
-t.write(json.dumps({'about': 'How far each joint (bone head) moves at Stylized = 1, Blender units; places_for_half_bones: whole places.',
+body['humanoid_joint_moves'] = json.dumps(moves)
+t = bpy.data.texts.new('Humanoid joints (json)')
+t.write(json.dumps({'about': 'How far each joint (bone head) moves at Humanoid = 1, Blender units; places_for_half_bones: whole places.',
                     'moves': moves, 'places_for_half_bones': extra}, indent=1))
 bpy.ops.wm.save_as_mainfile(filepath=out, copy=False); print('BUILT', out)

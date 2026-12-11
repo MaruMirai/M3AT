@@ -304,7 +304,7 @@ if __name__ == '__main__':
     np.savez(os.path.join(DATA, 'stylized.npz'), P=P, HV=HV, D=P - s.V, HD=HV - s.hd['V'], pair=pair, bones=np.array(s.bones),
              heads=np.array([H[n] for n in s.bones]), tails=np.array([T[n] for n in s.bones]), scale=1.0)
     # build_blend.py's inputs: the keys (no body type corrections yet), and the half bones' places
-    np.savez(os.path.join(DATA, 'stylized_keys.npz'), body__Stylized=P - s.V, head__Stylized=HV - s.hd['V'])
+    np.savez(os.path.join(DATA, 'stylized_keys.npz'), body__Humanoid=P - s.V, head__Humanoid=HV - s.hd['V'])
     np.savez(os.path.join(DATA, 'stylized_extra_joints.npz'), **{('%s__%s' % (n, sd)): H['%s.%s' % (j, sd)]
              for n, j in (('hip_half', 'thigh'), ('arm_half', 'upper_arm')) for sd in 'LR'})
     floor = P[:, 2].min()

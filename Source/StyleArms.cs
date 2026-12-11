@@ -6,7 +6,7 @@ using Verse;
 namespace M3AT
 {
     // A body style's arms (BodyStyles.cs) put where the clips meant the hands to be. The clips were made on the chibi; a
-    // style's arms are longer (the stylized body's 1.2 times) and its head far smaller, so the same bone turns carry its
+    // style's arms are longer (the humanoid body's 1.2 times) and its head far smaller, so the same bone turns carry its
     // hands past what they meet: the pill past the mouth to beside the ear, a hand on the belly into it, a hand to the
     // head waving above it. After Chain places the style's bones, each hand is aimed where the chibi's hand is in the same
     // pose, against the chest (spine.003) and scaled by the style's trunk, and the arm solved to it (Reach): the elbow bent

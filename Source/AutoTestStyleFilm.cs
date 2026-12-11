@@ -13,7 +13,7 @@ namespace M3AT
     // stylefilm[_<take>] (2026-12-11): the cut-out takes (AutoTestCutouts.cs: walking, jogging, wading, crawling,
     // swimming, falling, hauling, the guns, the melee fighters, the benches and instruments) filmed as plain videos, one
     // per take (film_<take>.mp4), each from its scene's first side, plus a limp and a hop on one leg. Made to film every
-    // clip with its props on a body style (M3AT_BODYSTYLE=Stylized), for the review page of every clip
+    // clip with its props on a body style (M3AT_BODYSTYLE=Humanoid), for the review page of every clip
     // (previews/style_anim_2026-12-11/); each video's .clips.txt says which clips were posed in each frame.
     internal static partial class AutoTest
     {

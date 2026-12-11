@@ -41,7 +41,7 @@ namespace M3AT
         }
 
         // The most of the Shrinkhead key a shape in this style takes: MostShrink, or the style's own head size where that is
-        // more (the stylized body's 1.2 against the normal build's 1.1), so the style is drawn at the head it was made with.
+        // more (the humanoid body's 1.2 against the normal build's 1.1), so the style is drawn at the head it was made with.
         // A chibi shape (no style) is clamped as before.
         public float MostShrinkOf(string style)
         {
@@ -365,6 +365,13 @@ namespace M3AT
         // grown age, as head size and height go by), so a teenager keeps the chibi's body with its growing head, and takes
         // the style at that age. Everything that goes by the
         // pawn's body (ShapeFor, KeptHeight, the stride) asks this one test, so they agree.
+        // A body style's name as it is now: the humanoid body was called Stylized until 2026-12-11, and saved options
+        // and test runs (M3AT_BODYSTYLE, M3AT_STYLE) may still give that.
+        internal static string RenamedStyle(string name)
+        {
+            return name == "Stylized" ? "Humanoid" : name;
+        }
+
         internal static string BodyStyleOf(Pawn pawn)
         {
             string style = SettingsMod.Settings != null ? SettingsMod.Settings.bodyStyle : null;
