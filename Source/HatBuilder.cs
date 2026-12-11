@@ -22,12 +22,18 @@ namespace M3AT
         internal static int HatGrid = 64;            // voxels along the hat's longest side
         internal static int HatInset = 2;            // voxels the body is eroded by before it is taken out of the hat
         internal static float HatRound = 2.6f;       // the power of each level's rounded square (2 an ellipse; higher squarer; 0 none)
-        internal static int HatTriangles = 500;      // cut down to about this many triangles
+        internal static int HatTriangles = 700;      // cut down to about this many triangles (500 until 2026-12-10: 700 rounds the domes a little more)
         private const float HatInkReach = 6f;        // pixels in from a sprite's edge its outline ink may be (Bled; the sprites are read at 256, twice the race parts' size)
         internal static float HatCrownClear = 0.02f; // cells a brimmed hat's crown stands off the head at its foot
         internal static float HatClear = 0.012f;     // cells every hat place is kept off the head's skin (ClearOfHead)
         internal static int HatCapGrow = 2;          // voxels a brimmed hat's skull cap stands off the skin
         internal static float HatBrimThick = 0.02f;  // cells: a brim's thickness (HatBrim)
+        internal static bool HatOuterOnly = true;    // only the shell's outside kept (OuterOnly); harness: M3AT_HAT_OUTER=0
+        internal static float HatInnerReach = 0.12f; // cells: a triangle facing the body this near is the shell's inside
+        internal static int HatSmooth = 5;           // Taubin passes over the cut-down hat (SmoothHat); harness M3AT_HAT_SMOOTH (0 off)
+        internal static float HatFaceRows = 6f;      // sprite rows above the eye line the side sprites' say in front of the face starts (FaceFront)
+        internal static float HatFaceFront = 0.7f;   // a voxel's way round from the head's middle this much toward the front is in front of the face (FaceFront)
+        internal static float HatInnerFacing = 0.15f; // a triangle whose normal points back toward the head's middle by more than this is too
         internal static Action<string> HatSay;       // the harness's ear for why a brim was or wasn't found
         internal static bool LastBrim;               // whether the last hat built had a brim (for messages)
         internal static bool HatBrims = true;        // brims found and built flat (harness: M3AT_HAT_NO_BRIMS)
@@ -41,6 +47,23 @@ namespace M3AT
         // The built hat, or null if the sprites carve nothing. atlas is its image (the four sprites side by side, south,
         // east, north, west; 4 Size by Size, rows bottom first), as the piece's texture has it.
         internal Piece BuildHat(string name, HairBuilder.Sprites sp, HairBuilder hair, out Color32[] atlas)
+        {
+            string cached = HatCachePath(name, sp);   // HatCache.cs
+            atlas = null;
+            Piece hat = cached != null ? HatFromCache(cached, out atlas) : null;
+            if (hat != null)
+            {
+                return hat;
+            }
+            hat = BuildHatFresh(name, sp, hair, out atlas);
+            if (hat != null && cached != null)
+            {
+                HatToCache(cached, hat, atlas);
+            }
+            return hat;
+        }
+
+        private Piece BuildHatFresh(string name, HairBuilder.Sprites sp, HairBuilder hair, out Color32[] atlas)
         {
             HatFrame frame = new HatFrame(hair, CoversFace(sp, hair) ? 0f : HairBuilder.HatEyeLift);
             atlas = null;
@@ -172,6 +195,26 @@ namespace M3AT
                 core = next;
             }
 
+            // In front of the face, the side sprites say how far down the hat comes (2026-12-10, Maru: War Dogs' field cap
+            // grew a second peak down over the eyes). The front sprite draws a cap's peak seen from a little above, low
+            // over the eyes, and the side view couldn't carve there, as the face's own curve (brow, cheek) lies in front
+            // of a voxel against it; so a voxel ahead of the head's middle (by FaceFront of its way round) is kept only if
+            // a side sprite is solid at it too. A helmet drawn over the face is solid there from the side, so keeps it.
+            Vector3 faceMid = 0.5f * (addonHeadLow + addonHeadHigh);
+            Func<int, int, int, bool> FaceFront = (i, j, k) =>
+            {
+                Vector3 w = origin + new Vector3((i + 0.5f) * cell, (j + 0.5f) * cell, (k + 0.5f) * cell) - faceMid;
+                float flat = Mathf.Sqrt(w.x * w.x + w.z * w.z);
+                return flat > 1e-4f && w.z / flat > HatFaceFront && flat > 0.3f * w.magnitude;
+            };
+            // Only from the eyes down (HatFaceRows sprite rows above the eye line), where a false peak hangs: a trooper
+            // helmet's front sprite covers the forehead that its side sprite draws bare, and its forehead is the helmet.
+            // And not on a hat drawn over the face (CoversFace: the riot helmet's visor).
+            Func<int, int, bool> SideSays = (j, k) =>
+                rowOf[j] < HairBuilder.HatEyeRow - HatFaceRows
+                || (sp.px[1] != null && Opaque(1, colZ[k], rowOf[j])) || (sp.px[3] != null && Opaque(3, colZ[k], rowOf[j]));
+            bool sides = (sp.px[1] != null || sp.px[3] != null) && !CoversFace(sp, hair);
+
             bool[] occ = new bool[nx * ny * nz];
             int filled = 0;
             for (int k = 2; k < nz - 2; k++)
@@ -195,6 +238,10 @@ namespace M3AT
                             }
                             float col = v == 0 || v == 2 ? colX[j, i] : colZ[k];
                             kept = Opaque(v, col, row) || hidden[v * occ.Length + q];
+                        }
+                        if (kept && sides && FaceFront(i, j, k) && !SideSays(j, k))
+                        {
+                            kept = false;
                         }
                         if (kept)
                         {
@@ -262,6 +309,10 @@ namespace M3AT
                                     }
                                 }
                                 keep = Opaque(best, best == 0 || best == 2 ? colX[j, i] : colZ[k], rowOf[j]);
+                            }
+                            if (keep && sides && FaceFront(i, j, k) && !SideSays(j, k))
+                            {
+                                keep = false;   // in front of the face, the side sprites say how far down the hat comes (above)
                             }
                             if (keep)
                             {
@@ -397,8 +448,33 @@ namespace M3AT
                     tris = new List<int>(cut);
                 }
             }
-            ClearOfHead(verts);
-            return TexturedHat(name, all, frame, fit, brim, cell, verts, tris, out atlas);
+            if (brim != null)
+            {
+                UnderBrim(verts, tris, brim, cell);
+                WithoutIslands(verts, tris);
+                Compact(verts, tris);
+            }
+            if (HatSmooth > 0)
+            {
+                SmoothHat(verts, tris, brim, cell);
+            }
+            if (HatOuterOnly)
+            {
+                OuterOnly(verts, tris, brim, cell);
+                WithoutIslands(verts, tris);
+                Compact(verts, tris);
+                if (tris.Count < 12)
+                {
+                    return null;
+                }
+            }
+            ClearOfHead(verts, tris);
+            Piece hat = TexturedHat(name, all, frame, fit, brim, cell, verts, tris, out atlas);
+            if (hat != null && PaintsHats && (brim != null || HatPaintAll))
+            {
+                hat = PaintedHat(name, hat, brim != null ? 8 : 4, all, brim != null, ref atlas);   // HatPaint.cs
+            }
+            return hat;
         }
 
         // The sprites fitted to the chibi's head view by view: the drawn-over head's outline (the hair builder's head)
@@ -685,6 +761,7 @@ namespace M3AT
             }
         }
 
+        internal static float BrimFlat = 0.47f;     // a brim's ellipse at most this tall for its half width (BrimOf; 2026-12-10)
         internal static float BrimOverHead = 1.1f;   // a brim's ellipse at least this many times the drawn-over head's width
         private const float BrimJump = 0.12f;        // a brim's top: widening by this share of the widest row over three (or six) rows
         private const float BrimSteeper = 2.5f;      // and this many times as fast as over the rows before
@@ -796,7 +873,11 @@ namespace M3AT
                 float low = 0.5f * (bottom - jump) + 0.5f;
                 int mid = (jump + bottom) / 2;
                 float centre = 0.5f * (left[mid] + right[mid]);
-                if (half < BrimOverHead * headHalf || low < 2f || low > 0.8f * half || crown > BrimCrown * half)
+                // A brim drawn from a little above is a flat ellipse: 0.20-0.44 of its half width tall on the cowboy hat, both
+                // fedoras, the straw hat and Kiiro's sun hat. GrimWorld's marine helmets' cheek guards (0.50-0.53) and a
+                // beanie's turned-up cuff (Miho's, 0.67) widen at the foot of the sprite as a brim does, and built as
+                // bowler hats under the old limit (0.8).
+                if (half < BrimOverHead * headHalf || low < 2f || low > BrimFlat * half || crown > BrimCrown * half)
                 {
                     HatSay?.Invoke("view " + v + ": half " + half + " head " + headHalf + " low " + low + " crown " + crown + " jump " + jump);
                     continue;
@@ -835,6 +916,7 @@ namespace M3AT
                     continue;
                 }
                 int ellipseTop = jump;
+                HatSay?.Invoke("view " + v + ": brim found, half " + half + " head " + headHalf + " low " + low + " crown " + crown + " (over head " + (half / headHalf).ToString("F2") + ", flat " + (low / half).ToString("F2") + ", crown share " + (crown / half).ToString("F2") + ")");
                 brim.found[v] = true;
                 detected[v] = true;
                 brim.widestRow[v] = widestAt + 0.5f;
@@ -1206,8 +1288,9 @@ namespace M3AT
         // A built hat given its image (on the main thread, as textures are made there).
         internal static void HatTexture(Piece hat, Color32[] atlas, string name)
         {
-            int w = atlas.Length / HairBuilder.Size;
-            Texture2D t = new Texture2D(w, HairBuilder.Size, TextureFormat.RGBA32, true);
+            int w, h;
+            AtlasSize(atlas, out w, out h);   // the sprites side by side, or a painted hat's square (HatPaint.cs)
+            Texture2D t = new Texture2D(w, h, TextureFormat.RGBA32, true);
             t.SetPixels32(atlas);
             t.Apply(true);
             t.wrapMode = TextureWrapMode.Clamp;
@@ -1288,25 +1371,345 @@ namespace M3AT
             return face > 0 && covered >= FaceCover * face;
         }
 
+        // Only the shell's outside (2026-12-10, Maru: a hood "should just be an outer shell"): the carved shell is two or
+        // three voxels thick, and where its inside isn't under the skin (round a hood's face opening, the insides of
+        // its flaps over the neck, a helmet's lower rim) it showed as a skirt turned in toward the head. A triangle is
+        // the inside if the line out along its normal meets the body within HatInnerReach, or it faces the head's
+        // middle from that near the skin. The brim is kept whole (its underside faces the shoulders but is the brim).
+        // The figure's materials draw both sides (cullMode None), so the outside alone reads from within too.
+        private void OuterOnly(List<Vector3> verts, List<int> tris, HatBrim brim, float cell)
+        {
+            Piece body = pieces[0];
+            int[] bt = body.tris;
+            Vector3 lo = verts[0], hi = verts[0];
+            foreach (Vector3 v in verts)
+            {
+                lo = Vector3.Min(lo, v);
+                hi = Vector3.Max(hi, v);
+            }
+            Vector3 grow = Vector3.one * (HatInnerReach + 0.02f);
+            lo -= grow;
+            hi += grow;
+            List<int> near = new List<int>();
+            Vector3 headMid = Vector3.zero;
+            int headCount = 0;
+            bool[] head = OnHead();
+            for (int k = 0; k < bt.Length; k += 3)
+            {
+                Vector3 a = body.rest[bt[k]], b = body.rest[bt[k + 1]], c = body.rest[bt[k + 2]];
+                Vector3 m = (a + b + c) / 3f;
+                if (m.x >= lo.x && m.y >= lo.y && m.z >= lo.z && m.x <= hi.x && m.y <= hi.y && m.z <= hi.z)
+                {
+                    near.Add(k);
+                }
+                if (head[bt[k]])
+                {
+                    headMid += a;
+                    headCount++;
+                }
+            }
+            headMid /= Mathf.Max(1, headCount);
+            List<int> kept = new List<int>(tris.Count);
+            int dropped = 0;
+            for (int t = 0; t < tris.Count; t += 3)
+            {
+                Vector3 a = verts[tris[t]], b = verts[tris[t + 1]], c = verts[tris[t + 2]];
+                Vector3 n = Vector3.Cross(b - a, c - a).normalized * windingSign;
+                Vector3 mid = (a + b + c) / 3f;
+                bool inner = false;
+                if (brim == null || !brim.Holds(mid, cell, n))
+                {
+                    float nearest = float.MaxValue;
+                    foreach (int k in near)
+                    {
+                        Vector3 p = body.rest[bt[k]], q = body.rest[bt[k + 1]], r = body.rest[bt[k + 2]];
+                        float hit = RayHit(mid, n, p, q, r);
+                        if (hit >= 0f && hit < HatInnerReach)
+                        {
+                            inner = true;
+                            break;
+                        }
+                        nearest = Mathf.Min(nearest, (mid - ClosestOnTriangle(mid, p, q, r)).sqrMagnitude);
+                    }
+                    if (!inner)
+                    {
+                        // Facing back toward the head's middle (against the way out from it): the shell's inside, as
+                        // a hood's rim turned in round the face, which looks past the cheeks rather than at them.
+                        Vector3 outward = (mid - headMid).normalized;
+                        inner = Vector3.Dot(n, outward) < -HatInnerFacing
+                            || (Vector3.Dot(n, -outward) > 0.5f && nearest < HatInnerReach * HatInnerReach);
+                    }
+                }
+                if (inner)
+                {
+                    dropped++;
+                    continue;
+                }
+                kept.Add(tris[t]);
+                kept.Add(tris[t + 1]);
+                kept.Add(tris[t + 2]);
+            }
+            HatSay?.Invoke("outer only: " + dropped + " of " + tris.Count / 3 + " triangles were the shell's inside");
+            tris.Clear();
+            tris.AddRange(kept);
+        }
+
+        // A hat's sprites placed as the game draws them: its apparel's drawData moves (and scales) the sprite on the head
+        // (2026-12-10: GrimWorld's winged helmets, Imperial Warden, Lion, Castellan, draw the helmet low on a tall canvas
+        // to leave room for the wings and lift it 0.25 cells, so built from the sprite as it lies the helmet sat low and
+        // the face showed above it among the wings). Head apparel is drawn on the head's plane, HatPlane cells across.
+        internal const float HatPlane = 1.5f;
+
+        internal static HairBuilder.Sprites HatSpritesPlaced(HairBuilder.Sprites sp, Vector3[] offset, float scale)
+        {
+            const int S = HairBuilder.Size;
+            if (sp == null)
+            {
+                return null;
+            }
+            bool any = Mathf.Abs(scale - 1f) > 1e-3f;
+            foreach (Vector3 o in offset)
+            {
+                any |= Mathf.Abs(o.x) > 1e-4f || Mathf.Abs(o.z) > 1e-4f;
+            }
+            if (!any)
+            {
+                return sp;
+            }
+            Color32[][] moved = new Color32[4][];
+            for (int v = 0; v < 4; v++)
+            {
+                Color32[] px = sp.px[v];
+                if (px == null)
+                {
+                    continue;
+                }
+                float dx = offset[v].x / HatPlane * S, dy = -offset[v].z / HatPlane * S;   // pixels: right, and down the rows
+                Color32[] o = new Color32[S * S];
+                for (int r = 0; r < S; r++)
+                {
+                    for (int c = 0; c < S; c++)
+                    {
+                        float x = (c + 0.5f - dx - 0.5f * S) / scale + 0.5f * S - 0.5f;
+                        float y = (r + 0.5f - dy - 0.5f * S) / scale + 0.5f * S - 0.5f;
+                        o[r * S + c] = x < -1f || y < -1f || x > S || y > S ? new Color32(0, 0, 0, 0) : HairBuilder.Sample(px, x, y);
+                    }
+                }
+                moved[v] = o;
+            }
+            return HairBuilder.From(moved[0], moved[1], moved[2], false, sp.west ? moved[3] : null);
+        }
+
+        // Each view's offset (south, east, north, west) and the scale of an apparel's drawData, for HatSpritesPlaced.
+        internal static Vector3[] HatOffsets(ThingDef def, out float scale)
+        {
+            Vector3[] o = new Vector3[4];
+            scale = 1f;
+            DrawData d = def?.apparel?.drawData;
+            if (d == null)
+            {
+                return o;
+            }
+            Rot4[] rots = { Rot4.South, Rot4.East, Rot4.North, Rot4.West };
+            for (int v = 0; v < 4; v++)
+            {
+                o[v] = d.OffsetForRot(rots[v]);
+            }
+            scale = d.scale > 0f ? d.scale : 1f;
+            return o;
+        }
+
+        // A brimmed hat's bits outside the crown at the brim's height dropped (2026-12-10): the skull cap round the forehead
+        // and the cut-down join of crown and brim left a few crown triangles out past the crown's foot lying on the brim,
+        // drawn in the band's colour as dark flaps on the cowboy hat's and War Dogs' fedora's front brim. Out there and
+        // no higher than the brim's top, a crown triangle is under the brim or through it, so it goes.
+        private void UnderBrim(List<Vector3> verts, List<int> tris, HatBrim brim, float cell)
+        {
+            List<int> kept = new List<int>(tris.Count);
+            int dropped = 0;
+            for (int t = 0; t < tris.Count; t += 3)
+            {
+                Vector3 a = verts[tris[t]], b = verts[tris[t + 1]], c = verts[tris[t + 2]];
+                Vector3 mid = (a + b + c) / 3f;
+                Vector3 n = Vector3.Cross(b - a, c - a).normalized * windingSign;
+                bool onBrim = brim.Holds(mid, cell, n);
+                float ex = (mid.x - brim.centre.x) / brim.crownRx, ez = (mid.z - brim.centre.z) / brim.crownRz;
+                bool outside = ex * ex + ez * ez > 1.1f * 1.1f;
+                if (!onBrim && outside && mid.y <= brim.HeightAt(mid.x, mid.z) + brim.thick + cell)
+                {
+                    dropped++;
+                    continue;
+                }
+                kept.Add(tris[t]);
+                kept.Add(tris[t + 1]);
+                kept.Add(tris[t + 2]);
+            }
+            HatSay?.Invoke("under the brim: " + dropped + " crown triangles past its foot dropped");
+            tris.Clear();
+            tris.AddRange(kept);
+            // And the crown's foot drawn in to its oval: the cut-down crown's lowest ring flared out over the brim in
+            // tabs (the band's colour on the brim). Crown vertices (on no brim triangle) at the brim's height and past
+            // the foot's oval are moved straight in to it.
+            bool[] onBrimVert = new bool[verts.Count];
+            for (int t = 0; t < tris.Count; t += 3)
+            {
+                Vector3 a = verts[tris[t]], b = verts[tris[t + 1]], c = verts[tris[t + 2]];
+                Vector3 n = Vector3.Cross(b - a, c - a).normalized * windingSign;
+                if (brim.Holds((a + b + c) / 3f, cell, n))
+                {
+                    onBrimVert[tris[t]] = onBrimVert[tris[t + 1]] = onBrimVert[tris[t + 2]] = true;
+                }
+            }
+            int moved = 0;
+            for (int i = 0; i < verts.Count; i++)
+            {
+                Vector3 p = verts[i];
+                if (onBrimVert[i] || p.y > brim.HeightAt(p.x, p.z) + 3f * brim.thick + cell)
+                {
+                    continue;
+                }
+                float ex = (p.x - brim.centre.x) / brim.crownRx, ez = (p.z - brim.centre.z) / brim.crownRz;
+                float r = Mathf.Sqrt(ex * ex + ez * ez);
+                if (r > 1f)
+                {
+                    verts[i] = new Vector3(brim.centre.x + (p.x - brim.centre.x) / r, p.y, brim.centre.z + (p.z - brim.centre.z) / r);
+                    moved++;
+                }
+            }
+            HatSay?.Invoke("under the brim: " + moved + " crown foot vertices drawn in to its oval");
+        }
+
+        // The cut-down hat smoothed (2026-12-10, Maru: would smoothing help?): the surface nets are smoothed on the voxels,
+        // but lumps several voxels across outlive the cut to a few hundred triangles. Taubin's way (a pass toward the
+        // neighbours' mean, then one as far back out, a touch further), so it rounds without shrinking. The open edges
+        // (where the inside under the skin was dropped) and the brim (built flat) stay put.
+        private void SmoothHat(List<Vector3> verts, List<int> tris, HatBrim brim, float cell)
+        {
+            int n = verts.Count;
+            List<int>[] near = new List<int>[n];
+            Dictionary<long, int> edgeUse = new Dictionary<long, int>();
+            for (int t = 0; t < tris.Count; t += 3)
+            {
+                for (int e = 0; e < 3; e++)
+                {
+                    int a = tris[t + e], b = tris[t + (e + 1) % 3];
+                    (near[a] = near[a] ?? new List<int>()).Add(b);
+                    long key = (long)Math.Min(a, b) * n + Math.Max(a, b);
+                    int c;
+                    edgeUse.TryGetValue(key, out c);
+                    edgeUse[key] = c + 1;
+                }
+            }
+            bool[] pinned = new bool[n];
+            foreach (KeyValuePair<long, int> kv in edgeUse)
+            {
+                if (kv.Value == 1)
+                {
+                    pinned[kv.Key / n] = true;
+                    pinned[kv.Key % n] = true;
+                }
+            }
+            if (brim != null)
+            {
+                for (int t = 0; t < tris.Count; t += 3)
+                {
+                    Vector3 a = verts[tris[t]], b = verts[tris[t + 1]], c = verts[tris[t + 2]];
+                    Vector3 nrm = Vector3.Cross(b - a, c - a).normalized * windingSign;
+                    if (brim.Holds((a + b + c) / 3f, cell, nrm))
+                    {
+                        pinned[tris[t]] = pinned[tris[t + 1]] = pinned[tris[t + 2]] = true;
+                    }
+                }
+            }
+            Vector3[] pos = verts.ToArray();
+            for (int pass = 0; pass < 2 * HatSmooth; pass++)
+            {
+                float k = (pass & 1) == 0 ? 0.5f : -0.53f;
+                Vector3[] next = (Vector3[])pos.Clone();
+                for (int v = 0; v < n; v++)
+                {
+                    if (pinned[v] || near[v] == null)
+                    {
+                        continue;
+                    }
+                    Vector3 mean = Vector3.zero;
+                    foreach (int w in near[v])
+                    {
+                        mean += pos[w];
+                    }
+                    next[v] = pos[v] + k * (mean / near[v].Count - pos[v]);
+                }
+                pos = next;
+            }
+            for (int v = 0; v < n; v++)
+            {
+                verts[v] = pos[v];
+            }
+        }
+
+        // Distance along the ray from o in way d to triangle abc (either side), or -1 if it misses.
+        private static float RayHit(Vector3 o, Vector3 d, Vector3 a, Vector3 b, Vector3 c)
+        {
+            Vector3 e1 = b - a, e2 = c - a;
+            Vector3 pv = Vector3.Cross(d, e2);
+            float det = Vector3.Dot(e1, pv);
+            if (Mathf.Abs(det) < 1e-9f)
+            {
+                return -1f;
+            }
+            float inv = 1f / det;
+            Vector3 tv = o - a;
+            float u = Vector3.Dot(tv, pv) * inv;
+            if (u < 0f || u > 1f)
+            {
+                return -1f;
+            }
+            Vector3 qv = Vector3.Cross(tv, e1);
+            float v = Vector3.Dot(d, qv) * inv;
+            if (v < 0f || u + v > 1f)
+            {
+                return -1f;
+            }
+            float t = Vector3.Dot(e2, qv) * inv;
+            return t > 0f ? t : -1f;
+        }
+
         // Each place of the hat nearer the head's skin than HatClear, or under it, moved out along the skin's normal to
         // HatClear: the fitted outline stands only a pixel or two off the 2D head, and smoothing and cutting down pull a
         // shell in by about a voxel, so close helmets (VAE's troopers) and the chef's toque's band showed skin through.
-        private void ClearOfHead(List<Vector3> verts)
+        private void ClearOfHead(List<Vector3> verts, List<int> tris)
         {
+            // 2026-12-10 (Maru: smoothing tends to make a hat smaller, so it may need anti-clipping after): measured,
+            // smoothing didn't add clipping, but two kinds were left. Corners alone were cleared, so a flat triangle
+            // between two cleared corners still cut through the round skull; and only the head's skin was looked at, so
+            // a hood's flaps sank up to 0.16 cells into the shoulders and chest (anim_scripts/hatbuild/clipcheck.py).
+            // Now every body triangle near the hat counts, and points across each hat triangle too (its edges' middles,
+            // its middle, its thirds): one under the clearance pushes the triangle's corners out along the skin's
+            // normal by its shortfall. A few passes, as a push can bring a neighbour under.
             Piece body = pieces[0];
-            bool[] head = OnHead();
             int[] t = body.tris;
+            Vector3 lo = verts[0], hi = verts[0];
+            foreach (Vector3 p in verts)
+            {
+                lo = Vector3.Min(lo, p);
+                hi = Vector3.Max(hi, p);
+            }
+            Vector3 grow = Vector3.one * 0.05f;
+            lo -= grow;
+            hi += grow;
             List<int> on = new List<int>();
             for (int k = 0; k < t.Length; k += 3)
             {
-                if (head[t[k]] || head[t[k + 1]] || head[t[k + 2]])
+                Vector3 a = body.rest[t[k]], b = body.rest[t[k + 1]], c = body.rest[t[k + 2]];
+                Vector3 mn = Vector3.Min(a, Vector3.Min(b, c)), mx = Vector3.Max(a, Vector3.Max(b, c));
+                if (mx.x >= lo.x && mx.y >= lo.y && mx.z >= lo.z && mn.x <= hi.x && mn.y <= hi.y && mn.z <= hi.z)
                 {
                     on.Add(k);
                 }
             }
-            for (int i = 0; i < verts.Count; i++)
+            // How far a place is short of the clearance (0 if clear), and the way out.
+            Func<Vector3, Vector3> Shortfall = v =>
             {
-                Vector3 v = verts[i];
                 float best = float.MaxValue;
                 Vector3 nearest = v, normal = Vector3.up;
                 foreach (int k in on)
@@ -1324,7 +1727,57 @@ namespace M3AT
                 float above = Vector3.Dot(v - nearest, normal);
                 if (above < HatClear && best < 4f * HatClear * HatClear + above * above)
                 {
-                    verts[i] = v + normal * (HatClear - above);
+                    return normal * (HatClear - above);
+                }
+                return Vector3.zero;
+            };
+            Vector3[] W = { new Vector3(0.5f, 0.5f, 0f), new Vector3(0f, 0.5f, 0.5f), new Vector3(0.5f, 0f, 0.5f), new Vector3(1f / 3f, 1f / 3f, 1f / 3f),
+                new Vector3(0.5f, 0.25f, 0.25f), new Vector3(0.25f, 0.5f, 0.25f), new Vector3(0.25f, 0.25f, 0.5f) };
+            for (int pass = 0; pass < 3; pass++)
+            {
+                Vector3[] push = new Vector3[verts.Count];
+                bool any = false;
+                for (int i = 0; i < verts.Count; i++)
+                {
+                    Vector3 s = Shortfall(verts[i]);
+                    if (s.sqrMagnitude > 0f)
+                    {
+                        push[i] = s;
+                        any = true;
+                    }
+                }
+                for (int k = 0; k + 2 < tris.Count; k += 3)
+                {
+                    Vector3 a = verts[tris[k]], b = verts[tris[k + 1]], c = verts[tris[k + 2]];
+                    Vector3 most = Vector3.zero;
+                    foreach (Vector3 w in W)
+                    {
+                        Vector3 s = Shortfall(a * w.x + b * w.y + c * w.z);
+                        if (s.sqrMagnitude > most.sqrMagnitude)
+                        {
+                            most = s;
+                        }
+                    }
+                    if (most.sqrMagnitude == 0f)
+                    {
+                        continue;
+                    }
+                    any = true;
+                    for (int e = 0; e < 3; e++)
+                    {
+                        if (most.sqrMagnitude > push[tris[k + e]].sqrMagnitude)
+                        {
+                            push[tris[k + e]] = most;
+                        }
+                    }
+                }
+                if (!any)
+                {
+                    break;
+                }
+                for (int i = 0; i < verts.Count; i++)
+                {
+                    verts[i] += push[i];
                 }
             }
         }

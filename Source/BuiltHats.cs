@@ -10,7 +10,9 @@ namespace M3AT
     // Hats built from their sprites in the game (HatBuilder.cs; the builtHats option, on). Headgear on the hat layer
     // (Overhead) with no garment of its own is drawn as a hat built from its own sprites rather than the nearest garment
     // standing in for it, unless the player chose garments for it in the clothing tool or a garment names it (stands_for):
-    // those are tuned matches, made by hand. Each is built once per sprite and wearer's head (a race's head another size
+    // those are tuned matches, made by hand. A hat whose built hat was judged against its stand-in and kept
+    // (SkinnedFigure.BuiltHatChecked, built_hats.txt) is built even where a garment names it: the garment is then the
+    // fallback, drawn with the option off or until the hat is made. Each is built once per sprite and wearer's head (a race's head another size
     // is fitted to the human one first, as its hairstyles are: HairBuilder.HatForHead), on another thread (a few tenths
     // of a second each), at most HatBuildsAtOnce at a time; until it is made the stand-in is drawn. The built hat rides
     // the head bone, drawn as a race part is (DrawAddon), in the apparel's colour, and the hair is tucked under it as
@@ -66,6 +68,59 @@ namespace M3AT
             get { return SettingsMod.Settings == null || SettingsMod.Settings.builtHats; }
         }
 
+        // Autotest only (builthats with M3AT_HAT_BOTH): tuned headgear (stands_for, the clothing tool's choices) is built
+        // too, to judge the tuned match against the built hat.
+        internal static bool BuildTunedHats;
+
+        // The clothing tool's choice of the hat built from the apparel's sprites (Items window, "Built from its
+        // pictures"): built even where a garment names it. No garment has this name, so ChosenStandIns takes it as none.
+        public const string BuiltChoice = "^";
+
+        // Headgear whose build gave nothing (Finish): drawn as its stand-in all the same, so counted as matched.
+        private static readonly HashSet<string> builtNothing = new HashSet<string>();
+        internal static int BuiltNothingVersion;
+
+        // Whether this apparel could be built as a hat at all: headgear on the hat layer with a worn sprite and no
+        // garment of its own. The Items window offers "Built from its pictures" for these.
+        internal static bool CanBuildHat(ThingDef def)
+        {
+            return def != null && def.apparel != null && skin != null && def.apparel.layers != null
+                && def.apparel.layers.Contains(ApparelLayerDefOf.Overhead) && !string.IsNullOrEmpty(def.apparel.wornGraphicPath)
+                && skin.GarmentOf(def) < 0;
+        }
+
+        // Whether it is built with no choice made for it in the clothing tool: what Automatic gives.
+        internal static bool BuildsHatByDefault(ThingDef def)
+        {
+            return BuiltHatsOn && CanBuildHat(def) && (skin.StandsFor(def).Length == 0 || skin.BuiltHatChecked(def));
+        }
+
+        // Whether it is drawn as its built hat, as the content view counts it: built by the rules (BuildsHat) and not
+        // known to have built nothing.
+        internal static bool DrawnAsBuiltHat(ThingDef def)
+        {
+            return BuildsHat(def) && !builtNothing.Contains(def.defName);
+        }
+
+        // Whether a mod's (or race's) apparel was tuned by hand: any of it with no garment of its own named by a
+        // garment's stands_for line, or its built hat checked and kept (built_hats.txt). A tuned mod's matches and built
+        // hats all say (tuned), as the whole mod was checked over (Maru, 2026-12-10).
+        internal static bool ClothesTuned(IEnumerable<ThingDef> apparel)
+        {
+            if (skin == null || apparel == null)
+            {
+                return false;
+            }
+            foreach (ThingDef d in apparel)
+            {
+                if (skin.GarmentOf(d) <= 0 && (skin.StandsFor(d).Length > 0 || skin.BuiltHatChecked(d)))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         // Whether this apparel is drawn as a hat built from its sprites.
         internal static bool BuildsHat(ThingDef def)
         {
@@ -79,13 +134,21 @@ namespace M3AT
                 return yes;
             }
             int[] chosen;
-            yes = def.apparel.layers != null && def.apparel.layers.Contains(ApparelLayerDefOf.Overhead)
-                && !string.IsNullOrEmpty(def.apparel.wornGraphicPath)
-                && skin.GarmentOf(def) < 0
-                && !ChosenStandIns(skin, def, out chosen)
-                && skin.StandsFor(def).Length == 0;
+            string choice;
+            bool picked = SettingsMod.Settings != null && SettingsMod.Settings.clothingChoices != null
+                && SettingsMod.Settings.clothingChoices.TryGetValue(def.defName, out choice) && choice == BuiltChoice;
+            yes = CanBuildHat(def)
+                && (BuildTunedHats || picked || (!ChosenStandIns(skin, def, out chosen) && (skin.StandsFor(def).Length == 0 || skin.BuiltHatChecked(def))));
             buildsHat[def] = yes;
             return yes;
+        }
+
+        // The painting option changed: every built hat is built again (the next draw starts each anew).
+        internal static void BuiltHatsRebuild()
+        {
+            builtHats.Clear();
+            pending = 0;
+            BuiltHatsChanged();
         }
 
         // The clothing tool's choices or the option changed: what is built is looked at again.
@@ -143,6 +206,8 @@ namespace M3AT
             {
                 frame = skin.PrepareHatBuilds();
                 sprites = frame != null ? HairBuilder.Read(path) : null;
+                float drawScale;
+                sprites = SkinnedFigure.HatSpritesPlaced(sprites, SkinnedFigure.HatOffsets(a.def, out drawScale), drawScale);   // as the game places it (drawData)
                 string headKey;
                 sprites = HairBuilder.HatForHead(sprites, pawn, out headKey);
                 b.hidesHair = sprites != null && frame != null && CoversHead(sprites.px[2], frame.HeadMask(2));
@@ -195,6 +260,10 @@ namespace M3AT
             BuiltHatsVersion++;
             if (b.piece == null)
             {
+                if (builtNothing.Add(def.defName))
+                {
+                    BuiltNothingVersion++;
+                }
                 Log.Message(Tag + "the hat " + def.defName + " built nothing from its sprites" + (b.error != null ? " (" + b.error + ")" : "") + ", so it is drawn as the garment standing in for it.");
                 return;
             }
@@ -240,6 +309,28 @@ namespace M3AT
         {
             Apparel a;
             return BuiltHatOn(pawn, out a) != null && a.def == def;
+        }
+
+        // The garments drawn on the pawn for each worn apparel, named: "Def=Garment+Garment" ("own" first when it has its
+        // own garment, as another mod's pack may give it), for the report.
+        internal static string GarmentsDrawnForTest(Pawn pawn)
+        {
+            Apparel[] worn = new Apparel[skin.Pieces];
+            WornGarments(pawn, worn);
+            List<string> parts = new List<string>();
+            foreach (Apparel a in pawn.apparel.WornApparel)
+            {
+                List<string> names = new List<string>();
+                for (int g = 1; g < skin.Pieces; g++)
+                {
+                    if (worn[g] == a)
+                    {
+                        names.Add((skin.GarmentOf(a.def) == g ? "own " : "") + skin.PieceName(g));
+                    }
+                }
+                parts.Add(a.def.defName + "=" + (names.Count > 0 ? string.Join("+", names.ToArray()) : "none"));
+            }
+            return string.Join(", ", parts.ToArray());
         }
 
         // Whether the face's layers are drawn on it with what it wears (HidesFace).

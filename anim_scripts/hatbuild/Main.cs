@@ -38,6 +38,31 @@ namespace M3AT
             return new HairBuilder(body.rest, body.tris, s.OnHead(), body.keys, turn, s.boneHead[s.headBone], "", false, s.Scalp(), s.OnArm(), s.faceFrame);
         }
 
+        // M3AT_HAT_CACHE_TEST: the hat written to the disk cache's format and read back, compared.
+        internal static string HarnessCacheRoundTrip(Piece hat, Color32[] atlas, string file)
+        {
+            HatToCache(file, hat, atlas);
+            Color32[] back;
+            Piece p = HatFromCache(file, out back);
+            if (p == null)
+            {
+                return "cache: did not read back";
+            }
+            int w0, h0, w1, h1;
+            AtlasSize(atlas, out w0, out h0);
+            AtlasSize(back, out w1, out h1);
+            bool same = p.rest.Length == hat.rest.Length && p.tris.Length == hat.tris.Length && back.Length == atlas.Length && w0 == w1 && h0 == h1;
+            for (int i = 0; same && i < p.rest.Length; i++)
+            {
+                same = p.rest[i] == hat.rest[i] && p.uvs[i] == hat.uvs[i];
+            }
+            for (int i = 0; same && i < atlas.Length; i += 97)
+            {
+                same = atlas[i].r == back[i].r && atlas[i].a == back[i].a;
+            }
+            return "cache: " + (same ? "same" : "DIFFERENT") + ", " + new FileInfo(file).Length / 1024 + " KB, image " + w1 + "x" + h1;
+        }
+
         internal Piece HarnessBody()
         {
             return pieces[0];
@@ -102,7 +127,18 @@ namespace M3AT
             Knob("M3AT_HAT_CLEAR", x => SkinnedFigure.HatClear = x);
             Knob("M3AT_HAT_BRIM_THICK", x => SkinnedFigure.HatBrimThick = x);
             Knob("M3AT_HAT_BRIM_OVER", x => SkinnedFigure.BrimOverHead = x);
-            if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("M3AT_HAT_DEBUG")))
+            Knob("M3AT_HAT_INNER_REACH", x => SkinnedFigure.HatInnerReach = x);
+            Knob("M3AT_HAT_INNER_FACING", x => SkinnedFigure.HatInnerFacing = x);
+            Knob("M3AT_HAT_PAINT", x => SkinnedFigure.HatPaint = x != 0f);
+            Knob("M3AT_HAT_PAINT_ALL", x => SkinnedFigure.HatPaintAll = x != 0f);
+            Knob("M3AT_HAT_PAINT_SIZE", x => SkinnedFigure.HatPaintSize = (int)x);
+            SkinnedFigure.HatMaterial = Environment.GetEnvironmentVariable("M3AT_HAT_MATERIAL");
+            Knob("M3AT_HAT_FACE_FRONT", x => SkinnedFigure.HatFaceFront = x);
+            Knob("M3AT_HAT_SMOOTH", x => SkinnedFigure.HatSmooth = (int)x);
+            Knob("M3AT_HAT_BRIM_FLAT", x => SkinnedFigure.BrimFlat = x);
+            SkinnedFigure.HatCacheOn = false;   // every run builds afresh
+            Knob("M3AT_HAT_OUTER", x => SkinnedFigure.HatOuterOnly = x != 0f);
+            if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("M3AT_HAT_DEBUG")) || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("M3AT_HAT_SAY")))
             {
                 SkinnedFigure.HatSay = m => Console.WriteLine("  " + m);
             }
@@ -154,17 +190,27 @@ namespace M3AT
                 // <prefix>@<head prefix>: the hat is drawn for another head (a race's, as Kiiro's hats are), so it is fitted
                 // from that head's box to the human one first, as the game fits a race's hairstyle (HairBuilder.FitToHuman).
                 string[] parts = args[k + 1].Split('@');
+                // <prefix>#x,z: the apparel's drawData offset (cells, every view), as the game places the sprite.
+                string[] shift = parts[0].Split('#');
+                parts[0] = shift[0];
                 HairBuilder.Sprites sprites = Sprites(parts[0]);
+                if (shift.Length > 1)
+                {
+                    string[] xz = shift[1].Split(',');
+                    Vector3 off = new Vector3(float.Parse(xz[0], CultureInfo.InvariantCulture), 0f, float.Parse(xz[1], CultureInfo.InvariantCulture));
+                    sprites = SkinnedFigure.HatSpritesPlaced(sprites, new[] { off, off, off, off }, 1f);
+                }
                 if (parts.Length > 1)
                 {
                     HairBuilder.Sprites race = Sprites(parts[1]), human = Sprites(args[1]);
-                    Color32[][] fitted = new Color32[4][];
-                    for (int v = 0; v < 4; v++)
+                    int[][] boxes = new int[3][];
+                    for (int v = 0; v < 3; v++)
                     {
-                        int hv = v == 3 ? 1 : v;   // a west sprite is laid out as the east one, as are the heads'
-                        int[] box = HairBuilder.BoxOf(human.px[hv]);
-                        fitted[v] = v == 3 && sprites.px[3] == sprites.px[1] ? null : HairBuilder.FitToHuman(sprites.px[v], race.px[hv], box);
+                        boxes[v] = HairBuilder.BoxOf(human.px[v]);
                     }
+                    bool ownWest = sprites.px[3] != null && sprites.px[3] != sprites.px[1];
+                    Color32[][] fitted = HairBuilder.FitHatToHuman(new[] { sprites.px[0], sprites.px[1], sprites.px[2], ownWest ? sprites.px[3] : null },
+                        new[] { race.px[0], race.px[1], race.px[2] }, boxes);
                     sprites = HairBuilder.From(fitted[0], fitted[1], fitted[2], false, fitted[3]);
                     Console.WriteLine(name + ": fitted from the head " + Path.GetFileName(parts[1]));
                 }
@@ -175,8 +221,14 @@ namespace M3AT
                     failed++;
                     continue;
                 }
+                if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("M3AT_HAT_CACHE_TEST")))
+                {
+                    Console.WriteLine(name + ": " + SkinnedFigure.HarnessCacheRoundTrip(hat, atlas, Path.Combine(outDir, name + ".hat")));
+                }
                 WriteObj(Path.Combine(outDir, name + ".obj"), hat.rest, hat.tris, hat.uvs, name + ".png");
-                File.WriteAllBytes(Path.Combine(outDir, name + ".png"), Png(atlas, atlas.Length / HairBuilder.Size / HairBuilder.Size * HairBuilder.Size, HairBuilder.Size));
+                int aw, ah;
+                SkinnedFigure.AtlasSize(atlas, out aw, out ah);
+                File.WriteAllBytes(Path.Combine(outDir, name + ".png"), Png(atlas, aw, ah));
                 Console.WriteLine(name + ": " + (SkinnedFigure.LastBrim ? "brim, " : "") + hat.tris.Length / 3 + " triangles, " + hat.rest.Length + " vertices, " + watch.ElapsedMilliseconds + " ms");
             }
             return failed > 0 ? 1 : 0;
