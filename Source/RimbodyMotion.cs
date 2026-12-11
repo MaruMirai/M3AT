@@ -1,0 +1,851 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using HarmonyLib;
+using IsoRim;
+using RimWorld;
+using UnityEngine;
+using Verse;
+using Verse.AI;
+
+namespace M3AT
+{
+    // Rimbody's workouts (Maux36.Rimbody, Workshop 3354086860) played on the chibi (2026-12-09): the gym clips made in
+    // Blender (anim_scripts/mocap/gym_procedural.py and the pose dumps, gym_export.py; anim.txt's gym_* lines) at the
+    // machine, with their props, from the moment Rimbody starts counting the workout (its driver's tickProgress, which
+    // also times them). Which clips a workout plays (GymWorkouts) goes by the workout's name (its building's or item's
+    // ModExtensionRimbodyTarget entry) or, for those without a building, the job. A machine's figure is set where the
+    // clip has the machine (its gym_fixed line) against where IsoRim draws the building (its centre, turned by its
+    // rotation; the pack's models face north and fit their footprint); anything else at the pawn, facing its way.
+    // A lead-in (the bench's lying down, the jump to the pull-up rail, getting into the plank) plays first, then the
+    // loop; a way out (the drop off the rail, getting up from the plank) plays when the workout ends, while the pawn
+    // stands still where it was (a pawn that walks straight off to its next job skips it). The props: the bench's bar
+    // (in place of the meshes pack's, WorkoutPartGraphicPatch), a dumbbell in each hand (one cut from the pack's pair at load, GymDumbbell), the carried kettlebell, chunk or ball
+    // where the clip has it (Api.DrawItem). Not yet: the barbell's deadlift and back squat (the building's own bar
+    // would have to be hidden), dips, the dummy's turn.
+    public static partial class WalkFigures
+    {
+        private enum GymAnchor { Machine, Pawn, Prop }
+
+        private sealed class GymWorkout
+        {
+            public string lead, loop, wayOut;
+            public string leadMirror;   // the lead-in mirrored (getting on from the machine's other side), or null
+            public GymAnchor anchor;
+            public string anchorSlot;   // GymAnchor.Prop: the prop whose first frame is the machine's place
+            public GymWorkout(string loop, GymAnchor anchor, string lead = null, string wayOut = null, string anchorSlot = null, string leadMirror = null)
+            {
+                this.loop = loop;
+                this.anchor = anchor;
+                this.lead = lead;
+                this.wayOut = wayOut;
+                this.anchorSlot = anchorSlot;
+                this.leadMirror = leadMirror;
+            }
+        }
+
+        // By workout name (a building's or item's), then by job def for the workouts without one.
+        private static readonly Dictionary<string, GymWorkout> GymWorkouts = new Dictionary<string, GymWorkout>
+        {
+            { "treadmill_name", new GymWorkout("gym_treadmill", GymAnchor.Machine) },
+            { "cycling_name", new GymWorkout("gym_bike", GymAnchor.Machine, "gym_bike_in", leadMirror: "gym_bike_in_m") },
+            { "benchpress_name", new GymWorkout("gym_bench", GymAnchor.Machine, "gym_bench_in", leadMirror: "gym_bench_in_m") },
+            { "pullups_name", new GymWorkout("gym_pullup", GymAnchor.Machine, "gym_pullup_in", "gym_pullup_out") },
+            { "reactivetraining_name", new GymWorkout("gym_dummy", GymAnchor.Prop, anchorSlot: "dummy") },
+            { "bicepcurl_name", new GymWorkout("gym_curl", GymAnchor.Pawn) },
+            { "overheadshoulderpress_name", new GymWorkout("gym_press", GymAnchor.Pawn) },
+            { "kettlebellswing_name", new GymWorkout("gym_kettle", GymAnchor.Pawn) },
+            { "sbll_name", new GymWorkout("gym_ball", GymAnchor.Pawn) },
+            { "Rimbody_DoStrengthPushUps", new GymWorkout("gym_pushup", GymAnchor.Pawn, "gym_pushup_in") },
+            { "Rimbody_DoBodyWeightPlank", new GymWorkout("gym_plank", GymAnchor.Pawn, "gym_plank_in", "gym_plank_out") },
+            { "Rimbody_DoChunkLifting", new GymWorkout("gym_chunk_lift", GymAnchor.Pawn) },
+            { "Rimbody_DoChunkOverheadPress", new GymWorkout("gym_chunk_press", GymAnchor.Pawn) },
+            { "Rimbody_DoChunkSquats", new GymWorkout("gym_chunk_squat", GymAnchor.Pawn) },
+        };
+
+        // Carried things drawn as the meshes pack's model with the clip's whole placing (tilted with the swing, at the
+        // carried size), not as the item lies on the ground (Api.DrawItem, upright and at its ground size: the
+        // kettlebell stood head-high over the hands at the top of the swing). The chunk stays an item: the game picks
+        // which boulder it is.
+        private static readonly Dictionary<string, string> GymSlotModels = new Dictionary<string, string>
+        {
+            { "kettle", "pack:Rimbody_Kettlebell" }, { "ball", "pack:Rimbody_ExerciseBall" },
+        };
+
+        // The carried thing's size on the ground against how the clip drew it: the pose dumps drew the chunk at 0.92 and
+        // the kettlebell at 0.8, IsoRim's carried size (0.8 of the ground's).
+        private static readonly Dictionary<string, float> GymGroundSize = new Dictionary<string, float>
+        {
+            { "chunk", 0.92f / 0.8f }, { "kettle", 1f }, { "ball", 1f },
+        };
+
+        private const float GymOutReach = 1.2f;   // cells: a way out plays only while the pawn is this near where it worked out
+        private const float TicksPerSecond = 60f;
+
+        private static bool gymLooked;
+        private static Type gymDriverType, gymTargetExt;
+        private static FieldInfo gymTick, gymIndex, gymWorkouts, gymName;
+        private static ModContentPack gymPack;
+
+        // Where and what each pawn last worked out (for its way out), by thingIDNumber.
+        private sealed class GymSeen
+        {
+            public GymWorkout workout;
+            public Vector3 at;
+            public float yaw;
+            public int lastTick;     // the last tick it was seen working out
+            public int outStart = -1;
+        }
+        private static readonly Dictionary<int, GymSeen> gymSeen = new Dictionary<int, GymSeen>();
+
+        // Which side each pawn gets onto its machine from (the lead-in or its mirror), chosen as it comes near, by
+        // thingIDNumber: the job it was chosen for (Job.loadID) and whether it is the mirror.
+        private static readonly Dictionary<int, KeyValuePair<int, bool>> gymSide = new Dictionary<int, KeyValuePair<int, bool>>();
+
+        // Cells from the end of its path over which a pawn walking to a machine is drawn walking instead to where the
+        // workout's first frame stands (beside the bench, under the rail), so the lead-in starts where it arrives rather
+        // than jumping there from the middle of its cell; and the share of that (the last part) over which it turns to
+        // the first frame's facing.
+        private const float GymApproachCells = 1.6f;
+        private const float GymTurnShare = 0.5f;
+        private const float GymSideChoose = 3f;
+
+        // After a way out (getting up from the plank ends half a cell forward of where the pawn stands): the figure kept
+        // where the way out left it, facing as it did, while the pawn stands there, and eased back to the pawn's own place
+        // and facing over the first GymLeaveCells of its walk away, rather than snapping there. By thingIDNumber.
+        private sealed class GymLeft
+        {
+            public Vector3 cell;     // the pawn's place when the way out ended
+            public Vector3 offset;   // the way out's last frame's hips from there (cells, flat)
+            public float yaw;        // and its facing
+        }
+        private static readonly Dictionary<int, GymLeft> gymLeft = new Dictionary<int, GymLeft>();
+        private const float GymLeaveCells = 1.2f;   // cells from the end of its path at which the side it gets on from is chosen
+        internal static readonly Dictionary<int, int> gymBenchDrawn = new Dictionary<int, int>();   // bench id: the frame its user was drawn by us
+#if AUTOTEST
+        internal static readonly Dictionary<int, string> GymDrawn = new Dictionary<int, string>();   // pawn id: the gym clip it was last drawn in
+        internal static readonly Dictionary<int, string> GymSideNotes = new Dictionary<int, string>();   // pawn id: how its side was chosen
+#endif
+
+        private static bool GymReady()
+        {
+            if (!gymLooked)
+            {
+                gymLooked = true;
+                gymDriverType = AccessTools.TypeByName("Maux36.Rimbody.JobDriver_RimbodyBaseDriver");
+                gymTargetExt = AccessTools.TypeByName("Maux36.Rimbody.ModExtensionRimbodyTarget");
+                Type workout = AccessTools.TypeByName("Maux36.Rimbody.WorkOut");
+                if (gymDriverType != null && gymTargetExt != null && workout != null)
+                {
+                    gymTick = AccessTools.Field(gymDriverType, "tickProgress");
+                    gymIndex = AccessTools.Field(gymDriverType, "workoutIndex");
+                    gymWorkouts = AccessTools.Field(gymTargetExt, "workouts");
+                    gymName = AccessTools.Field(workout, "name");
+                }
+                if (gymTick == null || gymIndex == null || gymWorkouts == null || gymName == null)
+                {
+                    gymDriverType = null;
+                }
+                foreach (ModContentPack mod in LoadedModManager.RunningModsListForReading)
+                {
+                    if (mod.PackageId == "gvlt.isorim.rimbody")
+                    {
+                        gymPack = mod;
+                    }
+                }
+                if (gymDriverType != null)
+                {
+                    Log.Message(Tag + "Rimbody found: workouts drawn on the chibi" + (gymPack != null ? ", with the meshes pack's props" : ""));
+                }
+            }
+            return gymDriverType != null;
+        }
+
+        // Patched in from WalkFigures' constructor: the meshes pack's bench bar left off while we draw the lifter and the
+        // bar in its hands.
+        private static void PatchRimbody(Harmony harmony)
+        {
+            try
+            {
+                Type part = GenTypes.GetTypeInAnyAssembly("GVLT.IsoRimRimbodyCompat.WorkoutPartGraphicPatch");
+                MethodInfo replace = part != null ? AccessTools.Method(part, "ReplaceMovingPart") : null;
+                if (replace != null)
+                {
+                    harmony.Patch(replace, prefix: new HarmonyMethod(typeof(WalkFigures), nameof(PackBarPrefix)));
+                }
+            }
+            catch (Exception e)
+            {
+                Log.Warning(Tag + "The Rimbody meshes pack's bench bar is left as it is: " + e.Message);
+            }
+        }
+
+        // Skips the pack's moving part (and the game's sprite under it) for a bench whose lifter we drew this frame.
+        private static bool PackBarPrefix(Thing thing, ref bool __result)
+        {
+            int frame;
+            if (thing != null && gymBenchDrawn.TryGetValue(thing.thingIDNumber, out frame) && Time.frameCount - frame <= 2)
+            {
+                __result = false;
+                return false;
+            }
+            return true;
+        }
+
+        // The workout the pawn is doing now and how far in (seconds of Rimbody's count), with its machine; false if it
+        // isn't working out (on its way there, fetching the weights, or no Rimbody).
+        private static bool GymNow(Pawn pawn, out GymWorkout workout, out float seconds, out Thing machine)
+        {
+            seconds = 0f;
+            JobDriver driver;
+            if (!GymJobOf(pawn, out workout, out machine, out driver) || pawn.pather != null && pawn.pather.Moving)
+            {
+                return false;
+            }
+            int tick = (int)gymTick.GetValue(driver);
+            if (tick <= 0)
+            {
+                return false;
+            }
+            seconds = tick / TicksPerSecond;
+            return true;
+        }
+
+        // The workout of the pawn's Rimbody job (and its machine), whether or not it has started it yet; false if it
+        // isn't on one we have clips for.
+        private static bool GymJobOf(Pawn pawn, out GymWorkout workout, out Thing machine, out JobDriver driver)
+        {
+            workout = null;
+            machine = null;
+            driver = null;
+            if (!GymReady())
+            {
+                return false;
+            }
+            Job job = pawn.CurJob;
+            driver = pawn.jobs != null ? pawn.jobs.curDriver : null;
+            if (job == null || driver == null || !gymDriverType.IsInstanceOfType(driver))
+            {
+                return false;
+            }
+            Thing target = job.targetA.Thing;
+            string key = null;
+            if (target != null)
+            {
+                object ext = null;
+                if (target.def.modExtensions != null)
+                {
+                    foreach (DefModExtension e in target.def.modExtensions)
+                    {
+                        if (gymTargetExt.IsInstanceOfType(e))
+                        {
+                            ext = e;
+                        }
+                    }
+                }
+                IList list = ext != null ? gymWorkouts.GetValue(ext) as IList : null;
+                int index = (int)gymIndex.GetValue(driver);
+                if (list != null && index >= 0 && index < list.Count)
+                {
+                    key = gymName.GetValue(list[index]) as string;
+                }
+            }
+            if (key == null || !GymWorkouts.ContainsKey(key))
+            {
+                key = job.def.defName;
+            }
+            if (!GymWorkouts.TryGetValue(key, out workout) || !skin.Has(workout.loop))
+            {
+                return false;
+            }
+            machine = target != null && target.def.category == ThingCategory.Building ? target : null;
+            return true;
+        }
+
+        // The lead-in the pawn plays: the mirrored one if it came at the machine from that side (gymSide).
+        private static string GymLead(Pawn pawn, GymWorkout workout)
+        {
+            KeyValuePair<int, bool> side;
+            if (workout.leadMirror != null && skin.Has(workout.leadMirror) && pawn.CurJob != null
+                && gymSide.TryGetValue(pawn.thingIDNumber, out side) && side.Key == pawn.CurJob.loadID && side.Value)
+            {
+                return workout.leadMirror;
+            }
+            return workout.lead != null && skin.Has(workout.lead) ? workout.lead : null;
+        }
+
+        // Where a clip's first frame stands (its hips over the ground) and faces, with the figure placed at at, yaw.
+        private static void GymStart(string clip, Vector3 at, float yaw, float size, out Vector3 start, out float startYaw)
+        {
+            Vector3 root = skin.RootOf(clip);
+            start = at + Quaternion.AngleAxis(yaw, Vector3.up) * new Vector3(root.x, 0f, root.z) * size;
+            startYaw = yaw + skin.FacingFrom(clip, Quaternion.identity, "idle");
+        }
+
+        // A point moved out across the machine to the side its workout starts on, when it is within the machine's width
+        // (in the machine's own frame: across is its x, along its z), by how near the point's path is to coming
+        // alongside it: fully once within GymBesideEase cells of its ends along it (left: cells still to walk, the
+        // point being the path's end when 0). Nothing if the start is itself on the machine (the pull-up's, under the
+        // rail; the bike's, beside the pedals within its cell).
+        private static Vector3 GymBeside(Thing machine, Vector3 p, Vector3 start, float left)
+        {
+            Vector3 centre = machine.TrueCenter();
+            Quaternion back = Quaternion.AngleAxis(-machine.Rotation.AsAngle, Vector3.up);
+            Vector3 s = back * new Vector3(start.x - centre.x, 0f, start.z - centre.z);
+            Vector3 q = back * new Vector3(p.x - centre.x, 0f, p.z - centre.z);
+            float halfX = machine.def.size.x * 0.5f, halfZ = machine.def.size.z * 0.5f;
+            if (Mathf.Abs(s.x) <= halfX || Mathf.Abs(q.x) >= Mathf.Abs(s.x) || Mathf.Sign(q.x) != Mathf.Sign(s.x) && Mathf.Abs(q.x) > halfX)
+            {
+                return p;   // (the start on the machine, or the point already out past it on that side or the other)
+            }
+            float along = Mathf.Max(0f, Mathf.Abs(q.z) - halfZ);   // cells short of the machine's end, along it
+            float k = 1f - Mathf.Clamp01(Mathf.Min(along, left) / GymBesideEase);
+            k = k * k * (3f - 2f * k);
+            q.x += (s.x - q.x) * k;
+            Vector3 r = Quaternion.AngleAxis(machine.Rotation.AsAngle, Vector3.up) * q;
+            return new Vector3(centre.x + r.x, p.y, centre.z + r.z);
+        }
+
+        private const float GymBesideEase = 1.2f;   // cells before the machine's end over which the figure moves out to its side
+
+        // A pawn on its way to a machine's workout (or standing at it before Rimbody starts counting): drawn walking to
+        // where the lead-in's first frame stands, turning to its facing over the last stretch, so the lead-in carries on
+        // from where it is drawn (GymApproachCells). Picks the side it gets on from (gymSide) as it comes near: the
+        // lead-in or its mirror, whichever starts nearer.
+        private static void GymApproach(Pawn pawn, ref FigurePlacement placed, float size)
+        {
+            GymLeft gone;
+            if (gymLeft.Count > 0 && gymLeft.TryGetValue(pawn.thingIDNumber, out gone))
+            {
+                // Just out of a workout's way out: eased from where it left the figure back to the pawn's place.
+                float d = new Vector2(placed.Position.x - gone.cell.x, placed.Position.z - gone.cell.z).magnitude;
+                if (placed.Situation != FigureSituation.Standing || placed.Lift > 0f || d >= GymLeaveCells || !pawn.Spawned)
+                {
+                    gymLeft.Remove(pawn.thingIDNumber);
+                }
+                else
+                {
+                    float k = 1f - d / GymLeaveCells;
+                    k = k * k * (3f - 2f * k);
+                    placed.Position.x += gone.offset.x * k;
+                    placed.Position.z += gone.offset.z * k;
+                    placed.Yaw = Mathf.LerpAngle(placed.Yaw, gone.yaw, k);
+                }
+            }
+            if (skin == null || placed.Situation != FigureSituation.Standing || placed.Lift > 0f || !GymReady())
+            {
+                return;
+            }
+            GymWorkout workout;
+            Thing machine;
+            JobDriver driver;
+            if (!GymJobOf(pawn, out workout, out machine, out driver) || machine == null || workout.anchor == GymAnchor.Pawn
+                || (int)gymTick.GetValue(driver) > 0)
+            {
+                return;
+            }
+            bool moving = pawn.pather != null && pawn.pather.Moving;
+            IntVec3 end = moving ? pawn.pather.Destination.Cell : pawn.Position;
+            if (!end.IsValid || (end.ToVector3Shifted() - machine.TrueCenter()).MagnitudeHorizontal() > 3f)
+            {
+                return;   // (on its way somewhere else first)
+            }
+            Vector3 endAt = end.ToVector3Shifted();
+            float left = moving ? new Vector2(placed.Position.x - endAt.x, placed.Position.z - endAt.z).magnitude : 0f;
+            Vector3 at;
+            float yaw;
+            GymPlace(pawn, workout, machine, size, out at, out yaw);
+            int job = pawn.CurJob.loadID;
+            KeyValuePair<int, bool> side;
+            bool chosen = gymSide.TryGetValue(pawn.thingIDNumber, out side) && side.Key == job;
+            if (!chosen && left <= GymSideChoose)
+            {
+                bool mirror = false;
+                if (workout.lead != null && workout.leadMirror != null && skin.Has(workout.lead) && skin.Has(workout.leadMirror))
+                {
+                    Vector3 a, b;
+                    float ay, by;
+                    GymStart(workout.lead, at, yaw, size, out a, out ay);
+                    GymStart(workout.leadMirror, at, yaw, size, out b, out by);
+                    Vector3 from = placed.Position;
+                    mirror = (b - from).MagnitudeHorizontal() < (a - from).MagnitudeHorizontal();
+#if AUTOTEST
+                    GymSideNotes[pawn.thingIDNumber] = "from " + from.ToString("F2") + ", path's end " + endAt.ToString("F2") + ", machine "
+                        + machine.TrueCenter().ToString("F2") + " rot " + machine.Rotation.AsAngle + "; lead starts " + a.ToString("F2") + ", mirror " + b.ToString("F2")
+                        + " -> " + (mirror ? "mirror" : "lead");
+#endif
+                }
+                gymSide[pawn.thingIDNumber] = new KeyValuePair<int, bool>(job, mirror);
+                if (gymSide.Count > 256)
+                {
+                    gymSide.Clear();   // (kept small: only pawns on their way matter)
+                    gymSide[pawn.thingIDNumber] = new KeyValuePair<int, bool>(job, mirror);
+                }
+            }
+            string first = GymLead(pawn, workout) ?? workout.loop;
+            Vector3 start;
+            float startYaw;
+            GymStart(first, at, yaw, size, out start, out startYaw);
+            // Rimbody stands the pawn on the machine itself (the bench's own cell), so its path runs into the machine;
+            // where the workout starts beside it, the figure is kept out to that side as it comes alongside, walking
+            // down the machine's side rather than through it (GymBeside), then on to the start.
+            Vector3 drawn = GymBeside(machine, placed.Position, start, left);
+            Vector3 endBeside = GymBeside(machine, endAt, start, 0f);
+            placed.Position.x = drawn.x;
+            placed.Position.z = drawn.z;
+            if (left >= GymApproachCells)
+            {
+                return;
+            }
+            float w = 1f - left / GymApproachCells;
+            w = w * w * (3f - 2f * w);
+            Vector3 shift = (start - endBeside) * w;
+            placed.Position.x += shift.x;
+            placed.Position.z += shift.z;
+            float turn = Mathf.Clamp01(1f - left / (GymApproachCells * GymTurnShare));
+            placed.Yaw = Mathf.LerpAngle(placed.Yaw, startYaw, turn * turn * (3f - 2f * turn));
+        }
+
+        // Where the figure goes for the workout: at a machine, so that the clip's machine (or its anchor prop's first
+        // frame) lands on the building as IsoRim draws it; else at the pawn, facing its way.
+        private static void GymPlace(Pawn pawn, GymWorkout workout, Thing machine, float size, out Vector3 at, out float yaw)
+        {
+            // (the middle of its cell, not its DrawPos: Rimbody's driver moves that each tick by its ForcedBodyOffset, a
+            // random sideways jiggle in the chunk squat, which shook the whole figure; the clips move it themselves)
+            at = pawn.Position.ToVector3Shifted();
+            at.y = 0f;
+            yaw = pawn.Rotation.AsAngle;
+            if (machine == null || workout.anchor == GymAnchor.Pawn)
+            {
+                return;
+            }
+            Matrix4x4 place;
+            if (workout.anchor == GymAnchor.Machine)
+            {
+                SkinnedFigure.GymFixed f = skin.GymFixedOf(workout.loop);
+                if (f == null)
+                {
+                    return;
+                }
+                place = f.place;
+            }
+            else
+            {
+                Dictionary<string, SkinnedFigure.GymProp> props = skin.GymPropsOf(workout.loop);
+                SkinnedFigure.GymProp anchor;
+                if (props == null || !props.TryGetValue(workout.anchorSlot, out anchor) || anchor.frames.Length == 0)
+                {
+                    return;
+                }
+                place = anchor.frames[0];
+            }
+            float placeYaw = Mathf.Atan2(place.m02, place.m22) * Mathf.Rad2Deg;
+            Vector3 centre = machine.TrueCenter();
+            yaw = machine.Rotation.AsAngle - placeYaw;
+            Vector3 offset = new Vector3(place.m03, 0f, place.m23) * size;
+            at = new Vector3(centre.x, 0f, centre.z) - Quaternion.AngleAxis(yaw, Vector3.up) * offset;
+        }
+
+        // Draws the pawn in its workout (or its way out of one); false to draw it as usual.
+        private static bool GymDraw(FigureDrawContext ctx, out bool drawn)
+        {
+            drawn = false;
+            Pawn pawn = ctx.Pawn;
+            if (skin == null || ctx.ForOtherMod || !GymReady() || pawn.Dead || pawn.Downed || !pawn.Spawned)
+            {
+                return false;
+            }
+            int id = pawn.thingIDNumber;
+            int now = Find.TickManager.TicksGame;
+            float size = SizeOf(pawn);
+            GymWorkout workout;
+            float seconds;
+            Thing machine;
+            GymSeen seen;
+            gymSeen.TryGetValue(id, out seen);
+            string clip;
+            float phase;
+            Vector3 at;
+            float yaw;
+            if (GymNow(pawn, out workout, out seconds, out machine))
+            {
+                gymLeft.Remove(id);
+                GymPlace(pawn, workout, machine, size, out at, out yaw);
+                if (seen == null || seen.workout != workout)
+                {
+                    gymSeen[id] = seen = new GymSeen { workout = workout };
+                }
+                seen.at = at;
+                seen.yaw = yaw;
+                seen.lastTick = now;
+                seen.outStart = -1;
+                string leadClip = GymLead(pawn, workout);
+                float lead = leadClip != null ? skin.SecondsOf(leadClip) : 0f;
+                if (seconds < lead)
+                {
+                    clip = leadClip;
+                    phase = OncePhase(clip, seconds / lead);
+                }
+                else
+                {
+                    clip = workout.loop;
+                    float length = Mathf.Max(0.1f, skin.SecondsOf(clip));
+                    phase = Mathf.Repeat((seconds - lead) / length, 1f);
+                }
+                if (machine != null && clip.StartsWith("gym_bench"))
+                {
+                    gymBenchDrawn[machine.thingIDNumber] = Time.frameCount;
+                }
+            }
+            else if (seen != null && seen.workout.wayOut != null && skin.Has(seen.workout.wayOut) && now - seen.lastTick < 30
+                     && (pawn.pather == null || !pawn.pather.Moving) && (pawn.DrawPos - seen.at).MagnitudeHorizontal() < GymOutReach * 2f)
+            {
+                // Just finished: its way out, from where it worked out, while it stays near.
+                if (seen.outStart < 0)
+                {
+                    seen.outStart = now;
+                }
+                float length = Mathf.Max(0.1f, skin.SecondsOf(seen.workout.wayOut));
+                float t = (now - seen.outStart) / TicksPerSecond / length;
+                if (t >= 1f)
+                {
+                    gymSeen.Remove(id);
+                    Vector3 root = skin.RootAtEndOf(seen.workout.wayOut);
+                    Vector3 end = seen.at + Quaternion.AngleAxis(seen.yaw, Vector3.up) * new Vector3(root.x, 0f, root.z) * size;
+                    Vector3 cell = pawn.DrawPos;
+                    gymLeft[id] = new GymLeft
+                    {
+                        cell = new Vector3(cell.x, 0f, cell.z),
+                        offset = new Vector3(end.x - cell.x, 0f, end.z - cell.z),
+                        yaw = seen.yaw + skin.FacingAtEndFrom(seen.workout.wayOut, "idle"),
+                    };
+                    if (gymLeft.Count > 256)
+                    {
+                        gymLeft.Clear();
+                    }
+                    return false;
+                }
+                seen.lastTick = now;   // (kept going while it plays)
+                clip = seen.workout.wayOut;
+                phase = OncePhase(clip, t);
+                at = seen.at;
+                yaw = seen.yaw;
+                workout = seen.workout;
+            }
+            else
+            {
+                if (seen != null && now - seen.lastTick > 120)
+                {
+                    gymSeen.Remove(id);
+                }
+                return false;
+            }
+#if AUTOTEST
+            GymDrawn[id] = clip;
+#endif
+            if (!SkinnedFigure.MaybeOnScreen(at, size))
+            {
+                drawn = true;
+                return true;
+            }
+            SkinnedFigure.Shape shape = ShapeFor(pawn);
+            SkinnedFigure.Posed fig = skin.For(id, shape);
+            skin.Begin(fig);
+            CutLimbs(pawn, fig);
+            skin.Add(fig, clip, phase, 1f);
+            skin.End(fig, Matrix4x4.identity);
+            DrawDressed(pawn, fig, at, yaw, size);
+            GymProps(pawn, clip, phase, machine, at, yaw, size);
+            drawn = true;
+            return true;
+        }
+
+        // A one-shot clip's phase for t (0 .. 1 through it): its last frame at the end, not its first again.
+        private static float OncePhase(string clip, float t)
+        {
+            int frames = skin.FramesOf(clip);
+            return Mathf.Clamp01(t) * (frames - 1) / Mathf.Max(1, frames);
+        }
+
+        // The clip's props at phase: the bench's bar, the dumbbells, the carried kettlebell, chunk or ball.
+        private static void GymProps(Pawn pawn, string clip, float phase, Thing machine, Vector3 at, float yaw, float size)
+        {
+            Dictionary<string, SkinnedFigure.GymProp> props = skin.GymPropsOf(clip);
+            if (props == null)
+            {
+                return;
+            }
+            Thing carried = pawn.carryTracker != null ? pawn.carryTracker.CarriedThing : null;
+            foreach (KeyValuePair<string, SkinnedFigure.GymProp> kv in props)
+            {
+                if (kv.Key == "dummy")
+                {
+                    continue;   // the dummy stands as IsoRim draws it
+                }
+                Matrix4x4 m = GymFrame(kv.Value, phase);
+                try
+                {
+                    string named;
+                    string modelName = GymSlotModels.TryGetValue(kv.Key, out named) && gymPack != null ? named : kv.Value.model;
+                    if (modelName == "carried")
+                    {
+                        if (carried == null)
+                        {
+                            continue;
+                        }
+                        Vector3 local = new Vector3(m.m03, m.m13, m.m23) * size;
+                        Vector3 world = at + Quaternion.AngleAxis(yaw, Vector3.up) * local;
+                        float ground;
+                        float scale = new Vector3(m.m00, m.m10, m.m20).magnitude * size / (GymGroundSize.TryGetValue(kv.Key, out ground) ? ground : 1f);
+                        Api.DrawItem(carried, world, yaw + Mathf.Atan2(m.m02, m.m22) * Mathf.Rad2Deg, scale);
+                        continue;
+                    }
+                    ModelHandle model = GymModel(modelName);
+                    if (model == null)
+                    {
+                        continue;
+                    }
+                    Thing tint = kv.Key == "bar" ? machine : carried;
+                    Color colour = tint != null ? tint.DrawColor : Color.white;
+                    string swatch = tint != null ? Api.StuffSwatch(tint) : null;
+                    Api.DrawModel(model, at, yaw, Matrix4x4.Scale(new Vector3(size, size, size)) * m, colour, swatch);
+                }
+                catch (Exception e)
+                {
+                    Log.ErrorOnce(Tag + "Drawing a gym prop (" + clip + " " + kv.Key + ") failed: " + e, 0x4d3a7e21);
+                }
+            }
+        }
+
+        // The prop's placing at phase, between its two nearest frames.
+        private static Matrix4x4 GymFrame(SkinnedFigure.GymProp prop, float phase)
+        {
+            int n = prop.frames.Length;
+            float f = Mathf.Repeat(phase, 1f) * n;
+            int a = Mathf.Min(n - 1, (int)f);
+            int b = (a + 1) % n;
+            float w = f - a;
+            Matrix4x4 m = new Matrix4x4();
+            for (int i = 0; i < 16; i++)
+            {
+                m[i] = Mathf.Lerp(prop.frames[a][i], prop.frames[b][i], w);
+            }
+            m.m30 = m.m31 = m.m32 = 0f;
+            m.m33 = 1f;
+            return m;
+        }
+
+        private static readonly Dictionary<string, ModelHandle> gymModels = new Dictionary<string, ModelHandle>();
+
+        // A pack: model, loaded once from the meshes pack (the dumbbell cut out of its pair, GymDumbbell); null without it.
+        private static ModelHandle GymModel(string name)
+        {
+            ModelHandle model;
+            if (gymModels.TryGetValue(name, out model))
+            {
+                return model;
+            }
+            model = null;
+            if (gymPack != null && name.StartsWith("pack:"))
+            {
+                string obj = name.Substring(5);
+                if (obj == "dumbbell_one")
+                {
+                    string cut = GymDumbbell();
+                    model = cut != null ? Api.LoadModel(gymPack, cut) : null;
+                }
+                else
+                {
+                    model = Api.LoadModel(gymPack, "Models/" + obj + ".obj");
+                }
+            }
+            gymModels[name] = model;
+            return model;
+        }
+
+        // One weight cut from the meshes pack's Rimbody_Dumbbells.obj (a crossed pair), as gym_procedural.dumbbell_obj cuts
+        // it: the handle (a stuff piece) whose ends run from -x-z to +x+z and the two heads at its ends, turned so the
+        // handle runs along x and centred on it. Written once into the config folder (the pack's model, not shipped
+        // here) with a copy of its material file; returns its path, or null.
+        private static string GymDumbbell()
+        {
+            try
+            {
+                string src = Path.Combine(gymPack.RootDir, "Models", "Rimbody_Dumbbells.obj");
+                if (!File.Exists(src))
+                {
+                    return null;
+                }
+                string folder = Path.Combine(GenFilePaths.ConfigFolderPath, "M3AT", "gym");
+                Directory.CreateDirectory(folder);
+                string path = Path.Combine(folder, "dumbbell_one.obj");
+                List<Vector3> verts = new List<Vector3>();
+                List<int[]> faces = new List<int[]>();
+                List<string> mats = new List<string>();
+                string cur = null, mtllib = null;
+                foreach (string raw in File.ReadAllLines(src))
+                {
+                    string[] t = raw.Trim().Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+                    if (t.Length == 0)
+                    {
+                        continue;
+                    }
+                    if (t[0] == "v" && t.Length > 3)
+                    {
+                        verts.Add(new Vector3(float.Parse(t[1], System.Globalization.CultureInfo.InvariantCulture),
+                            float.Parse(t[2], System.Globalization.CultureInfo.InvariantCulture), float.Parse(t[3], System.Globalization.CultureInfo.InvariantCulture)));
+                    }
+                    else if (t[0] == "usemtl" && t.Length > 1)
+                    {
+                        cur = t[1];
+                    }
+                    else if (t[0] == "mtllib" && t.Length > 1)
+                    {
+                        mtllib = t[1];
+                    }
+                    else if (t[0] == "f")
+                    {
+                        int[] f = new int[t.Length - 1];
+                        for (int i = 1; i < t.Length; i++)
+                        {
+                            f[i - 1] = int.Parse(t[i].Split('/')[0]) - 1;
+                        }
+                        faces.Add(f);
+                        mats.Add(cur);
+                    }
+                }
+                int[] par = new int[verts.Count];
+                for (int i = 0; i < par.Length; i++)
+                {
+                    par[i] = i;
+                }
+                Func<int, int> find = null;
+                find = a =>
+                {
+                    while (par[a] != a)
+                    {
+                        par[a] = par[par[a]];
+                        a = par[a];
+                    }
+                    return a;
+                };
+                foreach (int[] f in faces)
+                {
+                    for (int i = 1; i < f.Length; i++)
+                    {
+                        par[find(f[i])] = find(f[0]);
+                    }
+                }
+                Dictionary<int, HashSet<int>> groups = new Dictionary<int, HashSet<int>>();
+                Dictionary<int, string> groupMat = new Dictionary<int, string>();
+                for (int k = 0; k < faces.Count; k++)
+                {
+                    int r = find(faces[k][0]);
+                    HashSet<int> vs;
+                    if (!groups.TryGetValue(r, out vs))
+                    {
+                        groups[r] = vs = new HashSet<int>();
+                        groupMat[r] = mats[k];
+                    }
+                    vs.UnionWith(faces[k]);
+                }
+                Func<HashSet<int>, Vector3> mid = vs =>
+                {
+                    Vector3 sum = Vector3.zero;
+                    foreach (int v in vs)
+                    {
+                        sum += verts[v];
+                    }
+                    return sum / vs.Count;
+                };
+                int handle = -1;
+                float best = float.NegativeInfinity;
+                foreach (KeyValuePair<int, HashSet<int>> g in groups)
+                {
+                    if (groupMat[g.Key] != "stuff")
+                    {
+                        continue;
+                    }
+                    Vector3 c = mid(g.Value);
+                    float along = 0f;
+                    foreach (int v in g.Value)
+                    {
+                        along += (verts[v].x - c.x) * (verts[v].z - c.z);
+                    }
+                    if (along > best)
+                    {
+                        best = along;
+                        handle = g.Key;
+                    }
+                }
+                if (handle < 0)
+                {
+                    return null;
+                }
+                Vector3 hc = mid(groups[handle]);
+                HashSet<int> keep = new HashSet<int> { handle };
+                foreach (KeyValuePair<int, HashSet<int>> g in groups)
+                {
+                    Vector3 d = mid(g.Value) - hc;
+                    if (groupMat[g.Key] != "stuff" && Mathf.Abs(d.x - d.z) < 0.1f && Mathf.Abs(d.y) < 0.06f)
+                    {
+                        keep.Add(g.Key);
+                    }
+                }
+                // Turned 45 degrees about y (+x+z onto +x), as mathutils' Matrix.Rotation(45, 'Y').
+                float cs = Mathf.Cos(45f * Mathf.Deg2Rad), sn = Mathf.Sin(45f * Mathf.Deg2Rad);
+                Dictionary<int, int> index = new Dictionary<int, int>();
+                System.Text.StringBuilder sb = new System.Text.StringBuilder();
+                sb.AppendLine("# One weight cut out of the Rimbody meshes pack's Rimbody_Dumbbells.obj by M3AT (RimbodyMotion.GymDumbbell)");
+                if (mtllib != null)
+                {
+                    string mtl = Path.Combine(gymPack.RootDir, "Models", mtllib);
+                    if (File.Exists(mtl))
+                    {
+                        File.Copy(mtl, Path.Combine(folder, mtllib), true);
+                        sb.AppendLine("mtllib " + mtllib);
+                    }
+                }
+                for (int v = 0; v < verts.Count; v++)
+                {
+                    if (!keep.Contains(find(v)))
+                    {
+                        continue;
+                    }
+                    Vector3 p = verts[v] - hc;
+                    Vector3 q = new Vector3(cs * p.x + sn * p.z, p.y, -sn * p.x + cs * p.z);
+                    index[v] = index.Count + 1;
+                    sb.AppendLine(string.Format(System.Globalization.CultureInfo.InvariantCulture, "v {0:0.00000} {1:0.00000} {2:0.00000}", q.x, q.y, q.z));
+                }
+                string at = null;
+                for (int k = 0; k < faces.Count; k++)
+                {
+                    if (!keep.Contains(find(faces[k][0])))
+                    {
+                        continue;
+                    }
+                    if (mats[k] != at)
+                    {
+                        sb.AppendLine("usemtl " + mats[k]);
+                        at = mats[k];
+                    }
+                    sb.Append("f");
+                    foreach (int v in faces[k])
+                    {
+                        sb.Append(' ').Append(index[v]);
+                    }
+                    sb.AppendLine();
+                }
+                File.WriteAllText(path, sb.ToString());
+                return path;
+            }
+            catch (Exception e)
+            {
+                Log.Warning(Tag + "Couldn't cut a dumbbell from the Rimbody meshes pack: " + e.Message);
+                return null;
+            }
+        }
+    }
+}

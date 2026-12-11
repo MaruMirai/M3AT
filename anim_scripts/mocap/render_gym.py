@@ -3,8 +3,8 @@
 #   blender -b Models/v2body.blend --python anim_scripts/mocap/render_gym.py -- <clip> <out.mp4>
 #       [--close <bone>] [--slow k] [--stills n] [--shape key] [--size px] [--loops n] [--xray] [--set NAME=value,...]
 # --close: the cameras close on that bone's average place. --slow k: also writes <out>_slow.mp4 at 1/k speed.
-# --stills n: n frames spread over the loop as one contact sheet <out>.png instead of a video. --set: gym_procedural
-# (or walk, as walk.NAME) numbers changed for the render.
+# --stills n: n frames spread over the loop (or --range a:b of it) as one contact sheet <out>.png instead of a video. --set: gym_procedural
+# (or walk, as walk.NAME) numbers changed for the render. --no-fixed / --no-moving: hide the fixed or the moving props.
 import bpy, math, os, sys, subprocess, shutil, tempfile
 from mathutils import Vector, Matrix
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -147,7 +147,7 @@ for i, (path, at_cells, yaw, scale) in enumerate([] if '--no-fixed' in args else
 def pose(t):
     X, moving = at(t)
     walk.apply_pose(X)
-    for key, spec in moving.items():
+    for key, spec in ({} if '--no-moving' in args else moving).items():   # --no-moving: the fixed props only
         path, M = spec[0], spec[1]
         parts = spec[2] if len(spec) > 2 else None
         o = prop_obj(key, path, parts)
@@ -200,8 +200,9 @@ stills = int(opt('--stills', '0'))
 if stills:
     import numpy as np
     shots = []
+    a0, a1 = (float(v) for v in (opt('--range') or '0:1').split(':'))   # --range a:b: the stills over that share of the loop
     for k in range(stills):
-        pose(k / stills)
+        pose(a0 + (a1 - a0) * k / stills)
         row = []
         for i, c in enumerate(cams):
             scene.camera = c

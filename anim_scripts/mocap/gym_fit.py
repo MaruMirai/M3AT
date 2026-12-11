@@ -940,6 +940,8 @@ def hold_rock(X, C, per_cell, R=None, spot=None, fwd=None, along_arm=False):
 # reach with both hands on their spots and the stone clear of the head and face, the trunk leant back and the head
 # tipped back to look up at it as it rises (as a real lifter does, which also takes the face out of the stone's way).
 PRESS_LEAN = 15.0           # degrees the trunk leans back (about the spine's root) at the top of the press
+PRESS_LOOK_LOW = 20.0       # degrees the head tips back at the bottom
+PRESS_LEAN_LOW = 25.0       # ... and at the bottom, holding the stone at the chest (Maru, 2026-12-09: some lean even low)
 PRESS_LOOK = 20.0           # degrees the neck and head tip back at the top
 PRESS_REACH_STEP = 0.01     # cells: the search's step
 PRESS_DEBUG = False
@@ -1110,7 +1112,7 @@ def rock_follow_plan(pose_at, frames, per_cell, lean=None, look=None):
     look = PRESS_LOOK if look is None else look
     size = Vector(ROCK_HALF) * per_cell + Vector((MARGIN,) * 3) * per_cell
     us = _take_lift(pose_at, frames)
-    leans = [(lean * u, look * u) for u in us]
+    leans = [(PRESS_LEAN_LOW + (lean - PRESS_LEAN_LOW) * u, PRESS_LOOK_LOW + (look - PRESS_LOOK_LOW) * u) for u in us]
     mid_q = (rock_spot_local(1, per_cell, PRESS_SPOT, PRESS_SPOT_FWD)[0]
              + rock_spot_local(-1, per_cell, PRESS_SPOT, PRESS_SPOT_FWD)[0]) / 2
     follow, turns, bodies = [], [], []
@@ -1169,7 +1171,8 @@ def rock_follow_plan(pose_at, frames, per_cell, lean=None, look=None):
     return centres, turns, leans
 
 
-PRESS_ARM_GROUPS = ('hand.', 'thumb.', 'wrist_half', 'fore_roll', 'elbow_', 'arm_', 'forearm', 'upper_arm')
+PRESS_ARM_GROUPS = ('hand.', 'thumb.', 'wrist_half', 'fore_roll', 'forearm')   # (the hands and forearms: the upper
+                            # arms wrap round the stone hugged at the chest, and counting them lifted it into the face)
 PRESS_LIFT_MOST = 0.35      # cells: the most the stone is lifted off the arms
 
 
@@ -1287,3 +1290,51 @@ def smooth_arms(Xs, weights):
             turns[b] = Quaternion([c / length for c in acc])
         rechain(X, chain, turns)
     return X
+
+
+def bridge_all(X, XA, XB, s):
+    """X (in place) replaced by XA's pose eased toward XB's by s, every bone (each bone's placing: turn by slerp, place
+    by lerp; joints that meet in both meet nearly so between). For a stretch of a take's hold to be held still: the
+    chunk press's performer shifted at 7.4 s (the hips bobbed and the trunk and head with them)."""
+    for name in X:
+        if name in XA and name in XB:
+            A, B = XA[name], XB[name]
+            M = A.to_quaternion().slerp(B.to_quaternion(), s).to_matrix().to_4x4()
+            M.translation = A.translation.lerp(B.translation, s)
+            X[name] = M
+    return X
+
+
+
+PRESS_FACE_CLEAR = 0.01     # cells kept between the stone and the face (the head's skin), pushed forward
+
+
+def push_off_face(X, C, R, per_cell):
+    """How far (Blender units) to push the stone at C (turned R) forward (-y) so no skin of the head and neck is inside
+    it, nor nearer than PRESS_FACE_CLEAR (Maru, 2026-12-09: it clipped the face lower down). X is applied first."""
+    import numpy as np
+    walk.apply_pose(X)
+    bpy.context.view_layer.update()
+    sh = (X['shoulder.L'] @ walk.head['upper_arm.L'] + X['shoulder.R'] @ walk.head['upper_arm.R']) / 2
+    P = np.array([tuple(p) for p in body_points() if p.z > sh.z])
+    if not len(P):
+        return 0.0
+    half = np.array(ROCK_HALF) * per_cell + PRESS_FACE_CLEAR * per_cell
+    Rm = np.array(R)
+    fwd = np.array((0.0, -1.0, 0.0))
+
+    def inside(d):
+        q = (P - (np.array(C) + fwd * d)) @ Rm / half
+        return bool((np.einsum('ij,ij->i', q, q) < 1.0).any())
+    if not inside(0.0):
+        return 0.0
+    lo, hi = 0.0, 0.4 * per_cell
+    if inside(hi):
+        return hi
+    for _ in range(20):
+        mid = (lo + hi) / 2
+        if inside(mid):
+            lo = mid
+        else:
+            hi = mid
+    return hi
