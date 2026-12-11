@@ -284,6 +284,12 @@ namespace M3AT
             }
             string outDir = args[2];
             int failed = 0;
+            if (!beard && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("M3AT_FRAME")))
+            {
+                // The sprites' map onto the chibi and its head, for the hand-made hair kit (anim_scripts/hair_kit/).
+                Directory.CreateDirectory(outDir);
+                File.WriteAllText(Path.Combine(outDir, "frame.txt"), builder.FrameDump());
+            }
             for (int k = 3; k + 1 < args.Count; k += 2)
             {
                 string style = args[k], path = Path.Combine(outDir, style);

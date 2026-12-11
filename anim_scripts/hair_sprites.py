@@ -32,14 +32,16 @@ def zips():
 
 def from_zip(path, tex):
     """The sprite at texPath tex in an Assets.zip, or None."""
-    want = 'Resources/Textures/' + tex + '.png.dds.split'
+    # The base game's zip keeps its art under Resources/Textures/, the expansions' under Textures/; names are matched
+    # without case, as the game finds them (vanilla's FancyBun is packed as Fancybun).
+    wants = {(pre + tex + ext).lower() for pre in ('Resources/Textures/', 'Textures/') for ext in ('.png.dds.split', '.psd.dds.split')}
     with open(path, 'rb') as f:
         try:
             infos = zipfile.ZipFile(f).infolist()
         except zipfile.BadZipFile:
             return None
         for i in infos:
-            if i.filename != want and i.filename != want.replace('.png.', '.psd.'):
+            if i.filename.lower() not in wants:
                 continue
             f.seek(i.header_offset)
             head = f.read(30)

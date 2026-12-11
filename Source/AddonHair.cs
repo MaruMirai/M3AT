@@ -1059,13 +1059,22 @@ namespace M3AT
                 return sp;
             }
             string headPath = pawn.story.headType.graphicPath;
-            bool alike;
-            Color32[][] headPx = null;
-            if (!headsAlike.TryGetValue(headPath, out alike))
+            // A race that draws a blank head and its real head as an add-on (Miho): that add-on's head (2026-12-10: its
+            // hats were built against the human head, unfitted, and came out holed and patchy).
+            string addonPath = null;
+            Color32[][] addonHead = BlankHead(pawn) ? HeadAddonOf(pawn, out addonPath) : null;
+            if (addonHead == null)
             {
-                headPx = HeadPixels(pawn);
+                addonPath = null;
+            }
+            string key = addonPath ?? headPath;
+            bool alike;
+            Color32[][] headPx = addonHead;
+            if (!headsAlike.TryGetValue(key, out alike))
+            {
+                headPx = headPx ?? HeadPixels(pawn);
                 alike = headPx == null || HeadLikeHuman(headPx);
-                headsAlike[headPath] = alike;
+                headsAlike[key] = alike;
             }
             if (alike)
             {
@@ -1076,14 +1085,68 @@ namespace M3AT
             {
                 return sp;
             }
-            headKey = headPath;
-            Color32[][] fitted = new Color32[4][];
-            for (int v = 0; v < 3; v++)
-            {
-                fitted[v] = FitToHuman(sp.px[v], headPx[v], humanBoxes[v]);
-            }
-            fitted[3] = sp.west ? FitToHuman(sp.px[3], headPx[1], humanBoxes[1]) : null;   // laid out as the east one
+            headKey = key;
+            Color32[][] fitted = FitHatToHuman(new[] { sp.px[0], sp.px[1], sp.px[2], sp.west ? sp.px[3] : null }, headPx, humanBoxes);
             return From(fitted[0], fitted[1], fitted[2], false, fitted[3]);
+        }
+
+        // Whether the pawn's head type's sprite is clear (Miho's HeadBlank): its head is drawn some other way.
+        private static bool BlankHead(Pawn pawn)
+        {
+            Color32[][] px = HeadPixels(pawn);
+            return px == null || BoxOf(px[0]) == null;
+        }
+
+        // The pawn's head add-on's views (the first of its race's head add-ons drawing for it with a head in it, as Make
+        // takes for hair), and its texture path; null if none.
+        private static Color32[][] HeadAddonOf(Pawn pawn, out string path)
+        {
+            path = null;
+            if (addonFailed || !HarReady())
+            {
+                return null;
+            }
+            try
+            {
+                List<object> addons = RaceAddons(pawn.def);
+                ThingComp comp = null;
+                foreach (ThingComp c in pawn.AllComps)
+                {
+                    if (alienCompType.IsInstanceOfType(c))
+                    {
+                        comp = c;
+                        break;
+                    }
+                }
+                List<Graphic> graphics = new List<Graphic>();
+                if (addons == null || comp == null || !CurrentGraphics(comp, graphics))
+                {
+                    return null;
+                }
+                foreach (Graphic g in graphics)
+                {
+                    if (g == null || g.path == null)
+                    {
+                        continue;
+                    }
+                    object addon = AddonOfPath(addons, g.path);
+                    if (addon == null || !DrawsFor(addon, pawn) || !IsHeadAddon(addon))
+                    {
+                        continue;
+                    }
+                    Color32[][] px = HeadAddonPixels(pawn, g);
+                    if (px != null)
+                    {
+                        path = g.path;
+                        return px;
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+            return null;
         }
 
         // Whether a head's box is the human head's in every view, within RaceHeadSlack.
@@ -1243,7 +1306,33 @@ namespace M3AT
         // bilinear, straight alpha weighted by alpha so clear pixels don't darken the edges.
         internal static Color32[] FitToHuman(Color32[] layer, Color32[] head, int[] human)
         {
-            int[] race = BoxOf(head);
+            return FitToHuman(layer, BoxOf(head), human);
+        }
+
+        // A hat's views fitted from a race's head to the human one, every view by the front view's rows (2026-12-10:
+        // Miho's head from behind is drawn shorter, its chin hidden, rows 71-153 against 76-166 from the front, so fitted
+        // view by view its hats' back view was stretched a fifth taller than the others, and the views disagreeing
+        // carved holes in every Miho hat). A head is as tall from every side; only its width differs by view.
+        internal static Color32[][] FitHatToHuman(Color32[][] views, Color32[][] head, int[][] human)
+        {
+            int[] front = BoxOf(head[0]);
+            Color32[][] o = new Color32[views.Length][];
+            for (int v = 0; v < views.Length; v++)
+            {
+                int hv = v == 3 ? 1 : v;   // a west view is laid out as the east one, as are the heads'
+                int[] race = BoxOf(head[hv]);
+                if (views[v] == null || race == null || front == null)
+                {
+                    o[v] = views[v] == null ? null : FitToHuman(views[v], race, human[hv]);
+                    continue;
+                }
+                o[v] = FitToHuman(views[v], new[] { race[0], race[1], front[2], front[3] }, new[] { human[hv][0], human[hv][1], human[0][2], human[0][3] });
+            }
+            return o;
+        }
+
+        internal static Color32[] FitToHuman(Color32[] layer, int[] race, int[] human)
+        {
             Color32[] o = new Color32[Size * Size];
             if (race == null)
             {
@@ -1263,7 +1352,7 @@ namespace M3AT
             return o;
         }
 
-        private static Color32 Sample(Color32[] px, float x, float y)
+        internal static Color32 Sample(Color32[] px, float x, float y)
         {
             int x0 = Mathf.FloorToInt(x), y0 = Mathf.FloorToInt(y);
             float fx = x - x0, fy = y - y0;

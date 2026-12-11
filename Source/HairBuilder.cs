@@ -324,6 +324,46 @@ namespace M3AT
             belowHairline = beard ? null : Hairline(scalp);
         }
 
+        // For the hand-made hair kit's prototype outside the game (anim_scripts/hair_kit/, the harness's --frame): how the
+        // sprites map onto the chibi (ToGame's numbers, each row's height) and the head's triangles, in game model space.
+        internal string FrameDump()
+        {
+            if (!HeadReady())
+            {
+                return null;
+            }
+            System.Text.StringBuilder b = new System.Text.StringBuilder();
+            CultureInfo ci = CultureInfo.InvariantCulture;
+            b.AppendFormat(ci, "frame {0} {1} {2} {3} {4} {5} {6} {7} {8} {9}\n", cx, midX, sx, back, hz0, sz, top, chin, front, half);
+            b.AppendFormat(ci, "headbox {0} {1} {2} {3} {4} {5}\n", hx0, hx1, hy0, hy1, hz0, hz1);
+            b.Append("rows");
+            for (int r = 0; r < Size; r++)
+            {
+                b.Append(' ').Append(HeightOf(r).ToString("0.######", ci));
+            }
+            b.Append('\n');
+            int[] map = new int[body.Length];
+            int n = 0;
+            for (int i = 0; i < body.Length; i++)
+            {
+                map[i] = -1;
+                if (onHead[i])
+                {
+                    map[i] = n++;
+                    b.AppendFormat(ci, "v {0} {1} {2} {3}\n", body[i].x, body[i].y, body[i].z, belowHairline != null ? belowHairline[i] : 0f);
+                }
+            }
+            for (int t = 0; t + 2 < bodyTris.Length; t += 3)
+            {
+                int a = map[bodyTris[t]], c = map[bodyTris[t + 1]], d = map[bodyTris[t + 2]];
+                if (a >= 0 && c >= 0 && d >= 0)
+                {
+                    b.AppendFormat("f {0} {1} {2}\n", a, c, d);
+                }
+            }
+            return b.ToString();
+        }
+
         // Each head vertex's distance over the head's skin (its edges) from the nearest scalp vertex, 0 on the scalp, in
         // cells (Dijkstra; the head is a few hundred vertices). Off the head, or with no scalp, null: Inward then goes by
         // height as it used to, the scalp's edge at HairlineAt above the chin all round.

@@ -318,6 +318,7 @@ namespace M3AT
                 if (t != null)
                 {
                     t.SetFloat("_FacetKeep", 0f);   // skin stays smooth when faceting (Facet)
+                    t.SetFloat("_IsSkin", 1f);      // shaded as skin (SkinMaterial)
                 }
             }
             if (t != null && m.grainMarkAt < 0 && bodyGrain.mark != null)
@@ -329,7 +330,7 @@ namespace M3AT
             {
                 m.parts[m.grainMarkAt].material = t != null ? bodyGrain.mark : null;
             }
-            return t ?? SolidMaterial();
+            return t ?? SkinMaterial();
         }
 
         // The textured material for a grained piece, its light pass added to m's parts once; else the plain solid material
