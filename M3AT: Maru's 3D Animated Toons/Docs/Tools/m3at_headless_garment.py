@@ -8,11 +8,14 @@
 #
 #   blender -b --python m3at_headless_garment.py -- --chibi "<M3AT>/Models/chibi" --out "<your mod>/M3ATgarments" \
 #       --name MyShirt --defs MyMod_Shirt --layer OnSkin --bones spine.001 spine.002 spine.003 spine.004 shoulder.L shoulder.R upper_arm.L upper_arm.R \
-#       [--image shirt.png] [--extra 0.002]
+#       [--image shirt.png] [--extra 0.002] [--body Humanoid] [--only-on Humanoid]
 #
 # --bones: a body face is taken when each of its corners has at least --share (default 0.2) of its weight on these
 #   bones (0.2 by default: the faces along the garment's edges share their corners with the next bones). Bones: spine (hips) spine.001 .. spine.003 (belly to chest) spine.004/.005 (neck) spine.006 (head),
 #   shoulder/upper_arm/forearm/hand .L/.R, pelvis/thigh/shin/foot/toe .L/.R.
+# --body: model on one of M3AT's body styles (Humanoid) instead of the chibi's own body (a made_on line; cut from the
+#   body's faces, the garment fits every body either way). --only-on: drawn only on these bodies ("chibi" for M3AT's
+#   own, or a body style's name), the apparel drawn as if it weren't there on any other (Docs/Apparel.md, Other bodies).
 # --image: painted for the garment's texture places (a front-on projection is made here; paint or bake over it in
 #   Blender for a better one). Without it the garment is drawn in the apparel's colour.
 import argparse
@@ -33,6 +36,8 @@ args.add_argument('--bones', nargs='+', required=True)
 args.add_argument('--share', type=float, default=0.2)
 args.add_argument('--extra', type=float, default=0.0, help='cells further out than the layer puts it (a bulkier garment)')
 args.add_argument('--image', default=None)
+args.add_argument('--body', default='chibi', help="the body to model on: chibi (M3AT's own) or a body style's name")
+args.add_argument('--only-on', nargs='+', default=None, help='drawn only on these bodies (chibi, or body styles)')
 a = args.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else [])
 
 spec = importlib.util.spec_from_file_location('m3at_garment_kit', os.path.join(here, 'm3at_garment_kit.py'))
@@ -45,6 +50,9 @@ for o in list(bpy.data.objects):
 scene = bpy.context.scene
 scene.m3at_kit.chibi = a.chibi
 scene.m3at_kit.out = a.out
+if a.body not in [c[0] for c in kit.body_choices(None, bpy.context)]:
+    sys.exit('no body %s here: %s' % (a.body, ', '.join(c[0] for c in kit.body_choices(None, bpy.context))))
+scene.m3at_kit.body = a.body
 bpy.ops.m3at.import_body()
 body = bpy.data.objects[kit.BODY]
 
@@ -63,6 +71,8 @@ if picked == 0:
 bpy.ops.m3at.from_faces('EXEC_DEFAULT', name=a.name, layer=a.layer, extra=a.extra)
 garment = bpy.data.objects[a.name]
 garment.m3at.defs = ' '.join(a.defs)
+if a.only_on:
+    garment.m3at.only_on = ' '.join(a.only_on)
 
 # Texture places: a front-on projection (x across, height up), so a front sprite lands where it would be seen.
 if a.image:

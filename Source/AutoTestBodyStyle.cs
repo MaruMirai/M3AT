@@ -31,7 +31,7 @@ namespace M3AT
                 Check("bodystyle", false, skin == null ? "the models didn't load" : "this export has no body style (run with M3AT_MODELS)");
                 yield break;
             }
-            string style = System.Environment.GetEnvironmentVariable("M3AT_STYLE");
+            string style = WalkFigures.RenamedStyle(LaunchEnv.Get("M3AT_STYLE"));
             if (string.IsNullOrEmpty(style) || !skin.HasStyle(style))
             {
                 style = skin.BodyStyles[0];
@@ -62,6 +62,23 @@ namespace M3AT
                         p.ageTracker.AgeBiologicalTicks = (25L + 4 * k) * GenDate.TicksPerYear;   // grown (a teenager keeps the chibi's body)
                         p.gender = k == 0 || k == 2 ? Gender.Female : Gender.Male;
                         p.story.bodyType = k == 0 ? BodyTypeDefOf.Female : k == 1 ? BodyTypeDefOf.Male : k == 2 ? BodyTypeDefOf.Fat : BodyTypeDefOf.Hulk;
+                    }
+                    // M3AT_STYLE_WEAR: apparel defNames put on the grown ones over what they came with (to look at garments made
+                    // for one body, made_on and only_on: MadeOn.cs).
+                    string wear = LaunchEnv.Get("M3AT_STYLE_WEAR");
+                    if (k < 4 && !string.IsNullOrEmpty(wear) && p.apparel != null)
+                    {
+                        foreach (string name in wear.Split(new[] { ' ', ',' }, System.StringSplitOptions.RemoveEmptyEntries))
+                        {
+                            ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(name);
+                            if (def == null || !def.IsApparel)
+                            {
+                                Note("M3AT_STYLE_WEAR: no apparel " + name);
+                                continue;
+                            }
+                            Apparel a = (Apparel)ThingMaker.MakeThing(def, GenStuff.DefaultStuffFor(def));
+                            p.apparel.Wear(a, false);
+                        }
                     }
                     p.Rotation = Rot4.South;
                     p.Drawer.renderer.SetAllGraphicsDirty();

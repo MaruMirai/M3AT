@@ -74,7 +74,7 @@ namespace M3AT
             List<KeyValuePair<string, float>> found = null;
             for (int i = 0; ArmouredFrames && skin != null && worn != null && i < worn.Count; i++)
             {
-                List<KeyValuePair<string, float>> keys = skin.WearerKeysOf(skin.GarmentOf(worn[i].def));
+                List<KeyValuePair<string, float>> keys = skin.WearerKeysOf(skin.HasOnlyOn ? skin.GarmentOn(worn[i].def, BodyStyleOf(pawn)) : skin.GarmentOf(worn[i].def));
                 for (int k = 0; keys != null && k < keys.Count; k++)
                 {
                     float amount = Array.IndexOf(BuildKeys, keys[k].Key) >= 0 ? keys[k].Value * BodyShapeStrength : keys[k].Value;

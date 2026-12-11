@@ -49,7 +49,8 @@ import bmesh
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
-KIT_VERSION = 5   # 4: writes the body line (the body it was made on); 5: the visor_glass line (a visor's own glass)
+KIT_VERSION = 6   # 4: writes the body line (the body it was made on); 5: the visor_glass line (a visor's own glass);
+                  # 6: a body style to model on (made_on) and only_on
 # Off the skin by apparel layer, cells (M3AT's make_from_groups.py LAYER_OFFSET, 0.1 of its Blender units a layer):
 # far enough apart that each layer's garment covers the one under it, close enough that nothing shows a gap.
 LAYER_OFFSET = {'Underwear': 0.0030, 'OnSkin': 0.0042, 'Middle': 0.0085, 'Shell': 0.0127, 'Webbing': 0.0170}
@@ -101,6 +102,67 @@ def body_line(context):
     return 'body %s %d' % (stamp(skin), generation)
 
 
+def read_styles(chibi):
+    """skin.txt's body styles, {name: its head size as an amount of the Shrinkhead key}, in its order."""
+    out = {}
+    skin = os.path.join(chibi, 'skin.txt')
+    if os.path.isfile(skin):
+        with open(skin) as f:
+            for line in f:
+                if line.startswith('style '):
+                    p = line.split()
+                    out[p[1]] = float(p[p.index('shrink') + 1]) if 'shrink' in p else 0.0
+    return out
+
+
+def style_mix(style, shrink, keys):
+    """The body keys at their amounts that make a body style as the game draws it: its key whole, the head at its size."""
+    mix = {style: 1.0}
+    head = next((k for k in keys if k.lower() == 'shrinkhead'), None)
+    if head and shrink > 0:
+        mix[head] = shrink
+    return mix
+
+
+def made_on_of(body):
+    """The body style the imported body is in (its made_on), or None for the chibi's own."""
+    return body.get('m3at_made_on') if body is not None else None
+
+
+def body_mix(body):
+    """The imported body's keys at their amounts, {key: amount} (empty for the chibi's own)."""
+    return json.loads(body['m3at_mix']) if body is not None and 'm3at_mix' in body else {}
+
+
+def mixed_rest(body):
+    """The body as it was imported to model on: its Basis, plus the body style's keys if it was imported in one."""
+    me = body.data
+    if not me.shape_keys:
+        return [v.co.copy() for v in me.vertices]
+    ref = me.shape_keys.reference_key.data
+    rest = [Vector(k.co) for k in ref]
+    for name, amount in body_mix(body).items():
+        kb = me.shape_keys.key_blocks.get(name)
+        if kb is not None:
+            for i, k in enumerate(kb.data):
+                rest[i] += (Vector(k.co) - Vector(ref[i].co)) * amount
+    return rest
+
+
+_BODY_CHOICES = []   # (Blender drops the strings of a dynamic enum's items unless they are kept)
+
+
+def body_choices(self, context):
+    _BODY_CHOICES[:] = [('chibi', "M3AT's own (chibi)", 'The chibi body every pawn has with no body style chosen')]
+    try:
+        for name in read_styles(chibi_folder(context)):
+            _BODY_CHOICES.append((name, "M3AT's %s" % name, 'The %s body style. What you make on it is written with a made_on line: '
+                                  'M3AT fits it back to the chibi and every other body as it loads' % name))
+    except Exception:
+        pass
+    return _BODY_CHOICES
+
+
 def read_bones(chibi):
     """anim.txt's bones: (name, head in game space, parent number) by number."""
     bones = []
@@ -116,7 +178,7 @@ def read_bones(chibi):
 
 def read_piece(path):
     """A skin.txt or garment file: vertices, triangles, weights, texture places, keys and its other lines."""
-    piece = {'v': [], 'f': [], 'w': [], 't': [], 'keys': {}, 'lines': {}}
+    piece = {'v': [], 'f': [], 'w': [], 't': [], 'keys': {}, 'joints': {}, 'lines': {}}
     key = None
     with open(path) as f:
         for raw in f:
@@ -135,6 +197,10 @@ def read_piece(path):
             elif k == 'key':
                 key = {}
                 piece['keys'][p[1]] = key
+                piece['joints'][p[1]] = {}
+            elif k == 'db' and key is not None:
+                # (a key's move of a joint, bone number and move, as the body's keys move the skeleton)
+                piece['joints'][list(piece['keys'])[-1]][int(p[1])] = tuple(float(x) for x in p[2:5])
             elif k == 'd' and key is not None:
                 key[int(p[1])] = tuple(float(x) for x in p[2:5])
             elif k in ('db', 'dc', 'fv', 'ff', 'hide', 'opens', 'visor', 'skin', 'scalp', 'hairline'):
@@ -200,6 +266,9 @@ class M3ATGarment(bpy.types.PropertyGroup):
                                                 description='The glass colour, and its opacity (alpha) where it faces the camera')
     glass_edge: bpy.props.FloatProperty(name='Glass edges', default=0.55, min=0.0, max=1.0, step=5, precision=2,
                                         description='How much more opaque the glass gets toward its edges, where it is seen at a slant (0 the same all over)')
+    only_on: bpy.props.StringProperty(name='Only on', description='Draw it only on these bodies (names separated by spaces: '
+                                      '"chibi" for M3AT\'s own, a body style\'s name such as Humanoid). On any other body the apparel is '
+                                      'drawn as if this garment weren\'t there. Empty: on every body')
     own_weights: bpy.props.BoolProperty(name='Own weights', description="Keep this mesh's vertex groups (named for bones) as its weights, not the skin's under it: long skirts, capes")
     base: bpy.props.StringProperty(name='Based on', description="The M3AT garment it was imported from")
     retexture_only: bpy.props.BoolProperty(name='Retexture only', description='Write only the image and settings, on the M3AT garment it is based on: for a mesh left as it was imported')
@@ -209,6 +278,8 @@ class M3ATKit(bpy.types.PropertyGroup):
     chibi: bpy.props.StringProperty(name='M3AT folder', subtype='DIR_PATH',
                                     description="M3AT's Models/chibi folder, or the mod's own folder (in the Workshop's content/294100/3839520750)")
     out: bpy.props.StringProperty(name='Export to', subtype='DIR_PATH', description="Your mod's M3ATgarments folder (at its root)")
+    body: bpy.props.EnumProperty(name='Body', items=body_choices,
+                                 description='The body Import body brings in to model on: M3AT\'s own, or one of its body styles')
 
 
 # ---------------------------------------------------------------------------------------------------------- importing
@@ -227,6 +298,9 @@ class M3AT_OT_import_body(bpy.types.Operator):
             return {'CANCELLED'}
         bones = read_bones(chibi)
         body = read_piece(skin)
+        styles = read_styles(chibi)
+        style = context.scene.m3at_kit.body
+        mix = style_mix(style, styles[style], body['keys']) if style in styles else {}
         for name in (BODY, RIG):
             old = bpy.data.objects.get(name)
             if old:
@@ -239,6 +313,9 @@ class M3AT_OT_import_body(bpy.types.Operator):
         o = bpy.data.objects.new(BODY, mesh)
         context.collection.objects.link(o)
         o['m3at_body'] = stamp(skin)
+        if mix:
+            o['m3at_made_on'] = style
+            o['m3at_mix'] = json.dumps(mix)
         groups = [o.vertex_groups.new(name=b[0]) for b in bones]
         for i, ws in enumerate(body['w']):
             for b, w in ws:
@@ -247,7 +324,7 @@ class M3AT_OT_import_body(bpy.types.Operator):
         o.shape_key_add(name='Basis', from_mix=False)
         for name, moves in body['keys'].items():
             k = o.shape_key_add(name=name, from_mix=False)
-            k.value = 0.0   # (each came in at 1, every shape at once, and the body swelled over the garments)
+            k.value = mix.get(name, 0.0)   # (each came in at 1, every shape at once, and the body swelled over the garments)
             for i, d in moves.items():
                 k.data[i].co = to_blender(*(body['v'][i][c] + d[c] for c in range(3)))
         # The armature: each bone from its joint to its first child's (or on along its parent's way), to pose.
@@ -259,7 +336,9 @@ class M3AT_OT_import_body(bpy.types.Operator):
         edit = []
         for k, (name, head, parent) in enumerate(bones):
             e = arm.edit_bones.new(name)
-            e.head = to_blender(*head)
+            # (in a body style, each joint where the style's keys move it, so the rig bends the body at its own joints)
+            moved = [head[c] + sum(body['joints'].get(key, {}).get(k, (0.0, 0.0, 0.0))[c] * a for key, a in mix.items()) for c in range(3)]
+            e.head = to_blender(*moved)
             edit.append(e)
         for k, (name, head, parent) in enumerate(bones):
             e = edit[k]
@@ -282,7 +361,7 @@ class M3AT_OT_import_body(bpy.types.Operator):
         o.parent = rig
         o.modifiers.new('Armature', 'ARMATURE').object = rig
         o.hide_select = False
-        self.report({'INFO'}, 'Body: %d vertices, %d triangles, %d shapes, %d bones' % (len(body['v']), len(body['f']), len(body['keys']), len(bones)))
+        self.report({'INFO'}, 'Body%s: %d vertices, %d triangles, %d shapes, %d bones' % (' (%s)' % style if mix else '', len(body['v']), len(body['f']), len(body['keys']), len(bones)))
         return {'FINISHED'}
 
 
@@ -311,8 +390,12 @@ def import_garment(context, path):
         name = name[len('garment_'):]
     chibi = os.path.dirname(path)
     bones = [b[0] for b in read_bones(chibi)] if os.path.isfile(os.path.join(chibi, 'anim.txt')) else []
+    # On a body imported in a body style, M3AT's garment as it is drawn on that style (its own keys for it).
+    mix = body_mix(bpy.data.objects.get(BODY))
+    places = [tuple(v[c] + sum(g['keys'].get(k, {}).get(i, (0.0, 0.0, 0.0))[c] * a for k, a in mix.items()) for c in range(3))
+              for i, v in enumerate(g['v'])]
     mesh = bpy.data.meshes.new(name)
-    mesh.from_pydata([to_blender(*v) for v in g['v']], [], [(a, c, b) for a, b, c in g['f']])
+    mesh.from_pydata([to_blender(*v) for v in places], [], [(a, c, b) for a, b, c in g['f']])
     if g['t']:
         uv = mesh.uv_layers.new(name='UVMap')
         for poly in mesh.polygons:
@@ -333,7 +416,7 @@ def import_garment(context, path):
         # (weights by place: the copies were welded, so each place takes its first copy's)
         groups = {}
         at = {}
-        for i, v in enumerate(g['v']):
+        for i, v in enumerate(places):
             at.setdefault(tuple(round(c, 5) for c in v), i)
         for vert in mesh.vertices:
             src = at.get(tuple(round(c, 5) for c in to_game(vert.co)))
@@ -407,7 +490,7 @@ class M3AT_OT_from_faces(bpy.types.Operator):
         if not faces:
             self.report({'ERROR'}, "Select some of the body's faces in Edit Mode (face select) first")
             return {'CANCELLED'}
-        rest = [Vector(kb.co) for kb in me.shape_keys.reference_key.data] if me.shape_keys else [v.co.copy() for v in me.vertices]
+        rest = mixed_rest(body)   # (the Basis, or the body style it was imported in)
         # Area-weighted normals of the whole body, so the copy stands off evenly even at the edge of the selection.
         n = [Vector() for _ in rest]
         for p in me.polygons:
@@ -464,9 +547,10 @@ MIDDLE_GAP = 0.02   # cells a mirrored half stays off the middle where it isn't 
 
 
 def body_surface(body, to_rig):
-    """The body at rest (its Basis), in armature space: a BVH of its triangles, the triangles, points and weights."""
+    """The body at rest (its Basis, or the body style it was imported in), in armature space: a BVH of its triangles,
+    the triangles, points and weights."""
     me = body.data
-    rest = [Vector(k.co) for k in me.shape_keys.reference_key.data] if me.shape_keys else [v.co.copy() for v in me.vertices]
+    rest = mixed_rest(body)
     pts = [to_rig @ body.matrix_world @ p for p in rest]
     return mesh_surface(me, pts, group_weights(body))
 
@@ -986,6 +1070,8 @@ def setting_lines(o):
         out.append('hide_clothes yes')
     if s.frame > 0.0:
         out.append('wearer_key Armoured %.2f' % s.frame)
+    if s.only_on.strip():
+        out.append('only_on %s' % ' '.join(s.only_on.split()))
     return out
 
 
@@ -1002,6 +1088,13 @@ def export_garment(context, o, out, report):
     made_on = body_line(context)
     if made_on:
         lines.append(made_on)
+    style = made_on_of(bpy.data.objects.get(BODY))
+    if style and FRAME in o:
+        report({'ERROR'}, "%s has its own frame, which is captured on M3AT's own body: import the chibi body (Body: M3AT's own) to export it" % name)
+        return None
+    if style and not (s.base and s.retexture_only):
+        # (modelled on that body style: M3AT works it back to the chibi's body as it loads)
+        lines.append('made_on %s' % style)
     image = base_colour_image(o)
     texture = None
     if image is not None:
@@ -1180,6 +1273,10 @@ class M3AT_PT_kit(bpy.types.Panel):
         kit = context.scene.m3at_kit
         col = self.layout.column()
         col.prop(kit, 'chibi')
+        col.prop(kit, 'body')
+        body = bpy.data.objects.get(BODY)
+        if made_on_of(body):
+            col.label(text='Modelling on %s: exported with made_on %s' % (made_on_of(body), made_on_of(body)), icon='INFO')
         row = col.row(align=True)
         row.operator('m3at.import_body')
         row.operator('m3at.import_garment')
@@ -1235,6 +1332,7 @@ class M3AT_PT_kit(bpy.types.Panel):
             box.prop(s, 'on_head')
             box.prop(s, 'hard')
             box.prop(s, 'own_weights')
+            box.prop(s, 'only_on')
             box.prop(s, 'hides_skin')
             box.prop(s, 'hide_bones')
             if s.base:

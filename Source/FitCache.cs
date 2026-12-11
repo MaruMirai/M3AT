@@ -105,6 +105,31 @@ namespace M3AT
                     {
                         return false;
                     }
+                    // A made_on garment's rest, worked back from the body it was made on (MadeOn.cs): kept after the rest,
+                    // so a fit kept before there was made_on reads as before.
+                    Vector3[] rest = null;
+                    if (r.BaseStream.Position < r.BaseStream.Length && r.ReadBoolean())
+                    {
+                        float[] xyz = Floats(r);
+                        if (xyz.Length != 3 * g.rest.Length)
+                        {
+                            return false;
+                        }
+                        rest = new Vector3[g.rest.Length];
+                        for (int i = 0; i < rest.Length; i++)
+                        {
+                            rest[i] = new Vector3(xyz[3 * i], xyz[3 * i + 1], xyz[3 * i + 2]);
+                        }
+                    }
+                    if (rest == null && g.madeOn != null)
+                    {
+                        return false;
+                    }
+                    if (rest != null)
+                    {
+                        g.rest = rest;
+                        g.madeOnFitted = true;
+                    }
                     g.tris = tris;
                     g.hard = hard;
                     g.firstWeight = firstWeight;
@@ -154,6 +179,18 @@ namespace M3AT
                     }
                     WriteInts(w, g.hides ?? new int[0]);
                     WriteInts(w, g.opens ?? new int[0]);
+                    w.Write(g.madeOnFitted);
+                    if (g.madeOnFitted)
+                    {
+                        float[] rest = new float[g.rest.Length * 3];
+                        for (int i = 0; i < g.rest.Length; i++)
+                        {
+                            rest[3 * i] = g.rest[i].x;
+                            rest[3 * i + 1] = g.rest[i].y;
+                            rest[3 * i + 2] = g.rest[i].z;
+                        }
+                        WriteFloats(w, rest);
+                    }
                 }
             }
             catch (Exception e)

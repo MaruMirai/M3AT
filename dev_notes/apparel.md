@@ -90,6 +90,43 @@ A garment drawn for apparel with no garment of its own (`PaintsArt`: has UVs and
 - Worn-garment masks are 256 bits (`Source/GarmentMask.cs`, `MaxHiding` 254).
 - `anim_scripts/garmentfit/run.sh [--compare] [--write folder] <garment.txt> ...`: the fitting outside the game. `--compare` fits our exported garments from shape alone against the exporter's (weights the same, keys within ~0.01 cells, ~90% of hidden triangles); `--write` writes fitted files with this body's `body` line. `--outfit <name> ...` (names as in `garment_<name>.txt`, outer first) counts a person in those garments from the files as made, as `DrawnTriangles` counts a worn outfit in the game (a development count; the About poly counts message showed it until Nov 2026).
 
+## Made on and only on (`Source/MadeOn.cs`; 2026-12-11, Maru: armour built round the humanoid body, adapting down to the chibi)
+
+- **`made_on <style>`** (or `made_on <key> <amount> ...`): the file's mesh is on that body, not the chibi's rest. `MadeOnMix`
+  turns a style's name into its key whole plus `ShrinkHead` at `StyleShrink` (as `ShapeOf` draws it, no gender key);
+  `FitToBody` first calls `BackToRest`: nearest triangle on the made-on body (same faces as the rest body), each vertex moved
+  back by the skin's move under it (soft), or by `BoneAnchors`/`AnchorMove` of the non-`HardFitted` part plus the skin's move
+  for `ShrinkHead`/`Armoured` (hard; weights from the made-on body's nearest triangle first, valid as the faces are the
+  same); rigid: the mean. Vertices outside the made-on skin that land inside the rest skin are pushed back out to their
+  gap. Then the ordinary fit (key lines given are ignored: `thisBody && madeAs == null`), then `KeepMadeShape` puts the
+  rest of the made shape into the first made_on key, so on that body it is exactly as modelled. The fit cache keeps the
+  worked-back rest after `opens` (`madeOnFitted`; older .fit files read as before, no `FitVersion` raise).
+- **Checked** in the garmentfit harness (round trip: our own garments moved onto Humanoid by their exported keys, fit lines
+  stripped, `made_on Humanoid`, fitted, compared with the originals; scripts in the session scratchpad, not kept): on
+  Humanoid every one exact (≤ 0.00002 cells); back on the chibi, body garments mean 0.0003-0.0025 cells (Duster p95 0.012),
+  plate armour 0.007 (hard 0.003), helmets and the tuque 0.016-0.025, all of it outward and up (looser, not into the
+  head: the humanoid skull is not the chibi's scaled). Scaling the offset by the skin's area under it, or by the head's
+  whole area, made helmets worse (0.05-0.06) and was taken out. Through the kit (Body: Humanoid, Import garment, Export
+  as a full mesh) the duster comes back the same (0.0025).
+- **Seen in the game** (2026-12-11, `bodystyle` with `M3AT_STYLE_WEAR="Apparel_SimpleHelmet Apparel_FlakVest"` and a test
+  mod by `M3AT_ADD_MODS`, made in the kit on the Humanoid body: a green cap, a separate mesh 0.025 off the humanoid scalp,
+  and a red chest piece `only_on Humanoid`): all checks pass; the cap sits on the chibi's big head and on the humanoid's
+  small one, and the chibi pawns keep M3AT's own flak vest while the humanoid ones wear the red piece. With the hair left
+  on, the cap was buried in the humanoid's hair (hair stands well off that small head): `hide_hair tuck` fixed it, and
+  Docs/Apparel.md now tells modders so.
+- **`only_on <names>`**: body styles, `chibi` (no style), or a body-mesh pack's packageId while its body is in use
+  (`AddOns.ChangesBodyMesh`, `ContentSources.UsesPack(.., BodyShape)`). Such garments stay out of `garmentOf` (so other
+  bodies go on as if absent) and go on `onlyOnOf`; `GarmentOn(def, style)` gives the first whose body fits and whose pack is
+  drawn (`PackGarmentWanted`), else `GarmentOf`. Used by `WornGarmentsNow` (style computed only when `HasOnlyOn`, and
+  kept in `WornCache.style` so a live style change works it out again), `BuiltHatWorn`, `ArmourSize.WornKeysOf` and
+  `GenePartsOf`. Not per pawn (default body): holsters, helmet stow, ground clothes, the clothing tool's and Items window's
+  listings, `PackGarmentOf` (a pack's only_on garments aren't listed there). A retexture (`base`) takes the file's only_on.
+- **Kit** (`Docs/Tools/m3at_garment_kit.py` 6): **Body** (`body_choices`, skin.txt's `style` lines) for Import body: the
+  style's keys set on (`m3at_mix`, `m3at_made_on` on the body), the rig's joints moved by the keys' `db` moves
+  (`read_piece` now keeps them per key); `mixed_rest` for Garment from selected faces and the limb tools; Import garment
+  adds the garment's own keys for the mix; Export writes `made_on` (not on a retexture-only, refused with an own frame) and
+  `only_on` (per garment). Headless: `--body`, `--only-on`.
+
 ## M3AT Apparel (a companion mod, `M3AT Apparel/` at the repository's root; `anim_scripts/clothing_pack.py`)
 
 - A defs-only mod (`marumirai.M3ATApparel`, needs M3AT) that makes the garments whose `defs` name apparel no game or expansion has (`Apparel_SkirtMini`, `Apparel_Gloves`, ...) real apparel under those same defNames, so `GarmentOf` draws each as its own garment with no code here. Without it those garments are only stand-ins. Made 2026-12-05; 33 items. The defs, About and pictures are all written by `python3 anim_scripts/clothing_pack.py` from its `ITEMS` table (`--no-icons` skips Blender): change the table and run it again, don't edit the XML. A new garment for made-up apparel is added there too.

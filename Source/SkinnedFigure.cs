@@ -159,6 +159,11 @@ namespace M3AT
             public bool hard, rigid;    // its hard line (moved by its bones as a key moves the joints, not reshaped) and rigid (moved whole)
             public int hardLine = -1;   // its hard line as given: 1 yes, 0 no, -1 none (then hard if it rides one bone)
             public string[] ownKeys;    // its own_keys line: its key lines kept for these keys, the rest fitted from the body
+            public string[] madeOn;     // its made_on line as given: modelled on a body style, or on body keys at amounts, not on
+                                        // the chibi's rest body (ModGarments.cs, MadeOnMix); null: on the chibi's
+            public bool madeOnFitted;   // and its rest worked back from that body to the chibi's (BackToRest), kept in the fit cache
+            public string[] onlyOn;     // its only_on line: drawn only on these bodies (body styles, "chibi" for M3AT's own, or a
+                                        // pack's packageId for its body mesh), else whatever would have been drawn without it
             public int hidesWanted = -1;   // its hides line: 0 it hides no skin, 1 worked out; -1 not said (worked out unless it hides already)
             public string[] hideBones;  // its hide_bones line: body triangles with HideGroupWeight of every corner on bones starting with these are hidden
             public string[] genes;      // its genes line: a gene part, drawn while the pawn has one of these genes active, not for apparel
@@ -1624,6 +1629,14 @@ namespace M3AT
                     case "own_keys":
                         piece.ownKeys = new string[p.Length - 1];
                         Array.Copy(p, 1, piece.ownKeys, 0, p.Length - 1);
+                        break;
+                    case "made_on":
+                        piece.madeOn = new string[p.Length - 1];
+                        Array.Copy(p, 1, piece.madeOn, 0, p.Length - 1);
+                        break;
+                    case "only_on":
+                        piece.onlyOn = new string[p.Length - 1];
+                        Array.Copy(p, 1, piece.onlyOn, 0, p.Length - 1);
                         break;
                     case "hides":
                         piece.hidesWanted = p[1] == "no" ? 0 : 1;

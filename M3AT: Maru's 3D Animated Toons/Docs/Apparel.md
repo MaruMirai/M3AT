@@ -25,10 +25,11 @@ Gene parts (spikes, scales, crests and so on drawn for a gene) are made the same
 7. [Approach 3: A separate mesh](#approach-3-a-separate-mesh)
    - [A frame of its own (power armour with its own proportions)](#a-frame-of-its-own-power-armour-with-its-own-proportions)
    - [Part body faces, part separate mesh](#part-body-faces-part-separate-mesh)
-8. [Settings reference](#settings-reference)
-9. [The file format](#the-file-format)
-10. [When M3AT's body changes](#when-m3ats-body-changes)
-11. [Testing and troubleshooting](#testing-and-troubleshooting)
+8. [Other bodies: made on, only on](#other-bodies-made-on-only-on)
+9. [Settings reference](#settings-reference)
+10. [The file format](#the-file-format)
+11. [When M3AT's body changes](#when-m3ats-body-changes)
+12. [Testing and troubleshooting](#testing-and-troubleshooting)
 
 ## How M3AT draws apparel
 
@@ -110,10 +111,11 @@ To install it: **Edit > Preferences > Add-ons > Install from Disk** and pick the
 
 1. Set **M3AT folder** to M3AT's mod folder. For the Workshop copy that is `steamapps/workshop/content/294100/3839520750`.
 2. Set **Export to** to your mod's `M3ATgarments` folder.
+3. Set **Body** to the body you want to model on: M3AT's own (the chibi), or one of its body styles such as **M3AT's Humanoid** ([Other bodies](#other-bodies-made-on-only-on)).
 
 Its buttons:
 
-- **Import body**: the chibi's body (`M3AT_Body`) in its rest pose, with every body shape as a shape key and a vertex group per bone. It also brings in an armature (`M3AT_Rig`) you can pose in Pose Mode to see how a garment bends. **1 Blender unit is 1 map cell**, and the figure faces -Y (Blender's front view). The rest pose is an A-pose: arms angled down and out, legs a little apart.
+- **Import body**: the body chosen in **Body** (`M3AT_Body`) in its rest pose, with every body shape as a shape key and a vertex group per bone. It also brings in an armature (`M3AT_Rig`) you can pose in Pose Mode to see how a garment bends. **1 Blender unit is 1 map cell**, and the figure faces -Y (Blender's front view). The rest pose is an A-pose: arms angled down and out, legs a little apart.
 - **Import garment**: one of M3AT's own garments (`Models/chibi/garment_<Name>.txt`), with its texture places and image.
 - **Garment from selected faces**: Approach 2.
 - **Open limbs** and **Close limbs**: for wrapping a generated mesh in one skin without fusing its legs or arms ([Keep it low poly](#keep-it-low-poly), on generated meshes).
@@ -285,6 +287,24 @@ Many garments are both: a top that lies on the skin with a part that hangs or st
 
 For an open coat, cut the top open down the front before extruding, and leave a vent at the back of a long skirt so the legs have room to stride.
 
+## Other bodies: made on, only on
+
+Besides its chibi, M3AT has **body styles**: whole other bodies a player can choose for grown pawns in the mod options' Content tab. The first is **Humanoid**: longer legs and arms, a slimmer build and a smaller head. Every garment is drawn on every body, so you can make yours on whichever body you like.
+
+**Made on the chibi (the default).** Nothing to do: M3AT fits it to the Humanoid body (and every other shape) as it loads, as it does M3AT's own clothes.
+
+**Made on the Humanoid body.** Set **Body** to **M3AT's Humanoid** before **Import body**. The body comes in with that style's shape and its rig's joints where that body has them, so posing `M3AT_Rig` bends it at its own elbows and knees. Model on it as on the chibi, with any approach. **Export selected** adds a `made_on Humanoid` line. As it loads, M3AT works your garment back onto the chibi's body: each vertex moves as the skin under it does between the two bodies, keeping its distance off the skin (a hard garment moves with its bones, as hard garments do in any body shape). Then it is fitted like any other garment, and on the Humanoid body it is drawn exactly as you modelled it. On the chibi it comes out scaled to the chibi: shorter in the limbs, rounder in the head.
+
+- **Garment from selected faces** works on either body, and a garment cut from the body's faces fits both either way, as both bodies have the same faces.
+- **Import garment** brings M3AT's garment in as it is drawn on the body you imported, so you can cut down or reshape one of M3AT's on the Humanoid body.
+- **Headgear:** the kit shows no hair, and hair stands well off the Humanoid's smaller head. A hat modelled close to that scalp with the hair left on is buried in the hair in the game: set **Hair** to tuck (or off) for it, as M3AT's helmets do.
+- A suit with **its own frame** is captured on the chibi: import the chibi to make one (the kit won't export a frame made on another body).
+- Check it on the chibi too, since most players use it: something that fits the Humanoid body's long limbs may look bunched on the chibi's short ones, and a helmet sits a little looser on the chibi's bigger head. If a design can't survive that, make it for one body only (below).
+
+**Only on one body.** Put the body's names in **Only on** (`only_on Humanoid`). The garment is then drawn only on those bodies. On any other, the apparel is drawn as if your garment weren't there: another mod's garment for it, M3AT's own, a stand-in or a hat built from its picture, whichever would have been drawn. The names are body styles (`Humanoid`), `chibi` for M3AT's own body, or a content pack's packageId while that pack's body is in use. Gene parts can be limited the same way.
+
+To give one piece of apparel a version for each body, make two garments with the same `defs`, one with `only_on chibi` and one with `only_on Humanoid` (and `made_on Humanoid`), each with its own file name.
+
 ## Settings reference
 
 The kit's panel writes these as lines in the garment's file. You can also write them by hand.
@@ -317,6 +337,8 @@ The kit's panel writes these as lines in the garment's file. You can also write 
 | (written by the kit) | `body hash generation` | The body it was made on: the hash of M3AT's `skin.txt` and the body's generation (its `generation` line). Its `w`, `key` and `hide` lines are used only on that same body; on any other they are fitted again. If the generation is older than the installed M3AT's, the log says so. See [When M3AT's body changes](#when-m3ats-body-changes). |
 | (the material) | `visor k ...` | Its triangles numbered k are glass (a material named `Visor` in the kit). |
 | Own glass | `visor_glass r g b opacity [edges]` | How its glass looks: colour 0-1, opacity where it faces the camera 0-1, and how much more opaque toward its edges 0-1 (M3AT's own, IsoRim's glass: `0.72 0.90 0.94 0.4 0`). A retexture (`base`) may give its own, or keeps the base garment's. |
+| Body (the kit's, at the top) | `made_on Humanoid` | Modelled on that body style, not the chibi: worked back to the chibi as it loads, and drawn on that body exactly as modelled. Also `made_on <shape> <amount> ...` for any of the body's shapes at amounts (`made_on Hulk 1`). Means nothing on a `base` retexture. See [Other bodies](#other-bodies-made-on-only-on). |
+| Only on | `only_on Humanoid chibi ...` | Drawn only on these bodies: body styles, `chibi` for M3AT's own, or a content pack's packageId while its body is in use. On any other the apparel is drawn as if this garment weren't there. |
 | (gene parts) | `genes ...`, `colour_from ...` | See [GeneParts.md](GeneParts.md). |
 
 The body's bones, from the hips up: `spine` (hips), `spine.001`, `spine.002`, `spine.003` (chest), `spine.004` (neck), `spine.005`, `spine.006` (head). For each side (`.L` is the figure's left): `shoulder`, `upper_arm`, `forearm`, `hand`, `hand.L.001`, `hand.L.002` (fingers), `thumb`, `pelvis`, `thigh`, `shin`, `foot`, `toe`. These are the bones the animations pose. Since body generation 2 (the new body of December 2026) the thumb has one bone (`thumb.L.001` is gone), and the rig adds helper bones of its own (elbow and knee creases, the shoulder's lift and blade, the arm's roll), which M3AT moves from the bones above: weight to the posed bones and leave the helpers to the body's weights, which M3AT fits your garment to anyway.

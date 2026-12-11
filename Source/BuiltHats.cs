@@ -357,11 +357,16 @@ namespace M3AT
 #endif
 
         // The worn apparel drawn as a built hat and its hat (the first such), or null.
-        private static Apparel BuiltHatWorn(Pawn pawn, List<Apparel> all, out SkinnedFigure.Piece hat)
+        // style: as WornGarmentsNow's; apparel with a garment made for this body only (only_on) is drawn as that.
+        private static Apparel BuiltHatWorn(Pawn pawn, List<Apparel> all, string style, out SkinnedFigure.Piece hat)
         {
             hat = null;
             for (int i = 0; all != null && i < all.Count; i++)
             {
+                if (skin.HasOnlyOn && skin.GarmentOn(all[i].def, style) > 0)
+                {
+                    continue;
+                }
                 SkinnedFigure.Piece built = BuiltHatOf(pawn, all[i]);
                 if (built != null)
                 {

@@ -101,7 +101,11 @@ namespace M3AT
                     Log.Warning(Tag + mod + "'s garment " + g.name + " has the name of one already loaded, so it is not drawn: give its file another name.");
                     continue;
                 }
-                foreach (string def in g.defs)
+                if (g.onlyOn != null && g.onlyOn.Length > 0)
+                {
+                    AddOnlyOn(g, all.Count);   // (not in garmentOf: on other bodies the apparel goes on without it)
+                }
+                foreach (string def in g.onlyOn != null && g.onlyOn.Length > 0 ? new string[0] : g.defs)
                 {
                     int was;
                     if (garmentOf.TryGetValue(def, out was) && all[was].owner == null && !ownGarmentOf.ContainsKey(def))
@@ -118,6 +122,8 @@ namespace M3AT
                 Log.Message(Tag + "garment " + g.name + " from " + mod + (g.baseName != null ? " (on " + g.baseName + ")" : "") + ": "
                     + (g.genes != null ? "for the genes " + string.Join(", ", g.genes) : "for " + string.Join(", ", g.defs))
                     + ", " + g.rest.Length + " vertices, hides " + g.hides.Length + " body triangles."
+                    + (g.madeOn != null && g.baseName == null ? " Made on " + string.Join(" ", g.madeOn) + "." : "")
+                    + (g.onlyOn != null && g.onlyOn.Length > 0 ? " Drawn only on " + string.Join(", ", g.onlyOn) + "." : "")
                     + (g.bodyGeneration > 0 && g.bodyGeneration < bodyGeneration
                         ? " Made on body generation " + g.bodyGeneration + " (this M3AT's is " + bodyGeneration + "): it may clip where the body has changed since, and need re-exporting on the new body."
                         : ""));
@@ -341,6 +347,7 @@ namespace M3AT
                 sole = b.sole,          // (the mesh's: how far it reaches under the feet)
                 marineOf = b.marineOf,
                 wearerKeys = file.wearerKeys ?? b.wearerKeys,
+                onlyOn = file.onlyOn,   // (a retexture for one body: our mesh, painted for it; its made_on means nothing, the mesh is ours)
                 frame = b.frame,        // (the mesh's: it was modelled at rest from that frame)
                 hides = file.hidesWanted == 0 ? new int[0] : b.hides,
                 opens = b.opens,
@@ -381,6 +388,9 @@ namespace M3AT
         private void FitToBody(Piece g, Piece body)
         {
             bool thisBody = g.bodyStamp != null && stamp.StartsWith(g.bodyStamp, StringComparison.OrdinalIgnoreCase);
+            // Made on another body (made_on, MadeOn.cs): worked back to the rest body first, then fitted as any garment.
+            List<KeyValuePair<string, float>> madeMix = g.madeOn != null ? MadeOnMix(g, body) : null;
+            Vector3[] madeAs = madeMix != null && madeMix.Count > 0 ? BackToRest(g, body, madeMix, thisBody) : null;
             Vector3[] bodyNormal = Normals(body.rest, body.tris);
             int count = g.rest.Length;
             // Where each vertex sits over the body: the nearest triangle, the shares of its corners, and how far off it is.
@@ -407,7 +417,11 @@ namespace M3AT
             }
             Orient(g, body, bodyNormal, over, share);
             FitWeights(g, body, over, share, thisBody);
-            FitKeys(g, body, bodyNormal, over, share, gap, inside, thisBody);
+            FitKeys(g, body, bodyNormal, over, share, gap, inside, thisBody && madeAs == null);   // (key lines given for a made_on garment were for the body it was made on)
+            if (madeAs != null)
+            {
+                KeepMadeShape(g, madeAs, madeMix);
+            }
             if (!(thisBody && g.hides.Length > 0))
             {
                 g.hides = g.hidesWanted == 0 || g.held ? new int[0] : BodyUnder(g, body, bodyNormal);
@@ -1119,12 +1133,17 @@ namespace M3AT
             {
                 return mask;
             }
+            string style = anyOnlyOn ? WalkFigures.BodyStyleOf(pawn) : null;
             for (int i = 0; i < geneParts.Count; i++)
             {
                 int g = geneParts[i];
                 if (OffAddOn(g))
                 {
                     continue;   // its pack off, or the player has M3AT draw gene parts
+                }
+                if (pieces[g].onlyOn != null && !OnBody(pieces[g], style))
+                {
+                    continue;   // made for another body (only_on, MadeOn.cs)
                 }
                 GeneDef[] defs;
                 if (!geneDefs.TryGetValue(g, out defs))

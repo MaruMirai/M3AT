@@ -6261,6 +6261,7 @@ namespace M3AT
             public int hemTries;  // answers worked out again while a skirt's or dress's length couldn't be read yet
             public int builtVersion;   // BuiltHatsVersion when worked out: a hat built since, and it is worked out again
             public SkinnedFigure.Piece builtHat;   // the hat built from its sprites it wears, if any (BuiltHats.cs)
+            public string style;   // its body style when worked out, while any garment is drawn on some bodies only (only_on)
             public Apparel builtApparel;           // and the apparel it is for
         }
         private const int HemTriesMost = 30;   // draws a skirt's length is looked at again for, until the body's picture is made
@@ -6281,6 +6282,7 @@ namespace M3AT
             bool shieldShows = ShieldShows(pawn);
             bool shoes = Shoes;
             Apparel romper = inVat ? null : sleep == SleepWear.Pajamas ? PajamasOf(pawn) : BabyRomperOf(pawn, all);   // (Nothing keeps a baby's romper, as it would come and go)
+            string style = skin.HasOnlyOn ? BodyStyleOf(pawn) : null;   // (a garment made for one body only: MadeOn.cs)
             WornCache c;
             if (!wornCaches.TryGetValue(pawn.thingIDNumber, out c))
             {
@@ -6293,7 +6295,7 @@ namespace M3AT
             }
             else if (c.skin == skin && c.shieldShows == shieldShows && c.shoes == shoes && c.romper == romper
                 && c.worn != null && c.worn.Length == worn.Length && SameApparel(c.apparel, all)
-                && (c.hemTries == 0 || c.hemTries >= HemTriesMost) && c.builtVersion == BuiltHatsVersion)
+                && (c.hemTries == 0 || c.hemTries >= HemTriesMost) && c.builtVersion == BuiltHatsVersion && c.style == style)
             {
                 Array.Copy(c.worn, worn, worn.Length);
                 version = c.version;
@@ -6302,7 +6304,8 @@ namespace M3AT
             bool sameApparel = c.worn != null && SameApparel(c.apparel, all);
             SkinnedFigure.HemUnread = false;
             c.builtVersion = BuiltHatsVersion;   // (before: a build finishing while it is worked out raises it again)
-            GarmentMask mask = WornGarmentsNow(pawn, all, worn, shieldShows, shoes, romper);
+            GarmentMask mask = WornGarmentsNow(pawn, all, worn, shieldShows, shoes, romper, style);
+            c.style = style;
             c.builtHat = lastBuiltHat;
             c.builtApparel = lastBuiltApparel;
             // A skirt or dress whose length waits on the pawn's body picture (not made until the game first resolves its
@@ -6353,11 +6356,13 @@ namespace M3AT
         private static SkinnedFigure.Piece lastBuiltHat;   // the built hat WornGarmentsNow found worn, and its apparel
         private static Apparel lastBuiltApparel;
 
-        private static GarmentMask WornGarmentsNow(Pawn pawn, List<Apparel> all, Apparel[] worn, bool shieldShows, bool shoes, Apparel romper)
+        // style: the pawn's body style (null: M3AT's own body, or no garment is for some bodies only), for the garments
+        // made for one body only (SkinnedFigure.GarmentOn, MadeOn.cs).
+        private static GarmentMask WornGarmentsNow(Pawn pawn, List<Apparel> all, Apparel[] worn, bool shieldShows, bool shoes, Apparel romper, string style)
         {
             // Headgear drawn as a hat built from its sprites (BuiltHats.cs) takes no stand-in once its hat is made.
             SkinnedFigure.Piece builtHat;
-            lastBuiltApparel = BuiltHatWorn(pawn, all, out builtHat);
+            lastBuiltApparel = BuiltHatWorn(pawn, all, style, out builtHat);
             lastBuiltHat = builtHat;
             for (int g = 1; g < skin.Pieces; g++)
             {
@@ -6365,7 +6370,7 @@ namespace M3AT
             }
             for (int i = 0; all != null && i < all.Count; i++)
             {
-                int g = skin.GarmentOf(all[i].def);
+                int g = skin.GarmentOn(all[i].def, style);
                 if (g > 0 && worn[g] == null)
                 {
                     worn[g] = all[i];
@@ -6377,7 +6382,7 @@ namespace M3AT
             // Extended's Backpack layer), which DrawWornGear draws.
             for (int i = 0; all != null && i < all.Count; i++)
             {
-                if (skin.GarmentOf(all[i].def) >= 0 || GearMountOf(all[i]) != null || all[i] == lastBuiltApparel)
+                if (skin.GarmentOn(all[i].def, style) >= 0 || GearMountOf(all[i]) != null || all[i] == lastBuiltApparel)
                 {
                     continue;
                 }
