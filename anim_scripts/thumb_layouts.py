@@ -64,6 +64,10 @@ def title(img, where, subtitle=True, size=150, at=None):
         tx, ty = 24, 14
         sx = tx + wide + round(22 * k)
         lines = [(sx, ty + round(30 * k), "Maru's 3D"), (sx, ty + round(84 * k), "Animated Toons")]
+    if at in ("br", "bl", "tr", "tl"):   # (a corner: the letters' own box against the edges, 28 px in, 22 px down/up)
+        box = sh.textbbox((0, 0), "M3AT", font=big)
+        at = (W - box[2] - 28 if at[1] == "r" else 28 - box[0], H - box[3] - 22 if at[0] == "b" else 22 - box[1])
+        lines = []
     if at is not None:
         dx, dy = at[0] - tx, at[1] - ty
         tx, ty = at
@@ -82,7 +86,8 @@ def title(img, where, subtitle=True, size=150, at=None):
 
 
 def title_of(img, spec):
-    """The title as a spec asks: "title", "subtitle" (default true), "title_size", "title_at" [x, y]."""
+    """The title as a spec asks: "title", "subtitle" (default true), "title_size", "title_at" [x, y] or a corner
+    ("tl", "tr", "bl", "br"); "title_behind" true draws it under the pawns."""
     return title(img, spec.get("title", "left"), spec.get("subtitle", True), spec.get("title_size", 150), spec.get("title_at"))
 
 
@@ -91,6 +96,8 @@ def main():
     spec = json.load(open(spec_path))
     base = os.path.dirname(os.path.abspath(spec_path))
     img = background(spec.get("background", "purple")).convert("RGBA")
+    if spec.get("title_behind"):   # (the title drawn on the background, the pawns standing in front of it)
+        img = title_of(img, spec)
     floor = spec.get("floor", 0.97) * H
     for p in sorted(spec["pawns"], key=lambda p: p.get("z", 0)):
         im = Image.open(os.path.join(base, p["file"])).convert("RGBA")
@@ -110,7 +117,8 @@ def main():
         ImageDraw.Draw(sh).ellipse([fx0, y + h - H * 0.03, fx1, y + h + H * 0.012], fill=(0, 0, 0, p.get("shade", 70)))
         img.alpha_composite(sh.filter(ImageFilter.GaussianBlur(9)))
         img.alpha_composite(im, (x, y)) if x >= 0 and y >= 0 else img.paste(im, (x, y), im)
-    img = title_of(img, spec)
+    if not spec.get("title_behind"):
+        img = title_of(img, spec)
     img.convert("RGB").save(out, optimize=True)
     print(out, os.path.getsize(out) // 1024, "KB")
 

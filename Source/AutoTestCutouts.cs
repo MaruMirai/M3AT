@@ -61,7 +61,8 @@ namespace M3AT
             public bool skinAlways;       // .. unless this is set
             public string beard;
             public (string, string)[] wear = new (string, string)[0];
-            public string weapon;
+            public string weapon;         // (a|b: the first of these that is loaded; also in wear names)
+            public string race;           // a race's ThingDef (Kiiro_Race...): made by a kind of that race, null: a human
         }
 
         private sealed class CutScene
@@ -74,6 +75,8 @@ namespace M3AT
             public float distance = 3.3f, pitch = 16f, height = 0.65f;
             public int settle = 60;       // ticks before the first picture (a job under way, an aim drawn)
             public Func<bool> ready;      // and then until this holds (at most CutReadyMost ticks more): a reload done, the aim up
+            public Func<IEnumerable<Thing>> hide;   // things taken out of both photos of a moment (despawned for them, put
+            // back before the next tick): what stands in front of the subject, which the cut-out would otherwise lose there
         }
 
         private static IEnumerator CutPosesTest(string only)
@@ -112,7 +115,7 @@ namespace M3AT
                   ("runchild", CutSceneRunChild, 150), ("carry", CutSceneCarry, 220), ("revolver", CutSceneRevolver, 240), ("spear", CutSceneSpear, 200),
                   // (more candidates for the animated thumbnail, 2026-12-08)
                   ("chop", CutSceneChop, 240), ("mine", CutSceneMine, 240), ("cook", CutSceneCook, 240),
-                  ("bow", CutSceneBow, 300), ("punch", CutScenePunch, 200), ("marine", CutSceneMarine, 240) })
+                  ("bow", CutSceneBow, 300), ("punch", CutScenePunch, 200), ("marine", CutSceneMarine, 240) }.Concat(CutNightTakes()))
             {
                 if (only != null && only != name)
                 {
@@ -147,7 +150,7 @@ namespace M3AT
                 ("mine", CutSceneMine),
                 ("stand", CutSceneStand),
                 ("carry", CutSceneCarry),
-            };
+            }.Concat(CutNightTakes().Select(t => (t.Item1, t.Item2))).ToArray();   // (cutposes_<any night take> for its stills)
         }
 
         // ---- the scenes ----
@@ -239,7 +242,7 @@ namespace M3AT
                 gender = Gender.Female, age = 9, hair = "Pigtails", hairColour = "#c8682e", skin = "#f2d2b6",
                 wear = new[] { ("Apparel_KidShirt", "#f0c040"), ("Apparel_KidPants", "#3d6fa8") },
             });
-            return CutRunner(p, "run");
+            return CutRunner(p, "runchild");   // (its own folder: the adult run wrote over it, 2026-12-10)
         }
 
         // A grown runner for the animation: a woman in a shirt, trousers and a scarf-coloured cape, sprinting east.
@@ -251,7 +254,7 @@ namespace M3AT
                 gender = Gender.Female, age = 24, hair = "Ponytails", hairColour = "#6a3a1e", skin = "#f0cfb0",
                 wear = new[] { ("Apparel_CollarShirt", "#e8e0d0"), ("Apparel_Pants", "#33445e"), ("Apparel_Jacket", "#3d8a6e") },
             });
-            CutScene s = CutRunner(p, "run");
+            CutScene s = CutRunner(p, "runadult");
             s.yaws = new[] { -30f };
             s.settle = 25;
             return s;
@@ -431,6 +434,7 @@ namespace M3AT
                     }
                 },
                 yaws = new[] { 30f, 0f },
+                hide = () => new Thing[] { tree },   // (its canopy stood in front of the chopper's helmet: 2026-12-11)
             };
         }
 
@@ -579,6 +583,572 @@ namespace M3AT
             };
         }
 
+        // ---- more takes (2026-12-10 night, for the thumbnail's cut-out library) ----
+
+        // A gunner drafted and shooting at sandbags off to one side (east when off.x > 0: then seen from yaw -30, facing
+        // the picture's right). waitAim: the first frame waits for the aim to be up (else the reload or raise is filmed).
+        private static CutScene CutGunner(string name, CutLook look, IntVec3 off, bool waitAim = true)
+        {
+            CutGround(12, 5);
+            Pawn p = CutPawn(middle, look);
+            if (p.skills != null)
+            {
+                p.skills.GetSkill(SkillDefOf.Shooting).Level = 12;
+            }
+            Thing target = CutTarget(off);
+            p.drafter.Drafted = true;
+            return new CutScene
+            {
+                name = name, subjects = new[] { p }, focus = () => p.DrawPos, each = t => CutShootAt(p, target),
+                ready = waitAim ? () => CutAiming(p) : (Func<bool>)null, yaws = new[] { off.x > 0 ? -30f : 30f, 0f }, pitch = 8f, settle = waitAim ? 90 : 5,
+            };
+        }
+
+        // A fighter at sandbags beside it (east when east), as CutSceneSwing.
+        private static CutScene CutFighter(string name, CutLook look, bool east)
+        {
+            CutGround(10, 5);
+            Pawn p = CutPawn(middle, look);
+            if (p.skills != null)
+            {
+                p.skills.GetSkill(SkillDefOf.Melee).Level = 12;
+            }
+            Thing bags = CutTarget(new IntVec3(east ? 1 : -1, 0, 0));
+            return new CutScene
+            {
+                name = name, subjects = new[] { p }, focus = () => p.DrawPos + new Vector3(east ? 0.25f : -0.25f, 0f, 0f), each = t => CutMeleeAt(p, bags),
+                yaws = new[] { east ? -30f : 30f, 0f },
+            };
+        }
+
+        // Back and forth across the carpet at this pace, the camera keeping up (CutRunner at another urgency).
+        private static CutScene CutMover(string name, CutLook look, LocomotionUrgency pace, string ground = null)
+        {
+            CutGround(12, 4, ground);
+            Pawn p = CutPawn(middle + new IntVec3(-8, 0, 0), look);
+            bool east = true;
+            void Go()
+            {
+                Job job = JobMaker.MakeJob(JobDefOf.Goto, middle + new IntVec3(east ? 9 : -9, 0, 0));
+                job.locomotionUrgency = pace;
+                job.playerForced = true;
+                p.jobs.StartJob(job, JobCondition.InterruptForced);
+            }
+            Go();
+            return new CutScene
+            {
+                name = name, subjects = new[] { p }, focus = () => DrawnAt(p),
+                each = t =>
+                {
+                    if (p.CurJobDef != JobDefOf.Goto)
+                    {
+                        east = !east;
+                        Go();
+                    }
+                },
+                yaws = new[] { -30f, 20f }, settle = 25,
+            };
+        }
+
+        // A pawn at work on a bill at a bench (as the cook), the bench turned so the pawn stands west of it, facing east.
+        private static CutScene CutBench(string name, string benchName, string recipeName, string stuffName, int count, CutLook look)
+        {
+            ThingDef benchDef = DefDatabase<ThingDef>.GetNamedSilentFail(benchName);
+            RecipeDef recipe = DefDatabase<RecipeDef>.GetNamedSilentFail(recipeName);
+            ThingDef stuff = DefDatabase<ThingDef>.GetNamedSilentFail(stuffName);
+            if (benchDef == null || recipe == null || stuff == null)
+            {
+                Note("cut " + name + ": no " + (benchDef == null ? benchName : recipe == null ? recipeName : stuffName) + ", left out");
+                return null;
+            }
+            CutGround(10, 5);
+            IntVec3 at = middle + new IntVec3(1, 0, 0);
+            Rot4 rot = Rot4.South;
+            foreach (Rot4 r in new[] { Rot4.North, Rot4.South, Rot4.East, Rot4.West })
+            {
+                if (benchDef.hasInteractionCell && ThingUtility.InteractionCellWhenAt(benchDef, at, r, map).x < at.x)
+                {
+                    rot = r;
+                }
+            }
+            Thing bench = ThingMaker.MakeThing(benchDef, benchDef.MadeFromStuff ? GenStuff.DefaultStuffFor(benchDef) : null);
+            bench.SetFaction(Faction.OfPlayer);
+            bench = Spawn(bench, at, rot);
+            bench.TryGetComp<CompRefuelable>()?.Refuel(50f);
+            Thing pile = ThingMaker.MakeThing(stuff);
+            pile.stackCount = Mathf.Min(count, stuff.stackLimit);
+            Spawn(pile, bench.InteractionCell + new IntVec3(0, 0, 1));
+            Bill_Production bill = (Bill_Production)recipe.MakeNewBill();
+            bill.repeatCount = 10;
+            ((IBillGiver)bench).BillStack.AddBill(bill);
+            WorkGiverDef giver = DefDatabase<WorkGiverDef>.AllDefsListForReading.FirstOrDefault(wg => typeof(WorkGiver_DoBill).IsAssignableFrom(wg.giverClass)
+                && wg.fixedBillGiverDefs != null && wg.fixedBillGiverDefs.Contains(benchDef));
+            Pawn p = null;
+            for (int i = 0; i < 20; i++)
+            {
+                look.age += i == 0 ? 0 : 1;   // (another seed)
+                p = CutPawn(bench.InteractionCell, look);
+                if (giver == null || giver.workType == null || !p.WorkTypeIsDisabled(giver.workType))
+                {
+                    break;
+                }
+                p.Destroy();
+            }
+            foreach (SkillRecord sk in p.skills?.skills ?? new List<SkillRecord>())
+            {
+                sk.Level = Mathf.Max(sk.Level, 8);
+            }
+            return new CutScene
+            {
+                name = name, subjects = new[] { p }, focus = () => p.DrawPos + new Vector3(0.3f, 0f, 0f),
+                each = t =>
+                {
+                    if (p.CurJobDef != JobDefOf.DoBill && giver != null)
+                    {
+                        Job job = ((WorkGiver_Scanner)giver.Worker).JobOnThing(p, bench, true);
+                        if (job != null)
+                        {
+                            job.playerForced = true;
+                            p.jobs.StartJob(job, JobCondition.InterruptForced);
+                        }
+                    }
+                },
+                yaws = new[] { 8f, -20f }, height = 0.55f, settle = 300,   // (side on: from -20 the bench hid the legs)
+            };
+        }
+
+        // Playing an instrument (Royalty's harp, Ideology's drum...), standing, turned so the player faces east.
+        private static CutScene CutInstrument(string name, string instrumentName, CutLook look, float yaw)
+        {
+            JobDef play = DefDatabase<JobDef>.GetNamedSilentFail("Play_MusicalInstrument");
+            ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(instrumentName);
+            if (play == null || def == null)
+            {
+                Note("cut " + name + ": no " + instrumentName + ", left out");
+                return null;
+            }
+            CutGround(10, 5);
+            IntVec3 at = middle + new IntVec3(1, 0, 0);
+            Rot4 rot = Rot4.South;
+            foreach (Rot4 r in new[] { Rot4.North, Rot4.South, Rot4.East, Rot4.West })
+            {
+                if (def.rotatable && def.hasInteractionCell && ThingUtility.InteractionCellWhenAt(def, at, r, map).x < at.x)
+                {
+                    rot = r;
+                }
+            }
+            Thing instrument = ThingMaker.MakeThing(def, def.MadeFromStuff ? GenStuff.DefaultStuffFor(def) : null);
+            instrument.SetFaction(Faction.OfPlayer);
+            instrument = Spawn(instrument, at, rot);
+            IntVec3 cell = instrument.InteractionCell;
+            Pawn p = CutPawn(cell, look);
+            bool west = cell.x < at.x;
+            return new CutScene
+            {
+                name = name, subjects = new[] { p }, focus = () => p.DrawPos + new Vector3(west ? 0.3f : 0f, 0f, 0f),
+                each = t =>
+                {
+                    if (p.CurJobDef != play)
+                    {
+                        if (p.needs?.joy != null)
+                        {
+                            p.needs.joy.CurLevel = 0f;
+                        }
+                        Job job = JobMaker.MakeJob(play, instrument, cell);
+                        job.playerForced = true;
+                        job.ignoreJoyTimeAssignment = true;
+                        p.jobs.StartJob(job, JobCondition.InterruptForced);
+                    }
+                },
+                yaws = new[] { yaw, 0f }, height = 0.55f, settle = 120,   // (yaw by eye: from 0 the instrument hid the player)
+            };
+        }
+
+        // Waving and chatting to a friend standing behind the camera (out of the picture), so the wave comes at the camera.
+        private static CutScene CutSceneWave()
+        {
+            CutGround(10, 6);
+            Pawn a = CutPawn(middle, new CutLook
+            {
+                gender = Gender.Female, age = 19, hair = "Curly", hairColour = "#e86a8a", skin = "#f4d6c0",
+                wear = new[] { ("Apparel_ShirtRuffle|Apparel_BasicShirt", "#fff4e0"), ("Apparel_Skirt|Apparel_Pants", "#2f5fa8"), ("Apparel_HatHood|Apparel_Tuque", "#f0d040") },
+            });
+            Pawn b = CutPawn(middle + new IntVec3(4, 0, -5), new CutLook { gender = Gender.Male, age = 30, hair = "Mop", hairColour = "#302018" });
+            Hold(a);
+            Hold(b);
+            int nextTry = 0;
+            return new CutScene
+            {
+                name = "wave", subjects = new[] { a }, focus = () => a.DrawPos,
+                each = t =>
+                {
+                    a.Rotation = Rot4.South;
+                    WalkFigures.TalkTestPawn = a.thingIDNumber;
+                    WalkFigures.TalkTestClip = "talk";
+                    if (t >= nextTry && a.interactions.TryInteractWith(b, InteractionDefOf.Chitchat))
+                    {
+                        nextTry = t + 150;
+                    }
+                },
+                yaws = new[] { -30f, 0f }, settle = 10,
+            };
+        }
+
+        // Eating a meal standing, a new one handed over as each is finished.
+        private static CutScene CutSceneEat()
+        {
+            CutGround(10, 5);
+            Pawn p = CutPawn(middle, new CutLook
+            {
+                gender = Gender.Male, body = "Fat", age = 45, hair = "Shaved", hairColour = "#6a4a30", skin = "#a87050", beard = "Full",
+                wear = new[] { ("Apparel_BasicShirt", "#e0e0d8"), ("Apparel_Pants", "#4a5a7a"), ("Apparel_CowboyHat|Apparel_HatTop", "#7a4a2a") },
+            });
+            return new CutScene
+            {
+                name = "eat", subjects = new[] { p }, focus = () => p.DrawPos,
+                each = t =>
+                {
+                    if (p.CurJobDef != JobDefOf.Ingest)
+                    {
+                        if (p.needs?.food != null)
+                        {
+                            p.needs.food.CurLevel = 0.1f;
+                        }
+                        Thing meal = Spawn(ThingMaker.MakeThing(ThingDefOf.MealSimple), p.Position);
+                        Job job = JobMaker.MakeJob(JobDefOf.Ingest, meal);
+                        job.count = 1;
+                        job.playerForced = true;
+                        p.jobs.StartJob(job, JobCondition.InterruptForced);
+                    }
+                },
+                yaws = new[] { -25f, 25f }, settle = 120,
+            };
+        }
+
+        // Hauling a stack of wood back and forth (the carry of an item in both hands), the camera keeping up.
+        private static CutScene CutSceneHaul()
+        {
+            CutGround(12, 4);
+            Pawn p = CutPawn(middle + new IntVec3(-7, 0, 0), new CutLook
+            {
+                gender = Gender.Male, age = 27, hair = "Messy", hairColour = "#c86020", skin = "#e8c0a0",
+                wear = new[] { ("Apparel_BasicShirt", "#3a7a4a"), ("Apparel_Pants", "#3a3a48"), ("Apparel_Tuque", "#d83a30") },
+            });
+            Thing wood = ThingMaker.MakeThing(ThingDefOf.WoodLog);
+            wood.stackCount = 40;
+            wood = Spawn(wood, middle + new IntVec3(-6, 0, 0));
+            bool east = true;
+            return new CutScene
+            {
+                name = "haul", subjects = new[] { p }, focus = () => DrawnAt(p),
+                each = t =>
+                {
+                    if (p.CurJobDef != JobDefOf.HaulToCell && !wood.Destroyed)
+                    {
+                        Thing w = wood.Spawned ? wood : p.carryTracker.CarriedThing;
+                        if (w == null)
+                        {
+                            return;
+                        }
+                        Job job = JobMaker.MakeJob(JobDefOf.HaulToCell, w, middle + new IntVec3(east ? 7 : -7, 0, 0));
+                        job.count = w.stackCount;
+                        job.haulMode = HaulMode.ToCellNonStorage;
+                        job.playerForced = true;
+                        p.jobs.StartJob(job, JobCondition.InterruptForced);
+                        east = !east;
+                    }
+                },
+                ready = () => p.carryTracker.CarriedThing != null && p.pather.Moving,
+                yaws = new[] { -30f, 20f }, settle = 10,
+            };
+        }
+
+        // Knocked out where it stands (an anaesthetic): the fall, then lying.
+        private static CutScene CutSceneFall()
+        {
+            CutGround(10, 5);
+            Pawn p = CutPawn(middle, new CutLook
+            {
+                gender = Gender.Male, age = 35, hair = "Spikes", hairColour = "#202024", skin = "#c89070",
+                wear = new[] { ("Apparel_CollarShirt", "#5a7ab8"), ("Apparel_Pants", "#40342a"), ("Apparel_FlakVest", null) },
+                weapon = "Gun_AssaultRifle",
+            });
+            bool hit = false;
+            return new CutScene
+            {
+                name = "fall", subjects = new[] { p }, focus = () => p.DrawPos,
+                each = t =>
+                {
+                    if (!hit && t >= 20)
+                    {
+                        hit = true;
+                        p.health.AddHediff(HediffDefOf.Anesthetic);
+                    }
+                },
+                yaws = new[] { -30f, 30f }, pitch = 24f, distance = 4.2f, height = 0.35f, settle = 10,   // (from 3.3 the fall left the picture)
+            };
+        }
+
+        // A wounded man crawling (downed by the pain of both legs badly bruised, awake, ordered back and forth).
+        private static CutScene CutSceneCrawl()
+        {
+            CutGround(12, 4);
+            Pawn p = CutPawn(middle + new IntVec3(-2, 0, 0), new CutLook
+            {
+                gender = Gender.Male, age = 29, hair = "Recruit", hairColour = "#4a3020", skin = "#d8b090", beard = "Stubble",
+                wear = new[] { ("Apparel_BasicShirt", "#6f7a52"), ("Apparel_Pants", "#4f5638"), ("Apparel_FlakVest", null) },
+            });
+            HediffDef bruise = DefDatabase<HediffDef>.GetNamedSilentFail("Bruise");
+            foreach (BodyPartRecord part in p.health.hediffSet.GetNotMissingParts().Where(b => b.def == BodyPartDefOf.Leg || b.def.defName == "Torso").ToList())
+            {
+                for (int i = 0; i < 3 && bruise != null && !p.Downed; i++)
+                {
+                    Hediff h = HediffMaker.MakeHediff(bruise, p, part);
+                    h.Severity = Mathf.Max(1f, part.def.hitPoints * 0.25f);
+                    p.health.AddHediff(h, part);
+                }
+            }
+            Note("cut crawl: downed " + p.Downed + ", conscious " + p.health.capacities.GetLevel(PawnCapacityDefOf.Consciousness).ToString("F2"));
+            if (p.drafter != null)
+            {
+                p.drafter.Drafted = true;
+            }
+            bool east = true;
+            return new CutScene
+            {
+                name = "crawl", subjects = new[] { p }, focus = () => DrawnAt(p),
+                each = t =>
+                {
+                    if (p.CurJobDef != JobDefOf.Goto)
+                    {
+                        Job job = JobMaker.MakeJob(JobDefOf.Goto, middle + new IntVec3(east ? 4 : -4, 0, 0));
+                        job.playerForced = true;
+                        p.jobs.StartJob(job, JobCondition.InterruptForced);
+                        east = !east;
+                    }
+                },
+                yaws = new[] { -30f, 20f }, pitch = 22f, settle = 30,
+            };
+        }
+
+        // Swimming (Odyssey's GoSwimming) back and forth across water laid in place of the carpet.
+        private static CutScene CutSceneSwim()
+        {
+            JobDef swim = DefDatabase<JobDef>.GetNamedSilentFail("GoSwimming");
+            if (swim == null)
+            {
+                Note("cut swim: no GoSwimming job (Odyssey off?), left out");
+                return null;
+            }
+            CutGround(12, 4, "WaterMovingChestDeep|WaterShallow");
+            Pawn p = CutPawn(middle + new IntVec3(-6, 0, 0), new CutLook
+            {
+                gender = Gender.Female, age = 24, hair = "Bob", hairColour = "#e0b040", skin = "#e8c4a4",
+                wear = new[] { ("Apparel_BasicShirt", "#f05a6a") },
+            });
+            bool east = true;
+            return new CutScene
+            {
+                name = "swim", subjects = new[] { p }, focus = () => DrawnAt(p),
+                each = t =>
+                {
+                    if (p.CurJobDef != swim)
+                    {
+                        if (p.needs?.joy != null)
+                        {
+                            p.needs.joy.CurLevel = 0f;
+                        }
+                        Job job = JobMaker.MakeJob(swim, middle + new IntVec3(east ? 7 : -7, 0, 0));
+                        job.playerForced = true;
+                        job.ignoreJoyTimeAssignment = true;
+                        p.jobs.StartJob(job, JobCondition.InterruptForced);
+                        east = !east;
+                    }
+                },
+                ready = () => p.Swimming, yaws = new[] { -30f, 20f }, pitch = 22f, settle = 30,
+            };
+        }
+
+        private static IEnumerable<(string, Func<CutScene>, int)> CutNightTakes()
+        {
+            // Guns
+            yield return ("minigun", () => CutGunner("minigun", new CutLook
+            {
+                gender = Gender.Male, body = "Hulk", age = 38, xenotype = "Pigskin", hair = "Shaved", hairColour = "#3a2a20",
+                wear = new (string, string)[] { ("Apparel_ArmorCataphract|Apparel_PowerArmor", null), ("Apparel_ArmorHelmetCataphract|Apparel_PowerArmorHelmet", null) },
+                weapon = "Gun_Minigun|Gun_LMG",
+            }, new IntVec3(10, 0, -1)), 240);
+            yield return ("lance", () => CutGunner("lance", new CutLook
+            {
+                gender = Gender.Female, body = "Thin", age = 28, xenotype = "Waster", hair = "Mohawk", hairColour = "#40c0a0",
+                wear = new (string, string)[] { ("Apparel_ArmorRecon|Apparel_FlakJacket", null), ("Apparel_ArmorHelmetRecon|Apparel_AdvancedHelmet", null) },
+                weapon = "Gun_ChargeLance|Gun_ChargeRifle",
+            }, new IntVec3(-10, 0, -1)), 240);
+            yield return ("pistol", () => CutGunner("pistol", new CutLook
+            {
+                gender = Gender.Female, age = 24, xenotype = "Genie", hair = "Ponytails", hairColour = "#1e1a2a", skin = "#f0d4bc",
+                wear = new[] { ("Apparel_CollarShirt", "#f0c040"), ("Apparel_Pants", "#2a3a5e"), ("Apparel_Jacket", "#c03a3a") },
+                weapon = "Gun_Autopistol|Gun_Revolver",
+            }, new IntVec3(10, 0, -2)), 240);
+            yield return ("shotgun", () => CutGunner("shotgun", new CutLook
+            {
+                gender = Gender.Male, age = 33, hair = "Recruit", hairColour = "#2a2a2a", skin = "#8a5e40",
+                wear = new (string, string)[] { ("Apparel_PowerArmor", null), ("Apparel_PowerArmorHelmet", null) },
+                weapon = "Gun_ChainShotgun|Gun_PumpShotgun",
+            }, new IntVec3(-10, 0, -1)), 240);
+            yield return ("sniper", () => CutGunner("sniper", new CutLook
+            {
+                gender = Gender.Female, body = "Female", age = 38, xenotype = "Hussar", hair = "Wavy", hairColour = "#e8d8a0",
+                wear = new[] { ("Apparel_BasicShirt", "#c8d0d8"), ("Apparel_Pants", "#3a4048"), ("Apparel_Parka", "#c04848"), ("Apparel_Tuque", "#2f6b5e") },
+                weapon = "Gun_SniperRifle",
+            }, new IntVec3(12, 0, -2)), 240);
+            yield return ("reload", () => CutGunner("reload", new CutLook
+            {
+                gender = Gender.Male, age = 26, hair = "Fringe", hairColour = "#b04020", skin = "#f0d0b0",
+                wear = new[] { ("Apparel_BasicShirt", "#2a2a2a"), ("Apparel_FlakPants", null), ("Apparel_FlakJacket", null), ("Apparel_SimpleHelmet", null) },
+                weapon = "Gun_LMG|Gun_AssaultRifle",
+            }, new IntVec3(10, 0, -1), false), 240);
+            yield return ("grenade", () => CutGunner("grenade", new CutLook
+            {
+                gender = Gender.Male, body = "Male", age = 31, xenotype = "Impid", hair = "Spikes", hairColour = "#1c1c22",
+                wear = new[] { ("Apparel_BasicShirt", "#c8a040"), ("Apparel_Pants", "#3a3a30"), ("Apparel_FlakVest", null), ("Apparel_SimpleHelmet", null) },
+                weapon = "Weapon_GrenadeFrag|Weapon_GrenadeMolotov",
+            }, new IntVec3(9, 0, -1), false), 300);
+            // Melee
+            yield return ("plasma", () => CutFighter("plasma", new CutLook
+            {
+                gender = Gender.Female, age = 26, xenotype = "Highmate", hair = "Long", hairColour = "#f0e0f0", skin = "#62a6d8", skinAlways = true,
+                wear = new[] { ("Apparel_RobeRoyal|Apparel_Robe", "#6a2a8a"), ("Apparel_Coronet|Apparel_Crown", null) },
+                weapon = "MeleeWeapon_PlasmaSword|MeleeWeapon_LongSword",
+            }, true), 200);
+            yield return ("zeus", () => CutFighter("zeus", new CutLook
+            {
+                gender = Gender.Male, body = "Hulk", age = 40, hair = "Elder", hairColour = "#d8d0c8", skin = "#e0b896", beard = "Full",
+                wear = new (string, string)[] { ("Apparel_ArmorMarinePrestige|Apparel_PowerArmor", null) },
+                weapon = "MeleeWeapon_Zeushammer|MeleeWeapon_Mace",
+            }, false), 200);
+            yield return ("axe", () => CutFighter("axe", new CutLook
+            {
+                gender = Gender.Male, age = 35, xenotype = "Neanderthal", hair = "Primal", hairColour = "#c86a2a", beard = "Full",
+                wear = new[] { ("Apparel_TribalA", "#6a5a44"), ("Apparel_WarMask|Apparel_TribalHeaddress", null) },
+                weapon = "MeleeWeapon_Axe|MeleeWeapon_Mace|MeleeWeapon_Club",
+            }, true), 200);
+            yield return ("knife", () => CutFighter("knife", new CutLook
+            {
+                gender = Gender.Female, body = "Thin", age = 22, xenotype = "Sanguophage", hair = "Bob", hairColour = "#e8e8f0",
+                wear = new[] { ("Apparel_CollarShirt", "#1a1a22"), ("Apparel_Pants", "#1a1a22"), ("Apparel_Duster", "#8a1a2a") },
+                weapon = "MeleeWeapon_Gladius|MeleeWeapon_Knife",
+            }, false), 200);
+            // Moving
+            yield return ("walk", () => CutMover("walk", new CutLook
+            {
+                gender = Gender.Female, body = "Thin", age = 21, hair = "Ponytails", hairColour = "#b8472c", skin = "#f6dcc4",
+                wear = new[] { ("Apparel_Dress|Apparel_ShirtRuffle", "#7f5aa8"), ("Apparel_Tights|Apparel_Pants", "#2a2a33"), ("Apparel_SunHat|Apparel_HatHood", "#f0e0b0") },
+            }, LocomotionUrgency.Walk), 150);
+            yield return ("winter", () => CutMover("winter", new CutLook
+            {
+                gender = Gender.Male, age = 50, hair = "Mop", hairColour = "#9a8a7a", skin = "#f0d0b8", beard = "Full",
+                wear = new[] { ("Apparel_BasicShirt", "#c8c0b0"), ("Apparel_Pants", "#3a3a48"), ("Apparel_Parka", "#2f6fb0"), ("Apparel_Tuque", "#e0c040") },
+            }, LocomotionUrgency.Walk), 150);
+            yield return ("jog", () => CutMover("jog", new CutLook
+            {
+                gender = Gender.Male, body = "Thin", age = 20, xenotype = "Yttakin", hair = "Messy", hairColour = "#302820",
+                wear = new[] { ("Apparel_BasicShirt", "#f06a30"), ("Apparel_Pants", "#30303a") },
+                weapon = "MeleeWeapon_Spear",
+            }, LocomotionUrgency.Jog), 150);
+            yield return ("wade", () => CutMover("wade", new CutLook
+            {
+                gender = Gender.Female, age = 30, hair = "BraidedKnot", hairColour = "#5a2e18", skin = "#c88e64",
+                wear = new[] { ("Apparel_TribalA", "#9a7448"), ("Apparel_TribalHeaddress", null) },
+                weapon = "Bow_Recurve",
+            }, LocomotionUrgency.Walk, "WaterShallow"), 150);
+            yield return ("haul", CutSceneHaul, 200);
+            yield return ("crawl", CutSceneCrawl, 240);
+            yield return ("swim", CutSceneSwim, 200);
+            // Life
+            yield return ("wave", CutSceneWave, 300);
+            yield return ("eat", CutSceneEat, 300);
+            yield return ("fall", CutSceneFall, 180);
+            yield return ("smith", () => CutBench("smith", "FueledSmithy", "Make_MeleeWeapon_Mace", "Steel", 75, new CutLook
+            {
+                gender = Gender.Male, body = "Hulk", age = 44, hair = "Bob", hairColour = "#3a2a1e", skin = "#b07850", beard = "Full",
+                wear = new[] { ("Apparel_BasicShirt", "#c8b090"), ("Apparel_Pants", "#4a3a2a") },
+            }), 240);
+            yield return ("tailor", () => CutBench("tailor", "HandTailoringBench", "Make_Apparel_BasicShirt", "Cloth", 75, new CutLook
+            {
+                gender = Gender.Female, age = 52, hair = "FancyBun", hairColour = "#c8c0c8", skin = "#f2d2b6",
+                wear = new[] { ("Apparel_CollarShirt", "#e86a8a"), ("Apparel_Pants", "#4a4a6a") },
+            }), 240);
+            yield return ("harp", () => CutInstrument("harp", "Harp", new CutLook
+            {
+                gender = Gender.Female, age = 23, xenotype = "Highmate", hair = "Long", hairColour = "#d8b060", skin = "#e8b8d8", skinAlways = true,
+                wear = new[] { ("Apparel_Dress|Apparel_RobeRoyal|Apparel_Robe", "#e8e0f8") },
+            }, 70f), 240);
+            yield return ("drum", () => CutInstrument("drum", "Drum", new CutLook
+            {
+                gender = Gender.Male, age = 27, xenotype = "Neanderthal", hair = "Primal", hairColour = "#2a1a10", beard = "Stubble",
+                wear = new[] { ("Apparel_TribalA", "#a06a3a"), ("Apparel_TribalHeaddress", null) },
+            }, 45f), 240);
+            // Races (want the race mods: M3AT_ADD_MODS)
+            yield return ("kiiro", () => CutFighter("kiiro", new CutLook
+            {
+                race = "Kiiro_Race", gender = Gender.Female, age = 22,
+                wear = new (string, string)[] { ("Kiiro_CasualDress|Apparel_ShirtRuffle", null) },
+                weapon = "Kiiro_TwoHandSword|MeleeWeapon_LongSword",
+            }, true), 200);
+            yield return ("kiirogun", () => CutGunner("kiirogun", new CutLook
+            {
+                race = "Kiiro_Race", gender = Gender.Female, age = 24,
+                wear = new (string, string)[] { ("Kiiro_MaidDressV|Apparel_ShirtRuffle", null) },
+                weapon = "Kiiro_TRWeapon_SMG|Gun_HeavySMG",
+            }, new IntVec3(-10, 0, -1)), 240);
+            yield return ("milira", () => CutFighter("milira", new CutLook
+            {
+                race = "Milira_Race", gender = Gender.Female, age = 22,
+                wear = new (string, string)[] { ("Milira_BasicDressI|Apparel_ShirtRuffle", null) },
+                weapon = "MeleeWeapon_Spear",
+            }, true), 200);
+            yield return ("miliwalk", () => CutMover("miliwalk", new CutLook
+            {
+                race = "Milira_Race", gender = Gender.Female, age = 24,
+                wear = new (string, string)[] { ("Milira_ArtemisArmor|Milira_BasicDressI", null) },
+            }, LocomotionUrgency.Walk), 150);
+            yield return ("miho", () => CutGunner("miho", new CutLook
+            {
+                race = "Alien_Miho", gender = Gender.Female, age = 22,
+                wear = new (string, string)[] { ("Miho_Apparel_OnSkin_OrnatedMiho", null) },
+                weapon = "Miho_Pistol|Gun_Autopistol",
+            }, new IntVec3(10, 0, -2)), 240);
+            yield return ("ratkin", () => CutMover("ratkin", new CutLook
+            {
+                race = "Ratkin", gender = Gender.Female, age = 20,
+                wear = new (string, string)[] { ("RK_SummerDress", null), ("RK_StrawHat", null) },
+            }, LocomotionUrgency.Sprint), 120);
+            yield return ("ratkingun", () => CutGunner("ratkingun", new CutLook
+            {
+                race = "Ratkin", gender = Gender.Male, age = 24,
+                wear = new (string, string)[] { ("RK_GaurdenUniform|Apparel_BasicShirt", null) },
+                weapon = "RK_Rifle|Gun_BoltActionRifle",
+            }, new IntVec3(-10, 0, -1)), 240);
+            yield return ("wolfein", () => CutFighter("wolfein", new CutLook
+            {
+                race = "Wolfein_Race", gender = Gender.Female, age = 24,
+                wear = new (string, string)[] { ("Wolfein_MaidOutfit", null) },
+                weapon = "MeleeWeapon_LongSword",
+            }, false), 200);
+            yield return ("maru", () => CutMover("maru", new CutLook
+            {
+                race = "Maru", gender = Gender.Female, age = 22,
+                wear = new (string, string)[] { ("MR_HuntingCoat", null), ("MR_Gadabouthat", null) },
+            }, LocomotionUrgency.Walk), 150);
+            yield return ("wardog", () => CutGunner("wardog", new CutLook
+            {
+                gender = Gender.Male, age = 30, xenotype = "CaneBellum",
+                wear = new (string, string)[] { ("CG_ArmyUniform|Apparel_BasicShirt", null), ("CG_Armycoat|Apparel_Duster", null), ("CG_NewHelmet|Apparel_SimpleHelmet", null) },
+                weapon = "CGGun_MauserRifle|Gun_BoltActionRifle",
+            }, new IntVec3(10, 0, -1)), 240);
+        }
+
         // ---- taking the pictures ----
 
         // A scene's stills: after it settles, moments every gap ticks, each from every yaw, a with/without pair per subject.
@@ -702,10 +1272,26 @@ namespace M3AT
             Vector3 target = new Vector3(f.x, s.height, f.z);
             Vector3 eye = target - forward * (s.distance * Mathf.Cos(s.pitch * Mathf.Deg2Rad)) + Vector3.up * (s.distance * Mathf.Sin(s.pitch * Mathf.Deg2Rad));
             IsoRim.ViewPose pose = IsoRim.ViewPose.FromEye(eye, yaw, s.pitch, CutFov);
+            List<(Thing, IntVec3, Rot4)> hidden = new List<(Thing, IntVec3, Rot4)>();
+            foreach (Thing h in s.hide?.Invoke() ?? Enumerable.Empty<Thing>())
+            {
+                if (h != null && h.Spawned)
+                {
+                    hidden.Add((h, h.Position, h.Rotation));
+                    h.DeSpawn();
+                }
+            }
             yield return CutPhoto(Path.Combine(dir, tag + "_with.png"), pose, width, height, null);
             for (int k = 0; k < s.subjects.Length; k++)
             {
                 yield return CutPhoto(Path.Combine(dir, tag + "_wo" + k + ".png"), pose, width, height, s.subjects[k]);
+            }
+            foreach ((Thing h, IntVec3 at, Rot4 rot) in hidden)
+            {
+                if (!h.Spawned && !h.Destroyed)
+                {
+                    GenSpawn.Spawn(h, at, map, rot);
+                }
             }
         }
 
@@ -786,12 +1372,17 @@ namespace M3AT
         // nearest CutGroundColour (M3AT_CUT_GROUND names another terrain). The floor is put back when the scenario ends.
         private static readonly Color CutGroundColour = new Color(0.30f, 0.42f, 0.36f);
 
-        private static void CutGround(int xr, int zr)
+        private static void CutGround(int xr, int zr, string terrain = null)
         {
             ClearPatch();
             ClearRock(Mathf.Max(xr, zr) + 1);
+            CutClearBuildings(45f);
             TerrainDef ground = null;
-            string named = LaunchEnv.Get("M3AT_CUT_GROUND");
+            string named = terrain ?? LaunchEnv.Get("M3AT_CUT_GROUND");   // (terrain: a|b, the first loaded; water for the swim)
+            if (named != null && named.Contains("|"))
+            {
+                named = named.Split('|').FirstOrDefault(n => DefDatabase<TerrainDef>.GetNamedSilentFail(n) != null);
+            }
             if (named != null)
             {
                 ground = DefDatabase<TerrainDef>.GetNamedSilentFail(named);
@@ -825,6 +1416,57 @@ namespace M3AT
                     }
                     floors.Add(new KeyValuePair<IntVec3, TerrainDef>(c, c.GetTerrain(map)));
                     map.terrainGrid.SetTerrain(c, ground);
+                }
+            }
+            // The same floor laid far out behind the scene (the camera looks north from the south), rocks and plants taken off
+            // it (2026-12-11, Maru: the green area didn't reach far enough). From the low camera what is seen behind a pawn's
+            // head and weapon lies 15-20 cells off; there grey rocks and walls matched a grey blade and were cut through it.
+            for (int dx = -CutFarSide; dx <= CutFarSide; dx++)
+            {
+                for (int dz = zr + 1; dz <= CutFarBack; dz++)
+                {
+                    IntVec3 c = middle + new IntVec3(dx, 0, dz);
+                    if (!c.InBounds(map))
+                    {
+                        continue;
+                    }
+                    foreach (Thing t in c.GetThingList(map).ToList())
+                    {
+                        if (!t.Destroyed && !spawned.Contains(t) && !(t is Pawn) && (t is Plant || t is Filth || t.def.category == ThingCategory.Item
+                            || t.def.building != null && t.def.building.isNaturalRock) && t.def.destroyable)
+                        {
+                            t.Destroy(DestroyMode.Vanish);
+                        }
+                    }
+                    if (c.GetEdifice(map) != null)
+                    {
+                        continue;
+                    }
+                    floors.Add(new KeyValuePair<IntVec3, TerrainDef>(c, c.GetTerrain(map)));
+                    map.terrainGrid.SetTerrain(c, ground);
+                }
+            }
+        }
+
+        private const int CutFarBack = 35, CutFarSide = 25;   // cells behind the scene, and to each side, the floor reaches
+
+        // The quick-test base's walls (and roofs) round the scene taken away (2026-12-11): a grey blade, hair or helmet seen in
+        // front of the grey walls changed too little between the two photos and was cut through (thin see-through lines
+        // across the Wolfein's sword, a notch in the chopper's helmet). What the scene itself spawned is kept.
+        private static void CutClearBuildings(float radius)
+        {
+            foreach (Thing t in map.listerThings.ThingsInGroup(ThingRequestGroup.BuildingArtificial).ToList())
+            {
+                if (!t.Destroyed && t.def.destroyable && !spawned.Contains(t) && (t.Position - middle).LengthHorizontal <= radius)
+                {
+                    t.Destroy(DestroyMode.Vanish);
+                }
+            }
+            foreach (IntVec3 c in GenRadial.RadialCellsAround(middle, Mathf.Min(radius, GenRadial.MaxRadialPatternRadius - 1f), true))
+            {
+                if (c.InBounds(map) && map.roofGrid.RoofAt(c) is RoofDef roof && !roof.isNatural)
+                {
+                    map.roofGrid.SetRoof(c, null);
                 }
             }
         }
@@ -877,6 +1519,15 @@ namespace M3AT
                 Note("cut: no xenotype " + look.xenotype + ", baseliner instead");
             }
             bool child = look.age < 13;
+            PawnKindDef raceKind = null;
+            if (look.race != null)
+            {
+                raceKind = RaceKindOf(DefDatabase<ThingDef>.GetNamedSilentFail(look.race));
+                if (raceKind == null)
+                {
+                    Note("cut: no race " + look.race + " (mod not loaded?), a human instead");
+                }
+            }
             Pawn pawn = null;
             // (the generator threw once for the Highmate, 2026-12-08, run first in a fresh game: another seed then)
             for (int attempt = 0; pawn == null; attempt++)
@@ -884,10 +1535,10 @@ namespace M3AT
                 Rand.PushState(20261208 + (look.hair ?? "").GetHashCode() + look.age + attempt * 7919);
                 try
                 {
-                    PawnGenerationRequest req = new PawnGenerationRequest(PawnKindDefOf.Colonist, Faction.OfPlayer,
+                    PawnGenerationRequest req = new PawnGenerationRequest(raceKind ?? PawnKindDefOf.Colonist, Faction.OfPlayer,
                         fixedGender: look.gender, fixedBiologicalAge: look.age, fixedChronologicalAge: look.age,
                         developmentalStages: child ? DevelopmentalStage.Child : DevelopmentalStage.Adult,
-                        forcedXenotype: attempt < 2 ? xeno ?? XenotypeDefOf.Baseliner : XenotypeDefOf.Baseliner, mustBeCapableOfViolence: !child, allowAddictions: false);
+                        forcedXenotype: raceKind != null ? null : attempt < 2 ? xeno ?? XenotypeDefOf.Baseliner : XenotypeDefOf.Baseliner, mustBeCapableOfViolence: !child, allowAddictions: false);
                     pawn = PawnGenerator.GeneratePawn(req);
                     if (attempt >= 2 && xeno != null)
                     {
@@ -931,8 +1582,8 @@ namespace M3AT
             }
             pawn.equipment.DestroyAllEquipment();
             Spawn(pawn, at);
-            PreviewDress(pawn, look.wear);
-            if (look.weapon != null && DefDatabase<ThingDef>.GetNamedSilentFail(look.weapon) is ThingDef wd)
+            PreviewDress(pawn, look.wear.Select(w => (CutFirstDef(w.Item1)?.defName ?? w.Item1, w.Item2)).ToArray());
+            if (look.weapon != null && CutFirstDef(look.weapon) is ThingDef wd)
             {
                 pawn.equipment.AddEquipment((ThingWithComps)ThingMaker.MakeThing(wd, wd.MadeFromStuff ? GenStuff.DefaultStuffFor(wd) : null));
                 GiveAmmo(pawn);
@@ -949,6 +1600,12 @@ namespace M3AT
             pawn.Drawer.renderer.SetAllGraphicsDirty();
             Hold(pawn);
             return pawn;
+        }
+
+        // The first loaded ThingDef of "a|b|c".
+        private static ThingDef CutFirstDef(string names)
+        {
+            return names?.Split('|').Select(n => DefDatabase<ThingDef>.GetNamedSilentFail(n)).FirstOrDefault(d => d != null);
         }
     }
 }

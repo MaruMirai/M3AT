@@ -213,3 +213,110 @@ out, differ only in the subject and its shadow: on the first try the pair was id
   neither loops. The cutter now keeps each subject's largest piece and what is within 40 px of it
   (`largest_and_near`): a grey scrap far off (a cloud or bird that differed between the photos) widened the chop take's
   box to the whole picture.
+
+## The thumbnail cut-out library (2026-12-10 night, 3_thumb_cutouts)
+
+Maru asked for many animated cut-out characters to assemble the Workshop thumbnail from, on the default chibi and the
+stylized body. Output: `previews/night_2026-12-10/3_thumb_cutouts/library/` (`index.html` to pick from).
+
+- **Bodies.** Tonight's export into `Models/chibi` carries the `Stylized` style (skin.txt `style Stylized`), so both bodies
+  come from the shipped export with today's garments: the chibi plainly, the stylized one with `M3AT_BODYSTYLE=Stylized`
+  (children keep the chibi's body, so `runchild` is filmed once).
+- **New takes** (`AutoTestCutouts.cs`, `CutNightTakes`, run as `cutanims_<take>`, also `cutposes_<take>` for stills):
+  guns `minigun`, `lance`, `pistol`, `shotgun`, `sniper`, `reload` (CE's empty gun: the reload filmed, not waited out),
+  `grenade`; melee `plasma`, `zeus`, `axe`, `knife`; moving `walk`, `winter`, `jog`, `wade` (shallow water laid in place of
+  the carpet: cuts cleanly, the legs hidden under the water line), `haul`, `crawl` (both legs and the torso bruised until
+  downed by pain, awake, drafted and ordered back and forth: it crawls), `swim`; life `wave`, `eat`, `fall` (an anaesthetic
+  mid-take), `smith`, `tailor`, `harp`, `drum`; races `kiiro`, `kiirogun`, `milira`, `miliwalk`, `miho`, `ratkin`,
+  `ratkingun`, `wolfein`, `maru`, `wardog` (want the race mods, `M3AT_ADD_MODS` list in the library's
+  `../logs/race_mods.txt`). Helpers: `CutGunner`, `CutFighter`, `CutMover` (any pace, any ground), `CutBench` (any bill at
+  any bench), `CutInstrument`. `CutLook.race` makes the pawn with a kind of that race (`RaceKindOf`); wear and weapon
+  names take `a|b` fallbacks (`CutFirstDef`). The child's and the adult's runs had one folder name and the adult's was
+  written over: now `cutanim_runchild` and `cutanim_runadult`.
+- **Angles learnt:** a pawn at a bench or instrument faces it, so any view of the face has the furniture in front. Side
+  on (yaw 8 with the pawn west of the bench) shows smith and tailor whole; the drum read from 45; the harp hid its player
+  from 0 and 70 (dropped). The fall left the picture from 3.3 cells (4.2, pitch 24 now). Swimming shows only a head and an
+  arm: dropped for cut-outs. CE gives one grenade: one throw, then standing (cut as a one-shot, like the fall).
+- **`anim_scripts/cutout_library.py <take> <library> <body>`** (`cutout_library.sh <run> <library> <body> [takes]`, two
+  at a time; per-take options in `<library>/spans.txt`): finds the seamless loop first on small copies of the photos (the
+  "with" picture where it differs from the one without, a quarter size), then cuts only the loop's frames at full size
+  (about 2 minutes a take instead of 10). Writes `loop/` frames, full-size lossless WebP and APNG, a half-size WebP for the
+  page, `_still.png` (the frame whose outline spreads widest) and `_check.png` (last, first, second and two more frames over
+  pink and dark: the seam and the fringes), `info.json`.
+- **`anim_scripts/cutout_index.py <library>`** writes `index.html`: every take with its two bodies side by side, playing
+  over pink / dark / white / grass / checker, filtered by body, action and race, links to each folder; stills, layouts and
+  the drops (`<library>/drops.txt`) after.
+- **`anim_scripts/thumb_library_layout.py <layout.json> <out>`**: an example thumbnail from library entries (take, body,
+  x, scale...). Each take's loop is already seamless, so one length D (1.5-4 s) is picked in which every take plays a
+  whole number of its own loops nearest its own speed; writes the still PNG, thumb_animate.py's MP4/WebP/GIF and a GIF
+  stepped down until under Steam's 1 MB. Scale about 0.75 for 1080 takes fills the height.
+- **Stills:** `anim_scripts/cutout_stills.py <run> <library> <body> [scenes]` cuts a `cutposes` run (every other moment,
+  both sides, 2560x1440) into `<library>/stills/<take>/<body>/` with a contact sheet on pink. Night set: shoot, revolver,
+  swing, carry, minigun, plasma, zeus, sniper, kiiro, milira, wolfein, wardog: 8 a scene and body, 192 in all, all clean.
+- **One-shots:** `cutout_library.py --oneshot N` keeps the first N frames as they come (the grenade's single throw, the
+  fall), shown as "one-shot" on the page. Loops with a visible seam (over about 1.5): eat, wave (the chat turns differ),
+  ratkingun on the stylized body.
+- **Results:** 46 takes on the chibi and 45 on the stylized body (adult run on both, the child's on the chibi only), every
+  one judged on its check sheet; dropped swim and harp. Shields, the bow's loose and the hat tip weren't tried.
+- Waiting on background jobs: a `pgrep -f '<pattern>'` loop matches its own command line (and the night's Claude
+  sessions, whose prompts name the scripts): two chained waits deadlocked. Run a queue as one script file instead.
+
+## Workshop gallery screenshots (2026-12-10 night, 2_screenshots)
+
+Whole scenes for the Steam gallery (not the thumbnail), on the default chibi and the stylized body (`M3AT_BODYSTYLE=Stylized`:
+the mod's own export has carried the `Stylized` style since the chest rebuild export of 2026-12-11, so it needs no
+`M3AT_MODELS`). Scenarios `showbase` (a loaded save) and `showcase[_<scene>]` (staged on the quick test map),
+`Source/AutoTestShowcase.cs`; how to run them in `dev_notes/autotest.md`. Output, the picking page and tools:
+`previews/night_2026-12-10/2_screenshots/` (`index.html`; `tools/collect.py` copies a run's PNGs as JPEG q92 with
+thumbnails; `tools/make_index.py` builds `picks/` and the page from `picks.txt`, pairing each pick with the other body's
+photo of the same name).
+
+What worked, and the traps:
+- **Photos**: `Api.CaptureView` at 2560x1440 (16:9), motes and flecks cleared before each, campfire smoke patched off
+  (`HideFireSmoke`), IsoRim's tree thinning off. The game's own view (`lookAt` etc.) is kept on the photo's place, as the
+  gifs do. Isometric "play" photos: `ViewPose.Orbit(focus, 0, isoPitch, false, orthoSize)`.
+- **Comaro Tribe** (`Comaro Tribe.rws`, Nov 27, game 1.7, 16 days; copied to `M3AT night shots 2026-12-10.rws`, never the
+  original): its colony is two groups 250 cells apart (the main hall with dining room, kitchen, labs and workshop at about
+  (123, 140); the bedroom block at (121, 394)); framing on all the buildings' extent gave empty sky, so wide shots go by
+  groups (`ShowClusters`). **Load the save's content mods** (`SAVEMODS` in `runs/queue.sh`: Gender Differences, Life
+  Lessons, the storyteller, ...): without them every pawn carried null hediffs and the storyteller was null, IsoRim never
+  offered most colonists to M3AT (`DrawnAs` "not offered") and drew its own peg figures, and party and raid threw. With
+  them all fifteen were drawn as the chibi with no errors. Don't add Neat Storage (it needs Adaptive Storage Framework:
+  the quick test's game then fails to start). At load most colonists were drafted, wounded and in the bedroom block:
+  `ShowTidyColony` (enemies off, undraft, heal, blood mopped) and `ShowGather` (moved into the main hall, rested) then an
+  hour at Superfast gave a busy, natural colony (teaching, hauling, roofing, harvesting, chalking).
+- **Light**: 10:00-10:30 bright; 16:30 still midday-looking; 18:30-18:48 golden (the best); 19:50 dusky; 21:00 night with
+  torches. IsoRim's painted sun draws concentric glare rings at the top right of views facing it (yaw about 0 to +40 in
+  the morning): many otherwise good photos have them; pick ones without, or turn the camera.
+- **Quick test map**: clear plants and the map's own buildings within 18 cells (`ShowClearAround`): a bush or tree stood in
+  front of a third of the first run's cameras, and the start base's grey walls fill backgrounds (some still show further
+  out). Line-ups need cameras at about 4.3 cells on a part of the row (`closeL/M/R`): at 8-10 cells the figures are tiny.
+  Fighters must be healed through `RemoveHediff` each tick (`ShowHeal`), not by editing the hediff list (they stayed
+  downed and Combat Extended dropped their ammo boxes round them). Race mods' own hooded robes hid half the faces: hoods
+  and masks off, and anyone left bare given a shirt and trousers.
+- **Close-ups turned to the face** use `Rotation` (IsoRim's drawn yaw, `stepYaw`, matched it: south 180 both), and still
+  often catch backs (pawns turn as they work); several shots per colonist are taken so one usually shows the face.
+- **Steam** stalled on an invisible launch dialog at 05:22 ("waiting for user response to CreatingProcess", after
+  "ProcessingShaderCache"); launching `./RimWorld` directly *while Steam keeps running* works fully (Workshop mods
+  mounted, Vulkan fine): `previews/night_2026-12-10/2_screenshots/tools/autotest_direct.sh` is autotest.sh with that one
+  change.
+- **Background fixes (2026-12-11, after Maru saw see-through lines across the Wolfein's sword and the chopper's helmet
+  clipped):** the lines were where the grey blade crossed grey rocks and walls far behind: those pixels hardly changed
+  between the photos, so they were cut as background. Maru's diagnosis was that the green area didn't reach far enough.
+  `CutGround` now lays its floor out to 35 cells behind and 25 to each side (`CutFarBack`, `CutFarSide`), clearing rocks
+  and plants there, and `CutClearBuildings` takes away the quick-test base's buildings and roofs within 45 cells. Below the
+  horizon the figures then have plain carpet behind them; only sky is above it. The chop's problem was the tree itself: its
+  canopy stood in front of the helmet, and side on or with a narrow cypress it was worse. `CutScene.hide` now despawns
+  such things for the two photos of each moment and spawns them back before the next tick: the job goes on, and the
+  cut-out is whole (he swings at air). Chop and wolfein were filmed again on both bodies and are clean. The game had to be
+  launched straight (`2_screenshots/tools/autotest_direct.sh`) while Steam was stuck on a launch dialog. Takes filmed
+  before this have the old background: re-film any that show the same fault.
+- **Shorter loops and a title behind (2026-12-11, Maru: bigger characters, M3AT bigger, behind them, bottom right; a
+  shorter loop for a better GIF):** `thumb_layouts.py` takes `"title_at": "br"` (the bottom right corner) and
+  `"title_behind": true` (drawn on the background, under the pawns), as does `thumb_animate.py`; `thumb_library_layout.py`
+  takes `"max_seconds"` (the shared loop's longest length; it may now go down to 1 s) and tries the Steam GIF from 960 wide
+  and 128 colours down. `cutout_library.py --loop FIRST FRAMES` forces a span: the Wolfein's strike comes every 53 frames,
+  so one strike starting in the rest before it loops in 51 frames (seam 0.72, chibi) / 49 (1.24, stylized) where the loop
+  finder had picked 2.9 s. To find such a span: print each frame's change from the last to see where the strikes fall,
+  then measure seams only for spans starting in the rest before one. Result `layouts/g_carry_chop_wolfein_*`: loops of
+  1.6-1.7 s, Steam GIFs 720 wide with 96 colours (had been 560-640 wide with 48-64).

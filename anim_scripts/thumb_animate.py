@@ -72,6 +72,9 @@ def main():
         pawns.append((frames, x, y, p.get("start", 0), step, p.get("loop")))
         print(p.get("frames", p.get("file")), len(frames), "frames", (w, h), flush=True)
     top = title_of(Image.new("RGBA", (W, H), (0, 0, 0, 0)), spec)
+    if spec.get("title_behind"):   # (under the pawns: drawn once on the background)
+        bg.alpha_composite(top)
+        top = None
     # "loop_frames" (thumb_loop.py): the whole picture loops after that many frames, each pawn with a "loop" [first, span]
     # playing frames first .. first + span - 1 spread evenly over them (frame first + span looks like frame first).
     n = spec.get("loop_frames") or round(a.seconds * a.fps)
@@ -84,7 +87,8 @@ def main():
             else:
                 im = frames[(start + int(i * step)) % len(frames)]
             img.paste(im, (x, y), im) if x < 0 or y < 0 else img.alpha_composite(im, (x, y))
-        img.alpha_composite(top)
+        if top is not None:
+            img.alpha_composite(top)
         path = os.path.join(a.out, "frames", "f%04d.png" % i)
         img.convert("RGB").save(path)
         paths.append(path)
