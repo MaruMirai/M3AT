@@ -351,7 +351,7 @@ namespace M3AT
 
         internal void DrawRaceTail(Posed p, Piece piece, TailState s, float floor, Vector3 position, float yaw, float size, Color tint)
         {
-            Material solid = TexturedMaterial(piece);
+            Material solid = GenePartMaterial(piece, TexturedMaterial(piece));
             if (solid == null)
             {
                 return;
@@ -363,7 +363,7 @@ namespace M3AT
 
         internal void DrawRaceEar(Posed p, Piece piece, EarState s, bool gone, Vector3 position, float yaw, float size, Color tint)
         {
-            Material solid = TexturedMaterial(piece);
+            Material solid = GenePartMaterial(piece, TexturedMaterial(piece));
             if (solid == null)
             {
                 return;
@@ -439,7 +439,7 @@ namespace M3AT
                 return;
             }
             PieceMeshes m = ModelMeshes(p, e.piece);
-            Material solid = GrainedMaterial(e.piece, m);
+            Material solid = GenePartMaterial(e.piece, GrainedMaterial(e.piece, m));
             float upL = s.up[0], upR = s.up[1], lowL = s.low[0], lowR = s.low[1];
             s.up[0] *= RaceEarFlat;
             s.up[1] *= RaceEarFlat;
@@ -468,7 +468,7 @@ namespace M3AT
                 return;
             }
             PieceMeshes m = ModelMeshes(p, t.piece);
-            Material solid = t.plain ? SolidMaterial() : GrainedMaterial(t.piece, m);
+            Material solid = GenePartMaterial(t.piece, t.plain ? SolidMaterial() : GrainedMaterial(t.piece, m));
             PoseTail(p, m, t, s, floor);
             DrawMeshes(p, m, t.piece.rest.Length, solid, position, yaw, size, tint, null, default(Color), t.inner, tip / ScalpShade);
         }

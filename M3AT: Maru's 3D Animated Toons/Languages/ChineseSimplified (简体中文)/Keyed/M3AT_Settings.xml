@@ -164,9 +164,11 @@
   <M3AT_ClothesOcclusionStrength>衣服上的强度</M3AT_ClothesOcclusionStrength>
   <M3AT_ClothesOcclusionStrengthTip>衣服和头发受 IsoRim 环境光遮蔽与屏幕空间阴影影响的程度。调低可减轻褶皱处和平面上的暗斑；100% 与世界其他部分相同。</M3AT_ClothesOcclusionStrengthTip>
   <M3AT_FacetedClothes>衣服分面着色</M3AT_FacetedClothes>
-  <M3AT_FacetedClothesTip>衣服、头发和装备按面着色（而不是平滑着色）的程度，像 IsoRim 的建筑一样显出形状。0% 为平滑；皮肤始终保持平滑。</M3AT_FacetedClothesTip>
+  <M3AT_FacetedClothesTip>衣服和装备按面着色（而不是平滑着色）的程度，像 IsoRim 的建筑一样显出形状。0% 为平滑；皮肤和头发有单独的设置：皮肤分面着色、头发分面着色。</M3AT_FacetedClothesTip>
   <M3AT_FacetedSkin>皮肤分面着色</M3AT_FacetedSkin>
   <M3AT_FacetedSkinTip>皮肤像衣服一样按面着色（而不是平滑着色）的程度。0%（默认）为平滑。脸部也随之分面着色，按滑块的程度取代双色阴影。</M3AT_FacetedSkinTip>
+  <M3AT_FacetedHair>头发分面着色</M3AT_FacetedHair>
+  <M3AT_FacetedHairTip>头发、胡须以及兽耳、尾巴、翅膀、角等部位像衣服一样按面着色（而不是平滑着色）的程度。0%（默认）为平滑。</M3AT_FacetedHairTip>
   <M3AT_ArmourShading>护甲着色</M3AT_ArmourShading>
   <M3AT_ArmourShadingTip>护甲和护甲头盔的光照方式。平滑：整体圆润。自动平滑：曲面保持圆润，甲片边缘、面罩等锐利边缘保持清晰。分面：每个面单独受光，低多边形风格。平面：像 IsoRim 自己的模型一样用少数均匀平面照亮；块面感强，圆形头盔上会显得斑驳。</M3AT_ArmourShadingTip>
   <M3AT_ArmourSmooth>平滑</M3AT_ArmourSmooth>

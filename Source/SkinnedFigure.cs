@@ -5485,6 +5485,7 @@ namespace M3AT
             {
                 return;
             }
+            MarkHair(whole, solid);
             Piece hair = WornHair(whole, mask, p);
             if (hair.tris.Length == 0)
             {
@@ -5530,6 +5531,7 @@ namespace M3AT
             {
                 return;
             }
+            MarkHair(whole, solid);
             Piece beard = WornBeard(whole, mask);
             beard.mark = whole.mark;
             if (p.beardPiece != beard)
@@ -5852,6 +5854,51 @@ namespace M3AT
         }
         private static Material skinSolid;
         private static bool skinSolidTried;
+
+        // The solid material marked as hair (MarusSmooth's _IsHair), for gene parts with no texture of their own (plain
+        // ears, tails and wings, horns): faceted by the facetedHair option, as hair is, not kept smooth as the body.
+        private static Material HairSolidMaterial()
+        {
+            if (hairSolid != null || hairSolidTried)
+            {
+                return hairSolid ?? SolidMaterial();
+            }
+            Material solid = SolidMaterial();
+            if (solid == null)
+            {
+                return null;   // (tried again next time)
+            }
+            hairSolidTried = true;
+            Material m = new Material(solid.shader);
+            m.name = "Marus_HairSolid";
+            m.SetFloat("_ShadeBands", ShadeBands);
+            m.SetFloat("_IsHair", 1f);
+            if (!Api.ConfigureFigureMaterial(m, FigureMaterialKind.Solid, SkinMarkShader()))
+            {
+                hairSolidTried = false;
+                return solid;
+            }
+            hairSolid = m;
+            return hairSolid;
+        }
+        private static Material hairSolid;
+        private static bool hairSolidTried;
+
+        // A gene or race part's material (ears, tails, wings, horns, a race's add-ons) as hair: lit by the facetedHair
+        // option (MarkHair), like the hair and fur they stand beside. The plain solid material gives way to HairSolidMaterial.
+        private static Material GenePartMaterial(Piece piece, Material m)
+        {
+            if (m == null)
+            {
+                return null;
+            }
+            if (m == smooth)
+            {
+                return HairSolidMaterial();
+            }
+            MarkHair(piece, m);
+            return m;
+        }
 
         // Whether the figure's own materials can be had now: IsoRim's are made (after the 3D view first comes up) and ours'
         // shaders are there. Until then (or for good, a shader missing) IsoRim draws its own figures.
@@ -6661,6 +6708,22 @@ namespace M3AT
 
         private static Shader hairShader, hairMarkShader;
         private static bool hairTried;
+
+        // Marks a hair's or beard's materials (and its light pass's) as hair, so they are faceted by the facetedHair option
+        // (MarusSmooth's _IsHair, SetFacet's FacetHair) rather than the clothes'. Once a material: they are kept on the piece.
+        private static readonly int isHairId = Shader.PropertyToID("_IsHair");
+        private static void MarkHair(Piece whole, Material solid)
+        {
+            if (solid.GetFloat(isHairId) > 0.5f)
+            {
+                return;
+            }
+            solid.SetFloat(isHairId, 1f);
+            if (whole.mark != null)
+            {
+                whole.mark.SetFloat(isHairId, 1f);
+            }
+        }
 
         // A hair's material: MarusSmoothTex with its sprites, set up as SolidMaterial. Null until IsoRim's materials
         // exist, or if the shader is missing.

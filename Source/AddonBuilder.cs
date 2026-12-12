@@ -1185,10 +1185,11 @@ namespace M3AT
             return position + Quaternion.AngleAxis(yaw, Vector3.up) * (posed * size);
         }
 
-        // Draws a built part on the pawn, in tint (its add-on's colour) over its pictures.
-        internal void DrawAddon(Posed p, Piece piece, bool onHead, Vector3 position, float yaw, float size, Color tint)
+        // Draws a built part on the pawn, in tint (its add-on's colour) over its pictures. bodyPart: a race's or gene's own
+        // part, lit as hair (GenePartMaterial); not a built hat, which is lit as clothes.
+        internal void DrawAddon(Posed p, Piece piece, bool onHead, Vector3 position, float yaw, float size, Color tint, bool bodyPart = false)
         {
-            Material solid = TexturedMaterial(piece);
+            Material solid = bodyPart ? GenePartMaterial(piece, TexturedMaterial(piece)) : TexturedMaterial(piece);
             if (solid == null)
             {
                 return;

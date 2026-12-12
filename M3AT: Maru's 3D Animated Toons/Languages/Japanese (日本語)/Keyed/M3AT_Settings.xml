@@ -164,9 +164,11 @@
   <M3AT_ClothesOcclusionStrength>服への強さ</M3AT_ClothesOcclusionStrength>
   <M3AT_ClothesOcclusionStrengthTip>服と髪が IsoRim のアンビエントオクルージョンとスクリーンスペースシャドウをどれだけ受けるか。低くすると、しわや平らな面に残る暗い部分が和らぎます。100% で周りの世界と同じになります。</M3AT_ClothesOcclusionStrengthTip>
   <M3AT_FacetedClothes>服の面の陰影</M3AT_FacetedClothes>
-  <M3AT_FacetedClothesTip>服・髪・装備を、なめらかではなく面ごとに陰影をつける度合い。IsoRim の建物と同じように形が見えます。0% でなめらか。肌は常になめらかです。</M3AT_FacetedClothesTip>
+  <M3AT_FacetedClothesTip>服・装備を、なめらかではなく面ごとに陰影をつける度合い。IsoRim の建物と同じように形が見えます。0% でなめらか。肌と髪は別の設定（肌の面の陰影、髪の面の陰影）です。</M3AT_FacetedClothesTip>
   <M3AT_FacetedSkin>肌の面の陰影</M3AT_FacetedSkin>
   <M3AT_FacetedSkinTip>肌を服と同じように、なめらかではなく面ごとに陰影をつける度合い。0%（既定）でなめらか。顔も同じように面ごとの陰影になり、スライダーの度合いに応じて2色の陰影に代わります。</M3AT_FacetedSkinTip>
+  <M3AT_FacetedHair>髪の面の陰影</M3AT_FacetedHair>
+  <M3AT_FacetedHairTip>髪・ひげ、動物の耳・尻尾・翼・角などを服と同じように、なめらかではなく面ごとに陰影をつける度合い。0%（既定）でなめらか。</M3AT_FacetedHairTip>
   <M3AT_ArmourShading>鎧の陰影</M3AT_ArmourShading>
   <M3AT_ArmourShadingTip>鎧と防具の兜の照らし方。なめらか: 全体を丸く。オートスムーズ: 曲面は丸いまま、板の縁やバイザーなどの鋭い角ははっきり。ファセット: 面ごとに照らすローポリ風。平面: IsoRim の自前モデルのように少数の均一な面で照らす。ブロック状で、丸い兜ではまだらになります。</M3AT_ArmourShadingTip>
   <M3AT_ArmourSmooth>なめらか</M3AT_ArmourSmooth>

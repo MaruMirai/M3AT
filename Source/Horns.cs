@@ -180,7 +180,7 @@ namespace M3AT
         public void DrawHorns(Posed p, string name, Color? colour, Vector3 position, float yaw, float size)
         {
             Horns h = HornsOf(name);
-            Material solid = h != null ? SolidMaterial() : null;
+            Material solid = h != null ? GenePartMaterial(h.piece, SolidMaterial()) : null;
             if (solid == null)
             {
                 return;

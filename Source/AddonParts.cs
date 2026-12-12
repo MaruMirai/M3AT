@@ -1159,7 +1159,7 @@ namespace M3AT
                 }
                 else if (piece != null)
                 {
-                    skin.DrawAddon(fig, piece, s.onHead, at, yaw, size, r.tints[i]);
+                    skin.DrawAddon(fig, piece, s.onHead, at, yaw, size, r.tints[i], bodyPart: true);
                 }
             }
         }

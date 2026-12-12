@@ -619,7 +619,7 @@ namespace M3AT
                 p.ears = NewPieceMeshes(piece);
                 p.earsMadeOf = file;
             }
-            Material solid = GrainedMaterial(piece, p.ears);
+            Material solid = GenePartMaterial(piece, GrainedMaterial(piece, p.ears));
             PoseEars(p, p.ears, e, s, goneL, goneR);
             // The lining goes in the scalp's place: DrawMeshes shades that ScalpShade, which is taken back out here.
             Color inner = AnimalParts.LiningColourOf(file, tint, skin) / ScalpShade;

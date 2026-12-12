@@ -432,7 +432,7 @@ namespace M3AT
             PoseTail(p, p.tail, t, s, floor);
             bool[] inner = tip.HasValue ? t.inner : null;
             Color innerTint = tip.HasValue ? tip.Value / ScalpShade : default(Color);   // (in the scalp's place, as the ears' lining)
-            Material textured = t.piece.texture != null ? TexturedMaterial(t.piece) : null;
+            Material textured = t.piece.texture != null ? GenePartMaterial(t.piece, TexturedMaterial(t.piece)) : null;
             if (textured != null)
             {
                 // Its own markings (their strand grain painted in), times the tint; outlined in the tint times its mean.
@@ -445,7 +445,7 @@ namespace M3AT
                 DrawMeshes(p, p.tail, t.piece.rest.Length, textured, position, yaw, size, tint, null, default(Color), inner, innerTint, tint * t.piece.mean, null);
                 return;
             }
-            Material solid = GrainedMaterial(t.piece, p.tail);
+            Material solid = GenePartMaterial(t.piece, GrainedMaterial(t.piece, p.tail));
             DrawMeshes(p, p.tail, t.piece.rest.Length, solid, position, yaw, size, tint, null, default(Color), inner, innerTint);
         }
 
