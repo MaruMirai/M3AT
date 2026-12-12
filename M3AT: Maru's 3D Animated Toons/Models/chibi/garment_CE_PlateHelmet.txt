@@ -1657,6 +1657,7 @@ key Humanoid_Male
 key Humanoid_Female
 key Humanoid_Thin
 key Humanoid_Pregnant
+key Armoured
 key ShrinkHead
 d 0 -0.05721 -0.07995 0.01575
 d 1 -0.05797 -0.09933 0.01294

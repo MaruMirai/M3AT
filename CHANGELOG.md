@@ -66,6 +66,8 @@ How to keep it:
 - Another mod's masks (such as Vanilla Armour Expanded's hazmat mask from its IsoRim + M3AT pack) no longer stand in for unrelated headwear: Wolfein's eyepatch and head bandage were drawn as a full masked helmet
 - Eyes show through the plate helmet's eye slit instead of the face being left off under it (Vanilla Armour Expanded's plate helmet)
 - In the mod options, clicking a button or tick just under a slider no longer moves the slider; sliders sit level with their names
+- Sitting no longer pinches a deep, sharp crease across the front of the hips where the thighs meet the body; the groin bends softly
+- The tribal shift no longer folds into an odd crease over the crotch, and its skirt stays over the seat when crouching, kneeling or crawling instead of the legs poking through it
 - The chibi size on a pawn's info card no longer overstates it when the mod options shrink the head (it counted the growth that keeps such a pawn's height as extra height); pawns were always drawn at the right height
 - A pawn height of 1.30 or 1.55 chosen with a smaller head is now carried across to the new head sizing like any other, if the mod options were opened before a map loaded; until now those pawns came out taller than before
 
