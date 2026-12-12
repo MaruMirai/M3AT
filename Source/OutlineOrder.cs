@@ -60,6 +60,37 @@ namespace M3AT
             }
             set { facetOverride = value; }
         }
+        // The skin's faceting (the facetedSkin option, off by default): MarusSmooth's _MarusFacetSkin on the skin's materials
+        // (_IsSkin), and packed into the face shaders' _MarusFaceSet (FaceLayers.SetFaceGlobals), which facet the head's own
+        // shading round the face to match and fade the face's cel shade out by the same share. M3AT_FACET_SKIN at launch overrides it.
+        private static float facetSkinOverride = ParseFacet(LaunchEnv.Get("M3AT_FACET_SKIN"));
+        public static float FacetSkin
+        {
+            get
+            {
+                if (facetSkinOverride >= 0f)
+                {
+                    return facetSkinOverride;
+                }
+                return SettingsMod.Settings == null ? 0f : Mathf.Clamp01(SettingsMod.Settings.facetedSkin);
+            }
+            set { facetSkinOverride = value; }
+        }
+        // Hair's and beards' faceting (the facetedHair option, off by default): MarusSmooth's _MarusFacetHair on their
+        // materials (_IsHair, MarkHair), in place of the clothes' Facet. M3AT_FACET_HAIR at launch overrides it.
+        private static float facetHairOverride = ParseFacet(LaunchEnv.Get("M3AT_FACET_HAIR"));
+        public static float FacetHair
+        {
+            get
+            {
+                if (facetHairOverride >= 0f)
+                {
+                    return facetHairOverride;
+                }
+                return SettingsMod.Settings == null ? 0f : Mathf.Clamp01(SettingsMod.Settings.facetedHair);
+            }
+            set { facetHairOverride = value; }
+        }
         // Snapping a garment's triangle normal to IsoRim's 26 directions first, as IsoRim lights its own models: big even
         // planes with hard steps. Armour by its shading option (FlatPlanes); clothes never but by M3AT_FACET_SNAP=1 at
         // launch, or the autotest, which snap both (null: the option decides).
@@ -120,6 +151,8 @@ namespace M3AT
         private static readonly int facetArmourId = Shader.PropertyToID("_MarusFacetOnArmour");
         public static float RimLight = Mathf.Max(0f, ParseFacet(LaunchEnv.Get("M3AT_RIM")));
         private static readonly int facetId = Shader.PropertyToID("_MarusFacet");
+        private static readonly int facetSkinId = Shader.PropertyToID("_MarusFacetSkin");
+        private static readonly int facetHairId = Shader.PropertyToID("_MarusFacetHair");
         private static readonly int facetSnapId = Shader.PropertyToID("_MarusFacetSnap");
         private static readonly int facetSnapArmourId = Shader.PropertyToID("_MarusFacetSnapArmour");
         private static readonly int shadeLowId = Shader.PropertyToID("_MarusShadeLow");
@@ -137,6 +170,8 @@ namespace M3AT
         public static void SetFacet()
         {
             Shader.SetGlobalFloat(facetId, Facet);
+            Shader.SetGlobalFloat(facetSkinId, FacetSkin);
+            Shader.SetGlobalFloat(facetHairId, FacetHair);
             Shader.SetGlobalFloat(facetSnapId, FacetSnapClothes ? 1f : 0f);
             Shader.SetGlobalFloat(facetSnapArmourId, FacetSnapArmour ? 1f : 0f);
             Shader.SetGlobalFloat(shadeLowId, ShadeLowClothes);

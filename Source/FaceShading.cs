@@ -63,6 +63,37 @@ namespace M3AT
         // front, so a ball round the head's middle is known in them alone; the shaders read where it is from globals.
         // Whether it is drawn (the celFace option, "Anime face shading").
         public static bool CelFaceOn { get { return SettingsMod.Settings == null || SettingsMod.Settings.celFace; } }
+        // How dark its shadow is, as a share of the skin's own shadow beside it (the faceShadowDepth option; the shaders'
+        // CelShadowTone), the hair's shadow on the face with it. M3AT_FACE_SHADOW at launch overrides it.
+        private static readonly float shadowDepthGiven = float.TryParse(LaunchEnv.Get("M3AT_FACE_SHADOW") ?? "", System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture, out float given) ? Mathf.Clamp(given, 0f, 2.5f) : -1f;
+        public static float FaceShadowDepth
+        {
+            get
+            {
+                if (shadowDepthGiven >= 0f)
+                {
+                    return shadowDepthGiven;
+                }
+                return SettingsMod.Settings == null ? Settings.DefaultFaceShadowDepth : Mathf.Clamp(SettingsMod.Settings.faceShadowDepth, 0f, 1.5f);
+            }
+        }
+        // How rosy its shadow is (the faceShadowWarmth option; the shaders' WarmTint): the shadow colour's saturation, how
+        // much less green it lets through than red (blue a little less than green, in CelTone's proportion), 0 a plain grey
+        // darkening; CelTone as drawn is 0.12. The hair's shadow on the face with it. M3AT_FACE_WARMTH at launch overrides it.
+        private static readonly float shadowWarmthGiven = float.TryParse(LaunchEnv.Get("M3AT_FACE_WARMTH") ?? "", System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture, out float warmGiven) ? Mathf.Clamp(warmGiven, 0f, 1f) : -1f;
+        public static float FaceShadowWarmth
+        {
+            get
+            {
+                if (shadowWarmthGiven >= 0f)
+                {
+                    return shadowWarmthGiven;
+                }
+                return SettingsMod.Settings == null ? Settings.DefaultFaceShadowWarmth : Mathf.Clamp(SettingsMod.Settings.faceShadowWarmth, 0f, 0.25f);
+            }
+        }
         // The nose mark hangs from the tip of the modelled nose (NoseTipV); without one found, this share of the way down
         // from the eye line to the mouth. The cel shade's other numbers are constants in the shaders (CelFace), whose
         // uniforms are at the engine's 512 bytes.

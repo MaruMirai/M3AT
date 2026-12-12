@@ -238,6 +238,10 @@ namespace M3AT
         public bool talkingMouths = true;   // a talking pawn's mouth opens and shuts on syllables (FaceLayers.TalkingMouths)
         public bool hairShadow = true;
         public bool celFace = true;
+        public float faceShadowDepth = DefaultFaceShadowDepth;   // how dark the face's shadow (and the hair's on it) is, as a share of the body's shadow, 0 to 1.5 (SkinnedFigure.FaceShadowDepth)
+        public const float DefaultFaceShadowDepth = 0.68f;   // Maru's pick, Dec 9 2026: halfway from the light rosy tone to the body's
+        public float faceShadowWarmth = DefaultFaceShadowWarmth;   // how rosy the face's shadow (and the hair's on it) is: the shadow colour's saturation, how much less green it lets through than red, 0 a plain grey darkening to 0.25 (SkinnedFigure.FaceShadowWarmth)
+        public const float DefaultFaceShadowWarmth = 0.10f;   // Maru's pick, Dec 12 2026, from day and night comparisons; the tint as first drawn (FaceLayers.ShadowShade) is 0.12
         public bool blush = true;   // soft rosy cheeks on the face (FaceShading.cs)
         public bool beautyFaces = true;   // an ugly pawn's eyes, brows or mouth set a little off (FaceQuirks.cs)
         public bool noseMark = true;   // a small shadow under the nose's tip, with Anime face shading (FaceShading.cs)
@@ -266,6 +270,8 @@ namespace M3AT
         public const float DefaultClothesOcclusionStrength = 0.5f;
         public float facetedClothes = DefaultFacetedClothes;   // 0 to 1: how far clothes, hair and gear are lit per triangle rather than smoothly (SkinnedFigure.Facet); the skin never
         public const float DefaultFacetedClothes = 1f;
+        public float facetedSkin = 0f;   // 0 to 1: the same for the skin (SkinnedFigure.FacetSkin), the face too: its cel shade gives way by the same share (FaceShading.cs)
+        public float facetedHair = 0f;   // 0 to 1: the same for hair and beards (SkinnedFigure.FacetHair); off by default, as built hair is low-poly and faceted looks blocky
         public ArmourShading armourShading = ArmourShading.AutoSmooth;   // how armour and armoured helmets are lit (SkinnedFigure.SetFacet); chosen 2026-12-08 over all 30 armours: domes stay round, plate edges crisp
         public float shadeClothes = DefaultShadeClothes;   // the sun's shade on the side away from it, on clothes and hair (not the skin or face, SkinnedFigure.ShadeLowSkin): 0.3 to 0.5 (IsoRim's 0.5); lower gives more volume (SkinnedFigure.ShadeLowClothes)
         public const float DefaultShadeClothes = 0.35f;
@@ -432,6 +438,8 @@ namespace M3AT
             Scribe_Values.Look(ref talkingMouths, "talkingMouths", true);
             Scribe_Values.Look(ref hairShadow, "hairShadow", true);
             Scribe_Values.Look(ref celFace, "celFace", true);
+            Scribe_Values.Look(ref faceShadowDepth, "faceShadowDepth", DefaultFaceShadowDepth);
+            Scribe_Values.Look(ref faceShadowWarmth, "faceShadowTint", DefaultFaceShadowWarmth);
             Scribe_Values.Look(ref blush, "blush", true);
             Scribe_Values.Look(ref beautyFaces, "beautyFaces", true);
             Scribe_Values.Look(ref noseMark, "noseMark", true);
@@ -476,6 +484,8 @@ namespace M3AT
             Scribe_Values.Look(ref clothesOcclusion, "clothesOcclusion", true);
             Scribe_Values.Look(ref clothesOcclusionStrength, "clothesOcclusionStrength", DefaultClothesOcclusionStrength);
             Scribe_Values.Look(ref facetedClothes, "facetedClothes", DefaultFacetedClothes);
+            Scribe_Values.Look(ref facetedSkin, "facetedSkin", 0f);
+            Scribe_Values.Look(ref facetedHair, "facetedHair", 0f);
             Scribe_Values.Look(ref armourShading, "armourShading", ArmourShading.AutoSmooth);
             Scribe_Values.Look(ref shadeClothes, "shadeClothes", DefaultShadeClothes);
             Scribe_Values.Look(ref shadeArmour, "shadeArmour", DefaultShadeArmour);
@@ -1216,6 +1226,12 @@ namespace M3AT
             Settings.facetedClothes = Mathf.Round(Slider(list, "M3AT_FacetedClothes".Translate(),
                 Settings.facetedClothes.ToStringPercent(), Settings.facetedClothes, 0f, 1f,
                 "M3AT_FacetedClothesTip".Translate()) * 20f) / 20f;
+            Settings.facetedSkin = Mathf.Round(Slider(list, "M3AT_FacetedSkin".Translate(),
+                Settings.facetedSkin.ToStringPercent(), Settings.facetedSkin, 0f, 1f,
+                "M3AT_FacetedSkinTip".Translate()) * 20f) / 20f;
+            Settings.facetedHair = Mathf.Round(Slider(list, "M3AT_FacetedHair".Translate(),
+                Settings.facetedHair.ToStringPercent(), Settings.facetedHair, 0f, 1f,
+                "M3AT_FacetedHairTip".Translate()) * 20f) / 20f;
             if (list.ButtonTextLabeledPct("M3AT_ArmourShading".Translate(), ArmourShadingName(Settings.armourShading), SliderLabelShare, TextAnchor.MiddleLeft, null,
                 "M3AT_ArmourShadingTip".Translate()))
             {
@@ -1250,6 +1266,12 @@ namespace M3AT
             if (Settings.celFace)
             {
                 list.CheckboxLabeled("  " + "M3AT_NoseMark".Translate(), ref Settings.noseMark, "M3AT_NoseMarkTip".Translate());
+                // A share of the body's shadow: 100% as dark as the skin's shaded side beside the face.
+                Settings.faceShadowDepth = Mathf.Round(Slider(list, "  " + "M3AT_FaceShadowDepth".Translate(), Settings.faceShadowDepth.ToStringPercent(),
+                    Settings.faceShadowDepth, 0f, 1.5f, "M3AT_FaceShadowDepthTip".Translate(Settings.DefaultFaceShadowDepth.ToStringPercent())) * 100f) / 100f;
+                // The shadow colour's saturation: 0% a plain darkening like the body's.
+                Settings.faceShadowWarmth = Mathf.Round(Slider(list, "  " + "M3AT_FaceShadowWarmth".Translate(), Settings.faceShadowWarmth.ToStringPercent(),
+                    Settings.faceShadowWarmth, 0f, 0.25f, "M3AT_FaceShadowWarmthTip".Translate(Settings.DefaultFaceShadowWarmth.ToStringPercent())) * 100f) / 100f;
             }
             list.CheckboxLabeled("M3AT_HairShadow".Translate(), ref Settings.hairShadow, "M3AT_HairShadowTip".Translate());
             list.CheckboxLabeled("M3AT_Blush".Translate(), ref Settings.blush, "M3AT_BlushTip".Translate());

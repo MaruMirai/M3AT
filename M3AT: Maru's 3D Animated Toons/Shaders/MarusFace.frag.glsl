@@ -71,7 +71,7 @@ layout(set = 2, binding = 0) uniform MaterialUniforms
     float _EyeCut;    // @default = 0.0   set per draw (FaceLayers.EyeCut): 1 leaves out the texture's left half, 2 its right; 4 fades under
     float _IsoFlash;   // @default = 0.0   per draw (FaceLayers.Flash): how red a hit figure is now, as MarusSmooth.frag.glsl; not on wounds (modes 6, 7)
     float _Recolour;   // @default = 0.0   mode 7: 1 redraws the iris under it (_MaskTex) in its cell's colours rather than drawing the cell's art
-    float _MarusFaceSharp;   // global, no default (FaceLayers.SetSharpness): 1 reads the art sharper (FaceArt), 0 as it was, the sharpFaceArt mod option
+    float _MarusFaceSet;   // global, no default (FaceLayers.SetFaceGlobals): three face options packed in one, as this block is full (FaceSetBits)
     float _MarusShadeLowSkin;    // global, no default (SkinnedFigure.SetFacet): the skin's, as MarusSmooth.frag.glsl's FigureShade on it, so the face shades as the head
 } uMaterial;
 
@@ -179,13 +179,53 @@ vec3 ToEye(vec3 p)
 // past the ball's rim (CelFadeFrom .. CelFadeTo of its radius) and at the patch's edge, so the head's sides shade as before. Its numbers are constants,
 // as the stacked shader's uniforms are near the engine's 512 bytes.
 const vec3 CelTone = vec3(0.82, 0.72, 0.73);
-// How far the shadow's tone goes from CelTone toward the skin's own shadow (_MarusShadeLowSkin, IsoRim's 0.5)
-// in CelTone's tint: 0 CelTone (about twice as light as the head's shadow beside the face), 1 as dark as the body's.
-const float CelToneMatch = 0.5;   // halfway (Maru, Dec 9 2026, with the skin at IsoRim's 0.5)
+// _MarusFaceSet (FaceLayers.SetFaceGlobals; keep in step) packs four options in one float, as the stacked shader's
+// uniforms are at the engine's 512 bytes: bit 0 the sharper art (sharpFaceArt), bits 1-8 the face's shadow depth in
+// hundredths of the body's (faceShadowDepth), bits 9-15 the skin's faceting in hundredths (facetedSkin), bits 16-23 the
+// shadow's warmth (a saturation) in hundredths (faceShadowWarmth).
+int FaceSetBits()
+{
+    return int(max(uMaterial._MarusFaceSet, 0.0) + 0.5);
+}
+float FaceSharp()
+{
+    return float(FaceSetBits() & 1);
+}
+float FaceShadowDepth()
+{
+    return float((FaceSetBits() >> 1) & 255) * 0.01;
+}
+float SkinFacet()
+{
+    return float((FaceSetBits() >> 9) & 127) * 0.01;
+}
+// The shadow's tint over its red (FaceLayers.WarmShadowShade; keep in step): its saturation (faceShadowWarmth), green
+// that share under red, blue in CelTone's proportion; 0 a plain grey darkening, CelTone as drawn about 0.12.
+vec3 WarmTint()
+{
+    float saturation = float((FaceSetBits() >> 16) & 255) * 0.01;
+    vec3 drop = vec3(1.0) - CelTone / CelTone.r;
+    return max(vec3(1.0) - saturation * drop / drop.g, vec3(0.0));
+}
+// The shadow's tone: CelTone's tint, as dark as FaceShadowDepth of the skin's own shadow (_MarusShadeLowSkin, IsoRim's
+// 0.5): 1 as dark as the body's, 0 none. Maru's pick (Dec 9 2026) was halfway from CelTone to the body's, 0.68
+// (Settings.DefaultFaceShadowDepth); the hair's shadow (mode 8) is as strong as drawn there and scales with the depth.
+const float HairShadowAtDepth = 0.68;
 vec3 CelShadowTone()
 {
     float low = uMaterial._MarusShadeLowSkin > 0.0 ? uMaterial._MarusShadeLowSkin : 0.5;
-    return mix(CelTone, low * CelTone / CelTone.r, CelToneMatch);
+    return max(1.0 - FaceShadowDepth() * (1.0 - low), 0.0) * WarmTint();
+}
+// The head's own shading's normal round the face: smooth, turned toward the triangle's own by the skin's faceting
+// (SkinFacet), as MarusSmooth.frag.glsl does on the skin, so where the face hands over to the head they match.
+vec3 SkinNormal(vec3 smoothN, vec3 n)
+{
+    float facet = SkinFacet();
+    if (facet <= 0.0)
+        return smoothN;
+    vec3 fn = dot(n, smoothN) < 0.0 ? -n : n;
+    vec3 mixed = mix(smoothN, fn, facet);
+    return dot(mixed, mixed) > 1e-8 ? normalize(mixed) : fn;
 }
 // Mode 11's sheen: of the way from the hair colour to white its highlights go, plus this much more for black hair.
 const float BeardSheenLift = 0.18;
@@ -229,7 +269,9 @@ vec3 CelFace(vec2 place, vec3 sun, float edge, out float weight)
         return vec3(1.0);
     vec2 e = (place - vec2(0.5, frame.x)) / vec2(frame.y, abs(frame.z));
     float r = length(e);
-    weight = (1.0 - smoothstep(CelFadeFrom, CelFadeTo, r)) * (1.0 - clamp(edge, 0.0, 1.0));
+    // Faceted skin (SkinFacet) takes the face too, by its share: at 100% the face is shaded face by face as the head
+    // round it (the head's own shading, SkinNormal), the two tones and the nose mark gone (Maru, Dec 12 2026).
+    weight = (1.0 - smoothstep(CelFadeFrom, CelFadeTo, r)) * (1.0 - clamp(edge, 0.0, 1.0)) * (1.0 - SkinFacet());
     if (weight <= 0.0)
         return vec3(1.0);
     float squash = uMaterial._IsoView.w;
@@ -244,7 +286,7 @@ vec3 CelFace(vec2 place, vec3 sun, float edge, out float weight)
     float noseShade = frame.z > 0.0 ? (1.0 - smoothstep(0.6, 1.0, length(tick))) * mix(NoseFront, 1.0, turned) * NoseStrength : 0.0;
     // On the lit side it takes the shadow's shade; in the shadow, a deeper one (NoseInShadow more of it), so it still shows.
     vec3 shade = mix(CelShadowTone(), vec3(1.0), min(lit, 1.0 - noseShade));
-    return shade * mix(vec3(1.0), CelTone, noseShade * (1.0 - lit) * NoseInShadow);
+    return shade * mix(vec3(1.0), CelTone.r * WarmTint(), noseShade * (1.0 - lit) * NoseInShadow);
 }
 
 // Mode 7's recolouring cells (make_prosthetic_decals.py's RAMPS; keep in step): the iris's radius over the art's cell,
@@ -272,7 +314,7 @@ vec2 Strip(vec4 cell, float across, float up)
 //     most of it a texel round) so the edge is about a screen pixel wide, SharpEdge of the way, at most as at SharpMost.
 //     About the local peak rather than 0.5, so a thin or faint line (a mouth a texel or two thick, Kiiro's faint brows)
 //     keeps its strength and shape instead of thinning to a dot. Art fainter than SharpFaint is left as it is.
-//   Both only with _MarusFaceSharp (the sharpFaceArt mod option); without it the art is read as it always was.
+//   Both only with FaceSharp() (the sharpFaceArt mod option); without it the art is read as it always was.
 const float ArtMipBias = -0.5;
 const float SharpFrom = 1.25;   // screen pixels a texel from which edges start being sharpened
 const float SharpFull = 2.0;    // and are wholly
@@ -343,7 +385,7 @@ vec4 BSpline(sampler2D tex, vec2 uv, vec2 size)
 // The art at uv, dx and dy its texture places' change a screen pixel across and down.
 vec4 FaceArt(sampler2D tex, vec2 uv, vec2 dx, vec2 dy)
 {
-    float on = clamp(uMaterial._MarusFaceSharp, 0.0, 1.0);
+    float on = FaceSharp();
     float bias = exp2(ArtMipBias * on);
     vec4 t = textureGrad(tex, uv, dx * bias, dy * bias);
     vec2 size = vec2(textureSize(tex, 0));
@@ -375,7 +417,7 @@ vec4 FaceArt(sampler2D tex, vec2 uv, vec2 dx, vec2 dy)
 // A mask read at the art's sharper mip.
 vec4 FaceMask(sampler2D tex, vec2 uv, vec2 dx, vec2 dy)
 {
-    float bias = exp2(ArtMipBias * clamp(uMaterial._MarusFaceSharp, 0.0, 1.0));
+    float bias = exp2(ArtMipBias * FaceSharp());
     vec4 m = textureGrad(tex, uv, dx * bias, dy * bias);
     int kind = EdgeKind(tex);
     if (kind >= 2)
@@ -471,7 +513,7 @@ void main()
     vec3 sn = vec3(vSmoothNormal.x, vSmoothNormal.y * squash, vSmoothNormal.z);
     float snLen = length(sn);
     bool smoothed = uMaterial._Smooth > 0.5 && snLen > 1e-6;
-    float smoothShade = Banded(ModelShade(smoothed ? sn / snLen : n, uMaterial._IsoSun.xyz), uMaterial._ShadeBands);
+    float smoothShade = Banded(ModelShade(smoothed ? SkinNormal(sn / snLen, n) : n, uMaterial._IsoSun.xyz), uMaterial._ShadeBands);
 
     // The player's tuning of the layer's mod (FaceLayers.TuneOf, FaceTuning.cs), in the second slot: its texture places
     // scaled by 1 + x and moved by yz, all zero (the wounds, ridges and flat beard, SetNoShift) leaving them as they are.
@@ -592,9 +634,11 @@ void main()
         float celWeight;
         vec3 cel = CelFace(vUv, uMaterial._IsoSun.xyz, mode == 6 ? 0.0 : vLocal.x, celWeight);
         float tone = CelShadowTone().r;
-        float lit = clamp((cel.r - tone) / (1.0 - tone), 0.0, 1.0);
+        float lit = 1.0 - tone > 0.01 ? clamp((cel.r - tone) / (1.0 - tone), 0.0, 1.0) : 1.0;
         float shaded = HairShadow(place, p, placeDx, placeDy) * mix(1.0, lit, celWeight) * (1.0 - clamp(vLocal.x, 0.0, 1.0));   // gone at the patch's edge, as the cel shade
-        outColor = vec4(mix(vec3(1.0), tint.rgb, tint.a * shaded), 1.0);
+        // Deeper or lighter with the face's own shadow (FaceShadowDepth), as drawn at Maru's pick.
+        float depth = FaceShadowDepth() / HairShadowAtDepth;
+        outColor = vec4(max(mix(vec3(1.0), tint.rgb, tint.a * shaded * depth), vec3(0.0)), 1.0);
         return;
     }
     else if (mode == 10)

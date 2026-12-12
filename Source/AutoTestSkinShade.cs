@@ -9,10 +9,11 @@ namespace M3AT
 {
     internal static partial class AutoTest
     {
-        // The skin's shade against the face's (SkinnedFigure.ShadeLowSkin, the face shaders' CelToneMatch): six people in a
+        // The skin's shade against the face's (SkinnedFigure.ShadeLowSkin, the face's FaceShadowDepth): six people in a
         // row with much skin showing, the men bare from the waist up, the women in a short-sleeved shirt, all in trousers;
         // thin, average, hulking and fat, pale to dark. The row from four sides, then each close from the front and the back
-        // quarter, so the sun's side and the shade's both show. Run with M3AT_SKIN_SHADE_LOW to compare skin depths.
+        // quarter, so the sun's side and the shade's both show. Run with M3AT_SKIN_SHADE_LOW to compare skin depths
+        // (M3AT_FACE_SHADOW the face's shadow depth, M3AT_FACET_SKIN the skin's faceting).
         // M3AT_SKINSHADE_HOURS (default 11): the hours of the day to shoot it at, comma separated (23: night, by the moon),
         // each set the same way every run, under a clear sky, so runs can be set side by side.
         private static IEnumerator SkinShadeTest()

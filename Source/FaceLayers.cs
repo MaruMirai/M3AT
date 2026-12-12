@@ -998,7 +998,7 @@ namespace M3AT
             {
                 return;
             }
-            SetSharpness();
+            SetFaceGlobals();
             Face f = FaceOf(pawn);
             if (f == null || f.parts.Count == 0)
             {
@@ -1839,16 +1839,33 @@ namespace M3AT
         public static float Flash;
         private const int FlashSteps = 16;   // the flash in sixteenths, as IsoRim rounds it: one block each
         private static readonly int flashId = Shader.PropertyToID("_IsoFlash");
-        private static readonly int sharpId = Shader.PropertyToID("_MarusFaceSharp");
+        private static readonly int faceSetId = Shader.PropertyToID("_MarusFaceSet");
 
         // Whether the face shaders read the art sharper (the sharpFaceArt mod option, "Sharper face art"; MarusFace.frag.glsl's
         // FaceArt: a sharper mip, and the edges re-sharpened when magnified), as a global value: the face materials' blocks
         // are cached, and a global takes a change of the option at once. 0 reads the art as before.
         internal static bool SharpFaceArt { get { return SettingsMod.Settings == null || SettingsMod.Settings.sharpFaceArt; } }
 
-        internal static void SetSharpness()
+        // The face shaders' options, packed in one global (_MarusFaceSet; the shaders' FaceSetBits, keep in step), as the
+        // stacked shader's uniforms are full: bit 0 the sharper art, bits 1-8 the face's shadow depth in hundredths
+        // (SkinnedFigure.FaceShadowDepth), bits 9-15 the skin's faceting in hundredths (SkinnedFigure.FacetSkin), bits 16-23
+        // the shadow's warmth (a saturation) in hundredths (SkinnedFigure.FaceShadowWarmth). Exact in a float (under 2^24: the float is full).
+        internal static void SetFaceGlobals()
         {
-            Shader.SetGlobalFloat(sharpId, SharpFaceArt ? 1f : 0f);
+            int depth = Mathf.Clamp(Mathf.RoundToInt(SkinnedFigure.FaceShadowDepth * 100f), 0, 255);
+            int facet = Mathf.Clamp(Mathf.RoundToInt(SkinnedFigure.FacetSkin * 100f), 0, 127);
+            int warmth = Mathf.Clamp(Mathf.RoundToInt(SkinnedFigure.FaceShadowWarmth * 100f), 0, 255);
+            Shader.SetGlobalFloat(faceSetId, (SharpFaceArt ? 1 : 0) + (depth << 1) + (facet << 9) + (warmth << 16));
+        }
+
+        // ShadowShade at the shadow's warmth (FaceShadowWarmth, a saturation; the shaders' WarmTint, keep in step): its red
+        // kept, green that share under it, blue in ShadowShade's proportion to green (a little less), so 0 is a plain grey.
+        internal static Color WarmShadowShade()
+        {
+            float s = SkinnedFigure.FaceShadowWarmth;
+            float r = ShadowShade.x;
+            float blueShare = (1f - ShadowShade.z / r) / (1f - ShadowShade.y / r);
+            return new Color(r, Mathf.Max(0f, r * (1f - s)), Mathf.Max(0f, r * (1f - s * blueShare)), 1f);
         }
 
         // The per-draw settings: smooth shading (the skinned chibi), the halves left out and the hit flash (Flash, which
@@ -1987,7 +2004,7 @@ namespace M3AT
             return m;
         }
 
-        // Draws the hair's shadow on this frame's patch, multiplying what is under it by ShadowShade. map: the depth picture's texture
+        // Draws the hair's shadow on this frame's patch, multiplying what is under it by ShadowShade (at the shadow's warmth). map: the depth picture's texture
         // places per cell across and up, and its depths' low end and step (HairShadow.cs).
         public static void DrawShadow(Patch patch, Material mat, Color skin, Vector3 position, float yaw, float size, Vector4 map)
         {
@@ -1995,7 +2012,7 @@ namespace M3AT
             {
                 return;
             }
-            Color tint = new Color(ShadowShade.x, ShadowShade.y, ShadowShade.z, 1f);
+            Color tint = WarmShadowShade();
             float grow = 1.003f;
             Matrix4x4 local = Matrix4x4.Translate(patch.centre)
                 * Matrix4x4.Scale(new Vector3(grow, grow, grow))
@@ -2073,7 +2090,7 @@ namespace M3AT
             {
                 return;
             }
-            SetSharpness();
+            SetFaceGlobals();
             // Grown as the layers are (DrawLayer), so it stands just off the patch.
             float grow = 1.003f;
             Matrix4x4 local = Matrix4x4.Translate(patch.centre)

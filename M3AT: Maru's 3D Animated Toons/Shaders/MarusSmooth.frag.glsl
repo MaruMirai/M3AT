@@ -86,6 +86,9 @@ layout(set = 2, binding = 0) uniform MaterialUniforms
     float _MarusCrease;    // global, no default (SkinnedFigure.SetFacet): auto smooth's angle on clothes, degrees; 0 off. Where faces meet at more than it the edge stays hard (not on the skin, _FacetKeep)
     float _MarusCreaseArmour; // global, no default (SkinnedFigure.SetFacet): the same on armour (_FacetArmour 1; the armourShading option's Auto smooth)
     float _MarusFacetOnArmour; // global, no default (SkinnedFigure.SetFacet): _MarusFacet's place on armour (Faceted and Flat planes 1, else 0)
+    float _MarusFacetSkin; // global, no default (SkinnedFigure.SetFacet, the facetedSkin option): _MarusFacet's place on the skin (_IsSkin 1); 0 smooth
+    float _IsHair;    // @default = 0.0   1: this material is hair or a beard (SkinnedFigure.DrawHair, DrawBeard), faceted by _MarusFacetHair
+    float _MarusFacetHair; // global, no default (SkinnedFigure.SetFacet, the facetedHair option): _MarusFacet's place on hair (_IsHair 1); 0 smooth
     float _MarusRim;       // global, no default (SkinnedFigure.SetFacet): a light rim round the figure's edges, strongest on dark colours; 0 none
     float _GlassEdge; // @default = 0.55  a visor's glass (_Glass 1): how much more opaque it gets at its edges, of what is left (SkinnedFigure.GlassEdge, a garment's visor_glass line, the visorOpacity option)
 } uMaterial;
@@ -414,7 +417,12 @@ void main()
         float half_ = crease * 0.5;
         lightN = normalize(mix(lightN, fn, smoothstep(half_ - 3.0, half_ + 3.0, lean)));
     }
-    float facet = clamp((armour ? uMaterial._MarusFacetOnArmour : uMaterial._MarusFacet) * uMaterial._FacetKeep, 0.0, 1.0);
+    // The skin by its own option (_MarusFacetSkin, off by default), whatever its _FacetKeep; the face shaders facet the
+    // head's shading round the face the same way (SkinFacet), so the two meet without a seam.
+    // Hair and beards by theirs (_MarusFacetHair, off by default): built hair is low-poly, and faceted its strands look blocky.
+    float facet = uMaterial._IsSkin > 0.5 ? clamp(uMaterial._MarusFacetSkin, 0.0, 1.0)
+        : uMaterial._IsHair > 0.5 ? clamp(uMaterial._MarusFacetHair, 0.0, 1.0)
+        : clamp((armour ? uMaterial._MarusFacetOnArmour : uMaterial._MarusFacet) * uMaterial._FacetKeep, 0.0, 1.0);
     if (facet > 0.0)
     {
         vec3 fn = dot(n, lightN) < 0.0 ? -n : n;
