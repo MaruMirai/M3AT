@@ -261,7 +261,6 @@ namespace M3AT
         public float selfOutlineWidth = DefaultSelfOutlineWidth;   // cells: that line's width (MarusEdge.frag.glsl's _EdgeSelf.x)
         public float selfOutlineBrightness = DefaultSelfOutlineBrightness;   // 0..1: and its colour as a share of the part's, 0 black (_EdgeSelf.y)
         public float selfOutlineReach = DefaultSelfOutlineReach;   // pixels at 1080 rows: and its widest close up (_EdgeSelf.w)
-        public bool firstPersonEye = true;   // IsoRim's first person looks out from the chibi's eyes (WalkFigures.FirstPersonEye); off: IsoRim's eye height option
         public bool clothesOcclusion = true;     // IsoRim's ambient occlusion and screen-space shadows on clothes and hair too, never the skin (SkinnedFigure.ClothesOcclusion)
         public float clothesOcclusionStrength = DefaultClothesOcclusionStrength;   // with it on, the share of that darkening they keep, 0.1 to 1 (SkinnedFigure.ClothesOcclusionStrength)
         public const float DefaultClothesOcclusionStrength = 0.5f;
@@ -486,7 +485,6 @@ namespace M3AT
             Scribe_Values.Look(ref rigDistance, "rigDistance", DefaultRigDistance);
             // Saved under a new key since the option moved to Advanced, so anyone who had turned it off has it back on once.
             Scribe_Values.Look(ref gpuSkinning, "gpuSkinningOn", true);
-            Scribe_Values.Look(ref firstPersonEye, "firstPersonEye", true);
             Scribe_Values.Look(ref hairDetail, "hairDetail", DefaultHairDetail);
             Scribe_Values.Look(ref freecamOn, "freecamOn", false);
             Scribe_Values.Look(ref freecam3D, "freecam3D", false);
@@ -1207,8 +1205,6 @@ namespace M3AT
             {
                 return;
             }
-            list.CheckboxLabeled("M3AT_FirstPersonEye".Translate(), ref Settings.firstPersonEye,
-                "M3AT_FirstPersonEyeTip".Translate());
             list.CheckboxLabeled("M3AT_ClothesOcclusion".Translate(), ref Settings.clothesOcclusion,
                 "M3AT_ClothesOcclusionTip".Translate());
             if (Settings.clothesOcclusion)

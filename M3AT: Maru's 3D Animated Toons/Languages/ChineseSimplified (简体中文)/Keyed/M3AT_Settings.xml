@@ -155,8 +155,6 @@
   <M3AT_SelfOutlineBrightness>自身内描边亮度</M3AT_SelfOutlineBrightness>
   <M3AT_SelfOutlineBrightnessTip>绘制在小人自己身体上的线条颜色，占部位自身颜色的比例：0% 为黑色，越高越柔和。默认：{0}。</M3AT_SelfOutlineBrightnessTip>
   <M3AT_ScreenOutlinesUnavailable>本次游戏无法绘制屏幕空间描边（IsoRim 无法读取场景深度，或缺少着色器），因此改为绘制轮廓。</M3AT_ScreenOutlinesUnavailable>
-  <M3AT_FirstPersonEye>从小人眼睛处第一人称</M3AT_FirstPersonEye>
-  <M3AT_FirstPersonEyeTip>IsoRim 的第一人称从小人眼睛绘制的位置看出去：儿童更低，高个子成人更高，坐下、躺下或游泳时也会更低。关闭：所有人都使用 IsoRim 自己的视线高度设置。需要较新版本的 IsoRim。</M3AT_FirstPersonEyeTip>
   <M3AT_ClothesOcclusion>衣服上的环境光遮蔽与阴影</M3AT_ClothesOcclusion>
   <M3AT_ClothesOcclusionTip>开启 IsoRim 的环境光遮蔽或屏幕空间阴影时，衣服和头发会像世界其他部分一样在褶皱处和阴影中变暗。这会凸显平面，使其看起来不那么平滑。关闭：小人不受这两者影响，但仍会投下阴影。皮肤和面部始终不受影响，因为会破坏眼睛的效果。</M3AT_ClothesOcclusionTip>
   <M3AT_ClothesOcclusionStrength>衣服上的强度</M3AT_ClothesOcclusionStrength>

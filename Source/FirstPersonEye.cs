@@ -33,10 +33,9 @@ namespace M3AT
         private static readonly Dictionary<int, Eyes> eyes = new Dictionary<int, Eyes>();
         private static bool eyeAdded;
 
-        public static bool FirstPersonEye   // false: IsoRim's own first-person eye (the mod's options set it)
-        {
-            get { return SettingsMod.Settings == null || SettingsMod.Settings.firstPersonEye; }
-        }
+        // Always on (the option was removed 2026-12-12); false gives IsoRim's own first-person eye, which only the fpeye
+        // autotest sets, to compare the two.
+        internal static bool FirstPersonEye = true;
 
         // Called from the static constructor; IsoRim 77 or later only (NoInlining, so an older IsoRim never loads it).
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]

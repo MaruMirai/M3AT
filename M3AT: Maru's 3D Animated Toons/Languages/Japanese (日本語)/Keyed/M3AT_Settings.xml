@@ -155,8 +155,6 @@
   <M3AT_SelfOutlineBrightness>自己輪郭線の明るさ</M3AT_SelfOutlineBrightness>
   <M3AT_SelfOutlineBrightnessTip>ポーン自身の体の上に描く線の色（パーツ自身の色に対する割合）。0% は黒、高いほど柔らかくなります。初期値：{0}。</M3AT_SelfOutlineBrightnessTip>
   <M3AT_ScreenOutlinesUnavailable>このセッションではスクリーンスペース輪郭線を描けないため（IsoRim がシーン深度を読めないか、シェーダーが見つかりません）、シルエットで描きます。</M3AT_ScreenOutlinesUnavailable>
-  <M3AT_FirstPersonEye>ポーンの目から一人称視点</M3AT_FirstPersonEye>
-  <M3AT_FirstPersonEyeTip>IsoRim の一人称視点を、ポーンの目が描かれている位置から見るようにします。子供なら低く、背の高い大人なら高く、座ったり横になったり泳いだりしているときは低くなります。オフ：全員に IsoRim 自身の目の高さ設定を使います。新しい IsoRim が必要です。</M3AT_FirstPersonEyeTip>
   <M3AT_ClothesOcclusion>服のオクルージョンと影</M3AT_ClothesOcclusion>
   <M3AT_ClothesOcclusionTip>IsoRim のアンビエントオクルージョンやスクリーンスペースシャドウがオンのとき、服と髪も周りの世界と同じように、しわや影で暗くなります。平らな面が目立つので、滑らかさは少し損なわれます。オフ：ポーンはどちらからも除外されますが、影は落とします。肌と顔は目が台無しになるので常に除外されます。</M3AT_ClothesOcclusionTip>
   <M3AT_ClothesOcclusionStrength>服への強さ</M3AT_ClothesOcclusionStrength>

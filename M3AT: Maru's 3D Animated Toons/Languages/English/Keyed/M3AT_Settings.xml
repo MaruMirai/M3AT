@@ -155,8 +155,6 @@
   <M3AT_SelfOutlineBrightness>Self-outline brightness</M3AT_SelfOutlineBrightness>
   <M3AT_SelfOutlineBrightnessTip>The colour of the lines over the pawn's own body, as a share of the part's own colour: 0% is black, higher is softer. Default: {0}.</M3AT_SelfOutlineBrightnessTip>
   <M3AT_ScreenOutlinesUnavailable>Screen-space outlines can't be drawn this session (IsoRim can't read the scene depth, or a shader is missing), so the silhouette is drawn.</M3AT_ScreenOutlinesUnavailable>
-  <M3AT_FirstPersonEye>First person from the pawn's eyes</M3AT_FirstPersonEye>
-  <M3AT_FirstPersonEyeTip>IsoRim's first person looks out from where the pawn's eyes are drawn, so lower for a child and higher for a tall adult, and lower when sitting, lying or swimming. Off: IsoRim's own eye height setting is used for everyone. Needs a recent IsoRim.</M3AT_FirstPersonEyeTip>
   <M3AT_ClothesOcclusion>Occlusion and shadows on clothes</M3AT_ClothesOcclusion>
   <M3AT_ClothesOcclusionTip>With IsoRim's ambient occlusion or screen-space shadows on, clothes and hair are darkened in their creases and by shadows as the rest of the world is. It picks out their flat faces, so they look less smooth. Off: pawns are left out of both, though they still cast shadows. Skin and faces are always left out, as it spoils the eyes.</M3AT_ClothesOcclusionTip>
   <M3AT_ClothesOcclusionStrength>Strength on clothes</M3AT_ClothesOcclusionStrength>

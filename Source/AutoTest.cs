@@ -2411,9 +2411,9 @@ namespace M3AT
             for (int k = 0; k < 3; k++)
             {
                 Vector3? mine = IsoRim.ViewPose.FirstPersonOf(who[k]).Eye;
-                SettingsMod.Settings.firstPersonEye = false;
+                WalkFigures.FirstPersonEye = false;
                 Vector3? iso = IsoRim.ViewPose.FirstPersonOf(who[k]).Eye;
-                SettingsMod.Settings.firstPersonEye = true;
+                WalkFigures.FirstPersonEye = true;
                 ours[k] = mine ?? Vector3.zero;
                 Check(names[k] + ": an eye of ours while drawn", mine.HasValue && WalkFigures.EyesFrame(who[k]) >= Time.frameCount - 1 && iso.HasValue && (mine.Value - iso.Value).sqrMagnitude > 1e-6f,
                     "ours " + (mine.HasValue ? mine.Value.ToString("F3") : "null") + ", IsoRim's " + (iso.HasValue ? iso.Value.ToString("F3") : "null")
