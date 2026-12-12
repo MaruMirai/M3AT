@@ -241,7 +241,7 @@ namespace M3AT
         public bool hairShadow = true;
         public bool celFace = true;
         public float faceShadowDepth = DefaultFaceShadowDepth;   // how dark the face's shadow (and the hair's on it) is, as a share of the body's shadow, 0 to 1.5 (SkinnedFigure.FaceShadowDepth)
-        public const float DefaultFaceShadowDepth = 0.68f;   // Maru's pick, Dec 9 2026: halfway from the light rosy tone to the body's
+        public const float DefaultFaceShadowDepth = 0.38f;   // Maru's pick, Dec 12 2026 (was 0.68, Dec 9: halfway from the light rosy tone to the body's)
         public float faceShadowWarmth = DefaultFaceShadowWarmth;   // how rosy the face's shadow (and the hair's on it) is: the shadow colour's saturation, how much less green it lets through than red, 0 a plain grey darkening to 0.25 (SkinnedFigure.FaceShadowWarmth)
         public const float DefaultFaceShadowWarmth = 0.10f;   // Maru's pick, Dec 12 2026, from day and night comparisons; the tint as first drawn (FaceLayers.ShadowShade) is 0.12
         public bool blush = true;   // soft rosy cheeks on the face (FaceShading.cs)
