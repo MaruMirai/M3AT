@@ -13,6 +13,9 @@ namespace M3AT
     // where there is room for them, pressed flat on the scalp where the helmet lies close. Where the shell is solid the hair
     // is hidden by it anyway; what shows is what is behind the glass. Hair below the helmet (a way out that never meets it)
     // is left as it was, so a long style hangs out under an open helmet. A 3D beard is squashed the same way.
+    // Hoods (hide_hair squash, and hoods built from their sprites) are squashers too, with no glass: what shows is the hair
+    // in the face's opening (the fringe) and below the hem (2026-12-12, Maru: hair showing from under hoods). Before, the
+    // garment hood cut the hair at its rim (nothing showed in its face) and a built hood left it off.
     // Worked out once per style and helmet, at rest in the base shape, as HairUnderHat's tuck is: hair and helmets ride the
     // head bone, and the body keys move the vertices as they moved them before.
     public sealed partial class SkinnedFigure
@@ -22,7 +25,7 @@ namespace M3AT
         private const float SquashClear = 0.012f;   // cells inside the helmet's inside the hair's outermost is put
         private const float SquashLeast = 0.04f;    // the least share of its depth the hair keeps (where the helmet lies on the scalp)
 
-        private GarmentMask hairSquashers;   // garments (bit g: garment g) that would leave the hair off but have glass: squashed under them
+        private GarmentMask hairSquashers;   // garments (bit g: garment g) that would leave the hair off but have glass, and hoods (hide_hair squash): squashed under them
 
         // Off at launch with M3AT_HAIR_UNDER_GLASS=0, or by the autotest, to compare with the old look (hair left off under
         // every full helmet).
@@ -39,8 +42,8 @@ namespace M3AT
             public bool[] seen = new bool[SquashAround * SquashUp];
         }
 
-        private readonly Dictionary<int, Bowl> bowls = new Dictionary<int, Bowl>();
-        private readonly Dictionary<KeyValuePair<Piece, int>, Piece> squashed = new Dictionary<KeyValuePair<Piece, int>, Piece>();
+        private readonly Dictionary<Piece, Bowl> bowls = new Dictionary<Piece, Bowl>();
+        private readonly Dictionary<KeyValuePair<Piece, Piece>, Piece> squashed = new Dictionary<KeyValuePair<Piece, Piece>, Piece>();
 
         // Whether a garment in mask leaves the hair off altogether: one that hides it with no glass to see it through.
         public bool LeavesHairOff(GarmentMask mask)
@@ -71,7 +74,7 @@ namespace M3AT
             GarmentMask under = UnderGlass ? mask & hairSquashers : 0;
             for (int g = 1; under != 0 && g < pieces.Length && g <= MaxHiding && worn != null && g < worn.Length; g++)
             {
-                if ((under & GarmentBit(g)) != 0 && worn[g] == apparel)
+                if ((under & GarmentBit(g)) != 0 && worn[g] == apparel && pieces[g].visor != null)
                 {
                     return true;
                 }
@@ -83,19 +86,22 @@ namespace M3AT
         private Piece WornBeard(Piece beard, GarmentMask mask)
         {
             int g = beard == null ? -1 : SquasherIn(mask);
-            return g < 0 ? beard : SquashedUnder(beard, g);
+            // Only under glass: a hood (hide_hair squash) leaves the beard as it was, as its cowl round the chin and neck
+            // would hide it.
+            return g < 0 || pieces[g].visor == null ? beard : SquashedUnder(beard, pieces[g]);
         }
 
-        // A hair (or beard) piece squashed inside garment g, with its shell the same way (cached).
-        private Piece SquashedUnder(Piece hair, int g)
+        // A hair (or beard) piece squashed inside a helmet or hood (a garment's piece, or a built hat's), with its shell the
+        // same way (cached).
+        private Piece SquashedUnder(Piece hair, Piece helmet)
         {
-            KeyValuePair<Piece, int> key = new KeyValuePair<Piece, int>(hair, g);
+            KeyValuePair<Piece, Piece> key = new KeyValuePair<Piece, Piece>(hair, helmet);
             Piece done;
             if (squashed.TryGetValue(key, out done))
             {
                 return done;
             }
-            Bowl bowl = BowlOf(g);
+            Bowl bowl = BowlOf(helmet);
             // The hair's outermost each way, its shell's too: the outline is drawn from the shell, and a shell left standing
             // out past the helmet would draw its black edge over it.
             float[] outer = new float[SquashAround * SquashUp];
@@ -124,10 +130,10 @@ namespace M3AT
         }
 
         // The helmet's inside and the head's skin each way out from the head's middle.
-        private Bowl BowlOf(int g)
+        private Bowl BowlOf(Piece helmet)
         {
             Bowl bowl;
-            if (bowls.TryGetValue(g, out bowl))
+            if (bowls.TryGetValue(helmet, out bowl))
             {
                 return bowl;
             }
@@ -136,7 +142,6 @@ namespace M3AT
             {
                 bowl.inner[b] = float.PositiveInfinity;
             }
-            Piece helmet = pieces[g];
             float[] glassInner = new float[bowl.inner.Length];
             for (int b = 0; b < glassInner.Length; b++)
             {
@@ -185,7 +190,11 @@ namespace M3AT
             // furthest round it, as a point between the samples may stand that far out.
             bowl.inner = Spread(bowl.inner, true);
             bowl.skin = Spread(skin, false);
-            bowls[g] = bowl;
+            if (bowls.Count > 64)
+            {
+                bowls.Clear();   // built hats come and go with the option and new builds
+            }
+            bowls[helmet] = bowl;
             return bowl;
         }
 

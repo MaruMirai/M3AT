@@ -119,7 +119,7 @@ namespace M3AT
             public bool tintMask;        // and its tint_mask line: its image's alpha is how much of that colour each pixel takes (buttons, zips and buckles none), not a cut-out
             public Color mean = Color.white;   // a textured garment's mean colour, which its outline is drawn in (times the tint)
             public float lining;        // ears with a lining texture (EarLining.cs): how pale their inside goes, the shader's _Lining; 0 none
-            public int hideHair = -1, hideFace = -1;   // a garment's: 1 the hair (the face layers) left off while it is worn, 0 not, -1 if it hides most of the scalp (face); the hair's also 2, cut at its rim (HairUnderHat)
+            public int hideHair = -1, hideFace = -1;   // a garment's: 1 the hair (the face layers) left off while it is worn, 0 not, -1 if it hides most of the scalp (face); the hair's also 2, cut at its rim (HairUnderHat), and 3, squashed inside it, showing only where it is open (a hood's face and hem, HairUnderGlass)
             public bool overHair;       // a garment's: worn over the hair, pushed out past it rather than tucking it (HatOverHair.cs)
             public bool hidesClothes;   // a garment's: the garments worn under it are left off (body armour, HidesClothes)
             public bool withLegwear;    // a garment's: also worn once the torso and legs are covered (the shoes, WalkFigures.WornGarments)
@@ -738,10 +738,11 @@ namespace M3AT
                         eyesGone += hidden ? 1 : 0;
                     }
                 }
-                if (piece.hideHair == 1 || (piece.hideHair == -1 && scalpGone * 2 > scalpAll && scalpAll > 0))
+                if (piece.hideHair == 1 || piece.hideHair == 3 || (piece.hideHair == -1 && scalpGone * 2 > scalpAll && scalpAll > 0))
                 {
                     hairHiders |= GarmentBit(g);
-                    if (piece.visor != null)
+                    // A hood's: the hair squashed inside it shows at its face and below its hem, as through a visor.
+                    if (piece.visor != null || piece.hideHair == 3)
                     {
                         hairSquashers |= GarmentBit(g);   // seen through its glass: squashed under it (HairUnderGlass.cs)
                     }
@@ -1509,7 +1510,7 @@ namespace M3AT
                         piece.tintMask = p.Length < 2 || p[1] == "yes";
                         break;
                     case "hide_hair":
-                        piece.hideHair = p[1] == "tuck" ? 2 : p[1] == "yes" ? 1 : 0;
+                        piece.hideHair = p[1] == "tuck" ? 2 : p[1] == "squash" ? 3 : p[1] == "yes" ? 1 : 0;
                         break;
                     case "hide_face":
                         piece.hideFace = p[1] == "yes" ? 1 : 0;

@@ -12466,7 +12466,8 @@ namespace M3AT
             if (pawn.story != null)
             {
                 pawn.story.bodyType = BodyTypeDefOf.Male;
-                pawn.story.hairDef = DefDatabase<HairDef>.GetNamedSilentFail("Bob") ?? DefDatabase<HairDef>.GetNamedSilentFail("Mop") ?? pawn.story.hairDef;
+                // M3AT_HAT_HAIR picks the style (as builthats'), Bob by default.
+                pawn.story.hairDef = DefDatabase<HairDef>.GetNamedSilentFail(LaunchEnv.Get("M3AT_HAT_HAIR") ?? "Bob") ?? DefDatabase<HairDef>.GetNamedSilentFail("Mop") ?? pawn.story.hairDef;
             }
             pawn.Drawer.renderer.SetAllGraphicsDirty();
             Hold(pawn);
@@ -12478,6 +12479,12 @@ namespace M3AT
             List<string> hats = WalkFigures.AutoTuckers();
             // and the full helmets, which leave the hair off but are weighted partly to the neck (EvenShrink.cs)
             hats.AddRange(new[] { "Apparel_PowerArmorHelmet", "Apparel_ArmorHelmetRecon", "Apparel_ArmorHelmetCataphract", "Apparel_VacsuitHelmet" });
+            // M3AT_HATS_ONLY: only these apparel defNames (comma separated).
+            string hatsOnly = LaunchEnv.Get("M3AT_HATS_ONLY");
+            if (!string.IsNullOrEmpty(hatsOnly))
+            {
+                hats = hatsOnly.Split(',').Select(h => h.Trim()).ToList();
+            }
             Note("hair " + (pawn.story != null && pawn.story.hairDef != null ? pawn.story.hairDef.defName : "none") + ", " + hats.Count + " tucking hats");
             foreach (string hat in hats)
             {
@@ -17427,7 +17434,7 @@ namespace M3AT
             List<string> all = new List<string>();
             for (int g = 1; g < pieces.Length; g++)
             {
-                if (pieces[g].hideHair == 2 && pieces[g].defs != null)
+                if ((pieces[g].hideHair == 2 || pieces[g].hideHair == 3) && pieces[g].defs != null)   // (3: a hood the hair is squashed under)
                 {
                     foreach (string d in pieces[g].defs)
                     {

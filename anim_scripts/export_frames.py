@@ -146,7 +146,8 @@ for _hat in ('SimpleHelmet', 'AdvancedHelmet', 'Tuque', 'CowboyHat', 'BowlerHat'
 GARMENT_PROPS['Slicecap'].update({'hides': False, 'hide_hair': False, 'over_hair': True})
 # The hood's cowl hangs to the shoulders, which a whole hat on the head bone would sink into as the head bows, so it takes
 # the body's weights: the head's over the head, the neck's and chest's round the neck.
-GARMENT_PROPS['HatHood'] = {'hide_hair': 'tuck'}
+# The hair is squashed inside it ('squash', Source/HairUnderGlass.cs), so the fringe shows in its face and long hair below.
+GARMENT_PROPS['HatHood'] = {'hide_hair': 'squash'}
 # The headwrap is wound over all the hair, so the hair is left off under it rather than tucked.
 GARMENT_PROPS['Headwrap'] = {'bone': walk.HEAD, 'hard': True, 'hide_hair': True}
 # The crowns: the crown and the stellic crown are closed over the top, so the hair is tucked under them as under a hat;
@@ -945,7 +946,8 @@ TEXTURE_SIZE = 1024
 # HIDE_GROUP_WEIGHT or more is left out while it is worn, as well as what lies under it. The game also leaves the hair off
 # when a worn garment hides most of the scalp, and the face layers when it hides most of the face; the custom properties
 # "hide_hair" and "hide_face" (true or false) decide instead; "hide_hair" can also be "tuck": the hair is cut where the
-# garment ends and comes out from under it (Source/HairUnderHat.cs), for what rides the head bone. The custom properties "hide_body" and "hide_head" (true)
+# garment ends and comes out from under it (Source/HairUnderHat.cs), for what rides the head bone, or "squash": pushed
+# inside it, showing only where it is open (a hood's face and hem; Source/HairUnderGlass.cs). The custom properties "hide_body" and "hide_head" (true)
 # hide the body's mesh parts HIDE_BODY and HIDE_HEAD whole (walk.BODY_PARTS, told apart once joined by their
 # walk.PART_GROUP groups; body armour, a full helmet). A garment with "hide_body" also
 # leaves out the garments worn under it (on a lower apparel layer, covering a body part group it covers), so a shirt
@@ -1898,7 +1900,7 @@ def write_garment(g, path):
                 f.write('tint_mask yes\n')
         for prop in ('hide_hair', 'hide_face'):
             if prop in props:
-                f.write('%s %s\n' % (prop, props[prop] if props[prop] == 'tuck' else 'yes' if props[prop] else 'no'))
+                f.write('%s %s\n' % (prop, props[prop] if props[prop] in ('tuck', 'squash') else 'yes' if props[prop] else 'no'))
         if props.get('over_hair', False):
             f.write('# over_hair: worn over the hair, pushed out past the style worn rather than cutting it.\n')
             f.write('over_hair yes\n')

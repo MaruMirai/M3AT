@@ -744,6 +744,15 @@ namespace M3AT
             return LowerUpper.Replace((defName ?? "").Replace('_', ' '), "$1 $2").ToLowerInvariant();
         }
 
+        // Headgear named a hood (in its defName's words or its label: "hood", "hooded", "hoods"; not a hoodie). The hair is
+        // squashed inside one built from its sprites, so a fringe shows in its face and long hair below it (BuiltHats.cs).
+        private static readonly Regex HoodWord = new Regex(@"\bhoo+d(ed|s)?\b");
+
+        internal static bool IsHood(ThingDef def)
+        {
+            return def != null && HoodWord.IsMatch(WordsOf(def.defName) + " " + (def.label ?? "").ToLowerInvariant());
+        }
+
         // Packs, webbing, pauldrons and eyewear matched as what they are, their layers and groups replaced: webbing (by
         // name) as CE's tactical vest; a pack (packLayers, or named a backpack, but not a cape or cloak) as PackLayer over
         // PackGroup; a cape or cloak on a backpack layer as on the Shell (GrimWorld's scout cape); pauldrons (worn only on

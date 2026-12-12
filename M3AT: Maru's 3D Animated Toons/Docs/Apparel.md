@@ -320,7 +320,7 @@ The kit's panel writes these as lines in the garment's file. You can also write 
 | Tint mask | `tint_mask yes` | The image's alpha says how much of the apparel's colour each pixel takes: 255 all of it, 0 none (the painted colour kept, for metal parts), between a mix. The image then has no see-through pixels. Left out: the alpha is a cut-out (below half see-through), as before. A `base` garment with its own `texture` takes the mask from its own file, else the base's. |
 | Cut out | (written into the image) | Off: the image is written opaque. On: its alpha is kept and cut out below 0.5. |
 | Own colour | `colour r g b` | Drawn in this colour (0 to 1), not the apparel's. |
-| Hair | `hide_hair yes/no/tuck` | Leave the hair off, keep it, or tuck it under the rim. Left out: off if it covers most of the scalp. |
+| Hair | `hide_hair yes/no/tuck/squash` | Leave the hair off, keep it, tuck it under the rim, or (for hoods) squash it inside, so it shows only where the garment is open: a fringe in the face, long hair below the hem. Left out: off if it covers most of the scalp. |
 | | `over_hair yes` | Kept over the hair, pushed out past whichever style is worn (M3AT's slicecap). |
 | Face | `hide_face yes/no` | Leave the face (Facial Animation's layers) off, or keep it. |
 | Rides the head | `bone spine.006` | Moves whole with that bone. Any bone works (`hand.R`, `spine.002`, ...). |

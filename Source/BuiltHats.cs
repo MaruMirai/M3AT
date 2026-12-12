@@ -268,7 +268,8 @@ namespace M3AT
                 return;
             }
             SkinnedFigure.HatTexture(b.piece, atlas, def.defName);
-            b.piece.hideHair = b.hidesHair ? 1 : 2;   // (2: tucked under it)
+            // 2: tucked under it; 3: a hood, the hair squashed inside it, showing at its face and below it (HairUnderGlass.cs).
+            b.piece.hideHair = SkinnedFigure.IsHood(def) ? 3 : b.hidesHair ? 1 : 2;
             Log.Message(Tag + "built the hat " + def.defName + " from its sprites in " + b.ms + " ms: " + b.piece.tris.Length / 3 + " triangles.");
         }
 
@@ -345,7 +346,7 @@ namespace M3AT
         {
             Apparel a;
             SkinnedFigure.Piece hat = BuiltHatOn(pawn, out a);
-            return hat != null && hat.hideHair == 1;
+            return hat != null && (hat.hideHair == 1 || (hat.hideHair == 3 && !SkinnedFigure.UnderGlass));
         }
 
         // Whether the hair drawn on it was cut under its built hat (the hair piece the figure drew isn't the style's whole).

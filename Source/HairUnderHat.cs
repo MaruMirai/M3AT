@@ -50,12 +50,16 @@ namespace M3AT
             }
             if (p != null && p.builtHat != null)
             {
+                if (p.builtHat.hideHair == 3)
+                {
+                    return SquashedUnder(hair, p.builtHat);   // a hood built from its sprites: as under a garment hood (HairUnderGlass.cs)
+                }
                 return UnderBuiltHat(hair, p.builtHat);   // a hat built from its sprites tucks it as a hand-made one does
             }
             int squasher = SquasherIn(mask);
             if (squasher > 0)
             {
-                return SquashedUnder(hair, squasher);   // under a helmet's glass (HairUnderGlass.cs)
+                return SquashedUnder(hair, pieces[squasher]);   // under a helmet's glass or a hood (HairUnderGlass.cs)
             }
             if (under == 0)
             {

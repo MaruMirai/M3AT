@@ -7868,7 +7868,8 @@ namespace M3AT
             // A full helmet or armour that hides the head leaves the hair (and its scalp colour) or the face off, as does
             // having no head at all (CutLimbs has cut it off). A baby has none. A hat only cuts it (DrawHair).
             bool headless = pawn.health != null && !pawn.health.hediffSet.HasHead;
-            bool builtHides = fig.builtHat != null && fig.builtHat.hideHair == 1;   // a hood or full helmet built from its sprites (BuiltHats.cs)
+            // A full helmet built from its sprites (BuiltHats.cs); a built hood squashes the hair inside it instead (3).
+            bool builtHides = fig.builtHat != null && (fig.builtHat.hideHair == 1 || (fig.builtHat.hideHair == 3 && !SkinnedFigure.UnderGlass));
             HairDef hair = skin.LeavesHairOff(mask) || builtHides || headless || Baby(pawn) ? null : HairBuilder.HairOf(pawn);   // with a race's hair add-ons (AddonHair.cs)
             skin.HairUnderHats(fig, hair, mask);
             // Greyed with age (GreyingHair.cs); white for a race's hair painted in its own colours (Maru's), as HAR draws it.

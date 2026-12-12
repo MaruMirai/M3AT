@@ -7,7 +7,7 @@ stands_for Wolfein_RedCombatHelmet Milira_HunterCap Miho_Apparel_Hat_Sorceress M
 # texture: its image (t lines, a place on it per vertex); tint: whether the apparel's colour tints it.
 texture garment_HatHood.png
 tint yes
-hide_hair tuck
+hide_hair squash
 # hide k ...: body triangles (skin.txt's f lines, from 0) left out while it is worn.
 hide 104 125 229 234 250 251 385 397 453 477 552 558 1148 1153 1157 1162 1166 1167 1172 1186 1187 1188 1189 1191 1192 1201 1204 1205 1206 1211 1213 1219
 hide 1220 1221 1222 1223 1224 1225 1226 1227 1228 1231 1234 1235 1236 1237 1243 1244 1245 1247 1248 1249 1252 1257 1258 1259 1271 1284 1287 1291 1304 1309 1310 1315
