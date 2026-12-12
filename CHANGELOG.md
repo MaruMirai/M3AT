@@ -22,6 +22,7 @@ How to keep it:
 - **Metal parts keep their colour.** Zips, buttons, buckles and rivets on M3AT's clothes (jackets, shirts, vests, coats, jeans, dresses, rompers, shoes and more) no longer take the dye or stuff colour. Modders can do the same for their garments with a tint mask in the image's alpha
 
 ### Motion
+- Running pawns' feet no longer stay flat to the ground while in the air: the foot hangs from the shin, toes down, as the heel kicks up behind, and comes level again to land.
 - Rifles, bows and two-handed weapons drawn from the back or a backpack come round the side of the body instead of passing through the chest or head, and the arms no longer flail or flip the elbow while drawing and putting away
 - Arms no longer bend into shoulder positions no real arm can reach (a throw's wind-up, butt strokes, dives and falls), and the other hand lets go of a minigun at the face during its butt stroke instead of going through the head
 - Melee blows wind up and come back to the guard a little more slowly, the hit still landing when the game deals it

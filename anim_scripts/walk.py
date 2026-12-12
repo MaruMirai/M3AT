@@ -30,6 +30,15 @@ ELBOW = 14.0         # base elbow bend, more when the arm is forward
 HEEL = 22.0          # heel rise before toe-off
 KICK = 0.0           # swinging foot thrown back toward the seat early in the swing
 PEAK = 0.5           # share of the swing at which the foot is highest
+# The foot in the air follows its shin rather than being held level with the ground (Maru 2026-12-12: the run's feet
+# stayed oddly parallel to the ground with the heel kicked up behind, the ankle looking locked bent back). FOOT_FOLLOW
+# is the share of the shin's tilt the foot takes in early and mid swing, eased off from FOLLOW_UNTIL of the swing to
+# none at the strike, so it lands as before (eased in over FOLLOW_IN from toe-off). POINT: degrees the ankle is still pointed past the shin just after
+# toe-off, eased to none by mid-swing. The walk's shin tilts little, so it keeps its own (0).
+FOOT_FOLLOW = 0.0
+POINT = 0.0
+FOLLOW_UNTIL = 0.45
+FOLLOW_IN = 0.2
 BOB_AT = 0.06        # cycle phase at which the hips are lowest (and again half a cycle on)
 
 # Running: the values that differ from the walk. Each foot is down for under half the cycle, so both are off the
@@ -37,7 +46,7 @@ BOB_AT = 0.06        # cycle phase at which the hips are lowest (and again half 
 # set_gait blends between the two, for the in-between poses the game shows while a pawn speeds up or slows down.
 RUN = dict(STANCE=0.3, STRIDE=0.7, LIFT=0.45, KICK=0.35, PEAK=0.4, DROP=0.08, BOB=0.04, BOB_AT=0.15, TWIST=7.0,
            CHEST=7.0, ROLL=2.0, LEAN=20.0, ARM=42.0, ARM_DOWN=40.8, FOREARM_IN=8.0, HAND_IN=30.0, NARROW=0.75,
-           ELBOW=60.0, HEEL=30.0)
+           ELBOW=60.0, HEEL=30.0, FOOT_FOLLOW=0.85, POINT=15.0)
 WALK = {k: globals()[k] for k in RUN}
 
 # Men: the walk, the run levels and the idle again, with the arms splayed less (Maru: the shared ones read as female,
@@ -3415,10 +3424,24 @@ def leg(X_hip_parentless, hip_world, p, side, X):
     th, sh, ft = 'thigh.' + side, 'shin.' + side, 'foot.' + side
     X[th] = place(hip_world, aim(tail[th] - head[th], knee - hip_world), head[th])
     X[sh] = place(knee, aim(tail[sh] - head[sh], ankle - knee), head[sh])
-    X[ft] = place(ankle, rot((1, 0, 0), pitch), head[ft])
+    X[ft] = place(ankle, rot((1, 0, 0), follow_pitch(p, pitch, knee, ankle, sh)), head[ft])
     X['toe.' + side] = X[ft]
     X['heel.02.' + side] = X[ft]
     return clamp
+
+def follow_pitch(p, pitch, knee, ankle, sh):
+    """The swinging foot's pitch (deg, + = heel up) turned toward its shin's (FOOT_FOLLOW, POINT, FOLLOW_UNTIL)."""
+    if FOOT_FOLLOW <= 0 or p < STANCE:
+        return pitch
+    t = (p - STANCE) / (1 - STANCE)
+    rest = tail[sh] - head[sh]
+    # The shin's tilt from its rest line, + with the ankle trailing the knee (as a foot fixed to it would lift its heel).
+    tilt = math.degrees(math.atan2(ankle.y - knee.y, knee.z - ankle.z) - math.atan2(rest.y, -rest.z))
+    own = tilt + POINT * (1 - smooth(min(1.0, t / 0.5)))
+    # Eased in over the first FOLLOW_IN of the swing, from the toe-off's own pitch, so the foot doesn't snap.
+    w = FOOT_FOLLOW * smooth(min(1.0, t / FOLLOW_IN)) \
+        * (1 - smooth(min(1.0, max(0.0, (t - FOLLOW_UNTIL) / (0.9 - FOLLOW_UNTIL)))))
+    return pitch + (own - pitch) * w
 
 def leg_to(side, hip, ankle, pole, X, pitch=0.0, turn=None):
     """Places one leg by 2-bone IK from the hip joint (armature space) to ankle, the knee bent toward pole, the foot
