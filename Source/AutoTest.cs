@@ -6746,16 +6746,20 @@ namespace M3AT
             SettingsMod.Settings.variedBodies = false;
             lookDistance = 1.5f;
             lookHeight = 0.7f;
+            // M3AT_TUCK_SHIRT: the shirt under the coats (Apparel_CollarShirt, for its collar beside a duster's lapels);
+            // M3AT_TUCK_OVERS: the coats, comma separated.
+            string shirt = LaunchEnv.Get("M3AT_TUCK_SHIRT") ?? "Apparel_BasicShirt";
+            string[] overs = (LaunchEnv.Get("M3AT_TUCK_OVERS") ?? "Apparel_Parka,Apparel_Duster,Apparel_Jacket").Split(',');
             // (a plain Male first, as the shapes are measured against: what shows on him is the garments as made)
             foreach (BodyTypeDef body in new[] { BodyTypeDefOf.Male, BodyTypeDefOf.Hulk, BodyTypeDefOf.Fat })
             {
                 pawn.gender = body == BodyTypeDefOf.Fat ? Gender.Female : Gender.Male;
                 pawn.story.bodyType = body;
                 pawn.Drawer.renderer.SetAllGraphicsDirty();
-                foreach (string over in new[] { "Apparel_Parka", "Apparel_Duster", "Apparel_Jacket" })
+                foreach (string over in overs)
                 {
                     pawn.apparel.DestroyAll();
-                    foreach (string name in new[] { "Apparel_Pants", "Apparel_BasicShirt", over })
+                    foreach (string name in new[] { "Apparel_Pants", shirt, over })
                     {
                         ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(name);
                         if (def != null)

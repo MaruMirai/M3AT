@@ -57,6 +57,7 @@ How to keep it:
 - Shadows on clothes are a little stronger by default ("Strength on clothes" 50%, was 40%)
 
 ### Fixes
+- Skin no longer shows through a shirt in slivers beside the collar under a duster or other coat
 - Power armour now fills its wearer out with a broader, heavier frame under it, scaled to suit the new body's broader shoulders (cataphract armour the most, marine and plate armour half as much, recon armour a little).
 - The chest, and the shirts, vests and jackets cut from it, shade smoothly instead of showing a star-shaped crease pattern over the chest and bust; the seat holds a rounder curve
 - Another mod's masks (such as Vanilla Armour Expanded's hazmat mask from its IsoRim + M3AT pack) no longer stand in for unrelated headwear: Wolfein's eyepatch and head bandage were drawn as a full masked helmet

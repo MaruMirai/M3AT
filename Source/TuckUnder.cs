@@ -27,6 +27,7 @@ namespace M3AT
         private const float TuckEdgeClear = 0.008f; // cells: what an open edge is kept under it (or as far as at rest, if nearer)
         private const float TuckMost = 0.06f;       // cells: the most a place is pulled in
         private const float TuckBlend = 0.06f;      // cells: the pull is averaged with weights falling smoothly to none here
+        private const float TuckSkinClear = 0.002f; // cells: a place over skin that is drawn is kept at least this far off it
 
         internal static bool TuckOff;   // for the autotest's pictures without it
 
@@ -44,6 +45,7 @@ namespace M3AT
             public int[][] round;   // by place: the places within TuckBlend of it at rest (itself too), made when first tucked
             public float[][] share; // and each one's weight (Falloff at rest)
             public bool skip;       // not tucked under anything (rides one bone, or is let out)
+            public int[][] skin;    // by place: the body's triangles its line inward could meet in any shape (SkinUnder), made when first tucked
         }
 
         // How one garment lies under another at rest: each place's gap and the outer's triangles its line could meet in any
@@ -141,6 +143,14 @@ namespace M3AT
                 }
                 push[k] = Mathf.Max(weights > 0f ? sum / weights : 0f, need[k]);
                 most = Mathf.Max(most, push[k]);
+            }
+            if (KeepOffSkin(s, g, over, tp, shaped.rest, way, push))
+            {
+                most = 0f;
+                for (int k = 0; k < n; k++)
+                {
+                    most = Mathf.Max(most, push[k]);
+                }
             }
             Vector3[] rest = new Vector3[shaped.rest.Length];
             for (int i = 0; i < rest.Length; i++)
@@ -273,6 +283,98 @@ namespace M3AT
             }
             tuckGaps[(g, h)] = rested;
             return rested;
+        }
+
+        // Keeps the pull off drawn skin: a place whose line inward meets a body triangle that is drawn (one no worn garment
+        // here hides whole: those across a neckline, hem or cuff) is pulled no nearer to it than TuckSkinClear. The inner
+        // garment stands only ~0.004 cells off the skin, so a full TuckClear under a duster took a collared shirt's
+        // neckline beside the V under the skin there, and the half-covered body triangles across the neck opening showed
+        // through the shirt as slivers (Maru's screenshot, 2026-12-12). Skin hidden under the garments is left alone: the
+        // pull there is what keeps the shirt in the coat. True if any place was held back.
+        private bool KeepOffSkin(Shape s, int g, GarmentMask over, TuckPlaces tp, Vector3[] rest, Vector3[] way, float[] push)
+        {
+            Piece body = pieces[0];
+            if (body.tris == null || body.tris.Length == 0)
+            {
+                return false;
+            }
+            bool[] hidden = new bool[body.tris.Length / 3];
+            for (int h = 1; h < pieces.Length && h <= MaxHiding; h++)
+            {
+                if ((h == g || (over & GarmentBit(h)) != 0) && pieces[h].hides != null)
+                {
+                    foreach (int k in pieces[h].hides)
+                    {
+                        if (k >= 0 && k < hidden.Length)
+                        {
+                            hidden[k] = true;
+                        }
+                    }
+                }
+            }
+            SkinUnder(tp);
+            Vector3[] skin = ShapedPiece(s, 0).rest;
+            List<int> drawn = new List<int>();
+            bool held = false;
+            for (int k = 0; k < push.Length; k++)
+            {
+                if (push[k] <= TuckSkinClear)
+                {
+                    continue;
+                }
+                drawn.Clear();
+                foreach (int f in tp.skin[k])
+                {
+                    if (!hidden[f])
+                    {
+                        drawn.Add(f);
+                    }
+                }
+                if (drawn.Count == 0)
+                {
+                    continue;
+                }
+                // How far in along the normal the drawn skin is (from a little outside, in case a key already took it through).
+                float depth = NearestHit(skin, body.tris, drawn.ToArray(), rest[tp.first[k]], -way[k], -TuckSkinClear, TuckMost + TuckSkinClear, 0f);
+                if (float.IsNaN(depth))
+                {
+                    continue;
+                }
+                float most = Mathf.Max(0f, depth - TuckSkinClear);
+                if (push[k] > most)
+                {
+                    push[k] = most;
+                    held = true;
+                }
+            }
+            return held;
+        }
+
+        // Each place's body triangles near its line inward at rest, grown by how far a key may move them apart; made once a garment.
+        private void SkinUnder(TuckPlaces tp)
+        {
+            if (tp.skin != null)
+            {
+                return;
+            }
+            Piece body = pieces[0];
+            Bounds[] bounds = TriBounds(body.rest, body.tris);
+            tp.skin = new int[tp.first.Length][];
+            List<int> near = new List<int>();
+            for (int k = 0; k < tp.first.Length; k++)
+            {
+                Bounds line = new Bounds(tp.at[k], Vector3.zero);
+                line.Expand(2f * (TuckMost + TuckSlack));
+                near.Clear();
+                for (int f = 0; f < bounds.Length; f++)
+                {
+                    if (bounds[f].Intersects(line))
+                    {
+                        near.Add(f);
+                    }
+                }
+                tp.skin[k] = near.ToArray();
+            }
         }
 
         // The places round each place within TuckBlend at rest and their weights, for spreading the pull; made once a garment.
