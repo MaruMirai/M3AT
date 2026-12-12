@@ -978,6 +978,9 @@ HARD_FITTED = ('shrinkhead', 'armoured')   # lower case: matched without regard 
 STYLE_FIT_PASSES = 30
 STYLE_FIT_KEEP = 0.03   # cells
 STYLE_FIT = os.environ.get('M3AT_STYLE_FIT') == '1'
+# With M3AT_STYLE_REFIT=1 as well, a garment's own style keys are passed over and fitted again (after the body style
+# changes, to write them back with style_keys_to_glb.py; 2026-12-12, the Humanoid head lowered and its neck narrowed).
+STYLE_REFIT = STYLE_FIT and os.environ.get('M3AT_STYLE_REFIT') == '1'
 
 def style_fit_wanted(props, hard):
     if not STYLE_FIT:
@@ -1122,6 +1125,30 @@ MTL = os.path.basename(out) + '.mtl'
 # lines). It writes nothing the game reads and takes a couple of minutes, so it is left out unless asked for: run it after
 # changing a garment or the body.
 CHECK_FITS = '--fit' in sys.argv[sys.argv.index('--') + 2:]
+_after = sys.argv[sys.argv.index('--') + 2:]
+# --no-clips: writes skin.txt, rig.txt, the garments, ears, tails and horns, then stops, without baking a clip (the slower
+# half, and the half a body or garment change doesn't need): the output folder's anim.txt, clip.txt and frames stay as
+# they are, and hide_edges.py is run against that anim.txt (so it must be there; copy the mod's in for a new folder).
+# Not with --fit (it measures the garments in the clips' frames) or --only-clips. ./export_clips.sh bakes clips alone.
+NO_CLIPS = '--no-clips' in _after
+# --resume: a run stopped part way (the memory guard, 2026-12-12) picks up where it stopped: a garment whose file is
+# there, written whole (each goes to a .part file first) after the .blend, the scripts and its own .glb last changed, by
+# a run with the same arguments and M3AT_ settings (RESUME_MARK), is kept as written, not done again. Shields and
+# SEAMS garments are always written (the clips and other garments take numbers from writing them). A kept garment
+# has no FIT line.
+RESUME = '--resume' in _after
+RESUME_MARK = '.export_args'
+if NO_CLIPS and CHECK_FITS:
+    raise SystemExit('--no-clips: not with --fit (it needs the clips\' frames) or --only-clips')
+if NO_CLIPS and not os.path.exists(os.path.join(out, 'anim.txt')):
+    raise SystemExit('--no-clips: no anim.txt in %s for hide_edges.py to read (copy the mod\'s in)' % out)
+_mark = repr(sorted(a for a in _after if a != '--resume')) + repr(sorted((k, v) for k, v in os.environ.items() if k.startswith('M3AT_')))
+_mark_path = os.path.join(out, RESUME_MARK)
+RESUME_OK = RESUME and os.path.exists(_mark_path) and open(_mark_path).read() == _mark
+if RESUME and not RESUME_OK:
+    print('RESUME nothing kept: no earlier run here with the same arguments and M3AT_ settings')
+with open(_mark_path, 'w') as _f:
+    _f.write(_mark)
 rig = walk.arm
 # The bones the clips pose (walk.py's): every other deforming bone is a helper of the rig's own (Models/v2body.blend's
 # crease, lift, roll and push bones), worked out in the game from rig.txt (export_rig.py), so anim.txt has no turns for it.
@@ -1676,17 +1703,7 @@ def write_texture(image, path, opaque):
     shirt the collared shirt's, the locust armour the recon's) shares that file, as the game loads each file once."""
     if image.name in written_textures:
         return written_textures[image.name]
-    copy = image.copy()
-    w, h = copy.size
-    if max(w, h) > TEXTURE_SIZE:
-        copy.scale(max(1, w * TEXTURE_SIZE // max(w, h)), max(1, h * TEXTURE_SIZE // max(w, h)))
-    w, h = copy.size
-    px = numpy.empty(w * h * 4, dtype=numpy.float32)
-    copy.pixels.foreach_get(px)
-    bpy.data.images.remove(copy)
-    if opaque:
-        px[3::4] = 1.0
-    key = (w, h, hashlib.sha1(px.tobytes()).hexdigest())
+    key, px, w, h = texture_pixels(image, opaque)
     if key in written_pixels:
         written_textures[image.name] = written_pixels[key]
         return written_pixels[key]
@@ -1698,6 +1715,21 @@ def write_texture(image, path, opaque):
     bpy.data.images.remove(out_image)
     written_textures[image.name] = written_pixels[key] = os.path.basename(path)
     return written_textures[image.name]
+
+def texture_pixels(image, opaque):
+    """The pixels write_texture writes for the image, and their hash (the key of written_pixels)."""
+    copy = image.copy()
+    w, h = copy.size
+    if max(w, h) > TEXTURE_SIZE:
+        copy.scale(max(1, w * TEXTURE_SIZE // max(w, h)), max(1, h * TEXTURE_SIZE // max(w, h)))
+    w, h = copy.size
+    px = numpy.empty(w * h * 4, dtype=numpy.float32)
+    copy.pixels.foreach_get(px)
+    bpy.data.images.remove(copy)
+    if opaque:
+        px[3::4] = 1.0
+    key = (w, h, hashlib.sha1(px.tobytes()).hexdigest())
+    return key, px, w, h
 
 class Props:
     """A garment's custom properties: its own, else GARMENT_PROPS'."""
@@ -2174,7 +2206,7 @@ def write_garment(g, path):
         styled = style_fit_wanted(props, hard) and {name for name in body_keys if style_parts(name) is not None}
         soft_cache = {}
         for name, deltas in body_keys.items():
-            if styled and name in styled and not any(d.length > 1e-6 for d in own.get(name, ())):
+            if styled and name in styled and (STYLE_REFIT or not any(d.length > 1e-6 for d in own.get(name, ()))):
                 fitted = style_fitted(name, g_rest, over, outward, place, near, pieces, fit_of, soft_cache)
             else:
                 fitted = fit_of(name)
@@ -2536,8 +2568,38 @@ for g in garments:
     if g.name in SEAMS:
         at = next((k + 1 for k, s in enumerate(write_order) if s.name == SEAMS[g.name]), len(write_order))
         write_order.insert(at, g)
+_scripts_dir = os.path.dirname(os.path.abspath(__file__))
+_inputs_time = max([os.path.getmtime(bpy.data.filepath)] + [os.path.getmtime(os.path.join(_scripts_dir, n))
+                   for n in os.listdir(_scripts_dir) if n.endswith('.py')])
+_glb_of = {}
+for _path in glbs:
+    _n = os.path.splitext(os.path.basename(_path))[0]
+    _glb_of[_n[:1].upper() + _n[1:]] = _path
+kept_garments = []
+for _n in os.listdir(out):
+    if _n.endswith('.part'):
+        os.remove(os.path.join(out, _n))   # a garment a stopped run was writing
 for g in write_order:
-    write_garment(g, os.path.join(out, 'garment_%s.txt' % g.name))
+    path = os.path.join(out, 'garment_%s.txt' % g.name)
+    if RESUME_OK and os.path.exists(path) and g.name not in SEAMS and g.name not in SEAMS.values() \
+            and not Props(g).get('held', False) \
+            and os.path.getmtime(path) > max(_inputs_time, os.path.getmtime(_glb_of[g.name]) if g.name in _glb_of else 0.0):
+        # (its image and pixels noted as written_texture would, so a garment after it sharing either shares the file)
+        tex = next((l.split()[1] for l in open(path) if l.startswith('texture ')), None)
+        image = base_colour_image(g) if g.data.uv_layers.active else None
+        if tex and image is not None:
+            props = Props(g)
+            written_textures.setdefault(image.name, tex)
+            written_pixels.setdefault(texture_pixels(image, not (props.get('cutout', False) or props.get('tint_mask', False)))[0], tex)
+        if tex:
+            written_textures['kept ' + g.name] = tex
+        kept_garments.append(g.name)
+        continue
+    # (written whole or not at all: a run stopped part way leaves no half-written garment for --resume to keep)
+    write_garment(g, path + '.part')
+    os.replace(path + '.part', path)
+if kept_garments:
+    print('RESUME kept %d garment(s) from the run before: %s' % (len(kept_garments), ', '.join(kept_garments)))
 # What an older export wrote for a garment since renamed or removed: skin.txt no longer lists it, so the game never reads
 # it, but it ships, and a name differing from a kept one only by case is one file on Windows, which may keep either.
 written = {'garment_%s.txt' % g.name for g in garments} | set(written_textures.values())
@@ -2552,6 +2614,12 @@ export_cat.write(out, scale)
 # The horns, made from the head in skin.txt (make_horns.py).
 import make_horns
 make_horns.write(out)
+if NO_CLIPS:
+    import hide_edges
+    hide_edges.run(out)
+    print('EXPORT --no-clips: skin, rig, garments, ears, tails and horns written; anim.txt, clip.txt and the frames left as they were')
+    sys.exit(0)
+
 
 clips = []
 masks = {}

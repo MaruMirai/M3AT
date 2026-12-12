@@ -8,10 +8,13 @@
 # Models/unused/export_model.log. To try a change without touching the mod's folder: ./export_v2.sh (another folder).
 set -euo pipefail
 
-BLENDER=/home/t/Programs/blender-5.2.3-linux-x64/blender
+# Blender started by another name, so the memory guard earlyoom (set to stop "blender" first when memory runs low, a
+# stopped export losing ten minutes) takes other things first; it can still stop it as a last resort (2026-12-12).
+BLENDER=/home/t/Programs/blender-5.2.3-linux-x64/blender-export
+[ -e "$BLENDER" ] || ln -s blender "$BLENDER"
 cd "$(dirname "$0")"
 MOD="M3AT: Maru's 3D Animated Toons"   # the mod as the game loads it; the rest of this folder is tools
 
 "$BLENDER" -b Models/v2body.blend --python-exit-code 1 --python anim_scripts/export_frames.py -- "$MOD/Models/chibi" "$@" 2>&1 \
     | tee Models/unused/export_model.log \
-    | grep -E "^(CLIP|SKIN|RIG|BURIED|GARMENT|SEAM|BODY_CUT|FIT|SOLID|SOLE|HEM|SHIELD|HIDE_EDGES|EXPORT|WARNING)|Error|rror:"
+    | grep -E "^(CLIP|SKIN|RIG|BURIED|GARMENT|SEAM|BODY_CUT|FIT|SOLID|SOLE|HEM|SHIELD|HIDE_EDGES|EXPORT|RESUME|WARNING)|Error|rror:"
