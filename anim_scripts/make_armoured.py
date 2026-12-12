@@ -10,8 +10,9 @@ plus the parent's push of its head where that is off the parent's line (the hips
 chest's the shoulders), plus its own SHIFT (the shoulders carried out sideways), so a limb moves with the flesh round
 its joint, which is where the exporter's anchors put the joint in the key. The feet and toes are not pushed down, so
 the soles stay on the ground. The move is then smoothed over the mesh (SMOOTH, ROUNDS), as the bones' different pushes
-meet in a step at each joint. strength scales every push (1 by default: the cataphract armour's, the game taking less
-for the marine armour). Saved to out.blend, never over in.blend."""
+meet in a step at each joint. strength scales every push, at the key's whole (the cataphract armour's, the game taking
+less for the marine armour). 0.5 by default since 2026-12-12: the v2 body's shoulders are already broad, and Maru chose
+half of the v1 numbers in the game (dev_notes/body.md, the frame). Saved to out.blend, never over in.blend."""
 import bpy, sys, os
 from mathutils import Vector
 
@@ -34,13 +35,24 @@ TRUNK = {
 }
 # Each bone's own shift, model (world) units, + out to its side in x, + up in z; its children take it too.
 SHIFT = {'shoulder': Vector((0.80, 0.0, 0.15))}
+# The v2 rig's helper bones (rings, creases, rolls, halves, pushes: dev_notes/body_v2.md) carry most of a limb's flesh,
+# so each is pushed as the main bone it belongs to: from that bone's line, by its girth and shift. Without this the
+# upper arm and forearm, nearly all on helpers, weren't thickened at all. The v1 rig has none of these.
+OWNER = {
+    'blade': 'shoulder',
+    'arm_roll': 'upper_arm', 'arm_mid': 'upper_arm', 'arm_ring_front': 'upper_arm', 'arm_ring_up': 'upper_arm',
+    'arm_ring_back': 'upper_arm', 'arm_ring_under': 'upper_arm', 'elbow_half': 'upper_arm', 'elbow_crease': 'upper_arm',
+    'fore_twist': 'forearm', 'fore_roll': 'forearm', 'wrist_half': 'forearm',
+    'knee_half': 'thigh', 'knee_crease': 'thigh', 'hip_half': 'thigh',
+    'half_spine.001': 'spine.001', 'half_spine.002': 'spine.002', 'push_belly': 'spine.001', 'push_back': 'spine.001',
+}
 NOT_DOWN = ('foot', 'toe')     # bones whose flesh below their line isn't pushed down
 SMOOTH = 0.5                    # each round, the share of a vertex's move taken from its neighbours' mean
 ROUNDS = 4
 
 argv = sys.argv[sys.argv.index('--') + 1:]
 out_blend = os.path.abspath(argv[0])
-strength = float(argv[1]) if len(argv) > 1 else 1.0
+strength = float(argv[1]) if len(argv) > 1 else 0.5
 if out_blend == os.path.abspath(bpy.data.filepath):
     sys.exit('make_armoured.py: out.blend must not be the .blend it was opened from')
 
@@ -53,6 +65,14 @@ def stem(name):
 
 def side(name):
     return 1.0 if name.endswith('.L') else -1.0 if name.endswith('.R') else 0.0
+
+def owner(name):
+    """The main bone a deforming bone's flesh is pushed as: itself, or for a helper the bone it belongs to."""
+    o = OWNER.get(stem(name))
+    if o is None:
+        return name
+    full = o + name[len(stem(name)):]
+    return full if full in bones else name
 
 def nearest_on(p, a, b):
     ab = b - a
@@ -85,14 +105,21 @@ def push(name, d, t=0.5):
         out.z = d.z
     return out
 
+def deform_parent(name):
+    """The nearest deforming bone above a bone, as its main bone (the v2 rig puts bones that don't deform between: the
+    shoulder hangs from collar_up, the upper arm from blade)."""
+    b = rig.data.bones[name].parent
+    while b is not None and b.name not in bones:
+        b = b.parent
+    return owner(b.name) if b is not None else None
+
 shift = {}
 def shift_of(name):
     if name in shift:
         return shift[name]
-    b = bones[name]
     t = Vector()
-    if b.parent is not None and b.parent.name in bones:
-        p = b.parent.name
+    p = deform_parent(name)
+    if p is not None and p != name:
         h = seg[name][0]
         c = nearest_on(h, *seg[p])
         t = shift_of(p) + (push(p, h - c, along(h, *seg[p])) - (h - c))
@@ -124,6 +151,7 @@ for o in walk.body_parts():
             continue
         q = Vector()
         for n, w in ws:
+            n = owner(n)
             c = nearest_on(p, *seg[n])
             q += (c + shift[n] + push(n, p - c, along(p, *seg[n]))) * (w / total)
         moves.append(q - p)
