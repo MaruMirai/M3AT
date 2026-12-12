@@ -5,8 +5,8 @@
 // the picture as it is then (scene grab MarusEdge) and the scene depth IsoRim copies at its ambient occlusion's grab
 // (_IsoSceneDepth, reverse-Z: 1 near, 0 nothing drawn; copied at 2450, and nothing between writes depth).
 //
-// A part's code: 2 + 2 * the figure's slot this frame (0..63) + 1 for a weapon, over 255; anything else (alpha 1, as the
-// picture is everywhere else) is no part. A pixel is outline where, within the line's width round it, there is a pixel of
+// A part's code: 2 + 8 * the figure's code slot this frame (0..30) + its kind (0 skin, 1 weapon, 2 hair, 3..7 garments),
+// over 255; anything else (alpha 1, as the picture is everywhere else) is no part. A pixel is outline where, within the line's width round it, there is a pixel of
 // another part (another figure, or the weapon over the body, or the body over the weapon) nearer the camera than this
 // pixel: so the line goes round the outside of each part, open meshes and thin ones too, with no shell to push out, and
 // over the part's own faces only with the self-outline on (_EdgeTune.z), where one place of it is that much nearer than
@@ -19,6 +19,11 @@
 // what is drawn later behind the figure (a plant card, a sprite) stays behind its line, and over a part that part's own,
 // so the face layers still go over it. Every other pixel is written back as it was
 // with alpha 1 and its own depth; the pass also clears stencil bit 64, which the part pass set.
+//
+// With the lines at clothes' and hair's edges on (_EdgeSeam.x > 0), a figure's skin, hair and garments (five codes in
+// turn) are parts of their own (ScreenOutlines.cs CodeOf). Where two of them meet, the farther side is drawn as a line when the other stands in front of its surface carried on (as the self-outline's
+// step is measured) by _EdgeSeam.x, which is nearly nothing: a neckline lying on the skin gets its line, which no step
+// would find. It takes the self-outline's width, limit and shade.
 
 layout(location = 0) flat in float vBoxW;
 
@@ -31,6 +36,7 @@ layout(set = 2, binding = 0) uniform MaterialUniforms
     vec4 _EdgeShape;  // @default = vec4(8.0, 2.0, 10.0, 1.0)   the quick look's points a ring and rings; the full search's most rings; 1: the quick look counts only nearer parts
     vec4 _EdgeTune;   // @default = vec4(10.0, 0.01, 0.0, 0.0)   the most pixels looked round; cells nearer a part must be to draw over another; cells nearer a part must be to draw over itself (0: never, the silhouette); 1: no quick look first
     vec4 _EdgeSelf;   // @default = vec4(0.03, 0.3, 1.0, 0.0)   the self-outline's width (cells) and shade; 1: its step measured from this pixel's surface carried on at its slope, 0: from this pixel's depth; its widest in pixels at 1080 rows (0: only the reach's limit)
+    vec4 _EdgeSeam;   // @default = vec4(0.0, 0.0, 0.0, 0.0)   cells one of a figure's skin, clothes and hair must stand in front of another for a line at their edge (0: off); cells past which two garments meeting go by depth, nearer than which the inner one (the lower code) takes the line; 1: hair's edges too (0: hair is one part with whatever it meets)
 } u;
 
 layout(set = 2, binding = 1) uniform sampler2D _GrabMarusEdge;
@@ -54,16 +60,47 @@ float SlopeOf(ivec2 a, ivec2 b)
     return abs(s) < 1e8 ? s : 0.0;
 }
 
-// The part a pixel's alpha names: 0 none, else its code (2..129).
+// The part a pixel's alpha names: 0 none, else its code (2..249).
 int PartOf(float a)
 {
     int v = int(round(a * 255.0));
-    return v >= 2 && v < 130 ? v : 0;
+    return v >= 2 && v < 255 ? v : 0;
 }
 
 bool IsWeapon(int code)
 {
-    return (code & 1) == 1;
+    return ((code - 2) & 7) == 1;
+}
+
+// The figure's slot a code is in.
+int FigureOf(int code)
+{
+    return (code - 2) >> 3;
+}
+
+bool IsGarment(int code)
+{
+    return ((code - 2) & 7) >= 3;
+}
+
+
+bool IsHair(int code)
+{
+    return ((code - 2) & 7) == 2;
+}
+
+// With hair's lines off (_EdgeSeam.z 0), hair and what it meets in its own figure (skin or a garment, not a weapon) are
+// one part, as before there were seam lines: only the self-outline's step draws between them.
+bool SamePart(int a, int b)
+{
+    return a == b || (u._EdgeSeam.z < 0.5 && a != 0 && b != 0 && (IsHair(a) || IsHair(b)) && !IsWeapon(a) && !IsWeapon(b)
+        && FigureOf(a) == FigureOf(b));
+}
+
+// Two different parts of one figure's own (skin, hair, garments; not a weapon): their edge is a seam line.
+bool IsSeam(int a, int b)
+{
+    return u._EdgeSeam.x > 0.0 && a != 0 && b != 0 && !SamePart(a, b) && !IsWeapon(a) && !IsWeapon(b) && FigureOf(a) == FigureOf(b);
 }
 
 // Camera-space z (cells; the camera looks down -z, so nearer is larger), as IsoRim's ambient occlusion works it out.
@@ -116,7 +153,8 @@ void main()
     gDepthHere = depthHere;
     gSlope = vec2(0.0);
     bool selfOn = u._EdgeTune.z > 0.0;
-    if (selfOn && partHere != 0 && u._EdgeSelf.z > 0.5)
+    bool seamOn = u._EdgeSeam.x > 0.0;
+    if ((selfOn || seamOn) && partHere != 0 && u._EdgeSelf.z > 0.5)
     {
         gSlope = vec2(SlopeOf(p - ivec2(1, 0), p + ivec2(1, 0)), SlopeOf(p - ivec2(0, 1), p + ivec2(0, 1)));
     }
@@ -129,7 +167,7 @@ void main()
     // close up, but a pixel never looks at more than about Rings * 32 others.
     int Rings = max(1, int(u._EdgeShape.z + 0.5));
     float most = u._EdgeTune.x * max(1.0, float(gSize.y) / 1080.0);
-    float widest = max(max(u._EdgeWidth.x, u._EdgeWidth.y), selfOn ? u._EdgeSelf.x : 0.0);
+    float widest = max(max(u._EdgeWidth.x, u._EdgeWidth.y), selfOn || seamOn ? u._EdgeSelf.x : 0.0);
     int reach = int(clamp(ceil(widest * boxPixels * 1.25), 1.0, most));
     int step = max(1, (reach + Rings - 1) / Rings);
 
@@ -159,13 +197,16 @@ void main()
                     // Only what can put a line here: a part nearer than this pixel (never the ground or sky, so the band
                     // just inside a part's own edge, where the line is outside, has no full search), or with the
                     // self-outline the same part nearer by half its step.
-                    if (part != 0 && (part != partHere || u._EdgeTune.z > 0.0))
+                    if (part != 0 && (!SamePart(part, partHere) || u._EdgeTune.z > 0.0))
                     {
                         float z = ViewZ(texelFetch(_IsoSceneDepth, q, 0).r);
-                        look = part != partHere ? z > zHere : SelfStep(q, z, zHere) >= 0.5 * u._EdgeTune.z;
+                        look = IsSeam(partHere, part) ? (IsGarment(partHere) && IsGarment(part)
+                                ? SelfStep(q, z, zHere) >= u._EdgeSeam.y || (partHere < part && SelfStep(q, z, zHere) > -u._EdgeSeam.y)
+                                : SelfStep(q, z, zHere) > -u._EdgeSeam.x)
+                            : !SamePart(part, partHere) ? z > zHere : SelfStep(q, z, zHere) >= 0.5 * u._EdgeTune.z;
                     }
                 }
-                else if (part != partHere)
+                else if (!SamePart(part, partHere))
                 {
                     look = true;
                 }
@@ -181,6 +222,7 @@ void main()
     vec3 sum = vec3(0.0);
     float count = 0.0;
     float nearest = -1e9, nearestDepth = depthHere;
+    float seamDepth = 0.0;   // the nearest depth of a part this pixel is a seam line for (reverse-Z: larger is nearer)
     for (int r = 1; look && r <= reach && count == 0.0; r = (r == 1 && step > 1 ? step : r + step))
     {
         int dirs = clamp(int(6.2831853 * float(r) / float(step) + 0.5), 8, 32);
@@ -194,28 +236,61 @@ void main()
             }
             vec4 there = texelFetch(_GrabMarusEdge, q, 0);
             int part = PartOf(there.a);
-            bool self = part == partHere;
+            bool self = SamePart(part, partHere);
             if (part == 0 || (self && u._EdgeTune.z <= 0.0))
             {
                 continue;
             }
+            bool seam = IsSeam(partHere, part);
+            bool tie = false;
             float d = texelFetch(_IsoSceneDepth, q, 0).r;
             float z = ViewZ(d);
-            if (self ? SelfStep(q, z, zHere) < u._EdgeTune.z : z < zHere + u._EdgeTune.y)
+            if (seam)
+            {
+                // Clearly in front: the line is all on this side. At one depth (a trouser cuff over a boot's top, which
+                // cross each other), half of it on each side, so it sits on the edge whichever wins a pixel; drawn whole
+                // on the farther side only, it flipped from side to side along the edge in blots. Clearly behind: the line
+                // is on the other side.
+                float st = SelfStep(q, z, zHere);
+                if (IsGarment(partHere) && IsGarment(part))
+                {
+                    // Two garments: within _EdgeSeam.y of one depth the inner one (ranked by ScreenOutlines.cs's codes, the
+                    // lower) takes the line, whichever a pose puts a hair nearer (a trouser crotch through a shirt's hem,
+                    // a boot's top under a cuff); past it, the farther one (a leg in front of a coat's tail).
+                    if (st < u._EdgeSeam.y && (st <= -u._EdgeSeam.y || partHere > part))
+                    {
+                        continue;
+                    }
+                }
+                else
+                {
+                    float need = u._EdgeSeam.x;
+                    if (st <= -need)
+                    {
+                        continue;
+                    }
+                    tie = st < need;
+                }
+            }
+            else if (self ? SelfStep(q, z, zHere) < u._EdgeTune.z : z < zHere + u._EdgeTune.y)
             {
                 continue;   // not in front of this pixel (a part over itself by the self-outline's step): its own line is drawn on the other side
             }
             float width = WidthOf(part);
-            if (self)
+            if (seam)
+            {
+                width = u._EdgeSelf.x * (tie ? 0.5 : 1.0);   // clothes or hair ending on the skin: the self-outline's line
+            }
+            else if (self)
             {
                 width = IsWeapon(part) ? min(width, u._EdgeSelf.x) : u._EdgeSelf.x;   // a weapon over itself: no wider than its line
             }
-            else if (partHere != 0 && (partHere >> 1) == (part >> 1))
+            else if (partHere != 0 && FigureOf(partHere) == FigureOf(part))
             {
                 width = min(width, WidthOf(partHere));   // inside one figure: the thinner kind's
             }
             float pixels = width * PixelsPerCell(z);
-            if (self && u._EdgeSelf.w > 0.0)
+            if ((self || seam) && u._EdgeSelf.w > 0.0)
             {
                 pixels = min(pixels, u._EdgeSelf.w * max(1.0, float(gSize.y) / 1080.0));   // the self-outline's own close-up limit
             }
@@ -223,12 +298,27 @@ void main()
             {
                 continue;
             }
-            sum += there.rgb * (self ? u._EdgeSelf.y : u._EdgeWidth.w);   // each line's own shade
+            if (seam && IsHair(part))
+            {
+                // Hair's cut-out strand tips (side locks on the cheeks): each tip ringed made a dark tuft, so only hair that
+                // goes on past q by half the line's width (at least two pixels) is lined.
+                vec2 way = vec2(q - p) / float(r);
+                ivec2 beyond = clamp(q + ivec2(round(way * max(2.0, 0.5 * pixels))), ivec2(0), gSize - 1);
+                if (PartOf(texelFetch(_GrabMarusEdge, beyond, 0).a) != part)
+                {
+                    continue;
+                }
+            }
+            sum += there.rgb * (self || seam ? u._EdgeSelf.y : u._EdgeWidth.w);   // each line's own shade
             count += 1.0;
             if (z > nearest)
             {
                 nearest = z;
                 nearestDepth = d;
+            }
+            if (seam)
+            {
+                seamDepth = max(seamDepth, d);
             }
         }
     }
@@ -238,7 +328,9 @@ void main()
         // Over a part (a weapon's line over the body, a self-outline) the pixel keeps its own depth, so what is drawn on
         // that part later (the face layers, wounds) still goes over the line; outside the figure the line takes the depth
         // of the part it outlines, so what is drawn later behind it stays behind.
-        gl_FragDepth = partHere != 0 ? depthHere : nearestDepth;
+        // A seam line takes the nearer part's depth: the face layers (drawn after, depth-tested) covered the line under a
+        // fringe on the forehead, and now stay under it.
+        gl_FragDepth = partHere != 0 ? max(depthHere, seamDepth) : nearestDepth;
     }
     else
     {

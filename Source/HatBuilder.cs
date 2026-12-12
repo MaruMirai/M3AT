@@ -1302,7 +1302,7 @@ namespace M3AT
         // The built hat on the head, in the apparel's colour, its outline in that times the hat's own mean colour.
         internal void DrawBuiltHat(Posed p, Piece hat, Vector3 position, float yaw, float size, Color tint)
         {
-            DrawAddon(p, hat, true, position, yaw, size, tint);
+            DrawAddon(p, hat, true, position, yaw, size, tint, EdgeClothes + ClothesKinds - 1);   // outermost
         }
 
         // The hair builder's frame with this hat's eye lift (HairBuilder.SpritePlace).

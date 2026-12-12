@@ -150,6 +150,10 @@
   <M3AT_OutlineBrightnessTip>How bright a screen-space line is against the part it outlines: 0% black, 100% the part's own colour. Default: {0}. IsoRim's own outlines are 25%.</M3AT_OutlineBrightnessTip>
   <M3AT_SelfOutlines>Self-outlines</M3AT_SelfOutlines>
   <M3AT_SelfOutlinesTip>Screen-space outlines also over the pawn's own body, where a part such as an arm or a hand is well in front of the rest. Off: only round the outside of the pawn and between it and what it holds.</M3AT_SelfOutlinesTip>
+  <M3AT_SeamLines>Lines at clothing edges</M3AT_SeamLines>
+  <M3AT_SeamLinesTip>Screen-space outlines also where clothes end on the skin or on other clothes (necklines, cuffs, hems, boot tops), however close they lie. They take the self-outline's width and brightness.</M3AT_SeamLinesTip>
+  <M3AT_HairLines>Lines at hair edges</M3AT_HairLines>
+  <M3AT_HairLinesTip>Also where hair ends on the skin or clothes (a fringe on the forehead, locks on the cheeks). Off: hair is outlined only round the outside, as before.</M3AT_HairLinesTip>
   <M3AT_SelfOutlineStep>Self-outline depth</M3AT_SelfOutlineStep>
   <M3AT_SelfOutlineStepTip>How far in front of the rest of the body a part must be for a line over it, in hundredths of a cell. It is measured from the surface behind it as that surface slopes, so an arm pointing towards you is not outlined along itself. Smaller: more lines, down to creases. Default: {0}.</M3AT_SelfOutlineStepTip>
   <M3AT_SelfOutlineWidth>Self-outline width</M3AT_SelfOutlineWidth>

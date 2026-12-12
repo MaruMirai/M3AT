@@ -444,6 +444,7 @@ namespace M3AT
             public int afterAt = -1;   // where its redraw after IsoRim's ambient occlusion is in parts (SetSlot); -1: not added yet
             public int idAt = -1;   // where its screen-space outline's code part is in parts (ScreenOutlines.cs); -1: not added yet
             public bool isSkin;   // the body or the fur on it, which never take the occlusion (ClothesOcclusion)
+            public int edgeKind;   // the screen-space outline's kind of part (ScreenOutlines.cs: EdgeSkin, EdgeHair, or a garment's EdgeClothes + n)
             public bool dressed;  // a garment (or the fur): skinned by the pawn's dress bones while it has a pylon (Prosthetics.cs)
             public int bare = -1;   // the bare feet its triangles were left out for (Unshod)
             public int posedAt = -1;   // the Posed.posedAt it was last posed at
@@ -460,6 +461,7 @@ namespace M3AT
             public Shape shape;
             internal PieceMeshes[] pieces;   // made when first drawn
             internal Piece hairPiece;   // the hair its hair meshes are for
+            internal int[] edgeKinds;   // each garment's screen-space outline kind, inner to outer (EdgeOrder.cs); 0: not ranked
             internal Piece hairShownPiece;   // the hair DrawHair drew on its last call (null: none), and its shape, for its
             internal PieceShape hairShown;   // shadow on the face (HairShadow.cs)
             internal Piece hairOver;    // the hair a hat worn over it is pushed out past (HairUnderHats)
@@ -4600,6 +4602,7 @@ namespace M3AT
                 return;
             }
             p.garmentsHiddenFor = version;
+            OrderEdges(p, mask, worn);
             p.garmentsHiddenTucked = p.tucked;
             p.garmentsHiddenBare = p.bare;
             for (int g = 1; g < pieces.Length && g <= MaxHiding; g++)
@@ -5116,6 +5119,7 @@ namespace M3AT
             Piece g = pieces[piece];
             PieceMeshes m = Pose(p, piece);
             m.isSkin = isSkin;
+            m.edgeKind = isSkin ? EdgeSkin : EdgeKindOf(p, piece);
             // Fetched each time: IsoRim makes its materials once the 3D view is up, which may be after this pawn was first seen.
             Piece look = g;
             Color mean = g.mean;
@@ -5515,6 +5519,7 @@ namespace M3AT
                 p.shape.hairs[hair] = shape;
             }
             Pose(p, hair, shape, p.hair);
+            p.hair.edgeKind = EdgeHair;
             DrawMeshes(p, p.hair, hair.rest.Length, solid, position, yaw, size, tint, hair.shell, skin);
             p.hairShownPiece = hair;
             p.hairShown = shape;
@@ -5556,6 +5561,7 @@ namespace M3AT
                 p.shape.hairs[beard] = shape;
             }
             Pose(p, beard, shape, p.beard);
+            p.beard.edgeKind = EdgeHair;
             DrawMeshes(p, p.beard, beard.rest.Length, solid, position, yaw, size, tint);
         }
 

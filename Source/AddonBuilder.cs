@@ -1187,7 +1187,7 @@ namespace M3AT
 
         // Draws a built part on the pawn, in tint (its add-on's colour) over its pictures. bodyPart: a race's or gene's own
         // part, lit as hair (GenePartMaterial); not a built hat, which is lit as clothes.
-        internal void DrawAddon(Posed p, Piece piece, bool onHead, Vector3 position, float yaw, float size, Color tint, bool bodyPart = false)
+        internal void DrawAddon(Posed p, Piece piece, bool onHead, Vector3 position, float yaw, float size, Color tint, int edgeKind = EdgeSkin, bool bodyPart = false)
         {
             Material solid = bodyPart ? GenePartMaterial(piece, TexturedMaterial(piece)) : TexturedMaterial(piece);
             if (solid == null)
@@ -1195,6 +1195,7 @@ namespace M3AT
                 return;
             }
             PieceMeshes m = AddonMeshes(p, piece);
+            m.edgeKind = edgeKind;   // the screen-space outline's kind (a built hat is clothes)
             Pose(p, piece, AddonShape(piece, onHead, p.shape), m);
             DrawMeshes(p, m, piece.rest.Length, solid, position, yaw, size, tint, lineTint: tint * piece.mean);
         }

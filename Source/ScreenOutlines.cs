@@ -16,7 +16,11 @@ namespace M3AT
     // 1. Each part's faces are drawn again (MarusOutlineId, MarusOutlineIdTex, queue 2455) multiplying the picture by
     //    (1, 1, 1, its code): the colour as it was, the alpha the code. A code is 2 + 2 * the figure's slot this frame
     //    (OutlineOrder.cs) + 1 for a weapon it holds (DrawJoined), over 255; the alpha is 1 everywhere else, as IsoRim's
-    //    occlusion and shadow passes leave it.
+    //    occlusion and shadow passes leave it. In full a code is 2 + 8 * (slot % CodeFigures) + the part's kind: 0 the skin
+    //    (body, fur, gene parts), 1 a weapon, 2 hair and beard, 3..7 the garments in turn (NextClothesKind). With the lines
+    //    at clothes' and hair's edges off (Settings.screenSeamLines) every kind but the weapon takes the skin's. Two kinds
+    //    of one figure meeting (a neckline on the skin, a shirt's hem over trousers, a fringe) get a line at any depth
+    //    (_EdgeSeam), not only at the self-outline's step.
     // 2. A box round each figure (its joints, CoverMargin roomier, then the widest line) and each weapon it holds is drawn
     //    with MarusEdge (queue 2456), which reads that picture (its scene grab) and IsoRim's copy of the scene depth
     //    (_IsoSceneDepth, which IsoRim's DepthGrab makes at its ambient occlusion's grab; the part pass names that grab so
@@ -42,7 +46,32 @@ namespace M3AT
         private static bool screenTried, depthBroken;
         private static Material edge;
         private static Mesh cover;
-        private static readonly Material[] idPawn = new Material[Slots], idWeapon = new Material[Slots];
+        // The plain code materials, by code (2..254).
+        private static readonly Material[] idPlain = new Material[256];
+        // The kinds of a figure's parts the edge pass tells apart (PieceMeshes.edgeKind): the skin, hair, and the garments,
+        // which take ClothesKinds codes in turn as drawn, so one garment over another (each drawn after the one under it)
+        // nearly always has a code of its own.
+        internal const int EdgeSkin = 0, EdgeWeapon = 1, EdgeHair = 2, EdgeClothes = 3, ClothesKinds = 5;
+        // Figures with codes of their own a frame (2 + 8 * 30 + 7 = 249, under 255, which is no part). Past that they come
+        // round again: two figures sharing a code standing together lose the line between them. The slots for the draw
+        // queues (Slots, 64) are apart from this.
+        private const int CodeFigures = 31;
+        private static int clothesDrawn;   // garments given a code so far for the figure being drawn (NextFigure clears it)
+
+        // The next garment's kind for its code: the clothes' five in turn.
+        internal static int NextClothesKind()
+        {
+            return EdgeClothes + clothesDrawn++ % ClothesKinds;
+        }
+        // Cells a clothes or hair part must stand in front of the skin's surface carried on to it (or the hair in front of
+        // the clothes) for a line at their edge (_EdgeSeam.x): the least that keeps it to the farther side of the edge.
+        // OnSkin garments lie 0.004 model units off the skin, their hems pinned on it (PinnedHems).
+        public static float SeamNearer = 0.0005f;
+        // Two garments: nearer than this either way the line goes on the inner one (by EdgeOrder.cs's ranking), whatever the
+        // depth says; past it, on the farther one (a leg in front of a coat's tail). By depth alone (0.003 first, then half a
+        // line each side within it) a boot's top under a trouser cuff flipped the line from side to side in blots, and a
+        // trouser crotch posed a hair through a shirt's hem was lined as if on top. Hem gaps are 0.002-0.015 cells.
+        public static float SeamClearClothes = 0.02f;
         private static readonly Dictionary<Texture, Material[]> idTextured = new Dictionary<Texture, Material[]>();
         private static int screenFrame = -1;
         public static int ScreenCovers;   // edge boxes drawn so far this session (the autotest's outlines checks)
@@ -175,6 +204,7 @@ namespace M3AT
             float selfShade = s != null ? Mathf.Clamp01(s.selfOutlineBrightness) : Settings.DefaultSelfOutlineBrightness;
             float selfMost = s != null ? s.selfOutlineReach : Settings.DefaultSelfOutlineReach;
             edge.SetVector("_EdgeSelf", new Vector4(selfWidth, selfShade, SelfSlope ? 1f : 0f, selfMost));
+            edge.SetVector("_EdgeSeam", new Vector4(SeamLinesOn ? SeamNearer : 0f, SeamClearClothes, HairLinesOn ? 1f : 0f, 0f));
             return true;
         }
 
@@ -208,10 +238,29 @@ namespace M3AT
             return !DepthGrab.Broken && DepthGrab.Request();
         }
 
+        // A part's code in this slot (MarusEdge.frag.glsl's PartOf, FigureOf, KindOf).
+        private static int CodeOf(int kind, bool weapon)
+        {
+            int k = weapon ? EdgeWeapon : SeamLinesOn ? kind : EdgeSkin;
+            return 2 + 8 * (slot % CodeFigures) + k;
+        }
+
+        private static bool SeamLinesOn
+        {
+            get { return SettingsMod.Settings != null ? SettingsMod.Settings.screenSeamLines : Settings.DefaultSeamLines; }
+        }
+
+        // Hair's own lines (Settings.screenHairLines): off, the edge pass takes hair as one part with what it meets.
+        private static bool HairLinesOn
+        {
+            get { return SettingsMod.Settings != null ? SettingsMod.Settings.screenHairLines : Settings.DefaultHairLines; }
+        }
+
         // This slot's material for a part's codes: the plain one, or a textured part's own (its image, to be cut out as it is).
-        private static Material IdMaterial(Material solid, bool weapon)
+        private static Material IdMaterial(Material solid, bool weapon, int kind = EdgeSkin)
         {
             bool textured = solid != null && hairShader != null && solid.shader == hairShader && solid.mainTexture != null;
+            int code = CodeOf(kind, weapon);
             Material[] set;
             if (textured)
             {
@@ -221,27 +270,27 @@ namespace M3AT
                     {
                         idTextured.Clear();   // images let go of (hair read again) leave their entries; start over now and then
                     }
-                    set = new Material[Slots];
+                    set = new Material[256];
                     idTextured[solid.mainTexture] = set;
                 }
             }
             else
             {
-                set = weapon ? idWeapon : idPawn;
+                set = idPlain;
             }
-            Material m = set[slot];
+            Material m = set[code];
             if (m == null)
             {
                 m = new Material(textured ? idTexShader : idShader);
-                m.name = "Marus_OutlineId_" + slot + (weapon ? "_weapon" : "");
+                m.name = "Marus_OutlineId_" + code;
                 if (textured)
                 {
                     m.mainTexture = solid.mainTexture;
                 }
                 // Unlit, as IsoRim knows it (the peek fade on stacked floors), then the code.
                 Api.ConfigureFigureMaterial(m, FigureMaterialKind.Unlit);
-                m.SetFloat("_OutlineId", (2 + 2 * slot + (weapon ? 1 : 0)) / 255f);
-                set[slot] = m;
+                m.SetFloat("_OutlineId", code / 255f);
+                set[code] = m;
             }
             return m;
         }
@@ -254,7 +303,7 @@ namespace M3AT
                 m.idAt = m.parts.Count;
                 m.parts.Add(new MeshPart { mesh = m.solid, outline = false });
             }
-            m.parts[m.idAt].material = IdMaterial(solid, false);
+            m.parts[m.idAt].material = IdMaterial(solid, false, m.edgeKind);
         }
 
         // The edge pass over a figure: a box round its joints as posed (model units, placed by trueSpace), once a frame and

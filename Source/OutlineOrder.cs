@@ -40,6 +40,7 @@ namespace M3AT
                 SetFacet();
             }
             slot = slotsUsed++ % Slots;
+            clothesDrawn = 0;   // its garments' screen-space outline codes start again (NextClothesKind)
         }
 
         // Faceting (MarusSmooth.frag.glsl's _MarusFacet): how far the sun's shade goes from the smooth normal to each

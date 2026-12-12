@@ -58,6 +58,7 @@ How to keep it:
 - Helmet visors are now pale glass like IsoRim's windows and vats, so they read as glass instead of a dark tint over the face. New option "Visor glass opacity" (in Drawing) makes them clearer or more opaque. Modders can give a helmet's glass its own colour and opacity in the garment kit ("Own glass")
 - New option under the screen-space outline: Outline brightness, from black to each part's own colour (15% by default, a little darker than before's 25%).
 - Self-outlines (lines over a pawn's own body where an arm or hand is in front) are on by default, and have their own width and brightness ("Self-outline width", thinner than the outside line by default; "Self-outline brightness"; "Self-outline close-up width limit", so they stay fine zoomed right in), and no longer blot along an arm or leg that points towards the camera: only parts that really stand out in front get a line, so "Self-outline depth" can be set lower for more detail
+- Clothes and hair get a line where they end on the skin or on other clothes (necklines, sleeves, a shirt's or jacket's hem over trousers, boot tops), which no self-outline depth could find, as they lie right on it. Options "Lines at clothing edges" and "Lines at hair edges" under the screen-space outline (both on); they take the self-outline's width and brightness
 - Shadows on clothes are a little stronger by default ("Strength on clothes" 50%, was 40%)
 
 ### Fixes

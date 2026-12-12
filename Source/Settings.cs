@@ -95,6 +95,8 @@ namespace M3AT
         public const float DefaultSelfOutlineWidth = 0.0125f, DefaultSelfOutlineBrightness = 0.25f;
         public const bool DefaultSelfOutlines = true;   // on since 2026-12-08, with the slope-measured step
         // Pixels at 1080 rows: the widest the self-outline is drawn close up, under the line round the outside's 10, so zoomed
+        public const bool DefaultSeamLines = true;   // 2026-12-12, Maru: lines where clothes and hair meet the skin
+        public const bool DefaultHairLines = true;   // and hair's own, a switch apart (2026-12-12, Maru)
         // right in the lines inside stay finer. Never past outlineReach, which bounds the whole search.
         public const float DefaultSelfOutlineReach = 6f;
         // The screen-space outline's edge pass (MarusEdge.frag.glsl's _EdgeShape and _EdgeTune.x): the widest line in pixels
@@ -261,6 +263,8 @@ namespace M3AT
         public int outlineRings = DefaultOutlineRings;   // the full search's most rings, finer steps across a wide line
         public float outlineBrightness = DefaultOutlineBrightness;   // 0..1: the screen-space outline's colour as a share of the outlined part's, 0 black (ScreenOutlines.cs)
         public bool screenSelfOutlines = DefaultSelfOutlines;   // the screen-space outline also over the pawn's own body, where a part is well in front of the rest
+        public bool screenHairLines = DefaultHairLines;   // and where hair ends on the skin or clothes (a fringe on the forehead)
+        public bool screenSeamLines = DefaultSeamLines;   // the screen-space outline also where clothes or hair meet the skin, at any depth (ScreenOutlines.cs)
         public float selfOutlineStep = DefaultSelfOutlineStep;   // cells: how far in front a part must be for that line (ScreenOutlines.cs)
         public float selfOutlineWidth = DefaultSelfOutlineWidth;   // cells: that line's width (MarusEdge.frag.glsl's _EdgeSelf.x)
         public float selfOutlineBrightness = DefaultSelfOutlineBrightness;   // 0..1: and its colour as a share of the part's, 0 black (_EdgeSelf.y)
@@ -473,6 +477,8 @@ namespace M3AT
             Scribe_Values.Look(ref weaponOutlineWidth, "weaponOutlineWidth", DefaultWeaponOutlineWidth);
             Scribe_Values.Look(ref screenSelfOutlines, "screenSelfOutlines", DefaultSelfOutlines);
             Scribe_Values.Look(ref outlineBrightness, "outlineBrightness", DefaultOutlineBrightness);
+            Scribe_Values.Look(ref screenSeamLines, "screenSeamLines", DefaultSeamLines);
+            Scribe_Values.Look(ref screenHairLines, "screenHairLines", DefaultHairLines);
             Scribe_Values.Look(ref outlineReach, "outlineReach", DefaultOutlineReach);
             Scribe_Values.Look(ref outlineProbeDirs, "outlineProbeDirs", DefaultOutlineProbeDirs);
             Scribe_Values.Look(ref outlineProbeRings, "outlineProbeRings", DefaultOutlineProbeRings);
@@ -1390,6 +1396,15 @@ namespace M3AT
                 "M3AT_OutlinesTip".Translate());
             if (Settings.outlines)
             {
+                    }
+                    // The clothes' and hair's edges take the self-outline's width and shade.
+                    list.CheckboxLabeled("M3AT_SeamLines".Translate(), ref Settings.screenSeamLines, "M3AT_SeamLinesTip".Translate());
+                    if (Settings.screenSeamLines)
+                    {
+                        list.CheckboxLabeled("M3AT_HairLines".Translate(), ref Settings.screenHairLines, "M3AT_HairLinesTip".Translate());
+                    }
+                    if (Settings.screenSelfOutlines || Settings.screenSeamLines)
+                    {
                 BeginSubOptions(list);
                 if (list.ButtonTextLabeledPct("M3AT_OutlineMode".Translate(), OutlineModeName(Settings.outlineMode), SliderLabelShare, TextAnchor.MiddleLeft, null,
                     "M3AT_OutlineModeTip".Translate()))

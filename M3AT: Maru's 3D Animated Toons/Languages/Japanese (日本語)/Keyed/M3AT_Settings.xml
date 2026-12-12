@@ -150,6 +150,10 @@
   <M3AT_OutlineBrightnessTip>スクリーンスペース輪郭線の、輪郭を取るパーツに対する明るさ：0% は黒、100% はパーツそのままの色。既定：{0}。IsoRim 自身の輪郭線は 25%。</M3AT_OutlineBrightnessTip>
   <M3AT_SelfOutlines>自己輪郭線</M3AT_SelfOutlines>
   <M3AT_SelfOutlinesTip>腕や手などのパーツが他の部分よりかなり手前にあるところでは、スクリーンスペース輪郭線をポーン自身の体の上にも描きます。オフ：ポーンの外側と、ポーンと持っている物の間だけ。</M3AT_SelfOutlinesTip>
+  <M3AT_SeamLines>服の縁の線</M3AT_SeamLines>
+  <M3AT_SeamLinesTip>服が肌や他の服の上で終わるところ（襟ぐり、袖口、裾、ブーツの口）にも、どれほど近くてもスクリーンスペース輪郭線を描きます。太さと明るさは自己輪郭線と同じです。</M3AT_SeamLinesTip>
+  <M3AT_HairLines>髪の縁の線</M3AT_HairLines>
+  <M3AT_HairLinesTip>髪が肌や服の上で終わるところ（額の前髪、頬にかかる髪）にも描きます。オフ：髪は以前と同じく外側だけに輪郭線。</M3AT_HairLinesTip>
   <M3AT_SelfOutlineStep>自己輪郭線の深さ</M3AT_SelfOutlineStep>
   <M3AT_SelfOutlineStepTip>パーツの上に線を描くには、体の他の部分よりどれだけ手前にある必要があるか（1/100 マス単位）。後ろの面の傾きに沿って測るので、こちらに向いた腕がそれ自体に沿って縁取られることはありません。小さいほど線が増え、しわにまで描かれます。初期値：{0}。</M3AT_SelfOutlineStepTip>
   <M3AT_SelfOutlineWidth>自己輪郭線の太さ</M3AT_SelfOutlineWidth>
