@@ -819,6 +819,14 @@ lengths and girths, not an adult's absolute sizes, so it stays in the chibi's fa
     over the total) take the contact weight off by their share, times how much of the upper arm, forearm and hand no
     Over/Top clip took (`BaseShare`), so a carry or drafted stance over a walk still reaches. Face and object weights are
     untouched. Seen in the game (`gifs_walk`, `M3AT_BODYSTYLE=Stylized`): fixed and `M3AT_STYLE_IK=off` match frame for frame (PSNR 43 dB); `previews/stylized_walk_2026-12-11/`. Not judged by Maru.
+  - **Men's standing arms on a style (2026-12-12, Maru: the Humanoid male stance looked unnatural, "arms slightly more
+    inwards and hands at less of an inward angle to the arms"):** keeping `idle_m`'s chibi turns, the longer arms stood
+    splayed with the hands hooked in toward the thighs. `StyleIdleArms` (StyleArms.cs, called in `Chain` before `Place`)
+    turns each arm's bones from the upper arm down in at the shoulder by 5 degrees and from the hand down out at the wrist
+    by 10, about the chest's front axis, by `idle_m`'s share of the pose (`Posed.maleIdleAdd`) times `BaseShare` of the
+    arm; only on a body style. `M3AT_STYLE_IDLE_ARMS="in,out"` to tune. Seen in the game (`bodystyle`, `M3AT_STYLE=Humanoid`)
+    at 0,0 / 5,10 / 8,18 (at 8,18 the hands hang straight in line, the Hulk's arms touch the shirt); **Maru picked 5,10**.
+    Women's idle (`idle`) and the walk untouched.
 
 - **Note for the 2026-12-09 night sessions (Maru, 22:45):** some of today's autotests ran with an M3AT hair mod active
   whose hair did not scale with the body style; Maru has disabled it. Hair not following the stylized body's smaller head

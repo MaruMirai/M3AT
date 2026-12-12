@@ -422,6 +422,93 @@ namespace M3AT
         }
 
         // At the end of Chain, for a styled shape: each hand placed as the chibi's (above), then the bones placed again.
+        // The men's standing arms on a body style (Maru, 2026-12-12: on Humanoid the male stance looked unnatural). The idle
+        // was posed on the chibi, whose arms hang out round its wide trunk with the hands turned in at the wrist toward the
+        // thighs; the style keeps those turns (FreeArmClips), so its longer arms stood splayed with the hands hooked in. Here
+        // the whole arm is turned in at the shoulder by StyleIdleArmIn and the hand out at the wrist by StyleIdleHandOut
+        // (degrees, in the chest's front plane), by the men's idle's share of the pose and as much as no Over or Top took
+        // the arm, before the rig is placed. M3AT_STYLE_IDLE_ARMS="in,out" sets both, to tune.
+        private static readonly float[] StyleIdleTurns = IdleTurnsFromEnv();
+        private int[][] saBelowUpper, saBelowHand;   // each side's bones from the upper arm down, and from the hand down
+
+        private static float[] IdleTurnsFromEnv()
+        {
+            float[] t = { 5f, 10f };   // StyleIdleArmIn, StyleIdleHandOut (Maru picked 5, 10 over 8, 18)
+            string env = LaunchEnv.Get("M3AT_STYLE_IDLE_ARMS");
+            if (!string.IsNullOrEmpty(env))
+            {
+                string[] parts = env.Split(',');
+                for (int i = 0; i < parts.Length && i < 2; i++)
+                {
+                    float v;
+                    if (float.TryParse(parts[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v))
+                    {
+                        t[i] = v;
+                    }
+                }
+            }
+            return t;
+        }
+
+        // The bones at or below top (by their parents), in the rig's order.
+        private int[] BonesBelow(int top)
+        {
+            List<int> below = new List<int>();
+            for (int i = 0; i < boneOrder.Length; i++)
+            {
+                for (int b = boneOrder[i]; b >= 0; b = boneParent[b])
+                {
+                    if (b == top)
+                    {
+                        below.Add(boneOrder[i]);
+                        break;
+                    }
+                }
+            }
+            return below.ToArray();
+        }
+
+        // Turns every bone in bones by angle degrees about axis (model space) put before its own turn: the limb swung about
+        // its top joint, its own bends kept.
+        private static void TurnBones(Posed p, int[] bones, Vector3 axis, float angle)
+        {
+            Quaternion q = Quaternion.AngleAxis(angle, axis);
+            for (int i = 0; i < bones.Length; i++)
+            {
+                p.turn[bones[i]] = q * p.turn[bones[i]];
+            }
+        }
+
+        private void StyleIdleArms(Posed p)
+        {
+            if (p.shape.style == null || p.maleIdleAdd <= 0f || p.total <= 0f || !StyleArmsReady())
+            {
+                return;
+            }
+            if (saBelowUpper == null)
+            {
+                saBelowUpper = new[] { BonesBelow(saUpper[0]), BonesBelow(saUpper[1]) };
+                saBelowHand = new[] { BonesBelow(saHand[0]), BonesBelow(saHand[1]) };
+            }
+            float share = Mathf.Clamp01(p.maleIdleAdd / p.total);
+            Vector3[] rest = p.shape.boneHead;
+            Vector3 front = p.turn[saChest] * Vector3.forward;
+            for (int s = 0; s < 2; s++)
+            {
+                float w = share * BaseShare(p, saUpper[s]) * BaseShare(p, saFore[s]) * BaseShare(p, saHand[s]);
+                if (w <= 0f)
+                {
+                    continue;
+                }
+                // Out from the body on this side, and which way about the front turns the arm toward it.
+                Vector3 outward = p.turn[saChest] * new Vector3(Mathf.Sign(rest[saUpper[s]].x), 0f, 0f);
+                Vector3 arm = p.turn[saUpper[s]] * (rest[saFore[s]] - rest[saUpper[s]]);
+                float toOut = Vector3.Dot(Vector3.Cross(front, arm), outward) >= 0f ? 1f : -1f;   // + angle about front moves it out
+                TurnBones(p, saBelowUpper[s], front, -toOut * StyleIdleTurns[0] * w);
+                TurnBones(p, saBelowHand[s], front, toOut * StyleIdleTurns[1] * w);
+            }
+        }
+
         private void StyleArms(Posed p, Matrix4x4 whole)
         {
             if (StyleArmsOff || p.shape.style == null)

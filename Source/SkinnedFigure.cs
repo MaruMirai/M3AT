@@ -501,6 +501,7 @@ namespace M3AT
             internal float objectClipAdd;  // the weight Add gave clips whose hands work on a thing at a fixed place (StyleArms.cs)
             internal float objectClipOver; // and the most Over or Top gave one
             internal float freeClipAdd;    // the weight Add gave clips whose arms only swing or hang (StyleArms.cs, FreeArmClips)
+            internal float maleIdleAdd;    // and the men's idle among them (StyleArms.cs, StyleIdleArms)
             internal readonly Vector3[] styleOffset = new Vector3[2];   // a body style's wrist moves, eased (StyleArms.cs), L then R, chest frame
             internal readonly Vector3[] styleSide = new Vector3[2];     // and its elbows' bend, eased
             internal int styleFrame = -1;                               // the frame they were last eased in
@@ -2690,6 +2691,7 @@ namespace M3AT
             p.objectClipAdd = 0f;
             p.objectClipOver = 0f;
             p.freeClipAdd = 0f;
+            p.maleIdleAdd = 0f;
             p.twist = 0f;
             p.look = 0f;
             p.nod = 0f;
@@ -2754,6 +2756,10 @@ namespace M3AT
             if (FreeArmClip(clip))
             {
                 p.freeClipAdd += w;
+            }
+            if (clip == "idle_m")
+            {
+                p.maleIdleAdd += w;
             }
         }
 
@@ -3346,6 +3352,7 @@ namespace M3AT
                 }
                 p.turn[b] = p.nudge[b] * q;
             }
+            StyleIdleArms(p);   // a body style's standing arms hung closer in (StyleArms.cs)
             int root = boneOrder[0];
             if (p.recline != 0f)
             {
