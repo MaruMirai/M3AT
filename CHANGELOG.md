@@ -61,6 +61,9 @@ How to keep it:
 - Clothes and hair get a line where they end on the skin or on other clothes (necklines, sleeves, a shirt's or jacket's hem over trousers, boot tops), which no self-outline depth could find, as they lie right on it. Options "Lines at clothing edges" and "Lines at hair edges" under the screen-space outline (both on); they take the self-outline's width and brightness
 - Shadows on clothes are a little stronger by default ("Strength on clothes" 50%, was 40%)
 
+### Body
+- A slightly shorter neck, with the line from it to the shoulders lower and gentler; collars, necklines, straps, scarves, hoods and capes follow it down
+
 ### Fixes
 - Skin no longer shows through a shirt in slivers beside the collar under a duster or other coat
 - Power armour now fills its wearer out with a broader, heavier frame under it, scaled to suit the new body's broader shoulders (cataphract armour the most, marine and plate armour half as much, recon armour a little).

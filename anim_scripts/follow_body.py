@@ -119,6 +119,13 @@ KEPT = np.array([all(v in same for v in t) and frozenset(same[v] for v in t) in 
 # (a kept triangle whose corners' key moves changed still moves in that key; none on 2026-11-27, but report it)
 changed_keys = {k: max((np.abs((KEYS[k][same[j]] - NEW[same[j]]) - (OLD_KEYS[k][j] - OLD[j])).max() for j in same), default=0)
                 for k in NAMES}
+# The same mesh, vertices only moved (no cut, merge or new vertex; Maru's neck lowered, 2026-12-12): every point is
+# carried by its own triangle, at the same barycentric place on the new one, in place of the new body's nearest point.
+# A point on a body edge stays on that edge (the game's hem pins find it again), and a slope that dropped doesn't slide
+# a hem along it, as the nearest point (along the normal) does.
+SAME_MESH = len(NEW) == len(OLD) and TRIS.shape == OLD_TRIS.shape and (TRIS == OLD_TRIS).all()
+if SAME_MESH:
+    print('follow_body.py: the same mesh, vertices moved only: each point carried on its own triangle')
 print('follow_body.py: %d of %d old triangles reshaped; key moves changed on kept vertices by at most %s'
       % ((~KEPT).sum(), len(OLD_TRIS), ', '.join('%s %.4f' % kv for kv in changed_keys.items() if kv[1] > 1e-4) or 'nothing'))
 
@@ -197,8 +204,11 @@ def moves_for(points):
     if not patch:
         return {}
     q = np.array([b[n] @ OLD[OLD_TRIS[t[n]]] for n in patch])
-    allow = (NEW_N @ OLD_N[t[patch]].T).T > FACING
-    d2, t2, b2 = closest(q, NEW, TRIS, allow)
+    if SAME_MESH:
+        t2, b2 = t[patch], b[patch]
+    else:
+        allow = (NEW_N @ OLD_N[t[patch]].T).T > FACING
+        d2, t2, b2 = closest(q, NEW, TRIS, allow)
     for m, n in enumerate(patch):
         fade = 1.0 if d[n] <= FADE_FROM else max(0.0, (REACH - d[n]) / (REACH - FADE_FROM))
         mv = {}
