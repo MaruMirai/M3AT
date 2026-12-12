@@ -111,7 +111,7 @@ To install it: **Edit > Preferences > Add-ons > Install from Disk** and pick the
 
 1. Set **M3AT folder** to M3AT's mod folder. For the Workshop copy that is `steamapps/workshop/content/294100/3839520750`.
 2. Set **Export to** to your mod's `M3ATgarments` folder.
-3. Set **Body** to the body you want to model on: M3AT's own (the chibi), or one of its body styles such as **M3AT's Humanoid** ([Other bodies](#other-bodies-made-on-only-on)).
+3. Set **Body** to the body you want to model on: **M3AT Chibi** (the default), or one of its body styles such as **M3AT Humanoid** ([Other bodies](#other-bodies-made-on-only-on)).
 
 Its buttons:
 
@@ -293,7 +293,7 @@ Besides its chibi, M3AT has **body styles**: whole other bodies a player can cho
 
 **Made on the chibi (the default).** Nothing to do: M3AT fits it to the Humanoid body (and every other shape) as it loads, as it does M3AT's own clothes.
 
-**Made on the Humanoid body.** Set **Body** to **M3AT's Humanoid** before **Import body**. The body comes in with that style's shape and its rig's joints where that body has them, so posing `M3AT_Rig` bends it at its own elbows and knees. Model on it as on the chibi, with any approach. **Export selected** adds a `made_on Humanoid` line. As it loads, M3AT works your garment back onto the chibi's body: each vertex moves as the skin under it does between the two bodies, keeping its distance off the skin (a hard garment moves with its bones, as hard garments do in any body shape). Then it is fitted like any other garment, and on the Humanoid body it is drawn exactly as you modelled it. On the chibi it comes out scaled to the chibi: shorter in the limbs, rounder in the head.
+**Made on the Humanoid body.** Set **Body** to **M3AT Humanoid** before **Import body**. The body comes in with that style's shape and its rig's joints where that body has them, so posing `M3AT_Rig` bends it at its own elbows and knees. Model on it as on the chibi, with any approach. **Export selected** adds a `made_on Humanoid` line. As it loads, M3AT works your garment back onto the chibi's body: each vertex moves as the skin under it does between the two bodies, keeping its distance off the skin (a hard garment moves with its bones, as hard garments do in any body shape). Then it is fitted like any other garment, and on the Humanoid body it is drawn exactly as you modelled it. On the chibi it comes out scaled to the chibi: shorter in the limbs, rounder in the head.
 
 - **Garment from selected faces** works on either body, and a garment cut from the body's faces fits both either way, as both bodies have the same faces.
 - **Import garment** brings M3AT's garment in as it is drawn on the body you imported, so you can cut down or reshape one of M3AT's on the Humanoid body.

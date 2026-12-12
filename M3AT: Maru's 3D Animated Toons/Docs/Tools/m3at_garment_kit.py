@@ -153,10 +153,10 @@ _BODY_CHOICES = []   # (Blender drops the strings of a dynamic enum's items unle
 
 
 def body_choices(self, context):
-    _BODY_CHOICES[:] = [('chibi', "M3AT's own (chibi)", 'The chibi body every pawn has with no body style chosen')]
+    _BODY_CHOICES[:] = [('chibi', "M3AT Chibi (default)", 'The chibi body every pawn has with no body style chosen')]
     try:
         for name in read_styles(chibi_folder(context)):
-            _BODY_CHOICES.append((name, "M3AT's %s" % name, 'The %s body style. What you make on it is written with a made_on line: '
+            _BODY_CHOICES.append((name, "M3AT %s" % name, 'The %s body style. What you make on it is written with a made_on line: '
                                   'M3AT fits it back to the chibi and every other body as it loads' % name))
     except Exception:
         pass

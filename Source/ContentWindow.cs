@@ -304,7 +304,7 @@ namespace M3AT
             Settings settings = SettingsMod.Settings;
             string chosen = settings != null && on == null && skin != null && skin.HasStyle(settings.bodyStyle) ? settings.bodyStyle : null;
             Rect ours = list.GetRect(RowHeight);
-            if (RadioCell(ours, on == null && chosen == null, "M3AT_SourceM3AT".Translate(), !bodies.Any(b => ContentSources.Default(b.packageId, ContentPart.BodyShape)), "M3AT_BodyChoiceM3ATTip".Translate())
+            if (RadioCell(ours, on == null && chosen == null, "M3AT_BodyChibi".Translate(), !bodies.Any(b => ContentSources.Default(b.packageId, ContentPart.BodyShape)), "M3AT_BodyChoiceM3ATTip".Translate())
                 && (on != null || chosen != null))
             {
                 SetStyle(null);

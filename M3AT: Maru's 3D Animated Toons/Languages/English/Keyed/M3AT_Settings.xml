@@ -630,7 +630,8 @@ Before you start, point the camera at your colonists the way you usually play an
   <M3AT_BodyPendingRestart>The pack's body stays loaded until you restart the game.</M3AT_BodyPendingRestart>
   <M3AT_BodyChoicePack>{0}'s</M3AT_BodyChoicePack>
   <M3AT_BodyChoiceM3ATTip>M3AT's own body, as made.</M3AT_BodyChoiceM3ATTip>
-  <M3AT_BodyStyle>M3AT's {0}</M3AT_BodyStyle>
+  <M3AT_BodyChibi>M3AT Chibi (default)</M3AT_BodyChibi>
+  <M3AT_BodyStyle>M3AT {0}</M3AT_BodyStyle>
   <M3AT_BodyStyleTip>A body of M3AT's own, {0}, for every grown pawn (children and babies keep the chibi's). Takes effect at once; no restart.</M3AT_BodyStyleTip>
   <M3AT_BodyChoiceStylesNote>Grown pawns. Takes effect at once.</M3AT_BodyChoiceStylesNote>
   <M3AT_BodyChosenAbove>Body: {0}, chosen under Body at the top.</M3AT_BodyChosenAbove>

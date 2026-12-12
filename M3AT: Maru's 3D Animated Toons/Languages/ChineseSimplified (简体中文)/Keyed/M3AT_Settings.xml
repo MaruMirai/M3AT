@@ -630,7 +630,8 @@
   <M3AT_BodyPendingRestart>在重新启动游戏之前，该模组包的身体仍会保持加载。</M3AT_BodyPendingRestart>
   <M3AT_BodyChoicePack>{0} 的</M3AT_BodyChoicePack>
   <M3AT_BodyChoiceM3ATTip>M3AT 自带的身体，原样。</M3AT_BodyChoiceM3ATTip>
-  <M3AT_BodyStyle>M3AT的{0}</M3AT_BodyStyle>
+  <M3AT_BodyChibi>M3AT Q版（默认）</M3AT_BodyChibi>
+  <M3AT_BodyStyle>M3AT {0}</M3AT_BodyStyle>
   <M3AT_BodyStyleTip>M3AT自带的身体{0}，用于所有成年小人（儿童和婴儿保持Q版身体）。立即生效，无需重启。</M3AT_BodyStyleTip>
   <M3AT_BodyChoiceStylesNote>成年小人。立即生效。</M3AT_BodyChoiceStylesNote>
   <M3AT_BodyChosenAbove>身体：{0}，在顶部的“身体”中选择。</M3AT_BodyChosenAbove>
