@@ -83,16 +83,17 @@ namespace M3AT
         // Cells: the screen-space outline's widths, the pawn's about as wide as the shell outline's (SkinnedFigure.OutlineWidth),
         // a held weapon's half that, as a full line round a thin barrel read as heavy.
         // The screen-space outline's brightness by default: IsoRim's own outlines are their part's colour times 0.25
-        // (its ModelBaker.OutlineShade); Maru's pick (2026-12-08) is a little darker, 15%.
-        public const float DefaultOutlineBrightness = 0.15f;
+        // (its ModelBaker.OutlineShade); Maru's pick (2026-12-08) was a little darker, 15%, then 10% (2026-12-12).
+        public const float DefaultOutlineBrightness = 0.1f;
         public const float DefaultPawnOutlineWidth = 0.03f, DefaultWeaponOutlineWidth = 0.015f;
         // Cells a part of a pawn must stand in front of the rest of it for the screen-space self-outline: an arm across the
         // chest is about 0.1 to 0.2 in front. Measured from the surface behind at its slope, a curve of the body never gains
         // any, so the step can be low: Maru's pick (2026-12-08), 0.04.
         public const float DefaultSelfOutlineStep = 0.04f;
         // The self-outline's own width (cells) and brightness: well under the line round the pawn, so the lines inside it
-        // read as detail and the outside as its edge, and a little softer than it (Maru's picks, 2026-12-08).
-        public const float DefaultSelfOutlineWidth = 0.0125f, DefaultSelfOutlineBrightness = 0.25f;
+        // read as detail and the outside as its edge, and a little softer than it (Maru's picks, 2026-12-08; brightness
+        // 25% then, 20% since 2026-12-12).
+        public const float DefaultSelfOutlineWidth = 0.0125f, DefaultSelfOutlineBrightness = 0.2f;
         public const bool DefaultSelfOutlines = true;   // on since 2026-12-08, with the slope-measured step
         // Pixels at 1080 rows: the widest the self-outline is drawn close up, under the line round the outside's 10, so zoomed
         public const bool DefaultSeamLines = true;   // 2026-12-12, Maru: lines where clothes and hair meet the skin
