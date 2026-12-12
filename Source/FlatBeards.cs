@@ -26,6 +26,8 @@ namespace M3AT
             public Vector2[] uvs;
             public int width, height;
             public float perCell, midCol, mouthRow;
+            public float eyeRow, lowRow;     // the eye line's row and the patch's lowest (the chin), from the top
+            public float rowsPerFaceWidth;   // texels down the patch for one width of the face texture (a mouth move's unit)
             public Vector3[] at, normal;
             public bool[] inside;
         }
@@ -135,6 +137,10 @@ namespace M3AT
             s.height = Mathf.CeilToInt((yTop - yLow) * s.perCell) + 2 * SurfaceMargin;
             s.midCol = s.width / 2f;
             s.mouthRow = SurfaceMargin + (yTop - mouth) * s.perCell;
+            s.eyeRow = SurfaceMargin + (yTop - eyes) * s.perCell;
+            s.lowRow = SurfaceMargin + (yTop - yLow) * s.perCell;
+            FaceFrame(out float faceLow, out float faceHigh);
+            s.rowsPerFaceWidth = FaceSpan * (faceHigh - faceLow) * s.perCell;
             s.uvs = new Vector2[from.Count];
             Vector2[] texel = new Vector2[from.Count];   // column, row from the top
             for (int k = 0; k < from.Count; k++)
@@ -913,6 +919,7 @@ namespace M3AT
             public int posedAt = -1;
             public bool onGpu;
             public Vector3[] verts, normals;
+            public float mouthMove;   // texels its texture places are eased down round the mouth (StyledBeardUvs)
         }
 
         // Draws the beard painted on its own patch (HairBuilder.PaintedBeard). False if it can't be (no patch, no
@@ -933,6 +940,13 @@ namespace M3AT
             if (b == null)
             {
                 b = p.paintedBeard = NewPaintedBeard(s);
+            }
+            // A body style's mouth is moved down its longer jaw (FaceGaze.StyleMouthShift), so the mouth's gap with it.
+            float move = -FaceLayers.StyleMouthShiftOf(p.shape != null ? p.shape.style : null) * s.rowsPerFaceWidth;
+            if (move != b.mouthMove)
+            {
+                b.patch.face.SetUVs(0, new List<Vector2>(StyledBeardUvs(s, move)));
+                b.mouthMove = move;
             }
             PosePaintedBeard(p, b, s);
             FaceLayers.DrawFlat(b.patch, mat, tint, position, yaw, size);
@@ -982,6 +996,30 @@ namespace M3AT
             }
             paintedBeards[key] = mat;
             return mat;
+        }
+
+        // The beard's texture places with the mouth's row moved down move texels: the texture is read that much higher at
+        // the mouth, easing to none at the eye line and at the chin, so the gap goes down with the mouth while the beard's
+        // top and bottom edges stay where they are (the moustache drawn a little longer, the chin's beard shorter).
+        private static Vector2[] StyledBeardUvs(HairBuilder.BeardSurface s, float move)
+        {
+            Vector2[] uvs = new Vector2[s.uvs.Length];
+            for (int k = 0; k < uvs.Length; k++)
+            {
+                Vector2 uv = s.uvs[k];
+                float row = (1f - uv.y) * s.height;
+                float w = 0f;
+                if (row > s.eyeRow && row <= s.mouthRow)
+                {
+                    w = (row - s.eyeRow) / Mathf.Max(1f, s.mouthRow - s.eyeRow);
+                }
+                else if (row > s.mouthRow && row < s.lowRow)
+                {
+                    w = (s.lowRow - row) / Mathf.Max(1f, s.lowRow - s.mouthRow);
+                }
+                uvs[k] = new Vector2(uv.x, 1f - (row - move * w) / s.height);
+            }
+            return uvs;
         }
 
         private PaintedBeardPatch NewPaintedBeard(HairBuilder.BeardSurface s)

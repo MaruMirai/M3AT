@@ -260,6 +260,39 @@ namespace M3AT
             return shift;
         }
 
+        // ---- A body style's mouth (BodyStyles.cs). The mouth is drawn MouthRaise up the face for the chibi's short chin;
+        // the patch's texture places are the chibi's, carried on the vertices, so on a style's head with a longer jaw (the
+        // Humanoid, 2026-12-12, Maru: "the mouth hasn't been adjusted for the longer jaw") that raise left the mouth high
+        // under the nose with a long chin below. Texture widths, up; on top of the race's move and the player's tuning.
+        private static readonly Dictionary<string, float> StyleMouthShifts = new Dictionary<string, float>
+        {
+            { "Humanoid", -0.005f },   // 2026-12-12, Maru's pick from the stylemouth autotest's trials (-0.015 was far too low)
+        };
+#if AUTOTEST
+        internal static float? TestStyleMouth;   // the stylemouth autotest's trial move, for every style
+#endif
+
+        internal static float StyleMouthShift(Pawn pawn)
+        {
+            return StyleMouthShiftOf(WalkFigures.BodyStyleOf(pawn));
+        }
+
+        internal static float StyleMouthShiftOf(string style)
+        {
+            if (style == null)
+            {
+                return 0f;
+            }
+#if AUTOTEST
+            if (TestStyleMouth.HasValue)
+            {
+                return TestStyleMouth.Value;
+            }
+#endif
+            float shift;
+            return StyleMouthShifts.TryGetValue(style, out shift) ? shift : 0f;
+        }
+
         // ---- Another race's eyes, put where a human's are, at a human's size and as far apart.
 
         // A race's own face mod draws its eyes for its own 2D head, so they may sit elsewhere on the texture than the human

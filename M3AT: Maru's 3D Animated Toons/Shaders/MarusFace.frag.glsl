@@ -209,8 +209,7 @@ vec3 WarmTint()
 }
 // The shadow's tone: CelTone's tint, as dark as FaceShadowDepth of the skin's own shadow (_MarusShadeLowSkin, IsoRim's
 // 0.5): 1 as dark as the body's, 0 none. Maru's pick (Dec 9 2026) was halfway from CelTone to the body's, 0.68 (the default since Dec 12 2026 is 0.38)
-// (Settings.DefaultFaceShadowDepth); the hair's shadow (mode 8) is as strong as drawn there and scales with the depth.
-const float HairShadowAtDepth = 0.68;
+// (Settings.DefaultFaceShadowDepth); the hair's shadow (mode 8) takes this same tone.
 vec3 CelShadowTone()
 {
     float low = uMaterial._MarusShadeLowSkin > 0.0 ? uMaterial._MarusShadeLowSkin : 0.5;
@@ -636,9 +635,11 @@ void main()
         float tone = CelShadowTone().r;
         float lit = 1.0 - tone > 0.01 ? clamp((cel.r - tone) / (1.0 - tone), 0.0, 1.0) : 1.0;
         float shaded = HairShadow(place, p, placeDx, placeDy) * mix(1.0, lit, celWeight) * (1.0 - clamp(vLocal.x, 0.0, 1.0));   // gone at the patch's edge, as the cel shade
-        // Deeper or lighter with the face's own shadow (FaceShadowDepth), as drawn at Maru's pick.
-        float depth = FaceShadowDepth() / HairShadowAtDepth;
-        outColor = vec4(max(mix(vec3(1.0), tint.rgb, tint.a * shaded * depth), vec3(0.0)), 1.0);
+        // The face's own shadow's tone (CelShadowTone: its depth and warmth), so the two are one shade. It was _Color's
+        // (ShadowShade, 0.82) scaled by the depth over HairShadowAtDepth, the tone the cel shadow had before it was made
+        // deeper (0.66 at the default depth), so the face's lower shadow came out a fifth darker than the hair's (Maru,
+        // Dec 12 2026). _Color's alpha still sets how strong it is.
+        outColor = vec4(max(mix(vec3(1.0), CelShadowTone(), tint.a * shaded), vec3(0.0)), 1.0);
         return;
     }
     else if (mode == 10)

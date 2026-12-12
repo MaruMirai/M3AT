@@ -1091,6 +1091,7 @@ namespace M3AT
                 case "underwear": return UnderwearTest();
                 case "raceclothes": return RaceClothesTest();
                 case "seamlines": return SeamLinesTest();
+                case "stylemouth": return StyleMouthTest();
                 case "clothesdevlog": return ClothesDevlogTest(DevlogOutfits, "clothesdevlog");
                 case "packclothes": return ClothesDevlogTest(PackOutfits, "packclothes");
                 case "milira3d": return Milira3DTest();

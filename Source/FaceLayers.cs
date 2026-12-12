@@ -1069,6 +1069,7 @@ namespace M3AT
                     if (kind == "MouthControllerComp")
                     {
                         shift.y += RaceMouthShift(pawn, g);   // another race's mouth on a human's row
+                        shift.y += StyleMouthShift(pawn);   // and a body style's on its own jaw
                         drawMouthScale = RaceMouthScale(pawn, g);   // and at about a human's size (FaceRestyle.cs)
                     }
                     else if (kind == "EyeballControllerComp")

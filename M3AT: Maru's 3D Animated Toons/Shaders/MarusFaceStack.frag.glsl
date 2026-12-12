@@ -233,8 +233,7 @@ vec3 WarmTint()
 }
 // The shadow's tone: CelTone's tint, as dark as FaceShadowDepth of the skin's own shadow (_MarusShadeLowSkin, IsoRim's
 // 0.5): 1 as dark as the body's, 0 none. Maru's pick (Dec 9 2026) was halfway from CelTone to the body's, 0.68 (the default since Dec 12 2026 is 0.38)
-// (Settings.DefaultFaceShadowDepth); the hair's shadow (mode 8) is as strong as drawn there and scales with the depth.
-const float HairShadowAtDepth = 0.68;
+// (Settings.DefaultFaceShadowDepth); the hair's shadow (mode 8) takes this same tone.
 vec3 CelShadowTone()
 {
     float low = uMaterial._MarusShadeLowSkin > 0.0 ? uMaterial._MarusShadeLowSkin : 0.5;
