@@ -1077,7 +1077,7 @@ grown pawn. Nothing changes for an export without one, so the shipped body is as
 - **Not done:** the rig's drivers carry the chibi's lengths (crease sizes, the shoulder lift's arm length; build_blend.py
   rewrites them for the posable copy only; since 2026-12-09 the game's `RigProgram` gives a styled shape its own limb
   lengths for the baked numbers, but not the crease sizes' scale 0.8339/1.4915 nor the ring and fold push scales); a style's own head scale slider; corrections for body types (Fat, Hulk,
-  Thin, Pregnant stack on it uncorrected); hard garments and holsters by anchors; `MostShrink` for heads past 1.1 (Curvy's
+  Thin, Pregnant stack on it uncorrected); hard garments (but body armour, below) and holsters by anchors; `MostShrink` for heads past 1.1 (Curvy's
   0.82 is inside); the baked-frames path (`DrawBaked`) has no style.
 - **Test:** autotest `bodystyle` (`Source/AutoTestBodyStyle.cs`; `M3AT_MODELS` an export with a style, `M3AT_STYLE` to pick one):
   five pawns (woman, man, Fat woman, Hulk man, child) dressed then bare, the chibi's body then the style's, front, side
@@ -1090,10 +1090,58 @@ grown pawn. Nothing changes for an export without one, so the shipped body is as
   (one key shaped on a woman). The first export wrote the style's joints turned into the game's axes twice (fixed: 
   `style_joint_move` returns Blender's, `write_skin` turns them); the first run's 20 s wait for the models was too short
   (the first figure drew 17 s in), now 60. A teenager (adult by the game, not grown, 13-18) keeps the chibi's body, by design.
+- **Hard body armour's style keys (2026-12-12, Maru):** on the Humanoid the power armour looked "pinched in towards the
+  neck" round the upper chest and shoulders, worst on the wide-shouldered (Hulk) pawn. Cause: a hard garment's keys are
+  its bones' middles' moves (`bone_anchors`); the Humanoid lifts the head's middle 0.10 cells and the chest's 0.07, the
+  collar rides the head bone (134 vertices), so the plates between collar and chest took the difference (upper
+  triangles up to 2.2x their area, the body's own skin there at most 1.2x). Fitting the key from the skin like a soft
+  garment was worse (4.6x: plates standing off the body tore). **Now (`STYLE_FIT` in `export_frames.py`,
+  `style_fitted`/`style_soft`):** for hard garments with `hide_body` (or a `style_fit` custom property), each style key
+  and its corrections are fitted as whole bodies: each point carried by the skin under it onto the shape the game
+  draws (the style whole, `ShrinkHead` at its shrink; a correction on top of its plain key), gap kept; the moves
+  smoothed 30 times over the garment (by place); kept `STYLE_FIT_KEEP` (0.03) cells off the skin; extra pieces and
+  `part_weights` pieces moved whole (the grenadier's launcher, the Phoenix's booster bent otherwise); less the
+  garment's own other keys (fitted `ShrinkHead`, the hard plain key), so the game's sum is the fitted shape. A garment's
+  own key by that name still wins. Measured on the export's files (upper body, triangles' linear stretch on the
+  Humanoid as drawn, worst 1%, plain / with Hulk; vertices under the skin): power 1.97/2.10 to 1.57/1.83, under 8/19 to
+  1/0; marine grenadier 1.91/2.03 to 1.54/1.78, under 8/30 to 1/3; cataphract 1.53/2.14 to 1.60/1.71, under 12/31 to 1/0;
+  Phoenix 1.32/1.81 to 1.56/1.66, under 13/37 to 1/5; recon and locust 1.72/2.01 to 1.49/1.56, under 8/42 to 1/10;
+  mechlord 1.56/1.98 to 1.47/1.57, under 8/50 to 8/25; plate 1.65/2.17 to 1.36/1.72, under 13/60 to 10/14 (some buried at
+  rest). Into the mod 2026-12-12: only those 11 armours' `garment_*.txt` (`Cataphract`, `Prestige` and `Phoenix`,
+  `Locust`, `MarineGrenadier`, `Recon` and its `Prestige`, `MechlordSuit`, `PlateArmor`, `PowerArmor` and its `Prestige`),
+  from an export of the rig in a scratch folder, as they differed from the installed ones in the seven Humanoid keys
+  alone; the files before in `Models/unused/humanoid_armour_keys_2026-12-12/installed_before/`.
+  **Then kept as each garment's own keys (Maru, same day: "individual keys on the garments"):** the fit runs only with
+  `M3AT_STYLE_FIT=1` (`OUT=<scratch> M3AT_STYLE_FIT=1 ./export_v2.sh`); `anim_scripts/style_keys_to_glb.py -- <that
+  export> <garment .glb> ...` writes the seven keys into each `.glb` (matched to the export's vertices by place, a key
+  of that name replaced, the file written back with its armature and weights; read again and checked: vertices,
+  weights, UVs, faces, materials and image the same, normals within 0.0006 (rounding), keys within 0.000003; `--check`
+  only reports). Done for the 11 armours' `.glb` (before: `Models/unused/humanoid_armour_keys_2026-12-12/glb_before/`,
+  and git); every export since takes them as own keys (`hand` in its GARMENT line). Edit them in Blender as any shape
+  key; after the Humanoid body changes, fit and write them again (a hand edit is then lost: keep a copy). Checked by a
+  plain export after (no `M3AT_STYLE_FIT`): the seven keys came out identical; the four with their own armature
+  (Phoenix, Locust, MarineGrenadier, MechlordSuit) moved by rounding (up to 0.000005 units), which flipped 3-7 points
+  each lying exactly on the centre line to the other side's body triangle for their weights (a tie the exporter's
+  nearest-triangle pick always had), shifting those points' hard keys by up to 0.026 cells; those four files were
+  installed from that export.
+  Prototyped on the exported power armour first (seen in the game, `bodystyle` with `M3AT_STYLE_WEAR="Apparel_PowerArmor
+  Apparel_PowerArmorHelmet"`: the fan of folds round the neck gone); Maru looked at the key in Blender
+  (`Models/unused/humanoid_armour_keys_2026-12-12/power_armour_humanoid_keys.blend`: the armour on the rig's body, each key
+  driven by the body's, `show_old` to compare) and found it fine as is. Mods' own hard garments are still fitted by bones
+  in the game (`ModGarments.FitKeys`): left to their makers (Maru), who can make armour `made_on Humanoid`.
+
+
+## Hip helper bones for sitting (2026-12-11, Maru: "try helper bones to help the hip thigh joints in a seated position"; not judged, not in `Models/v2body.blend`, not exported)
+
+- **The fault, sat at 90 (thigh forward 90, knee bent 90):** the lower cheek follows `hip_half` (half the thigh's turn), so it swings down and forward under the thigh: the cheek's foot (292) goes from 1.39 behind the hip to 0.32, the seat's back is a chamfer in the side view and a W from behind (the cleft's middle 15/430 high, the cheeks hanging). In front the groin fold row (287/288, the leg-top ring) sinks 0.35-0.5 below the line from the belly (205) to the thigh's top (412): a deep sharp crease. The fold vertices keep a third of their weight on `spine`, which holds them back in the trunk.
+- **`anim_scripts/hip_helpers/build_hip_helpers.py`** (`blender -b Models/v2body.blend --python ... -- <out.blend> [settings.json]`, never over its input) adds per side: `hip_probe.X` (no deform, child of spine at the knee, Copy Location from the shin), `hip_vals.X` (no deform; loc x = the thigh's forward swing in degrees, the knee's side-view angle less the rest one, so knees apart, twist and the leg back don't count), `seat.X` (child of `hip_half.X` at the hip joint: turned back by `seat_turn` of the swing, so the lower cheek follows 0.5 - 0.3 = 0.2 of the thigh, and slid back/down `seat_push` x (1 - cos b)) and `hip_crease.X` (child of `hip_half.X`: slid along its front, the fold's bisector, by the knee crease's rule `hip_push_gain * hip_push_k * min(1/cos(b/2) - 1, hip_push_cap)`). All their rest axes are the world's, so the channels read as world x/y/z at rest. Rig properties (live, to pose with): `seat_turn` 0.3, `seat_push` 1, `seat_push_back` 0.2, `seat_push_down` 0.15, `hip_push_gain` 1, `hip_push_k` 0.9, `hip_push_cap` 0.6. Weights: the `SEAT` and `CREASE` tables (left numbers, mirrored; the middle line split between the sides) move that share of a vertex's `hip_half` + `thigh` weight (and for the crease 0.8 of its `spine` weight) to the new bone; nothing moves at rest or with the leg back.
+- **v1** (seat_push_back 0.45, a narrower seat table, crease without the spine share) pushed a ridge across each cheek and hardly moved the fold. **v2** is the file: `Models/unused/v2body_hiphelpers_2026-12-11.blend`. Sheets `previews/hip_helpers_2026-12-11/now_vs_helpers_<Basis|Fat>[_wire].png` (rest, thigh 45, sat, sat knees apart, thigh 120; side, back, under, front). Seat rounder in the side view, sitting on its foot (292 at 1.48 behind, z 11.05, level with the thigh's underside), the W shallower; the groin fold softer; rest and the leg-back poses unchanged. Left: a small V at the cleft's foot, Fat's belly overhang at the groin as before, and a small dent at the top of the groin in the side view.
+- **Tools:** `render_hips.py` (the poses and views, any keys; `HIP_NUMBERS=1` saves vertex places for `label.py` to number), `sheet.py` (tags side by side). The file's demo action (`shoulder_rhythm_demo`) has to be taken off the rig before posing by script, or it sets the pose at render.
+- **For the game:** `export_rig.write` takes the new bones as they are (probe, Copy Location, `local`/`chan` variables, euler and loc drivers). Not yet checked with `rigcheck/run.sh`, nor garments, nor `common.main_bone` (seat and hip_crease hang from `hip_half`, so they should fold into the thigh like it).
 
 ## Maru's hip weights (painted 2026-12-11 night, in `Models/v2body.blend`; checked and exported 2026-12-12)
 
 - **What changed:** 72 vertices round the groin, the crotch, the seat's cleft and the low belly, in `spine`, `thigh.L`/`thigh.R` and a little `spine.001` (no helper bone's group); symmetric, each vertex as its mirror twin. Mostly skin that hung on `spine` now shares the thighs (the groin's front row 92/286, 93/287, 94/288, 66/205, 71/210; the crotch's bottom 15 and the cleft's foot 430 and 568 about 0.36 on each thigh, from 0-0.04), and a few the other way (3, the middle vertex at the crotch's front, lost its 0.56 `spine`; 411/412 and their twins half their thigh). Found by comparing the file with the last commit (`git show HEAD:Models/v2body.blend`), as no note said; the backup before the Armoured key (`Models/unused/v2body_before_armoured_2026-12-12.blend`) has them too, so they came before it.
 - **Checked** with `anim_scripts/hip_helpers/render_hips.py` (a copy with two more poses, the leg back 30 and the legs apart 45), Basis and Fat, against the committed file: sheets `Models/unused/agent_work/weights_2026-12-12/sheet_Basis.png`, `sheet_Fat.png`. Sat at 90 (knees together or apart) the deep sharp groin fold at the front is now a soft bend; rest unchanged; the leg back rounder at the cleft. One small fault: with both thighs forward 45, the cleft's foot (430, 568: a third on each thigh) folds a short flat ledge across the bottom of the cleft, clearest on Fat. Halving those two vertices' thigh shares (`v2body_eased.blend` there, `eased_*.png`) softens it but doesn't take it away; not put in, Maru to judge.
 - **Garments:** the ordinary ones take the body's weights at export, so they follow. Of those keeping their own (`KEEP_WEIGHTS`), QA on the old body against the new (`qa_head.txt`, `qa_now.txt` there): the coats, robes, burka, parka and cape about the same; the skirts and dresses show more "holes" (SkirtMini 23 to 31, Skirt 12 to 18, Dress 7 to 11) but rebuilding them on the new weights changes nothing, and the pictures (`try_head/`, `try_now/`) show only the crotch now visible under the skirt's front from low in front, where the skirt's inside hid it before (the sat mini skirt loses a red gap it had): left as they are. TribalA was re-hung on these weights the same day (`dev_notes/garment_scripts.md`).
-- **The hip helper bones** (`dev_notes/body_v2.md`, "Hip helper bones for sitting", not yet committed) (`Models/unused/v2body_hiphelpers_2026-12-11.blend`) were built on the weights before these: build them again from the current file if that work goes on.
+- **The hip helper bones** above (`Models/unused/v2body_hiphelpers_2026-12-11.blend`) were built on the weights before these: build them again from the current file if that work goes on.

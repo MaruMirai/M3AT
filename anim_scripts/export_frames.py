@@ -962,6 +962,117 @@ HIDE_HEAD = 'Head'
 # Armoured too: that key is a suit's volume, made for the armour over it to follow (by its bones alone, the plates only
 # moved apart with the wider shoulders, the suit no bigger).
 HARD_FITTED = ('shrinkhead', 'armoured')   # lower case: matched without regard to case, as the rig's key has been spelt both ways
+# Hard body armour on a body style (2026-12-12, Maru): moved by its bones' middles, the power armour's collar (on the
+# head bone) rose with the Humanoid's head and its chest less, so the plates between were drawn in to the neck, a pinch
+# round the collar and shoulders. Fitting from the skin as soft garments are tore plates that stand off it. So a style
+# key (and its corrections, Humanoid_Hulk...) is fitted as a whole body: each point carried by the skin under it onto the
+# style's body as the game draws it (with its head, ShrinkHead at the style's shrink; a correction on top of its plain
+# key), keeping its gap; the moves smoothed STYLE_FIT_PASSES times over the garment, so neighbouring plates move
+# together; kept at least STYLE_FIT_KEEP cells off the skin (or its own gap if less); a separate piece or part_weights
+# piece (a launcher, a booster) moved whole. A garment's own key by that name still wins (a hand edit). Applies to hard
+# garments with hide_body (suits of armour), or any garment whose custom property "style_fit" says so (true or false).
+# Before: worst 1% of the power armour's upper triangles stretched 1.97x, 8 vertices under the skin; after: 1.54x, none.
+# Only when the environment has M3AT_STYLE_FIT=1 (Maru, 2026-12-12: each garment carries its own keys, to edit): an
+# export made so writes the fitted keys, and anim_scripts/style_keys_to_glb.py puts them into the garments' .glb files
+# as their own, which every export then takes as they are. Run it again after the body style changes.
+STYLE_FIT_PASSES = 30
+STYLE_FIT_KEEP = 0.03   # cells
+STYLE_FIT = os.environ.get('M3AT_STYLE_FIT') == '1'
+
+def style_fit_wanted(props, hard):
+    if not STYLE_FIT:
+        return False
+    if 'style_fit' in props:
+        return bool(props.get('style_fit'))
+    return hard and bool(props.get('hide_body', False)) and not props.get('held', False) and not props.get('bone')
+
+def style_parts(name):
+    """(style, None) for a body style's key, (style, plain key) for one of its corrections, else None."""
+    if name in BODY_STYLES:
+        return name, None
+    for style in BODY_STYLES:
+        if name.startswith(style + '_') and name[len(style) + 1:] in body_keys:
+            return style, name[len(style) + 1:]
+    return None
+
+def shrink_key_name():
+    return next((k for k in body_keys if k.lower() == 'shrinkhead'), None)
+
+def style_fitted(name, g_rest, over, outward, place, near, pieces, fit_of, cache):
+    """A hard armour's move in a body style key or a correction of one (STYLE_FIT): the move from the shape the game
+    draws without it to the shape with it, each fitted whole from the skin (style_soft), less the garment's other keys'."""
+    style, plain = style_parts(name)
+    shrink = float(BODY_STYLES[style].get('shrink', 0.0))
+    sk = shrink_key_name()
+    base = [style]
+    if sk and shrink:
+        base.append((sk, shrink))
+    def soft(keys):
+        tag = tuple(keys)
+        if tag not in cache:
+            cache[tag] = style_soft(keys, g_rest, over, outward, place, near, pieces)
+        return cache[tag]
+    whole = soft(base)
+    if plain is None:
+        less = [shrink * d for d in fit_of(sk)] if sk and shrink else [Vector()] * len(g_rest)
+        return [w - l for w, l in zip(whole, less)]
+    corrected = soft(base + [plain, name])
+    mine = fit_of(plain)
+    return [c - w - m for c, w, m in zip(corrected, whole, mine)]
+
+def style_soft(keys, g_rest, over, outward, place, near, pieces):
+    """Each garment vertex's move from rest onto the body with these keys (names, or (name, amount)): see STYLE_FIT."""
+    shape = list(rest)
+    for k in keys:
+        name, amount = (k, 1.0) if isinstance(k, str) else k
+        shape = [p + d * amount for p, d in zip(shape, body_keys[name])]
+    first = {}
+    for v, k in enumerate(place):
+        first.setdefault(k, v)
+    n = len(first)
+    mv, gaps = [None] * n, [0.0] * n
+    for k, v in first.items():
+        tri, bw = over[v]
+        loc = sum((rest[i] * w for i, w in zip(tri, bw)), Vector())
+        off = g_rest[v] - loc
+        gap = off.length if off.dot(outward[v]) >= 0 else -off.length
+        a, b, c = (shape[i] for i in tri)
+        q = a * bw[0] + b * bw[1] + c * bw[2]
+        mv[k] = q + (b - a).cross(c - a).normalized() * gap - g_rest[v]
+        gaps[k] = gap
+    for _ in range(STYLE_FIT_PASSES):
+        mv = [m * 0.5 + sum((mv[j] for j in near[k]), Vector()) / len(near[k]) * 0.5 if near[k] else m
+              for k, m in enumerate(mv)]
+    tree = BVHTree.FromPolygons(shape, rest_tris)
+    for k, v in first.items():
+        q = g_rest[v] + mv[k]
+        loc, _, ti, _ = tree.find_nearest(q)
+        a, b, c = (shape[i] for i in rest_tris[ti])
+        nrm = (b - a).cross(c - a).normalized()
+        least = min(gaps[k], STYLE_FIT_KEEP / scale) if gaps[k] > 0 else gaps[k]
+        if nrm.dot(q - loc) < least:
+            mv[k] = loc + nrm * least - g_rest[v]
+    # (the pieces apart from the main shell, and part_weights pieces, whole)
+    root = list(range(n))
+    def find(a):
+        while root[a] != a:
+            root[a] = root[root[a]]
+            a = root[a]
+        return a
+    for k in range(n):
+        for j in near[k]:
+            root[find(j)] = find(k)
+    groups = {}
+    for k in range(n):
+        groups.setdefault(find(k), []).append(k)
+    solid = sorted(groups.values(), key=len, reverse=True)[1:]
+    solid += [sorted({place[i] for i in piece}) for piece in pieces.values()]
+    for group in solid:
+        mean = sum((mv[k] for k in group), Vector()) / len(group)
+        for k in group:
+            mv[k] = mean
+    return [mv[place[v]] for v in range(len(g_rest))]
+
 # Keys always fitted from the body, whatever a garment has of its own by that name. The make scripts (make_from_groups,
 # make_duster, make_parka, ...) write a copy of each body key into the garment as the body had it then, which then
 # counts as a hand fix and wins; when the body's Thin, Fat and Hulk were made stronger (Hulk about three times, over the
@@ -2004,7 +2115,8 @@ def write_garment(g, path):
                 print('SEAM %s: %d vertices take %s\'s moves in every key' % (g.name, len(shared), SEAMS[g.name]))
         if g.name in SEAMS.values():
             seam_fits[g.name] = (list(g_rest), {})
-        for name, deltas in body_keys.items():
+        def fit_one(name, deltas):
+            """The garment's move in the body key name (deltas: the body's), before seams: its own key, or fitted."""
             mine = own.get(name)
             if mine and any(d.length > 1e-6 for d in mine):
                 fitted = mine
@@ -2052,6 +2164,20 @@ def write_garment(g, path):
                     mean = sum((fitted[i] for i in piece), Vector()) / len(piece)
                     for i in piece:
                         fitted[i] = mean
+            return fitted
+        fits = {}
+        def fit_of(name):
+            if name not in fits:
+                fits[name] = fit_one(name, body_keys[name])
+            return fits[name]
+        # Hard body armour on a body style (STYLE_FIT): its style keys fitted from the skin, smoothed, kept off it.
+        styled = style_fit_wanted(props, hard) and {name for name in body_keys if style_parts(name) is not None}
+        soft_cache = {}
+        for name, deltas in body_keys.items():
+            if styled and name in styled and not any(d.length > 1e-6 for d in own.get(name, ())):
+                fitted = style_fitted(name, g_rest, over, outward, place, near, pieces, fit_of, soft_cache)
+            else:
+                fitted = fit_of(name)
             if shared:
                 theirs = seam_fits[SEAMS[g.name]][1].get(name)
                 fitted = list(fitted)
