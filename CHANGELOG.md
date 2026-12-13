@@ -79,7 +79,7 @@ How to keep it:
 - Power armour now fills its wearer out with a broader, heavier frame under it, scaled to suit the new body's broader shoulders (cataphract armour the most, marine and plate armour half as much, recon armour a little).
 - Sitting no longer pinches a deep, sharp crease across the front of the hips where the thighs meet the body; the groin bends softly
 - The tribal shift no longer folds into an odd crease over the crotch, and its skirt stays over the seat when crouching, kneeling or crawling instead of the legs poking through it
-- The burka no longer folds into a crease with dark marks over the hips, and its skirt follows the legs more closely, so the legs stay inside it when walking, sitting and crouching
+- The burka no longer folds into a crease with dark marks over the hips, and its skirt follows the legs more closely, so the legs stay inside it when walking, sitting and crouching; its head cloth no longer juts out under the chin like a bib, the front tucking in to the chest
 - The broadwrap's shawl sits close round the neck under the head cloth, as the hood's does, so it stays on the shoulders when the head turns or nods instead of tilting and folding with it
 - The ceremonial hood's mask turns with the head as one piece: its teeth no longer stretch down to the chest when the head turns
 - The chest, and the shirts, vests and jackets cut from it, shade smoothly instead of showing a star-shaped crease pattern over the chest and bust; the seat holds a rounder curve

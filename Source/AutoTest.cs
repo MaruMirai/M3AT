@@ -12639,7 +12639,9 @@ namespace M3AT
                 Rand.PopState();
             }
             pawn.apparel.DestroyAll();
-            foreach (string name in new[] { "Apparel_BasicShirt", "Apparel_Pants", "Apparel_Broadwrap" })
+            // M3AT_WRAPAIM_WEAR: other apparel, comma separated defNames (e.g. Apparel_Burka, 2026-12-13).
+            string wear = LaunchEnv.Get("M3AT_WRAPAIM_WEAR");
+            foreach (string name in string.IsNullOrEmpty(wear) ? new[] { "Apparel_BasicShirt", "Apparel_Pants", "Apparel_Broadwrap" } : wear.Split(','))
             {
                 ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(name);
                 if (def != null)
