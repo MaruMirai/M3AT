@@ -1216,6 +1216,11 @@ def clip_file(name):
 # floor the seat goes lower than the toes, which would sink it through.
 MEDITATE_LIFT = 0.08   # leg lengths (the base body's seat is 0.076 below the floor with the toes on it)
 MEDITATE_CLIP = clip_file('meditate')
+# The clip's hands rest where its own (longer-armed, slimmer-legged) body had its knees, so on the chibi they sank into
+# the knees whole. They are lifted straight up MEDITATE_RAISE (leg lengths) instead (raise_hands), the arm keeping the
+# clip's own turns: the upper arm and forearm swung only as far as the wrist's new place needs, the elbow kept on the
+# clip's side, the hand riding on the forearm as the clip has it.
+MEDITATE_RAISE = 0.08
 MEDITATE_SECONDS = MEDITATE_CLIP['frames'] / MEDITATE_CLIP['fps'] if MEDITATE_CLIP is not None else None
 
 # Praying sat on a chair or throne (pray_sit_at, work_meditate_sit: the game's MeditatePray on a seat, which otherwise
@@ -4354,7 +4359,37 @@ def tend_at(t):
 def meditate_at(t):
     """Sat cross-legged on the floor meditating at t (0 .. 1 round the loop; see MEDITATE_CLIP). Returns the pose and the worst
     overreach."""
-    return moved_all(T(Vector((0, 0, MEDITATE_LIFT * LEG))), kneel_at(MEDITATE_CLIP, t)), 0.0
+    X = moved_all(T(Vector((0, 0, MEDITATE_LIFT * LEG))), kneel_at(MEDITATE_CLIP, t))
+    return X, raise_hands(X, MEDITATE_RAISE)
+
+def raise_hands(X, rise, sides=('L', 'R')):
+    """Lifts each wrist in the pose X straight up rise (leg lengths), in place, keeping the clip's arm: the upper arm
+    turned about the shoulder the least way onto the new elbow (found on the clip's side of the shoulder-to-wrist line),
+    then the forearm about the elbow onto the new wrist; the hand and fingers ride along. Returns the worst overreach."""
+    clamp = 0.0
+    for side in sides:
+        ua, fa, hn = 'upper_arm.' + side, 'forearm.' + side, 'hand.' + side
+        la, lf = (tail[ua] - head[ua]).length, (tail[fa] - head[fa]).length
+        shoulder = X[ua] @ head[ua]
+        elbow0 = X[fa] @ head[fa]
+        wrist = X[hn] @ head[hn] + Vector((0, 0, rise * LEG))
+        d_vec = wrist - shoulder
+        d = d_vec.length
+        clamp = max(clamp, d - (la + lf - 1e-3))
+        d = min(d, la + lf - 1e-3)
+        u = d_vec.normalized()
+        wrist = shoulder + u * d
+        a = (la * la - lf * lf + d * d) / (2 * d)
+        h = math.sqrt(max(0.0, la * la - a * a))
+        out = elbow0 - shoulder
+        perp = (out - out.dot(u) * u).normalized()
+        elbow = shoulder + u * a + perp * h
+        turn_branch(X, ua, T(shoulder) @ (elbow0 - shoulder).rotation_difference(elbow - shoulder).to_matrix().to_4x4()
+                    @ T(-shoulder))
+        wrist_now = X[hn] @ head[hn]
+        turn_branch(X, fa, T(elbow) @ (wrist_now - elbow).rotation_difference(wrist - elbow).to_matrix().to_4x4()
+                    @ T(-elbow))
+    return clamp
 
 def pray_sit_at(t):
     """Praying sat on a seat at t (0 .. 1 round the loop, PRAY_SECONDS long; see PRAY_HANDS): the sit with the palms
@@ -6313,6 +6348,7 @@ def stir_work(kind, t):
 # floor seated), in a level frame turned as the chest is, leg lengths: x to the figure's left, y back, z up.
 FIRE_LEAN = 20.0       # degrees the trunk is leant forward from the waist, cross-legged
 FIRE_LOOK = 14.0       # degrees the head is tipped back up from the lean, toward the fire
+FIRE_RAISE = 0.10      # leg lengths the hands are lifted out of the knees after the lean (raise_hands), as MEDITATE_RAISE
 FIRE_SIT_LEAN = 38.0   # degrees the trunk is hunched forward from the waist, on a chair
 ROAST_FIST = (0.32, -0.25, -0.20)      # cross-legged: the fist low in front of the chest, the forearm across the stick
 ROAST_AIM = (0.0, -1.8, 1.2)           # cross-legged: over the fire's middle, about 0.6 cells off the ground, over the flames
@@ -6335,6 +6371,8 @@ def fire_base(t, seated=False):
     X = sit_at(t)[0] if seated else meditate_at(t)[0]
     turn_branch(X, SPINE, about(X[HIPS] @ head[SPINE], (1, 0, 0), FIRE_SIT_LEAN if seated else FIRE_LEAN))
     turn_branch(X, NECK, about(X[NECK] @ head[NECK], (1, 0, 0), -FIRE_LOOK))
+    if not seated:
+        raise_hands(X, FIRE_RAISE)   # the lean carried the hands forward, deeper into the knees
     return X
 
 def fire_floor(X):

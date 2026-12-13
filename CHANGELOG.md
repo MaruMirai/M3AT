@@ -22,6 +22,7 @@ How to keep it:
 - **Metal parts keep their colour.** Zips, buttons, buckles and rivets on M3AT's clothes (jackets, shirts, vests, coats, jeans, dresses, rompers, shoes and more) no longer take the dye or stuff colour. Modders can do the same for their garments with a tint mask in the image's alpha
 
 ### Motion
+- Meditating, and sitting cross-legged by a campfire: the hands rest on top of the knees instead of sinking into them
 - Two-handed melee weapons: the second hand stays wrapped on the hilt through the whole swing, its palm along the grip, instead of slipping through the blade mid-blow
 - Running pawns' feet no longer stay flat to the ground while in the air: the foot hangs from the shin, toes down, as the heel kicks up behind, and comes level again to land.
 - Ragdolls fall more cleanly: a body hit goes over its planted feet, elbows and knees no longer snap straight mid-fall, arms, hands and feet no longer spin round in a frame or kick about once down, legs no longer splay into the splits or lie bent backwards at the knee, and a body sliding no longer stops dead and bounces off an invisible wall; a body thrown by a shot or blast crumples at the knees instead of going over stiff as a board; hitting a pawn already down (beating on someone lying, two-handers most of all) pushes it a quarter as far, so it no longer slides across the floor
