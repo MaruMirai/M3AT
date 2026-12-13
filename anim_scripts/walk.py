@@ -3769,6 +3769,37 @@ HAND_ROLL_EASE = 75.0     # eased in from here
 WRIST_BEND_MOST = 75.0    # degrees the wrist may bend from its rest bend (a real wrist: about 80 in, 70 back)
 WRIST_BEND_EASE = 60.0
 
+# The way an elbow points when its arm hangs (arm_to's: down, a little back and out), in the chest's frame, for step 0 of
+# limit_arms. An arm hanging behind the trunk (more than ELBOW_BEHIND degrees behind the chest's side-to-side plane, all
+# of it by another ELBOW_BEHIND_FULL) takes that way carried with it instead, by the least swing from hanging at the side
+# (ELBOW_HANG, ARM_DOWN below the A-pose's 35 degrees: 77 below level, out by its cosine) to where it points against the
+# chest. Taken fixed in the chest for every arm, an arm swung back behind a trunk tipped back (carried_bridal, the arm
+# hanging straight down under it) had its elbow 172 degrees from it, and was swung 112 degrees round and its upper arm
+# rolled 80 to match, a visible twist (Maru, 2026-12-12). Carried for every arm, 57 clips moved over 15 degrees (raised
+# arms, where the least swing from hanging is unsteady); behind the trunk alone, still the axe's backswing and the draws
+# from the back, upright figures reaching an arm back on purpose (the elbow 100-140 degrees elsewhere). So only on a trunk
+# tipped back too (its back turned toward the ground by more than ELBOW_TIPPED degrees, all of it by ELBOW_TIPPED_FULL
+# more), where it is the weight that lets the arm hang behind it. ELBOW_BEHIND None: fixed for all.
+ELBOW_HANG = (0.22, 0.0, -1.0)
+ELBOW_BEHIND, ELBOW_BEHIND_FULL = 25.0, 20.0
+ELBOW_TIPPED, ELBOW_TIPPED_FULL = 25.0, 20.0
+
+def elbow_pole(X, sg, u):
+    """The way the elbow of an arm along u (armature space, unit) naturally points (step 0 of limit_arms); sg 1 for the
+    left arm, -1 for the right."""
+    C = X[CHEST_BONE].to_3x3().normalized()
+    pole = C @ Vector((sg * ELBOW_OUT, 0.25, -1.0))
+    if ELBOW_BEHIND is None:
+        return pole
+    behind = math.degrees(math.asin(max(-1.0, min(1.0, (C.transposed() @ u).y))))   # +y: the figure's back
+    tipped = math.degrees(math.asin(max(-1.0, min(1.0, -(C.transposed() @ Vector((0.0, 0.0, 1.0))).y))))   # up: its front
+    w = smooth(min(1.0, max(0.0, (behind - ELBOW_BEHIND) / ELBOW_BEHIND_FULL))) * \
+        smooth(min(1.0, max(0.0, (tipped - ELBOW_TIPPED) / ELBOW_TIPPED_FULL)))
+    if w <= 0.0:
+        return pole
+    hang = (C @ Vector((sg * ELBOW_HANG[0], ELBOW_HANG[1], ELBOW_HANG[2]))).normalized()
+    return pole.lerp(hang.rotation_difference(u).to_matrix() @ pole, w)
+
 def eased(x, start, most):
     """|x| unchanged up to start, then eased toward most and never past it; the sign kept."""
     a = abs(x)
@@ -3867,7 +3898,7 @@ def limit_arms(X, seen=None, held=None):
         if line.length > 1e-6 and math.degrees(du.angle(df)) > ELBOW_STEER_FROM:
             u = line.normalized()
             share = smooth(min(1.0, max(0.0, (-u.z - 0.0) / 0.5)))   # sin 30 degrees: fully held from 30 below level
-            pole = X[CHEST_BONE].to_3x3() @ Vector((sg * ELBOW_OUT, 0.25, -1.0))
+            pole = elbow_pole(X, sg, u)
             p, v = pole - pole.dot(u) * u, du - du.dot(u) * u
             if share > 0.0 and p.length > 1e-6 and v.length > 1e-6:
                 a = unwrapped(seen, before, (side, 'swivel'), math.degrees(math.atan2(p.cross(v).dot(u), p.dot(v))))

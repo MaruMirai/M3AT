@@ -8,8 +8,8 @@
 # IsoRim's model space: one unit = one map cell, +Y up, the figure facing -Z in the file (north once IsoRim flips z).
 # Blender's model faces -Y with +Z up, so (x, y, z) -> (-x, z, y): a half turn as well as the axis swap. IsoRim's loader
 # mirrors z and takes its face normals from the winding, so the triangles are written in reverse order to come out facing out.
-import bpy, hashlib, json, math, numpy, os, sys
-from mathutils import Euler, Matrix, Vector, kdtree
+import bpy, fnmatch, hashlib, json, math, numpy, os, shutil, sys, tempfile, time
+from mathutils import Euler, Matrix, Quaternion, Vector, kdtree
 from mathutils.bvhtree import BVHTree
 from mathutils.interpolate import poly_3d_calc
 
@@ -1130,6 +1130,7 @@ MTL = os.path.basename(out) + '.mtl'
 # changing a garment or the body.
 CHECK_FITS = '--fit' in sys.argv[sys.argv.index('--') + 2:]
 _after = sys.argv[sys.argv.index('--') + 2:]
+ONLY = [p for p in _after[_after.index('--only-clips') + 1].split(',') if p] if '--only-clips' in _after else None
 # --no-clips: writes skin.txt, rig.txt, the garments, ears, tails and horns, then stops, without baking a clip (the slower
 # half, and the half a body or garment change doesn't need): the output folder's anim.txt, clip.txt and frames stay as
 # they are, and hide_edges.py is run against that anim.txt (so it must be there; copy the mod's in for a new folder).
@@ -1142,7 +1143,7 @@ NO_CLIPS = '--no-clips' in _after
 # has no FIT line.
 RESUME = '--resume' in _after
 RESUME_MARK = '.export_args'
-if NO_CLIPS and CHECK_FITS:
+if NO_CLIPS and (CHECK_FITS or ONLY is not None):
     raise SystemExit('--no-clips: not with --fit (it needs the clips\' frames) or --only-clips')
 if NO_CLIPS and not os.path.exists(os.path.join(out, 'anim.txt')):
     raise SystemExit('--no-clips: no anim.txt in %s for hide_edges.py to read (copy the mod\'s in)' % out)
@@ -1153,6 +1154,28 @@ if RESUME and not RESUME_OK:
     print('RESUME nothing kept: no earlier run here with the same arguments and M3AT_ settings')
 with open(_mark_path, 'w') as _f:
     _f.write(_mark)
+ONLY_MATCHED = set()
+
+def wanted(clip):
+    """Whether this export puts the clip into anim.txt (always, without --only-clips)."""
+    if ONLY is None:
+        return True
+    hit = [p for p in ONLY if fnmatch.fnmatchcase(clip, p)]
+    ONLY_MATCHED.update(hit)
+    return bool(hit)
+
+def baked(clip):
+    """Whether this export bakes the clip: those it puts in, and idle (clip_pass measures the hands against it)."""
+    return wanted(clip) or clip == 'idle'
+
+if ONLY is not None:
+    if not ONLY or CHECK_FITS:
+        raise SystemExit('--only-clips needs clip names, and not --fit (a garment check: a full export)')
+    if any(fnmatch.fnmatchcase('shield_draw_x', p) for p in ONLY):
+        raise SystemExit('--only-clips: the shield draws (shield_draw_*) take their shield\'s edge from the garments; use a full export')
+    if not os.path.exists(os.path.join(out, 'anim.txt')):
+        raise SystemExit('--only-clips: no anim.txt in %s to put the clips into' % out)
+    ONLY_T0 = time.time()
 rig = walk.arm
 # The bones the clips pose (walk.py's): every other deforming bone is a helper of the rig's own (Models/v2body.blend's
 # crease, lift, roll and push bones), worked out in the game from rig.txt (export_rig.py), so anim.txt has no turns for it.
@@ -1205,10 +1228,15 @@ _head_part = bpy.data.objects.get(HIDE_HEAD)
 FACE_PIN = (_head_part.get(FACE_CHIN_PROP), _head_part.get(FACE_TOP_PROP)) if _head_part is not None else (None, None)
 FIGURE_TOP_PIN = _head_part.get(FIGURE_TOP_PROP) if _head_part is not None else None
 body = walk.join_body()
-import_garments(glbs)
+if ONLY is None:
+    import_garments(glbs)
 
 skinned = walk.skinned_meshes()
 garments = [o for o in skinned if o is not body]
+if ONLY is not None:   # (nothing of theirs is written, and each frame would pose them too)
+    for o in garments:
+        o.hide_viewport = True
+    garments = []
 for o in skinned:
     if o.mode != 'OBJECT':   # a mesh saved in Edit Mode skips its Armature modifier: every frame would come out in the rest pose
         bpy.context.view_layer.objects.active = o
@@ -2620,6 +2648,122 @@ def write_anim(path, clips):
             for line in GYM_LINES:
                 f.write(line)
 
+def anim_parts(lines):
+    """anim.txt's lines as {clip: its clip line and k lines}, {clip: [its over, gym_prop (with its p lines), gym_fixed and
+    gym_once lines]}, {tool kind: its tool line}, and the other lines, a clip's block, a clip line or a tool line as the
+    markers ('clip', name), ('of', name, i), ('tool', kind) where they were."""
+    blocks, of, tools, rest = {}, {}, {}, []
+    i = 0
+    while i < len(lines):
+        l = lines[i]
+        word = l.split(' ', 2)
+        if word[0] == 'clip':
+            j = i + 1
+            while j < len(lines) and lines[j].startswith('k '):
+                j += 1
+            blocks[word[1]] = lines[i:j]
+            rest.append(('clip', word[1]))
+            i = j
+            continue
+        if word[0] in ('over', 'gym_prop', 'gym_fixed', 'gym_once'):
+            j = i + 1
+            if word[0] == 'gym_prop':
+                while j < len(lines) and lines[j].startswith('p '):
+                    j += 1
+            of.setdefault(word[1], []).append(lines[i:j])
+            rest.append(('of', word[1], len(of[word[1]]) - 1))
+            i = j
+            continue
+        if word[0] == 'tool':
+            tools[word[1]] = l
+            rest.append(('tool', word[1]))
+        else:
+            rest.append(l)
+        i += 1
+    return blocks, of, tools, rest
+
+def clip_moved(a, b):
+    """The most any bone of one clip block turns between two versions of it (degrees), or None if they differ in length."""
+    if len(a) != len(b):
+        return None
+    most = 0.0
+    for la, lb in zip(a[1:], b[1:]):
+        qa = Quaternion([float(x) for x in la.split()[1:5]])
+        qb = Quaternion([float(x) for x in lb.split()[1:5]])
+        r = qa.conjugated() @ qb   # (its angle by atan2: acos near 1 reads the files' rounding as 0.2 degrees)
+        most = max(most, 2.0 * math.degrees(math.atan2(Vector((r.x, r.y, r.z)).length, abs(r.w))))
+    return most
+
+def splice_anim(path, clips):
+    """--only-clips: the clips baked put into anim.txt at path, each in place of the one of that name (a new one after the
+    last clip), with its over and gym lines and its tool line (work_<kind>); every other line kept. The file before is
+    kept in Models/unused. Refuses if the bones differ from the file's (a full export is needed)."""
+    with open(path) as f:
+        old = f.read().split('\n')
+    tmp = tempfile.mkdtemp()
+    try:
+        write_anim(os.path.join(tmp, 'anim.txt'), clips)
+        with open(os.path.join(tmp, 'anim.txt')) as f:
+            new = f.read().split('\n')
+    finally:
+        shutil.rmtree(tmp)
+    head = lambda L: [l for l in L if l.startswith(('bone ', 'keyed '))]
+    if head(old) != head(new):
+        raise SystemExit('ONLY: the bones in %s differ from the rig\'s now: a full export is needed' % path)
+    ob, oo, ot, orest = anim_parts(old)
+    nb, no, nt, nrest = anim_parts(new)
+    names = [n for n, _, _ in clips]
+    kinds = {n.split('~')[0][len('work_'):] + ('~' + n.split('~')[1] if '~' in n else '') for n in names if n.startswith('work_')}
+    out_lines, placed = [], set()
+    last_clip = max((i for i, r in enumerate(orest) if isinstance(r, tuple) and r[0] == 'clip'), default=-1)
+    last_of = max((i for i, r in enumerate(orest) if isinstance(r, tuple) and r[0] == 'of'), default=last_clip)
+    for i, r in enumerate(orest):
+        if isinstance(r, tuple) and r[0] == 'clip':
+            out_lines += nb[r[1]] if r[1] in names else ob[r[1]]
+        elif isinstance(r, tuple) and r[0] == 'of':
+            if r[1] not in names:
+                out_lines += oo[r[1]][r[2]]
+            elif r[1] not in placed:   # all the clip's own lines where its first was
+                placed.add(r[1])
+                for block in no.get(r[1], []):
+                    out_lines += block
+        elif isinstance(r, tuple) and r[0] == 'tool':
+            out_lines.append(nt.get(r[1], ot[r[1]]) if r[1] in kinds else ot[r[1]])
+        else:
+            out_lines.append(r)
+        if i == last_clip:   # clips new to the file after the last one
+            for n in names:
+                if n not in ob:
+                    out_lines += nb[n]
+        if i == last_of:   # over and gym lines of clips that had none before
+            for n in names:
+                if n not in placed and n in no and n not in oo:
+                    placed.add(n)
+                    for block in no[n]:
+                        out_lines += block
+    kept_tools = [k for k in kinds if k in nt and k not in ot]
+    if kept_tools:   # a tool line new to the file, after the last tool line or at the end
+        at = max((i for i, l in enumerate(out_lines) if l.startswith('tool ')), default=len(out_lines) - 1)
+        out_lines[at + 1:at + 1] = [nt[k] for k in kept_tools]
+    keep = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'Models', 'unused',
+                        'anim_before_only_%s.txt' % time.strftime('%Y-%m-%d_%H%M%S'))
+    shutil.copyfile(path, keep)
+    with open(path, 'w') as f:
+        f.write('\n'.join(out_lines))
+    for n in names:
+        moved = clip_moved(ob[n], nb[n]) if n in ob else None
+        print('ONLY %s: %s' % (n, 'new to anim.txt' if n not in ob else 'frames %d -> %d' % (len(ob[n]) - 1, len(nb[n]) - 1)
+                                  if moved is None else 'a bone turns at most %.1f degrees from before' % moved))
+    differ = [l for l in nrest if isinstance(l, str) and l not in set(r for r in orest if isinstance(r, str))]
+    differ += ['tool %s' % k for k in nt if k not in kinds and nt[k] != ot.get(k)]
+    if differ:
+        print('ONLY kept %d line(s) of anim.txt as they were that walk.py would now write otherwise (a full export ships '
+              'them): %s' % (len(differ), ' | '.join(l[:70] for l in differ[:8])))
+    unmatched = [p for p in ONLY if p not in ONLY_MATCHED]
+    if unmatched:
+        print('ONLY WARNING: no clip is called %s' % ', '.join(unmatched))
+    print('ONLY put %d clip(s) into %s in %.0f s; the file before is %s' % (len(names), path, time.time() - ONLY_T0, keep))
+
 def upper_mask(hands, upper=None):
     """walk.UPPER (or upper) for every deforming bone: its own share, or its nearest listed parent's, or none; none either for
     the arm of a side hands (a walk.DRAFTED or walk.CARRY entry) leaves free (shoulder to hand), so it keeps the gait's
@@ -2699,9 +2843,12 @@ for i, p in enumerate(rest):
     rest_tree.insert(p, i)
 rest_tree.balance()
 body_tree = BVHTree.FromPolygons(rest, rest_tris)
-write_skin(os.path.join(out, 'skin.txt'))
+if ONLY is None:
+    write_skin(os.path.join(out, 'skin.txt'))
 rig_file = os.path.join(out, 'rig.txt')
-if RIG_HELPERS:
+if ONLY is not None:
+    pass
+elif RIG_HELPERS:
     export_rig.write(rig_file, rig, deform, CLIP_BONES, scale, list(body_keys),
                      lambda key, p: style_world_move(key, p) if key in BODY_STYLES else moved(anchor(rig.matrix_world @ p), body_keys[key]))
 elif os.path.exists(rig_file):
@@ -2748,17 +2895,19 @@ if kept_garments:
 # What an older export wrote for a garment since renamed or removed: skin.txt no longer lists it, so the game never reads
 # it, but it ships, and a name differing from a kept one only by case is one file on Windows, which may keep either.
 written = {'garment_%s.txt' % g.name for g in garments} | set(written_textures.values())
-for name in sorted(os.listdir(out)):
+for name in sorted(os.listdir(out)) if ONLY is None else ():
     if name.startswith('garment_') and name.endswith(('.txt', '.png')) and name not in written:
         os.remove(os.path.join(out, name))
         print('GARMENT removed %s, left by an older export' % name)
 # The cat ears and tail: parts with armatures of their own, not garments (export_cat.py).
 import export_cat
-export_cat.write(out, scale)
+if ONLY is None:
+    export_cat.write(out, scale)
 
 # The horns, made from the head in skin.txt (make_horns.py).
 import make_horns
-make_horns.write(out)
+if ONLY is None:
+    make_horns.write(out)
 if NO_CLIPS:
     import hide_edges
     hide_edges.run(out)
@@ -2768,11 +2917,14 @@ if NO_CLIPS:
 
 clips = []
 masks = {}
-write_frame('idle', scale)   # the still pose: idle.obj for the baked figure; the skinned one takes the loop below
+write_frame('idle', scale, files=ONLY is None)   # the still pose: idle.obj for the baked figure; the skinned one takes the loop below
 
 def export_cycle(prefix, gait, files=True):
     global clip_frames
     walk.set_gait(gait)
+    if not baked(prefix):   # (--only-clips: its ground per cycle is still worked out, which needs no bake)
+        return walk.ground_per_cycle() * rig.matrix_world.to_scale().y * scale, 0.0, 0
+    files = files and ONLY is None
     act, worst = walk.bake(prefix)
     clip_frames = []
     for f in range(walk.FRAMES):
@@ -2807,6 +2959,8 @@ def export_loop(name, at, n, seconds):
     worst = 0.0
     for i, numbers in enumerate([{}] + walk.variants(name)):
         clip = name if i == 0 else '%s~%d' % (name, i + 1)
+        if not baked(clip):
+            continue
         with walk.varied(numbers):
             frames = n() if callable(n) else n
             walk.set_gait(0.0)
@@ -3157,7 +3311,7 @@ for kind, w in walk.WORK.items():
                                              lambda k=kind: walk.work_seconds(k)))
     if w.get('seated'):
         masks['work_' + kind] = upper_mask('LR', walk.EAT_UPPER)   # sat: laid over the sit from the waist up
-    if w['tool'] is None:
+    if w['tool'] is None or not baked('work_' + kind):   # (--only-clips: its tool line kept as it was)
         continue
     held = []
     take = getattr(walk, 'TOOL_CLIPS', {}).get(kind)
@@ -3201,6 +3355,8 @@ if hasattr(walk, 'stir_at'):
                                                  walk.loop_frames(walk.STIR_SECONDS), walk.STIR_SECONDS))
         if work == 'fire_sit':
             masks['work_' + kind] = upper_mask('LR', walk.EAT_UPPER)   # (laid over the sit from the waist up, as seated work is)
+        if not baked('work_' + kind):   # (--only-clips: the stroke, and so its tool line, comes from the bake)
+            continue
         held = [X['hand.R'].inverted() @ spoon for X, _, spoon in
                 (walk.stir_frames(kind, f / 8, walk.stir_made[kind][2]) for f in range(8))]
         tool_drift = max(tool_drift, max((m.translation - held[0].translation).length for m in held) * rig.matrix_world.to_scale().x * scale)
@@ -3288,7 +3444,7 @@ if walk.DIE_CLIP is not None:
     dies = {}
     for i, numbers in enumerate([{}] + walk.variants('die')):
         dies.setdefault(fall_key(numbers), 'die' if i == 0 else 'die~%d' % (i + 1))
-    with open(os.path.join(out, 'dead_falls.txt'), 'w') as f:
+    with open(os.path.join(out, 'dead_falls.txt') if ONLY is None else os.devnull, 'w') as f:
         f.write('# Each corpse pose (dead and its variants) and the death fall that ends in it or eases into it (export_frames.py).\n')
         for i, numbers in enumerate([{}] + walk.variants('dead')):
             f.write('%s %s\n' % ('dead' if i == 0 else 'dead~%d' % (i + 1), dies.get(fall_key(numbers), 'die')))
@@ -3358,6 +3514,8 @@ if os.environ.get('M3AT_NO_GYM') != '1':
             GYM_LINES.extend('p %s\n' % gym_export.rows(M) for M in Ms)
 
     for name, key, at, seconds, setup, fixed, once in gym_export.procedural(walk, GP.CELL):
+        if not baked(name):
+            continue
         if setup:
             setup()
         n = max(2, round(seconds * gym_export.GYM_FPS))
@@ -3369,6 +3527,8 @@ if os.environ.get('M3AT_NO_GYM') != '1':
             GYM_LINES.append('gym_fixed %s %s %s\n' % (name, gym_export.model_name(path), gym_export.rows(gym_export.to_game(S_CELL @ M, scale))))
         print('GYM %s: %d frames, %.2f s%s' % (name, n, seconds, ', once' if once else ''))
     for name, stem, slot, model in gym_export.DUMPS:
+        if not baked(name):
+            continue
         d = gym_export.load_dump(stem)
         if d is None:
             print('GYM %s: no pose dump %s.json, left out' % (name, stem))
@@ -3391,14 +3551,14 @@ crawl_ground = walk.crawl_ground_per_cycle() * cells
 limp_ground, hop_ground, wade_ground, swim_ground = (walk.limp_ground_per_cycle() * cells, walk.hop_ground_per_cycle() * cells,
                                                      walk.wade_ground_per_cycle() * cells, walk.swim_ground_per_cycle() * cells)
 
-with open(os.path.join(out, 'built_hats.txt'), 'w') as f:
+with open(os.path.join(out, 'built_hats.txt') if ONLY is None else os.devnull, 'w') as f:
     f.write('# Headwear built from its sprites, checked by hand against its stand-in (export_frames.py BUILT_HATS): built\n'
             '# even if a garment names it (stands_for), and shown as Autogenerated (tuned). One defName a line.\n')
     for name in BUILT_HATS:
         f.write(name + '\n')
-with open(os.path.join(out, MTL), 'w') as f:
+with open(os.path.join(out, MTL) if ONLY is None else os.devnull, 'w') as f:
     f.write('newmtl %s\nKd 1.000 1.000 1.000\n' % MATERIAL)
-with open(os.path.join(out, 'clip.txt'), 'w') as f:
+with open(os.path.join(out, 'clip.txt') if ONLY is None else os.devnull, 'w') as f:
     f.write('# Read by the game (WalkFigures.cs). Written by anim_scripts/export_frames.py.\n')
     f.write('frames %d\n' % walk.FRAMES)
     f.write('ground_per_cycle %.4f\n' % ground)   # cells an adult covers in one walk cycle (two steps)
@@ -3412,7 +3572,10 @@ with open(os.path.join(out, 'clip.txt'), 'w') as f:
 # Passes over whole clips (the forearm's roll set to half the hand's, kept continuous; a check for jumps): clip_pass.py.
 import clip_pass
 clip_pass.run(clips, deform, KEYED, {n: rig.matrix_world @ rig.data.bones[n].head_local for n in deform})
-write_anim(os.path.join(out, 'anim.txt'), clips)
+if ONLY is None:
+    write_anim(os.path.join(out, 'anim.txt'), clips)
+else:
+    splice_anim(os.path.join(out, 'anim.txt'), [(n, f, s) for n, f, s in clips if wanted(n)])
 # The body under a garment's edges that a pose brings out from under it, kept drawn (hide_edges.py: rewrites the
 # garments' hide lines and adds opens lines, from the clips just written).
 import hide_edges

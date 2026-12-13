@@ -14,6 +14,10 @@
 #
 #   blender -b --python anim_scripts/hide_edges.py -- <chibi folder> [garment ...] [--step n] [--dry]
 #
+# Each garment's answer is kept per clip (CACHE, CLIP_CACHE_VERSION): for each clip, the garment vertices that come off the
+# skin in it and the edge triangles tested in its frames with those that came out. A triangle is kept drawn if it comes
+# out in any frame, so the answer over all clips is the same worked out clip by clip, and a change to some clips (an
+# export of a few, export_clips.sh) tests only those clips' frames: seconds, not the whole set's 9 minutes (2026-12-12).
 # Run by export_frames.py after anim.txt. Numpy and Blender's mathutils (its BVH ray casts). Garments with a `hide_edges no` line (fixed hiding: hide_body,
 # hide_head, hide_groups) and those riding one bone whole are left alone, as is a garment hiding nothing.
 import os
@@ -32,6 +36,8 @@ DRIFT = 0.02        # cells: a garment vertex that some frame takes further than
 APART_NEAR = 0.12   # cells: an edge triangle is tested only with such a vertex this near its middle at rest
 CACHE = os.path.expanduser('~/.cache/m3at-hide-edges')   # each garment's kept triangles by what they were worked out from
 SPREAD = 6          # points along each side of a body triangle where its weights are taken
+CLIP_CACHE_VERSION = 1   # raise when what is kept per clip, or how it is worked out, changes
+CHUNK = 64          # frames posed at once
 
 
 def read_piece(path):
@@ -63,10 +69,13 @@ def read_piece(path):
 
 
 def read_anim(folder, step):
-    """The rest heads and every step-th frame of every clip (anim.txt's k lines). With a keyed line (a rig with helper
-    bones, export_rig.py), the bones past the keyed ones ride their parents, as the game poses them before its rig."""
-    rest, parents, frames, rows, cur = [], [], [], [], None
+    """The rest heads and every step-th frame of each clip (anim.txt's k lines), as [(name, key, frames)], key a hash of
+    the clip's lines and the bones'. With a keyed line (a rig with helper bones, export_rig.py), the bones past the keyed
+    ones ride their parents, as the game poses them before its rig."""
+    rest, parents, clips, rows, cur = [], [], [], [], None
     keyed = [None]
+    head = hashlib.sha1()
+    lines = [None]
     def flush():
         if cur is not None and rows:
             k = keyed[0] or len(rest)
@@ -83,22 +92,28 @@ def read_anim(folder, step):
                     t = 2 * np.cross(np.stack([x, y, z], 1), d)
                     full[:, b, 4:7] = full[:, p, 4:7] + d + w[:, None] * t + np.cross(np.stack([x, y, z], 1), t)
                 a = full
-            frames.extend(a)
+            key = head.copy()
+            key.update(lines[0].digest())
+            clips.append((cur, key.hexdigest(), a))
     with open(os.path.join(folder, 'anim.txt')) as f:
         for line in f:
             if line.startswith('k '):
                 rows.append([float(x) for x in line.split()[1:]])
+                lines[0].update(line.encode())
             elif line.startswith('clip '):
                 flush()
                 rows, cur = [], line.split()[1]
+                lines[0] = hashlib.sha1(line.encode())
             elif line.startswith('bone '):
                 w = line.split()
                 rest.append([float(x) for x in w[2:5]])
                 parents.append(int(w[5]) if len(w) > 5 else -1)
+                head.update(line.encode())
             elif line.startswith('keyed '):
                 keyed[0] = int(line.split()[1])
+                head.update(line.encode())
     flush()
-    return np.array(rest), np.array(frames)
+    return np.array(rest), clips
 
 
 def bone_rows(rest, frames):
@@ -142,9 +157,11 @@ def vertex_normals(v, tris):
 
 
 class Edge:
-    """One garment's hidden body triangles along the edge of what it hides, tested over the frames."""
-    def __init__(self, name, path, garment, body, bw, bones, m):
+    """One garment's hidden body triangles along the edge of what it hides, tested over the frames, clip by clip, each
+    clip's answers kept in self.clips ({clip key: {'apart': [vertex], 'tested': set, 'out': set}}, from the cache)."""
+    def __init__(self, name, path, garment, body, bw, bones, clips, known):
         self.name, self.path = name, path
+        self.clips = known
         rest, tris, weights, hide, _ = garment
         self.rest, self.tris = rest, [tuple(int(x) for x in t) for t in tris]
         self.gw = weight_matrix(len(rest), weights, bones)
@@ -168,11 +185,16 @@ class Edge:
         # by the skin's. Only past DRIFT is it loose enough to come off the skin (at a seam two triangles' weights differ
         # a little, which moves it nowhere).
         skin_w = spot_w[under]
-        drift = np.zeros(len(rest))
-        some = m[::DRIFT_STEP]
-        for s in range(0, len(some), 256):
-            drift = np.maximum(drift, np.linalg.norm(posed(self.gw, rest, some[s:s + 256]) - posed(skin_w, rest, some[s:s + 256]), axis=2).max(0))
-        self.apart = drift > DRIFT
+        self.apart = np.zeros(len(rest), dtype=bool)
+        for _, key, m in clips:
+            got = self.clips.get(key)
+            if got is None:
+                drift = np.zeros(len(rest))
+                some = m[::DRIFT_STEP]
+                for s in range(0, len(some), 256):
+                    drift = np.maximum(drift, np.linalg.norm(posed(self.gw, rest, some[s:s + 256]) - posed(skin_w, rest, some[s:s + 256]), axis=2).max(0))
+                got = self.clips[key] = {'apart': [int(i) for i in np.where(drift > DRIFT)[0]], 'tested': set(), 'out': set()}
+            self.apart[got['apart']] = True
         self.next_round()
 
     def next_round(self):
@@ -189,15 +211,21 @@ class Edge:
         self.edge = edge
         self.out = np.zeros(len(edge), dtype=bool)   # came out from under the garment in some frame tested
 
-    def test(self, m, bp, bn):
-        """Tests the edge in the frames of m (body posed bp, its normals bn)."""
+    def untested(self, key):
+        """The edge triangles not yet tested in the clip with that key."""
+        tested = self.clips[key]['tested']
+        return np.array([e for e in self.edge if int(e) not in tested], dtype=int)
+
+    def test(self, tris, m, bp, bn, out):
+        """Tests the body triangles tris in the frames of m (body posed bp, its normals bn); out (one flag each) is set
+        for each that comes out from under the garment in one of them."""
         from mathutils import Vector
         from mathutils.bvhtree import BVHTree
-        live = np.where(~self.out)[0]
+        live = np.where(~out)[0]
         if len(live) == 0:
             return
         g = posed(self.gw, self.rest, m)
-        et = self.body[1][self.edge[live]]
+        et = self.body[1][tris[live]]
         for f in range(len(m)):
             tree = BVHTree.FromPolygons(g[f].tolist(), self.tris)
             corners = bp[f][et]                       # triangles x 3 x 3
@@ -209,16 +237,18 @@ class Edge:
             mid_way = ways.sum(1)
             ways = np.concatenate([ways, (mid_way / np.maximum(np.linalg.norm(mid_way, axis=1, keepdims=True), 1e-12))[:, None]], axis=1)
             for j, e in enumerate(live):
-                if self.out[e]:
+                if out[e]:
                     continue
                 for q, w in zip(points[j], ways[j]):
                     way = Vector(w)
                     if tree.ray_cast(Vector(q) - way * HIDE_REACH, way, HIDE_REACH + HIDE_LOOK)[0] is None:
-                        self.out[e] = True
+                        out[e] = True
                         break
 
     def finish_round(self):
-        new = {int(e) for e in self.edge[self.out]}
+        """The edge triangles that came out in some clip kept drawn; whether any did (the edge then moves in)."""
+        came = set().union(*(c['out'] for c in self.clips.values())) if self.clips else set()
+        new = {int(e) for e in self.edge if int(e) in came}
         self.keep |= new
         self.hidden -= new
         return bool(new)
@@ -259,19 +289,37 @@ def garments_of(folder):
     return names
 
 
-def run(folder, only=None, step=STEP, dry=False, chunk=64):
+def clip_cache_of(key):
+    """The per-clip answers kept for a garment (key: its own part of the cache key), {clip key: entry}."""
+    path = os.path.join(CACHE, 'clips_%s.json' % key)
+    if not os.path.exists(path):
+        return path, {}
+    import json
+    with open(path) as f:
+        got = json.load(f)
+    return path, {k: {'apart': v['apart'], 'tested': set(v['tested']), 'out': set(v['out'])} for k, v in got.items()}
+
+
+def run(folder, only=None, step=STEP, dry=False, chunk=CHUNK):
+    import json
     start = time.time()
     body = read_piece(os.path.join(folder, 'skin.txt'))
-    rest, frames = read_anim(folder, step)
-    m = bone_rows(rest, frames)
+    rest, clips = read_anim(folder, step)
+    clips = [(name, key, bone_rows(rest, frames)) for name, key, frames in clips]
+    frame_count = sum(len(m) for _, _, m in clips)
     bw = weight_matrix(len(body[0]), body[2], len(rest))
+    numbers = ('%d %d %g %g %g %g %g' % (step, ROUNDS, INWARD, DRIFT, DRIFT_STEP, APART_NEAR, SPREAD)).encode()
     # The body and the clips, which every garment's answer depends on, and then each garment's own file (its hide and
-    # opens lines as one, so a garment this has already rewritten keys as it did before).
-    common = hashlib.sha1()
-    for part in ('skin.txt', 'anim.txt'):
-        with open(os.path.join(folder, part), 'rb') as f:
-            common.update(f.read())
-    common.update(('%d %d %g %g %g %g %g' % (step, ROUNDS, INWARD, DRIFT, DRIFT_STEP, APART_NEAR, SPREAD)).encode())
+    # opens lines as one, so a garment this has already rewritten keys as it did before). Without the clips, the key of
+    # its per-clip answers.
+    with open(os.path.join(folder, 'skin.txt'), 'rb') as f:
+        skin = f.read()
+    common = hashlib.sha1(skin)
+    with open(os.path.join(folder, 'anim.txt'), 'rb') as f:
+        common.update(f.read())
+    common.update(numbers + (' v%d' % CLIP_CACHE_VERSION).encode())
+    by_clip = hashlib.sha1(skin)
+    by_clip.update(numbers + (' v%d' % CLIP_CACHE_VERSION).encode())
     os.makedirs(CACHE, exist_ok=True)
     edges, cached, cached_kept = [], 0, 0
     for name, file in garments_of(folder):
@@ -282,10 +330,11 @@ def run(folder, only=None, step=STEP, dry=False, chunk=64):
         flags = garment[4]
         if flags.get('hide_edges') == 'no' or 'bone' in flags or flags.get('held') == 'yes' or 'fur' in flags or not garment[3]:
             continue
-        key = common.copy()
         with open(path) as f:
-            key.update(''.join(l for l in f if not l.startswith(('hide ', 'opens ', '# opens'))).encode())
-        key.update(' '.join(str(k) for k in sorted(set(garment[3]))).encode())
+            own = ''.join(l for l in f if not l.startswith(('hide ', 'opens ', '# opens'))).encode()
+        own += ' '.join(str(k) for k in sorted(set(garment[3]))).encode()
+        key = common.copy()
+        key.update(own)
         known = os.path.join(CACHE, key.hexdigest())
         if os.path.exists(known):
             with open(known) as f:
@@ -297,18 +346,33 @@ def run(folder, only=None, step=STEP, dry=False, chunk=64):
             if not dry:
                 rewrite(path, keep)
             continue
-        e = Edge(name, path, garment, body, bw, len(rest), m)
-        e.known = known
+        gkey = by_clip.copy()
+        gkey.update(own)
+        clip_path, kept = clip_cache_of(gkey.hexdigest())
+        now = {k for _, k, _ in clips}
+        e = Edge(name, path, garment, body, bw, len(rest), clips, {k: v for k, v in kept.items() if k in now})
+        e.known, e.clip_path = known, clip_path
         edges.append(e)
+    tested_frames = 0
     for _ in range(ROUNDS):
         testing = [e for e in edges if len(e.edge)]
         if not testing:
             break
-        for s in range(0, len(m), chunk):
-            bp = posed(bw, body[0], m[s:s + chunk])
-            bn = vertex_normals(bp, body[1])
-            for e in testing:
-                e.test(m[s:s + chunk], bp, bn)
+        for _, ckey, m in clips:
+            need = [(e, e.untested(ckey)) for e in testing]
+            need = [(e, t, np.zeros(len(t), dtype=bool)) for e, t in need if len(t)]
+            if not need:
+                continue
+            tested_frames += len(m)
+            for s in range(0, len(m), chunk):
+                bp = posed(bw, body[0], m[s:s + chunk])
+                bn = vertex_normals(bp, body[1])
+                for e, t, out in need:
+                    e.test(t, m[s:s + chunk], bp, bn, out)
+            for e, t, out in need:
+                entry = e.clips[ckey]
+                entry['tested'].update(int(x) for x in t)
+                entry['out'].update(int(x) for x in t[out])
         moved = False
         for e in testing:
             if e.finish_round():
@@ -327,8 +391,10 @@ def run(folder, only=None, step=STEP, dry=False, chunk=64):
             rewrite(e.path, e.keep)
         with open(e.known, 'w') as f:
             f.write(' '.join(str(k) for k in sorted(e.keep)))
-    print('HIDE_EDGES %d triangles kept over %d frames, %d garments tested, %d as before, in %.0f s'
-          % (total, len(frames), len(edges), cached, time.time() - start))
+        with open(e.clip_path, 'w') as f:   # (only the clips there are now: a changed clip's old answers go)
+            json.dump({k: {'apart': v['apart'], 'tested': sorted(v['tested']), 'out': sorted(v['out'])} for k, v in e.clips.items()}, f)
+    print('HIDE_EDGES %d triangles kept over %d frames (%d of them posed for tests), %d garments worked out, %d as before, in %.0f s'
+          % (total, frame_count, tested_frames, len(edges), cached, time.time() - start))
 
 
 if __name__ == '__main__':

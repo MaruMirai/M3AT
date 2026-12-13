@@ -75,7 +75,7 @@ Engine costs (read from the decompiled Waylith engine with `~/.dotnet/tools/ilsp
 ## Asset pipeline (Blender → game)
 
 1. `anim_scripts/walk.py` generates every clip on the Rigify metarig (`metarig`) in `Models/v2body.blend` (the rig since 2026-12-04; its helper bones are worked out in the game from `rig.txt`, `dev_notes/body_v2.md`; the old rig is `Models/unused/pawnHumanRig_v1_body_2026-12-04.blend`): procedural poses and imported motion capture or Meshy clips. Distances are in leg lengths.
-2. `anim_scripts/export_frames.py` (`./export_model.sh`) bakes them into `M3AT: Maru's 3D Animated Toons/Models/chibi`: `anim.txt` (each clip as bone turns per frame), `skin.txt` (rest mesh, weights, body shape keys, face patch), `garment_*.txt`/`.png`, the older baked `idle.obj`/`walk_*.obj` frames and `clip.txt`, and the face patches. `dev_notes/clips.md`.
+2. `anim_scripts/export_frames.py` (`./export_model.sh`; `./export_clips.sh <clips>` re-bakes only those clips into the shipped `anim.txt`, and is how to ship clips while walk.py holds other unfinished work, `dev_notes/tools.md`) bakes them into `M3AT: Maru's 3D Animated Toons/Models/chibi`: `anim.txt` (each clip as bone turns per frame), `skin.txt` (rest mesh, weights, body shape keys, face patch), `garment_*.txt`/`.png`, the older baked `idle.obj`/`walk_*.obj` frames and `clip.txt`, and the face patches. `dev_notes/clips.md`.
 3. `Source/SkinnedFigure.cs` skins the mesh per pawn in the game (on the GPU by default), per body shape, with garments, hair and face. `dev_notes/skinning.md`.
 4. Hair and beards are built in the game from the player's loaded hair sprites; the mod ships no hair. `dev_notes/hair.md`.
 

@@ -29,6 +29,7 @@ How to keep it:
 - Melee blows play smoothly after the hit: two-handed weapons no longer jiggle in the hands as the blow follows through and comes back
 - The punch drives straight ahead from its own shoulder instead of reaching across the chest, so the shoulder no longer bends out of shape
 - Felling a tree, the axe no longer passes through the shoulder at the top of the backswing
+- A person carried in someone's arms no longer has their upper arms twisted round like a corkscrew: the limp arms hang straight from the shoulders
 - Mining, the miner stands over the feet with both knees a little bent, instead of on a stiff front leg that looked bent backwards, and the left hand rests on the pick's handle instead of passing into it
 - Cleaning is motion-captured: the broom is swept in two short strokes in front of the right foot, the bristles brushing the floor, both hands on the handle
 - Pawns turn round naturally instead of snapping: going about their day, the head turns first and the body follows, easing in and out, and the feet step round after it at an unhurried pace instead of swinging the whole lower body round in an instant (drafted, aiming and fighting pawns still turn quickly)
