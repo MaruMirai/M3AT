@@ -693,7 +693,7 @@ namespace M3AT
             TailMood(pawn, out sway, out lift);
             lift += sat * TailSitLift;
             float seconds = Time.deltaTime * Find.TickManager.TickRateMultiplier;
-            bool fresh = s.frame < 0 || Time.frameCount - s.frame > 2;
+            bool fresh = s.frame < 0 || Time.frameCount - s.frame > WalkFigures.SeenGap;
             s.frame = Time.frameCount;
             Quaternion facing = Quaternion.AngleAxis(yaw, Vector3.up);
             Vector3 place = at + facing * (probe * size);

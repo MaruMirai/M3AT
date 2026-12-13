@@ -150,6 +150,7 @@ namespace M3AT
         {
             public string name, thing, job, want;
             public bool item, chunk, spot;
+            public int workout = -1;   // which of its machine's workouts (Rimbody picks one itself), -1: whichever
             public Pawn pawn;
             public Thing target;
         }
@@ -373,6 +374,7 @@ namespace M3AT
                 lookPitch = 14f;
                 string lastClip = null;
                 List<string> clips = new List<string>();
+                List<string> barStates = new List<string>();
                 int ended = -1;
                 for (int t = 0; t < 1600; t += 5)
                 {
@@ -380,6 +382,15 @@ namespace M3AT
                     if (t < 600)
                     {
                         GymFresh(one);   // (later let tire, so Rimbody ends the job and the way out is filmed)
+                    }
+                    if (c.workout >= 0 && c.target != null)
+                    {
+                        // The barbell's model as IsoRim has it built now: the empty one while it is lifted.
+                        string state = IsoRim.StateModels.StateReport(c.target) == WalkFigures.GymBarInUse ? "in use" : "on the floor";
+                        if (barStates.Count == 0 || barStates[barStates.Count - 1] != state)
+                        {
+                            barStates.Add(state);
+                        }
                     }
                     string clip;
                     WalkFigures.GymDrawn.TryGetValue(c.pawn.thingIDNumber, out clip);
@@ -413,7 +424,12 @@ namespace M3AT
                 {
                     Note("gymvideos " + c.name + " side: " + sideNote);
                 }
+                Note("gymvideos " + c.name + ": the pawn's size " + WalkFigures.SizeForApi(c.pawn).ToString("0.000") + " (a standard grown pawn 1.08)");
                 Note("gymvideos_" + c.name + tag + ".mp4: " + string.Join(", ", clips) + (ended >= 0 ? "; job over at tick " + ended : ""));
+                if (c.workout >= 0)
+                {
+                    Check("gymvideos " + c.name + " barbell", barStates.Contains("in use") && barStates[barStates.Count - 1] == "on the floor", string.Join(", ", barStates));
+                }
                 Check("gymvideos " + c.name, clips.Any(x => x.StartsWith(c.want)), string.Join(", ", clips));
                 filmed++;
                 c.pawn.Destroy();
@@ -433,7 +449,7 @@ namespace M3AT
             Check("gymvideos: filmed", filmed > 0, filmed + " workouts");
         }
 
-        // The workouts the gym tests set out (deadlift and back squat wait on the barbell's hiding).
+        // The workouts the gym tests set out.
         private static List<GymCase> GymCases()
         {
             return new List<GymCase>
@@ -442,6 +458,8 @@ namespace M3AT
                 new GymCase { name = "bike", thing = "Rimbody_ExerciseBike", job = "Rimbody_DoCardioBuilding", want = "gym_bike" },
                 new GymCase { name = "bench", thing = "Rimbody_WeightBench", job = "Rimbody_DoStrengthBuilding", want = "gym_bench" },
                 new GymCase { name = "pullup", thing = "Rimbody_PullupBars", job = "Rimbody_DoStrengthBuilding", want = "gym_pullup" },
+                new GymCase { name = "deadlift", thing = "Rimbody_Barbell", job = "Rimbody_DoStrengthBuilding", want = "gym_deadlift", workout = 0 },
+                new GymCase { name = "squat", thing = "Rimbody_Barbell", job = "Rimbody_DoStrengthBuilding", want = "gym_squat", workout = 1 },
                 new GymCase { name = "dummy", thing = "Rimbody_SpinningDummy", job = "Rimbody_DoBalanceBuilding", want = "gym_dummy" },
                 new GymCase { name = "dumbbells", thing = "Rimbody_Dumbbells", job = "Rimbody_DoStrengthLifting", want = "gym_", item = true },
                 new GymCase { name = "kettlebell", thing = "Rimbody_Kettlebell", job = "Rimbody_DoStrengthLifting", want = "gym_kettle", item = true },
@@ -548,6 +566,12 @@ namespace M3AT
                 if (comp == null)
                 {
                     continue;
+                }
+                JobDriver driver = c.pawn.jobs != null ? c.pawn.jobs.curDriver : null;
+                System.Reflection.FieldInfo index = c.workout >= 0 && driver != null ? AccessTools.Field(driver.GetType(), "workoutIndex") : null;
+                if (index != null)
+                {
+                    index.SetValue(driver, c.workout);
                 }
                 AccessTools.Field(physique, "gain").SetValue(comp, 0f);
                 AccessTools.Field(physique, "exhaustion").SetValue(comp, 0f);

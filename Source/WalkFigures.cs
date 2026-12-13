@@ -447,7 +447,8 @@ namespace M3AT
         private const float PushMost = 1.6f;      // and at the most, from PushFull damage
         private const float PushFull = 30f;
         private const float PushBlast = 1.6f;     // times that for a blast
-        private const float PushLying = 0.5f;     // of that for a blow to a body already lying
+        private const float PushLying = 0.25f;    // of that, and of a fling, for a blow to a body already down (so a lying body
+                                                  // beaten on, a two-hander's blows above all, isn't sent sliding across the floor)
         private const int BlowTicks = 60;         // a blow this recent felled the pawn
         private const float RiseFromDoll = 0.35f; // of the getup: by here it has left the pose the ragdoll lay in
         private const float LieTurnSeconds = 1.2f;   // game seconds to turn from one lying loop into another (lieTurn)
@@ -1485,6 +1486,12 @@ namespace M3AT
                 {
                     harmony.Patch(damaged, postfix: new HarmonyMethod(typeof(WalkFigures), nameof(DamagedPostfix)));
                     harmony.Patch(deflected, postfix: new HarmonyMethod(typeof(WalkFigures), nameof(DeflectedPostfix)));
+                }
+                // Whether a pawn was down already as a hit came, for the lesser push (PushLying).
+                MethodInfo takeDamage = AccessTools.Method(typeof(Thing), nameof(Thing.TakeDamage));
+                if (takeDamage != null)
+                {
+                    harmony.Patch(takeDamage, prefix: new HarmonyMethod(typeof(WalkFigures), nameof(TakeDamagePrefix)));
                 }
                 // What a pawn drops as it goes down, for the weapon flying from its hand.
                 MethodInfo drop = AccessTools.Method(typeof(Pawn), nameof(Pawn.DropAndForbidEverything));
@@ -2585,7 +2592,7 @@ namespace M3AT
             }
             if (e.frame != frame)
             {
-                bool recent = frame - e.frame <= 2;
+                bool recent = frame - e.frame <= SeenGap;
                 Vector3 drawn = pawn.DrawPos;
                 if (recent && pawn.pather != null && pawn.pather.Moving)
                 {
@@ -3153,7 +3160,7 @@ namespace M3AT
         private static float DuckOf(Pawn pawn, Ease e, bool hunkering)
         {
             int now = Find.TickManager.TicksGame;
-            bool recent = Time.frameCount - e.duckFrame <= 2;
+            bool recent = Time.frameCount - e.duckFrame <= SeenGap;
             if (hunkering && e.duck <= 0f)
             {
                 // Rolling, it goes down whichever way it faces.
@@ -3188,7 +3195,7 @@ namespace M3AT
                 e.coverChecked = now;
                 e.coverWant = CoverWant(pawn, e, size, now);
             }
-            bool recent = Time.frameCount - e.coverFrame <= 2;
+            bool recent = Time.frameCount - e.coverFrame <= SeenGap;
             float target = e.coverWant;
             e.cover = recent ? Mathf.MoveTowards(e.cover, target, (now - e.coverTick) / 60f / (target > e.cover ? CoverDown : CoverUp)) : target;
             e.coverTick = now;
@@ -3528,6 +3535,10 @@ namespace M3AT
                 // A blow against the way the canned fall goes lets go of it sooner, so the body goes the way it was hit.
                 float agrees = speed > 0f && ease.fallClip != null ? skin.FallAgrees(ease.fallClip, whole, way) : 1f;
                 ease.dollHeld = flung && speed >= FlingLetGo ? 0f : Mathf.Lerp(1f - 0.8f * ease.dollHit, 1f, (agrees + 1f) / 2f);
+                if (ease.dollHeld <= 0f)
+                {
+                    skin.Buckle(fig, ease.doll);   // (let go of the canned fall at once, nothing else would bend it)
+                }
                 ease.dollSaved = false;
                 Surroundings(pawn, ease.doll);
             }
@@ -4371,6 +4382,11 @@ namespace M3AT
         // Talking the whole time: playing a board game (chess, poker, the game of Ur) with someone else at the same board,
         // giving a speech (a throne room's, or a ritual's speaker), or visiting someone sick in bed (VisitSickPawn, stood or
         // sat by them; the game turns the visitor to face them), once there and not on its way.
+        internal static int HiddenTestPawn = -1;   // the autotest's cut-outs: this pawn not drawn (DrawFigure)
+        // Frames a pawn may go undrawn and still count as drawn on (its eases carry on rather than starting afresh): 2 in
+        // play; the cut-outs' main-view pictures (AutoTestCutouts.cs) hide their subject for several frames a moment, and
+        // with 2 its aim restarted each time and settled lower (a pistol held at the chest, 2026-12-13).
+        internal static int SeenGap = 2;
         internal static int TalkTestPawn = -1;   // the autotest's: this pawn talks on (TalkOf) ..
         internal static string TalkTestClip;     // .. playing only this variant, from its start (TalkVariant, TalkLoop)
         internal static float TalkTestSeconds;   // .. over this many game seconds, if above 0 (the clips scenario: a clip not on the clock)
@@ -4719,6 +4735,32 @@ namespace M3AT
         }
         private static readonly Dictionary<int, Blow> blows = new Dictionary<int, Blow>();
 
+        // The pawns (by thingIDNumber) that were down or dead as the last hit to them came (TakeDamagePrefix): their blows
+        // push a quarter as hard. On game ticks only, so it comes out the same whether or not anyone is looking.
+        private static readonly HashSet<int> downAtHit = new HashSet<int>();
+
+        private static void TakeDamagePrefix(Thing __instance)
+        {
+            Pawn pawn = __instance as Pawn;
+            bool down = pawn != null ? pawn.Downed || pawn.Dead : __instance is Corpse;
+            if (pawn == null && down)
+            {
+                pawn = ((Corpse)__instance).InnerPawn;
+            }
+            if (pawn == null)
+            {
+                return;
+            }
+            if (down)
+            {
+                downAtHit.Add(pawn.thingIDNumber);
+            }
+            else
+            {
+                downAtHit.Remove(pawn.thingIDNumber);
+            }
+        }
+
         private static void Blown(Pawn pawn, DamageInfo dinfo)
         {
             if (pawn == null || !Ragdolls)
@@ -4747,13 +4789,15 @@ namespace M3AT
             blows[pawn.thingIDNumber] = new Blow { tick = now, angle = dinfo.Angle, speed = speed };
             // Felled by a blow big enough: thrown, in the game. Not by what the screen shows: this must come out the same
             // whether or not anyone is looking.
-            float fling = FlingBodies && (pawn.Dead || pawn.Downed) && dinfo.Angle >= 0f ? FlingSpeedOf(pawn, dinfo, amount) : 0f;
+            bool wasDown = downAtHit.Contains(pawn.thingIDNumber);
+            float share = wasDown ? PushLying : 1f;
+            float fling = FlingBodies && (pawn.Dead || pawn.Downed) && dinfo.Angle >= 0f ? FlingSpeedOf(pawn, dinfo, amount) * share : 0f;
             bool thrown = fling > 0f && Flings.Throw(pawn, dinfo.Angle, fling, fling * FlingUp);
             Ease e;
             if (eases.TryGetValue(pawn.thingIDNumber, out e) && e.doll != null && e.fallen >= 1f)
             {
                 // A push adds to the speed it has, so only what this hit adds to those it is gathered with.
-                float more = thrown ? fling - (before > 0f ? FlingSpeedOf(pawn, dinfo, before) : 0f)
+                float more = thrown ? fling - (before > 0f ? FlingSpeedOf(pawn, dinfo, before) * share : 0f)
                     : (speed - (before > 0f ? PushSpeedOf(dinfo, before) : 0f)) * PushLying;
                 e.doll.Push(BlowWay(dinfo.Angle, e.doll.Yaw), more, thrown ? more * FlingUp : 0f);
                 e.dollSaved = false;
@@ -5957,7 +6001,7 @@ namespace M3AT
             if (e.strokeFrame != frame)
             {
                 float game = Time.deltaTime * Find.TickManager.TickRateMultiplier;
-                e.stroke = frame - e.strokeFrame <= 2 ? Mathf.MoveTowards(e.stroke, moving, game / SwimTurn) : moving;
+                e.stroke = frame - e.strokeFrame <= SeenGap ? Mathf.MoveTowards(e.stroke, moving, game / SwimTurn) : moving;
                 e.strokeFrame = frame;
             }
             return Mathf.SmoothStep(0f, 1f, e.stroke);
@@ -7555,7 +7599,7 @@ namespace M3AT
         {
             bool still = pawn.pather == null || !pawn.pather.MovingNow;
             float shot = aiming && upright && still ? ShotIn(pawn, null) : -1f;
-            if (!upright || Time.frameCount - ease.stepFrame > 2 || (shot < 0f && !ease.turnYaw.HasValue))
+            if (!upright || Time.frameCount - ease.stepFrame > SeenGap || (shot < 0f && !ease.turnYaw.HasValue))
             {
                 ease.turnYaw = null;
                 return yaw;
@@ -8965,6 +9009,12 @@ namespace M3AT
             {
                 return true;
             }
+            // The autotest's cut-outs (AutoTestCutouts.cs): this pawn left out of the main view's picture, so it can be cut
+            // out against one without it (true: drawn, so IsoRim draws nothing of it either). Never set in play.
+            if (pawn.thingIDNumber == HiddenTestPawn)
+            {
+                return true;
+            }
             long perfFrom = System.Diagnostics.Stopwatch.GetTimestamp();
             PerfDraws++;
             FigureDrawContext was = drawing;
@@ -9050,7 +9100,7 @@ namespace M3AT
         private static bool AimOf(Pawn pawn, out float aimGame, out float aimDrawn)
         {
             AimSeen seen;
-            if (pawn != null && aimsSeen.TryGetValue(pawn.thingIDNumber, out seen) && Time.frameCount - seen.frame <= 2 && seen.aiming)
+            if (pawn != null && aimsSeen.TryGetValue(pawn.thingIDNumber, out seen) && Time.frameCount - seen.frame <= SeenGap && seen.aiming)
             {
                 aimGame = seen.game;
                 aimDrawn = seen.drawn;
@@ -9536,7 +9586,7 @@ namespace M3AT
             }
             // Up from lying on its back (woken, or no longer downed): the getup, from where it lay.
             bool laid = lying && !crawling && !dead;
-            if (!lying && ease.lay && Time.frameCount - ease.layFrame <= 2 && flight < 0f && skin.Has("getup"))
+            if (!lying && ease.lay && Time.frameCount - ease.layFrame <= SeenGap && flight < 0f && skin.Has("getup"))
             {
                 ease.risen = 0f;
                 ease.risenTick = Find.TickManager.TicksGame;
@@ -9555,7 +9605,7 @@ namespace M3AT
             // though the game already has it lying, until it is down on its back, where the lying loop takes over.
             bool intoBed = lying && !dead && !crawling && !pawn.Downed && placed.Situation == FigureSituation.InBed && lift <= 0f
                 && flight < 0f && !ctx.ForOtherMod && skin.Has("getup");
-            if (intoBed && ease.bedded >= 1f && Time.frameCount - ease.upFrame <= 2)
+            if (intoBed && ease.bedded >= 1f && Time.frameCount - ease.upFrame <= SeenGap)
             {
                 ease.bedded = 0f;
                 ease.beddedTick = Find.TickManager.TicksGame;
@@ -9573,7 +9623,7 @@ namespace M3AT
             }
             // Gone down where it stood (downed, or killed): a fall from standing into the lying loop, on the ground only.
             bool onGround = lying && !crawling && lift <= 0f && (dead || (pawn.CurrentBed() == null && !(pawn.ParentHolder is IThingHolderWithDrawnPawn)));
-            if (onGround && Time.frameCount - ease.upFrame <= 2)
+            if (onGround && Time.frameCount - ease.upFrame <= SeenGap)
             {
                 string fall = dead ? "die" : pawn.Downed ? "knockdown" : null;
                 if (fall != null && skin.Has(fall))

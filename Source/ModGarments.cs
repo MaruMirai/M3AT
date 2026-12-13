@@ -343,6 +343,7 @@ namespace M3AT
                 heldAt = b.heldAt,
                 heldGrip = b.heldGrip,
                 withLegwear = b.withLegwear,
+                underLegwear = b.underLegwear || file.underLegwear,
                 pads = b.pads || file.pads,
                 sole = b.sole,          // (the mesh's: how far it reaches under the feet)
                 marineOf = b.marineOf,

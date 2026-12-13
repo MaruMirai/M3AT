@@ -66,7 +66,25 @@ TAKES = {
     "maru": ("moving", "Maru", "Maru walking in a hunting coat"),
     "wardog": ("guns", "War Dog", "War Dog (Cane Bellum) soldier, rifle"),
 }
-BODIES = ["chibi", "stylized"]
+BODIES = ["chibi", "mainview", "stylized"]   # (mainview: chibi takes from the main view, with the in-game screen-space outline, 2026-12-13)
+
+# Families of takes named by a pattern (2026-12-11): one Wolfein felling a tree in many hairstyles, many pistol shooters.
+PISTOL_WHO = {"genie": ("Genie", "Genie in a red jacket"), "cowgirl": ("human", "cowgirl in a duster and cowboy hat"),
+              "soldier": ("Hussar", "Hussar soldier, flak vest and helmet"), "impid": ("Impid", "Impid in power armour"),
+              "sanguophage": ("Sanguophage", "Sanguophage in a red duster"), "yttakin": ("Yttakin", "Yttakin in a blue jacket"),
+              "parka": ("human", "bearded man in parka and tuque"), "tribal": ("Neanderthal", "Neanderthal in tribal wear")}
+
+
+def take_of(t):
+    if t.startswith("wolfchop_"):
+        hair = t[len("wolfchop_"):]
+        return ("work", "Wolfein", "the same Wolfein felling a tree (tree left out), hair: " + ("her own" if hair == "own" else hair))
+    if t.startswith("wave_"):
+        return ("life", "human", "the same woman waving and chatting, bare-headed, hair: " + t[len("wave_"):])
+    if t.startswith("pistol_") and t[len("pistol_"):] in PISTOL_WHO:
+        race, what = PISTOL_WHO[t[len("pistol_"):]]
+        return ("guns", race, what + ", autopistol")
+    return ("other", "human", t)
 
 
 def main():
@@ -82,11 +100,11 @@ def main():
             if len(parts) >= 2 and not line.startswith("#"):
                 drops[(parts[0], parts[1])] = parts[2] if len(parts) > 2 else ""
     takes = sorted({os.path.basename(os.path.dirname(os.path.dirname(p))) for p in glob.glob(os.path.join(lib, "*", "*", "info.json"))},
-                   key=lambda t: (list(TAKES).index(t) if t in TAKES else 999, t))
+                   key=lambda t: (list(TAKES).index(t) if t in TAKES else 900 if t.startswith(("wolfchop_", "pistol_", "wave_")) else 999, t))
     cards = []
     groups, races = set(), set()
     for t in takes:
-        group, race, what = TAKES.get(t, ("other", "human", t))
+        group, race, what = TAKES.get(t) or take_of(t)
         cells = []
         for b in BODIES:
             info_p = os.path.join(lib, t, b, "info.json")
@@ -138,12 +156,13 @@ h2{{padding:0 14px}}
 </style></head><body>
 <header>Background: <button onclick="bg('pink')">pink</button><button onclick="bg('dark')">dark</button><button onclick="bg('white')">white</button><button onclick="bg('grass')">grass</button><button onclick="bg('check')">checker</button>
 &nbsp; Body: {buttons('body', BODIES)} &nbsp; Size: <button onclick="size(220)">S</button><button onclick="size(300)">M</button><button onclick="size(460)">L</button>
-<button onclick="full()">full-size loops</button><button onclick="stills()">stills instead</button><br>
+<button onclick="full()">full-size loops</button><button onclick="stills()">stills instead</button>
+&nbsp; <button onclick="reshot()" style="font-weight:bold">Reshot only (main view beside old)</button><button onclick="everything()">show all</button><br>
 Action: {buttons('group', groups)} &nbsp; Race: {buttons('race', races)}</header>
 <p style="padding:0 14px">{len(cards)} takes. Each loop is seamless (the seam is the jump at the loop point in that take's own typical frame-to-frame change: under about 1 is invisible). Every frame, the full-size WebP/APNG and a still are in each take's folder.</p>
-<h2>Example layouts (1280x720: the still PNG, then its seamless animated loop as MP4; GIFs under 1 MB beside them in layouts/)</h2><div class="stage">{''.join(layouts) or '<p>none</p>'}</div>
+<h2 class="extra">Example layouts (1280x720: the still PNG, then its seamless animated loop as MP4; GIFs under 1 MB beside them in layouts/)</h2><div class="stage extra">{''.join(layouts) or '<p>none</p>'}</div>
 <h2>Every take</h2><div class="stage dark" id="stage">{''.join(cards)}</div>
-<h2>Stills (2560x1440 photos, cut out)</h2><div class="stage dark" id="stills">{''.join(stills) or '<p>none</p>'}</div>
+<h2 class="extra">Stills (2560x1440 photos, cut out)</h2><div class="stage dark extra" id="stills">{''.join(stills) or '<p>none</p>'}</div>
 <h2>Dropped</h2><ul>{dropped or '<li>none</li>'}</ul>
 <script>
 const f={{body:'all',group:'all',race:'all'}};
@@ -152,11 +171,18 @@ function filt(k,v){{f[k]=v;
   let any=false;c.querySelectorAll('.cell').forEach(x=>{{const s=f.body=='all'||x.dataset.body==f.body;x.style.display=s?'':'none';any=any||s;}});
   c.style.display=ok&&any?'':'none';}});
  document.querySelectorAll('#stills .cell').forEach(x=>x.style.display=(f.body=='all'||x.dataset.body==f.body)?'':'none');}}
+// The takes filmed again from the main view (in-game outlines), each beside its old chibi version; nothing else.
+function reshot(){{document.querySelectorAll('.extra').forEach(e=>e.style.display='none');
+ document.querySelectorAll('.card').forEach(c=>{{const has=c.querySelector('.cell[data-body="mainview"]')!=null;c.style.display=has?'':'none';
+  c.querySelectorAll('.cell').forEach(x=>x.style.display=(x.dataset.body=='mainview'||x.dataset.body=='chibi')?'':'none');}});
+ window.scrollTo(0,document.getElementById('stage').offsetTop-80);}}
+function everything(){{document.querySelectorAll('.extra').forEach(e=>e.style.display='');f.body='all';f.group='all';f.race='all';filt('body','all');}}
 function bg(c){{document.getElementById('stage').className='stage '+c;document.getElementById('stills').className='stage '+c;}}
 function size(h){{document.documentElement.style.setProperty('--h',h+'px');}}
 function full(){{document.querySelectorAll('.card img').forEach(i=>i.src=i.dataset.full);}}
 function stills(){{document.querySelectorAll('.card img').forEach(i=>i.src=i.dataset.still);}}
 bg('grass');
+if(location.hash=='#reshot')reshot();
 </script></body></html>"""
     open(os.path.join(lib, "index.html"), "w").write(page)
     print("wrote", os.path.join(lib, "index.html"), len(cards), "takes,", len(stills), "stills,", len(layouts), "layouts")

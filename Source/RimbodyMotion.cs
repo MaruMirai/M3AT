@@ -23,8 +23,10 @@ namespace M3AT
     // loop; a way out (the drop off the rail, getting up from the plank) plays when the workout ends, while the pawn
     // stands still where it was (a pawn that walks straight off to its next job skips it). The props: the bench's bar
     // (in place of the meshes pack's, WorkoutPartGraphicPatch), a dumbbell in each hand (one cut from the pack's pair at load, GymDumbbell), the carried kettlebell, chunk or ball
-    // where the clip has it (Api.DrawItem). Not yet: the barbell's deadlift and back squat (the building's own bar
-    // would have to be hidden), dips, the dummy's turn.
+    // where the clip has it (Api.DrawItem), and the barbell of the deadlift and the back squat: Rimbody's barbell is a
+    // building lying on the floor, lifted as it is worked with, so IsoRim's own model of it is left out meanwhile (a model
+    // state, GymBarState, with an empty model: GymBarbellPatch). A body style with a version of a clip fitted to it
+    // (<clip>@<style>, anim_styles.txt) plays that. Not yet: putting the barbell back down, dips, the dummy's turn.
     public static partial class WalkFigures
     {
         private enum GymAnchor { Machine, Pawn, Prop }
@@ -35,6 +37,7 @@ namespace M3AT
             public string leadMirror;   // the lead-in mirrored (getting on from the machine's other side), or null
             public GymAnchor anchor;
             public string anchorSlot;   // GymAnchor.Prop: the prop whose first frame is the machine's place
+            public string anchorClip => anchorSlot == "bar" && lead != null ? lead : loop;   // the clip that starts with it there (the squat's bar is on the back by its loop)
             public GymWorkout(string loop, GymAnchor anchor, string lead = null, string wayOut = null, string anchorSlot = null, string leadMirror = null)
             {
                 this.loop = loop;
@@ -58,6 +61,8 @@ namespace M3AT
             { "overheadshoulderpress_name", new GymWorkout("gym_press", GymAnchor.Pawn) },
             { "kettlebellswing_name", new GymWorkout("gym_kettle", GymAnchor.Pawn) },
             { "sbll_name", new GymWorkout("gym_ball", GymAnchor.Pawn) },
+            { "deadlift_name", new GymWorkout("gym_deadlift", GymAnchor.Prop, anchorSlot: "bar") },
+            { "squats_name", new GymWorkout("gym_squat", GymAnchor.Prop, "gym_squat_in", anchorSlot: "bar") },
             { "Rimbody_DoStrengthPushUps", new GymWorkout("gym_pushup", GymAnchor.Pawn, "gym_pushup_in") },
             { "Rimbody_DoBodyWeightPlank", new GymWorkout("gym_plank", GymAnchor.Pawn, "gym_plank_in", "gym_plank_out") },
             { "Rimbody_DoChunkLifting", new GymWorkout("gym_chunk_lift", GymAnchor.Pawn) },
@@ -169,6 +174,10 @@ namespace M3AT
         {
             try
             {
+                if (ModsConfig.IsActive("Maux36.Rimbody"))
+                {
+                    Api.AddModelState(GymBarState);
+                }
                 Type part = GenTypes.GetTypeInAnyAssembly("GVLT.IsoRimRimbodyCompat.WorkoutPartGraphicPatch");
                 MethodInfo replace = part != null ? AccessTools.Method(part, "ReplaceMovingPart") : null;
                 if (replace != null)
@@ -180,6 +189,30 @@ namespace M3AT
             {
                 Log.Warning(Tag + "The Rimbody meshes pack's bench bar is left as it is: " + e.Message);
             }
+        }
+
+        // A barbell whose lifter we drew within the last few frames is in this state, which GymBarbellPatch gives an empty
+        // model: the lifter has it in hand. IsoRim builds the model again as the state changes.
+        internal const string GymBarInUse = "m3at_barbell_in_use";
+        private static readonly Dictionary<int, int> gymBarDrawn = new Dictionary<int, int>();   // barbell id: the frame its lifter was last drawn by us
+
+        private static string GymBarState(Thing thing)
+        {
+            int frame;
+            return gymBarDrawn.Count > 0 && thing != null && gymBarDrawn.TryGetValue(thing.thingIDNumber, out frame)
+                && Time.frameCount - frame <= 3 ? GymBarInUse : null;
+        }
+
+        // The clip as the pawn's body style has it (<clip>@<style>), or the clip itself.
+        private static string GymStyled(Pawn pawn, string clip)
+        {
+            string style = BodyStyleOf(pawn);
+            if (style == null)
+            {
+                return clip;
+            }
+            string own = clip + "@" + style;
+            return skin.Has(own) ? own : clip;
         }
 
         // Skips the pack's moving part (and the game's sprite under it) for a bench whose lifter we drew this frame.
@@ -433,7 +466,7 @@ namespace M3AT
             }
             else
             {
-                Dictionary<string, SkinnedFigure.GymProp> props = skin.GymPropsOf(workout.loop);
+                Dictionary<string, SkinnedFigure.GymProp> props = skin.GymPropsOf(workout.anchorClip);
                 SkinnedFigure.GymProp anchor;
                 if (props == null || !props.TryGetValue(workout.anchorSlot, out anchor) || anchor.frames.Length == 0)
                 {
@@ -444,6 +477,10 @@ namespace M3AT
             float placeYaw = Mathf.Atan2(place.m02, place.m22) * Mathf.Rad2Deg;
             Vector3 centre = machine.TrueCenter();
             yaw = machine.Rotation.AsAngle - placeYaw;
+            if (workout.anchorSlot == "bar" && Mathf.Abs(Mathf.DeltaAngle(yaw, pawn.Rotation.AsAngle)) > 90f)
+            {
+                yaw += 180f;   // (a barbell is the same either way round: the lifter on the side Rimbody has him face from)
+            }
             Vector3 offset = new Vector3(place.m03, 0f, place.m23) * size;
             at = new Vector3(centre.x, 0f, centre.z) - Quaternion.AngleAxis(yaw, Vector3.up) * offset;
         }
@@ -498,6 +535,10 @@ namespace M3AT
                 {
                     gymBenchDrawn[machine.thingIDNumber] = Time.frameCount;
                 }
+                if (machine != null && workout.anchorSlot == "bar" && skin.GymPropsOf(clip) != null && GymModel(GymBarOf(machine)) != null)
+                {
+                    gymBarDrawn[machine.thingIDNumber] = Time.frameCount;
+                }
             }
             else if (seen != null && seen.workout.wayOut != null && skin.Has(seen.workout.wayOut) && now - seen.lastTick < 30
                      && (pawn.pather == null || !pawn.pather.Moving) && (pawn.DrawPos - seen.at).MagnitudeHorizontal() < GymOutReach * 2f)
@@ -550,6 +591,7 @@ namespace M3AT
                 drawn = true;
                 return true;
             }
+            clip = GymStyled(pawn, clip);
             SkinnedFigure.Shape shape = ShapeFor(pawn);
             SkinnedFigure.Posed fig = skin.For(id, shape);
             skin.Begin(fig);
@@ -589,6 +631,10 @@ namespace M3AT
                 {
                     string named;
                     string modelName = GymSlotModels.TryGetValue(kv.Key, out named) && gymPack != null ? named : kv.Value.model;
+                    if (kv.Key == "bar" && machine != null && !clip.StartsWith("gym_bench"))
+                    {
+                        modelName = GymBarOf(machine);   // (the barbell he is at: the primitive one's own model)
+                    }
                     if (modelName == "carried")
                     {
                         if (carried == null)
@@ -610,7 +656,26 @@ namespace M3AT
                     Thing tint = kv.Key == "bar" ? machine : carried;
                     Color colour = tint != null ? tint.DrawColor : Color.white;
                     string swatch = tint != null ? Api.StuffSwatch(tint) : null;
-                    Api.DrawModel(model, at, yaw, Matrix4x4.Scale(new Vector3(size, size, size)) * m, colour, swatch);
+                    Matrix4x4 placed = Matrix4x4.Scale(new Vector3(size, size, size)) * m;
+                    if (kv.Key == "bar" && machine != null)
+                    {
+                        // A building's bar is its own size, not the pawn's (2026-12-13, Maru: a big man's barbell drawn bigger
+                        // than the one on the floor): its shaft kept where the hands hold it, its turn kept, its scale the
+                        // building's (IsoRim stretches the pack's model to the footprint it was built for, which is the
+                        // barbell's and the bench's own).
+                        Vector3 shaft = placed.MultiplyPoint3x4(GymShaft);
+                        float k = new Vector3(placed.m00, placed.m10, placed.m20).magnitude;
+                        // (low, the plates on the floor as the barbell's are, not lifted by a big man's longer reach: eased
+                        // into his hands by the time it is half again its resting height up)
+                        float rest = GymShaft.y * k;
+                        float low = Mathf.Clamp01((rest * 1.5f - shaft.y) / (rest * 0.5f));
+                        shaft.y -= (k - 1f) * GymShaft.y * low * low * (3f - 2f * low);
+                        Matrix4x4 turn = Matrix4x4.Scale(Vector3.one / Mathf.Max(k, 1e-5f)) * placed;
+                        turn.SetColumn(3, new Vector4(0f, 0f, 0f, 1f));
+                        turn = Matrix4x4.TRS(Vector3.zero, turn.rotation, Vector3.one);
+                        placed = Matrix4x4.Translate(shaft - turn.MultiplyPoint3x4(GymShaft)) * turn;
+                    }
+                    Api.DrawModel(model, at, yaw, placed, colour, swatch);
                 }
                 catch (Exception e)
                 {
@@ -618,6 +683,13 @@ namespace M3AT
                 }
             }
         }
+
+        // The middle of the pack's barbell's shaft, in its model (IsoRim's loading: x, y, -z of the OBJ): the bar is scaled
+        // about it (gym_procedural.DEADLIFT_SHAFT).
+        private static readonly Vector3 GymShaft = new Vector3(0f, 0.3035f, 0f);
+
+        // The meshes pack's model of a barbell building, as GymModel names it (its models are named as the things).
+        private static string GymBarOf(Thing machine) => "pack:" + machine.def.defName;
 
         // The prop's placing at phase, between its two nearest frames.
         private static Matrix4x4 GymFrame(SkinnedFigure.GymProp prop, float phase)
@@ -651,6 +723,11 @@ namespace M3AT
             if (gymPack != null && name.StartsWith("pack:"))
             {
                 string obj = name.Substring(5);
+                if (!obj.StartsWith("dumbbell_") && !File.Exists(Path.Combine(gymPack.RootDir, "Models", obj + ".obj")))
+                {
+                    gymModels[name] = null;   // (a barbell the pack has no model of)
+                    return null;
+                }
                 if (obj == "dumbbell_one")
                 {
                     string cut = GymDumbbell();

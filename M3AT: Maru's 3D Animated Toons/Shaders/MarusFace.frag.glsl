@@ -244,7 +244,7 @@ const float NoseFront = 0.7;      // of that with the sun straight in front (all
 // the cheeks, the skin times BlushTone at their middles, fading out to their rims, as anime faces are drawn. Placed in the
 // ball's units (CelFace): BlushAt across and below the nose's height, BlushSize their half width and height.
 const vec3 BlushTone = vec3(1.0, 0.78, 0.80);
-const vec2 BlushAt = vec2(0.42, 0.05);   // across from the middle, and up from the nose
+const vec2 BlushAt = vec2(0.42, -0.08);  // across from the middle, and up from the nose (lowered from 0.05, off the eyes, Maru 2026-12-12)
 const vec2 BlushSize = vec2(0.24, 0.12);
 vec3 Blush(vec2 place)
 {

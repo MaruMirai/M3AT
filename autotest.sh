@@ -55,7 +55,7 @@ seed_arg=(); [ "$seed" != none ] && seed_arg=("-isorimseed=$seed")
 # M3AT_* settings the game reads (LaunchEnv.cs) passed on as -M3AT_NAME=value: the game launched through Steam doesn't get
 # this shell's environment. Not the ones this script reads itself.
 while IFS='=' read -r name value; do
-    case "$name" in M3AT_SKIP_MODS|M3AT_ADD_MODS|M3AT_AUTOTEST_KEEP_DAYS) ;; *) args+=("-$name=$value") ;; esac
+    case "$name" in M3AT_SKIP_MODS|M3AT_ADD_MODS|M3AT_MODLIST|M3AT_AUTOTEST_KEEP_DAYS) ;; *) args+=("-$name=$value") ;; esac
 done < <(env | grep '^M3AT_[A-Z0-9_]*=' || true)
 # One run at a time: the test build goes into the mod's own DLL and the results are read from the one Player.log,
 # so a second run (another session) waits here for the first to finish. The lock is held until the script exits,
@@ -83,10 +83,35 @@ skip_mods=(jia.center.marker)
 read -r -a more_skips <<< "${M3AT_SKIP_MODS:-}"; skip_mods+=("${more_skips[@]}")
 mods_config="$HOME/.config/unity3d/Ludeon Studios/RimWorld by Ludeon Studios/Config/ModsConfig.xml"
 mods_kept="${lock%.lock}.ModsConfig.xml"
-if [ -f "$mods_kept" ]; then
-    cp "$mods_kept" "$mods_config"   # a run killed before its trap ran: its load order back first
-fi
+mods_ran="${lock%.lock}.ModsConfig.ran"   # the run's own mod list (its <li> lines' checksum), to tell if the player saved since
+mods_sum() { grep -o '<li>[^<]*</li>' "$mods_config" | md5sum; }
+# The player's list put back, unless they saved another (RimSort) while the run went on: until 2026-12-11 the whole old
+# file was copied back, which undid a RimSort save made during a run (or after one killed before its trap).
+put_back_mods() {
+    if [ -f "$mods_kept" ]; then
+        if [ ! -f "$mods_ran" ] || [ "$(mods_sum)" = "$(cat "$mods_ran")" ]; then
+            cp "$mods_kept" "$mods_config"
+        else
+            echo "ModsConfig.xml was saved during the run: left as saved (the copy from before the run not put back)."
+        fi
+        rm -f "$mods_kept" "$mods_ran"
+    fi
+}
+put_back_mods   # (a run killed before its trap ran: its copy back first, if nothing was saved since)
 cp "$mods_config" "$mods_kept"
+# M3AT_MODLIST: the mod list a run starts from, a RimSort list's name (~/.local/share/RimSort/modlists/<name>.xml) or a
+# file: w, Maru's test list, by default (2026-12-11); "current" for the game's own list as it stands. The skips and
+# M3AT_ADD_MODS below are applied to it, and the player's own list is put back after.
+modlist="${M3AT_MODLIST:-w}"
+if [ "$modlist" != current ]; then
+    modlist_file="$modlist"; [ -f "$modlist_file" ] || modlist_file="$HOME/.local/share/RimSort/modlists/$modlist.xml"
+    if [ -f "$modlist_file" ]; then
+        cp "$modlist_file" "$mods_config"
+        echo "Mod list: $modlist_file"
+    else
+        echo "No mod list $modlist: the game's own list as it is."
+    fi
+fi
 for m in "${skip_mods[@]}"; do sed -i "/<li>$m<\/li>/d" "$mods_config"; done
 # The test build goes into the local copy, so the run must load that, not the Workshop one: with both installed the game
 # calls the Workshop copy marumirai.m3at_steam (and M3AT Apparel's ..._steam), and a mod list set to it loaded the published
@@ -106,7 +131,8 @@ for m in "${add_mods[@]}"; do
     fi
     grep -q "<li>$id</li>" "$mods_config" || sed -i "0,/<li>marumirai.m3at<\/li>/s//<li>$id<\/li>\n    <li>marumirai.m3at<\/li>/" "$mods_config"
 done
-trap 'cp "$mods_kept" "$mods_config" && rm -f "$mods_kept"; for l in "${added_links[@]}"; do rm -f "$l"; done; dotnet build Source/M3AT.csproj -v q -nologo 9>&- | grep -E " error |Build succeeded" | sort -u' EXIT
+mods_sum > "$mods_ran"
+trap 'put_back_mods; for l in "${added_links[@]}"; do rm -f "$l"; done; dotnet build Source/M3AT.csproj -v q -nologo 9>&- | grep -E " error |Build succeeded" | sort -u' EXIT
 log="$HOME/.config/unity3d/Ludeon Studios/RimWorld by Ludeon Studios/Logs/Player.log"
 # A save to load (--load) goes in the arguments file too, not on the command line, which stays the usual one (a new
 # argument there has Steam ask the player to allow it, and unanswered the game started without it): the game makes the

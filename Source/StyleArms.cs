@@ -29,12 +29,15 @@ namespace M3AT
         // bench's top, a desk): the pawn is drawn up to it for the chibi's reach (WalkFigures.InstrumentCloser, BenchCloser),
         // so there the style's hands are aimed at the world place the chibi's would be at, not at a place against its body
         // (StyleArms; 2026-12-09 night). By the name's start, so the seated variants count too.
-        private static readonly string[] ObjectClips = { "work_piano", "work_harp", "work_drum", "work_bench", "work_hammer_bench", "work_research" };
+        // The Rimbody gym clips too (2026-12-12, Maru): their bars, handles, rails, stones and mat are placed in the clip's
+        // model space, the same for every body, so the style's hands go where the chibi's grip them. Not the spinning dummy
+        // (FreeArmClips: its guard is the style's own arms, raised by their length, not lowered to the chibi's hands).
+        private static readonly string[] ObjectClips = { "work_piano", "work_harp", "work_drum", "work_bench", "work_hammer_bench", "work_research", "gym_" };
         // The clips whose arms only swing or hang at the sides (walking, running, standing, limping, hopping, wading): the
         // chibi's swinging hand passes its hip, which read as a hand meeting the body, and the style's longer arm was
         // folded at the elbow to put its hand at the chibi's hip place (Maru, 2026-12-11: the walk's arms bent). In them the
         // style's arms keep the clip's own turns, the chibi's arm shape, unless an Over or Top clip has the arm.
-        private static readonly string[] FreeArmClips = { "walk", "run", "idle", "limp_", "hop_", "wade" };
+        private static readonly string[] FreeArmClips = { "walk", "run", "idle", "limp_", "hop_", "wade", "gym_dummy" };
         private const float ContactNear = 0.06f, ContactFar = 0.2f;   // cells off the chibi's trunk or legs
         private const float SurfNear = 0.18f, SurfFar = 0.4f;         // head heights off the chibi's head
         private const float SideClear = 0.15f;    // of the chibi's shoulder-wrist line: its elbow off it at least this to be followed fully
@@ -95,6 +98,10 @@ namespace M3AT
         // Whether a clip's arms only swing or hang (FreeArmClips; exact for "walk", "run<n>", "idle", their _m copies).
         private static bool FreeArmClip(string clip)
         {
+            if (clip.IndexOf('@') > 0)
+            {
+                return true;   // (a body style's own version of a clip, <clip>@<style>: its hands are where they belong already)
+            }
             for (int i = 0; i < FreeArmClips.Length; i++)
             {
                 if (clip.StartsWith(FreeArmClips[i], StringComparison.Ordinal))
@@ -114,6 +121,10 @@ namespace M3AT
         // Whether a clip's hands work on a thing at a fixed place (ObjectClips).
         private static bool ObjectClip(string clip)
         {
+            if (FreeArmClip(clip))
+            {
+                return false;   // (gym_dummy: a gym clip whose arms are free)
+            }
             for (int i = 0; i < ObjectClips.Length; i++)
             {
                 if (clip.StartsWith(ObjectClips[i], StringComparison.Ordinal))

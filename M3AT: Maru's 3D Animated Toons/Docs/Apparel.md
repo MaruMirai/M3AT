@@ -331,6 +331,7 @@ The kit's panel writes these as lines in the garment's file. You can also write 
 | Hides the skin | `hides no` | The skin under it is still drawn (a veil, a net). |
 | Also hide bones | `hide_bones thigh shin ...` | Also hide every body triangle all of whose corners are mostly on bones starting with these names. |
 | Hides clothes | `hide_clothes yes` | The garments worn under it on lower layers that cover its groups are left off. |
+| Under legwear | `under_legwear yes` | For low footwear (shoes, socks, sandals): apparel worn on the legs is drawn over it, whatever the apparel's layer, so trousers go over its top. Legwear that reaches the floor itself (tights, stockings) still goes under it. Boots leave it out and go over the trousers by their layer. M3AT's Shoes, Socks and Sandals have it, so footwear drawn as one of those does too. |
 | Own weights | `bones ...` + `own_weights yes` + `w` lines | Its own weights, by bone name, kept on any body. |
 | | `own_keys Fat Hulk ...` | Its own `key` lines kept for these shapes, the rest fitted. |
 | (Approach 1) | `base Name` | A retexture of M3AT's garment Name. |

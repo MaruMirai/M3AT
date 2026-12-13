@@ -61,7 +61,9 @@ def weld(V):
     return np.array(out)
 
 
-def pins_of(V, w, T, BV, bw, BN, E):
+def pins_of(V, w, T, BV, bw, BN, E, inside=False):
+    """inside: its points within it too, not only its rim's (an under_legwear garment, creased where the trousers' cuff
+    lies on it: "rings" in garments.json)."""
     place = weld(V)
     count = {}
     for t in place[T]:
@@ -88,7 +90,7 @@ def pins_of(V, w, T, BV, bw, BN, E):
         return [], 0
     found, left = [], 0
     for i, P in enumerate(V):
-        if place[i] not in rim:
+        if place[i] not in rim and not inside:
             continue
         if np.linalg.norm(P - BV, axis=1).min() > 0.15:
             continue
@@ -130,7 +132,8 @@ if __name__ == '__main__':
     names = sys.argv[3:] or sorted(f[8:-4] for f in os.listdir(chibi) if f.startswith('garment_') and f.endswith('.txt'))
     for n in names:
         V, w, T = read(os.path.join(chibi, 'garment_%s.txt' % n))
-        found, left = pins_of(V, w, T, BV, bw, BN, E)
+        inside = 'under_legwear yes' in open(os.path.join(chibi, 'garment_%s.txt' % n)).read()
+        found, left = pins_of(V, w, T, BV, bw, BN, E, inside)
         if found:
             with open(os.path.join(out, n + '.pins'), 'w') as f:   # (the game drops the file's garment_)
                 f.write('# %s: hem points pinned to the body\'s edges (PinnedHems.cs): pin vertex a b share gap (cells)\n' % n)

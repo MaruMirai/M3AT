@@ -90,16 +90,16 @@ namespace M3AT
         public const float DefaultPawnOutlineWidth = 0.03f, DefaultWeaponOutlineWidth = 0.015f;
         // Cells a part of a pawn must stand in front of the rest of it for the screen-space self-outline: an arm across the
         // chest is about 0.1 to 0.2 in front. Measured from the surface behind at its slope, a curve of the body never gains
-        // any, so the step can be low: Maru's pick (2026-12-08), 0.04.
-        public const float DefaultSelfOutlineStep = 0.04f;
+        // any, so the step can be low: Maru's pick (2026-12-08), 0.04, lowered to 0.03 (2026-12-12).
+        public const float DefaultSelfOutlineStep = 0.03f;
         // The self-outline's own width (cells) and brightness: well under the line round the pawn, so the lines inside it
         // read as detail and the outside as its edge, and a little softer than it (Maru's picks, 2026-12-08; brightness
         // 25% then, 20% since 2026-12-12).
         public const float DefaultSelfOutlineWidth = 0.0125f, DefaultSelfOutlineBrightness = 0.2f;
         public const bool DefaultSelfOutlines = true;   // on since 2026-12-08, with the slope-measured step
-        // Pixels at 1080 rows: the widest the self-outline is drawn close up, under the line round the outside's 10, so zoomed
         public const bool DefaultSeamLines = true;   // 2026-12-12, Maru: lines where clothes and hair meet the skin
         public const bool DefaultHairLines = true;   // and hair's own, a switch apart (2026-12-12, Maru)
+        // Pixels at 1080 rows: the widest the self-outline is drawn close up, under the line round the outside's 10, so zoomed
         // right in the lines inside stay finer. Never past outlineReach, which bounds the whole search.
         public const float DefaultSelfOutlineReach = 6f;
         // The screen-space outline's edge pass (MarusEdge.frag.glsl's _EdgeShape and _EdgeTune.x): the widest line in pixels
@@ -291,9 +291,9 @@ namespace M3AT
         public int outlineProbeRings = DefaultOutlineProbeRings;   // and its rings
         public int outlineRings = DefaultOutlineRings;   // the full search's most rings, finer steps across a wide line
         public float outlineBrightness = DefaultOutlineBrightness;   // 0..1: the screen-space outline's colour as a share of the outlined part's, 0 black (ScreenOutlines.cs)
-        public bool screenSelfOutlines = DefaultSelfOutlines;   // the screen-space outline also over the pawn's own body, where a part is well in front of the rest
         public bool screenHairLines = DefaultHairLines;   // and where hair ends on the skin or clothes (a fringe on the forehead)
         public bool screenSeamLines = DefaultSeamLines;   // the screen-space outline also where clothes or hair meet the skin, at any depth (ScreenOutlines.cs)
+        public bool screenSelfOutlines = DefaultSelfOutlines;   // the screen-space outline also over the pawn's own body, where a part is well in front of the rest
         public float selfOutlineStep = DefaultSelfOutlineStep;   // cells: how far in front a part must be for that line (ScreenOutlines.cs)
         public float selfOutlineWidth = DefaultSelfOutlineWidth;   // cells: that line's width (MarusEdge.frag.glsl's _EdgeSelf.x)
         public float selfOutlineBrightness = DefaultSelfOutlineBrightness;   // 0..1: and its colour as a share of the part's, 0 black (_EdgeSelf.y)
@@ -510,9 +510,9 @@ namespace M3AT
             Scribe_Values.Look(ref pawnOutlineWidth, "pawnOutlineWidth", DefaultPawnOutlineWidth);
             Scribe_Values.Look(ref weaponOutlineWidth, "weaponOutlineWidth", DefaultWeaponOutlineWidth);
             Scribe_Values.Look(ref screenSelfOutlines, "screenSelfOutlines", DefaultSelfOutlines);
-            Scribe_Values.Look(ref outlineBrightness, "outlineBrightness", DefaultOutlineBrightness);
             Scribe_Values.Look(ref screenSeamLines, "screenSeamLines", DefaultSeamLines);
             Scribe_Values.Look(ref screenHairLines, "screenHairLines", DefaultHairLines);
+            Scribe_Values.Look(ref outlineBrightness, "outlineBrightness", DefaultOutlineBrightness);
             Scribe_Values.Look(ref outlineReach, "outlineReach", DefaultOutlineReach);
             Scribe_Values.Look(ref outlineProbeDirs, "outlineProbeDirs", DefaultOutlineProbeDirs);
             Scribe_Values.Look(ref outlineProbeRings, "outlineProbeRings", DefaultOutlineProbeRings);
@@ -659,7 +659,10 @@ namespace M3AT
             {
                 bodyStyle = "";
             }
-            bodyStyle = WalkFigures.RenamedStyle(bodyStyle);
+            // (the humanoid body was called Stylized until 2026-12-11; renamed here rather than by WalkFigures.RenamedStyle:
+            // touching WalkFigures while the settings load ran its static constructor before the settings existed, so the
+            // other-races rule read the option as off and every race without an IsoRim pack was drawn as a flat card)
+            bodyStyle = bodyStyle == "Stylized" ? "Humanoid" : bodyStyle;
             Scribe_Values.Look(ref contentButton, "contentButton", true);
             Scribe_Collections.Look(ref packCosts, "packCosts", LookMode.Value, LookMode.Value);
             if (packCosts == null)
@@ -1105,6 +1108,7 @@ namespace M3AT
         private static void PawnsSection(Listing_Standard list)
         {
             Header(list, "M3AT_Pawns".Translate());
+            ContentView.BodyDropdown(list, SliderLabelShare);   // the content window's body choice, again here
             // An absolute height, shown with its share of the export's standard; back at the standard it is the default
             // again, so it follows the standard if that changes.
             float standard = WalkFigures.StandardHeight;
@@ -1317,8 +1321,8 @@ namespace M3AT
         }
 
         // How the faces are drawn (2026-12-09, Maru: every face option in a folded section of its own): the anime shading and
-        // its parts, each its own switch (FaceShading.cs, HairShadow.cs, FaceInk.cs), the face art's restyling, the eyes' and
-        // mouths' movement, and the face tuning.
+        // its parts, each its own switch (FaceShading.cs, HairShadow.cs, FaceInk.cs), the face art's restyling and the eyes'
+        // and mouths' movement. The face tuning went back to Advanced (2026-12-12, Maru).
         private static void FacesSection(Listing_Standard list)
         {
             FoldHeader(list, "M3AT_Faces".Translate(), "M3AT_FacesTip".Translate(), ref facesOpen);
@@ -1350,40 +1354,6 @@ namespace M3AT
                 "M3AT_EyeMovementTip".Translate(Settings.DefaultGazeStrength.ToStringPercent())) / GazeStep) * GazeStep;
             list.CheckboxLabeled("M3AT_TalkingMouths".Translate(), ref Settings.talkingMouths,
                 "M3AT_TalkingMouthsTip".Translate());
-            // The face tuning (FaceTuning.cs), opened over the map with the options closed so the face can be seen.
-            list.Gap(6f);
-            list.Label("M3AT_FaceTuningHeader".Translate());
-            list.Label("M3AT_FaceTuningIntro".Translate());
-            if (Current.ProgramState == ProgramState.Playing)
-            {
-                if (list.ButtonText("M3AT_FaceTuningOpen".Translate()))
-                {
-                    foreach (Window w in Find.WindowStack.Windows.ToList())
-                    {
-                        if (w.GetType().Name == "Dialog_ModSettings" || w.GetType().Name == "Dialog_Options")
-                        {
-                            w.Close(false);
-                        }
-                    }
-                    FaceTuning.Open();
-                }
-            }
-            else
-            {
-                list.Label("M3AT_FaceTuningNeedsGame".Translate());
-            }
-            int faced = Settings.faceTunes.Keys.Union(Settings.mouthTunes.Keys).Count();
-            if (faced > 0 && list.ButtonText("M3AT_FaceClearAll".Translate(faced)))
-            {
-                Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation("M3AT_FaceClearAllConfirm".Translate(faced), () =>
-                {
-                    Settings.faceTunes.Clear();
-                    Settings.mouthTunes.Clear();
-                    Settings.faceFits.Clear();
-                    Settings.faceFitRows.Clear();
-                    Settings.faceFitMouths.Clear();
-                }, true));
-            }
         }
 
         // Falls, flings and weapons.
@@ -1454,15 +1424,6 @@ namespace M3AT
                 "M3AT_OutlinesTip".Translate());
             if (Settings.outlines)
             {
-                    }
-                    // The clothes' and hair's edges take the self-outline's width and shade.
-                    list.CheckboxLabeled("M3AT_SeamLines".Translate(), ref Settings.screenSeamLines, "M3AT_SeamLinesTip".Translate());
-                    if (Settings.screenSeamLines)
-                    {
-                        list.CheckboxLabeled("M3AT_HairLines".Translate(), ref Settings.screenHairLines, "M3AT_HairLinesTip".Translate());
-                    }
-                    if (Settings.screenSelfOutlines || Settings.screenSeamLines)
-                    {
                 BeginSubOptions(list);
                 if (list.ButtonTextLabeledPct("M3AT_OutlineMode".Translate(), OutlineModeName(Settings.outlineMode), SliderLabelShare, TextAnchor.MiddleLeft, null,
                     "M3AT_OutlineModeTip".Translate()))
@@ -1493,6 +1454,15 @@ namespace M3AT
                     {
                         Settings.selfOutlineStep = Mathf.Round(Slider(list, "M3AT_SelfOutlineStep".Translate(), OutlineWidthName(Settings.selfOutlineStep),
                             Settings.selfOutlineStep, 0.02f, 0.3f, "M3AT_SelfOutlineStepTip".Translate(OutlineWidthName(Settings.DefaultSelfOutlineStep))) / 0.01f) * 0.01f;
+                    }
+                    // The clothes' and hair's edges take the self-outline's width and shade.
+                    list.CheckboxLabeled("M3AT_SeamLines".Translate(), ref Settings.screenSeamLines, "M3AT_SeamLinesTip".Translate());
+                    if (Settings.screenSeamLines)
+                    {
+                        list.CheckboxLabeled("M3AT_HairLines".Translate(), ref Settings.screenHairLines, "M3AT_HairLinesTip".Translate());
+                    }
+                    if (Settings.screenSelfOutlines || Settings.screenSeamLines)
+                    {
                         Settings.selfOutlineWidth = Mathf.Round(Slider(list, "M3AT_SelfOutlineWidth".Translate(), OutlineWidthName(Settings.selfOutlineWidth),
                             Settings.selfOutlineWidth, OutlineWidthLeast, OutlineWidthMost,
                             "M3AT_SelfOutlineWidthTip".Translate(OutlineWidthName(Settings.DefaultSelfOutlineWidth))) / OutlineWidthStep) * OutlineWidthStep;
@@ -1680,7 +1650,8 @@ namespace M3AT
         }
 
         // Tools few players need, folded away until its header is clicked: the elbow and shoulder detail's distance (at the
-        // top, only for a body with the rig). (The face tuning and the face art's restyling are in Faces since 2026-12-09.)
+        // top, only for a body with the rig) and the face tuning (back here from Faces, 2026-12-12, Maru; the face art's
+        // restyling stays in Faces).
         private static void AdvancedSection(Listing_Standard list)
         {
             FoldHeader(list, "M3AT_Advanced".Translate(), "M3AT_AdvancedTip".Translate(), ref advancedOpen);
@@ -1710,6 +1681,40 @@ namespace M3AT
             // Moved here from the Content tab, where it took room from the packs: few will want the button gone.
             list.CheckboxLabeled("M3AT_ContentButton".Translate(), ref Settings.contentButton,
                 "M3AT_ContentButtonTip".Translate());
+            // The face tuning (FaceTuning.cs), opened over the map with the options closed so the face can be seen.
+            list.Gap(6f);
+            list.Label("M3AT_FaceTuningHeader".Translate());
+            list.Label("M3AT_FaceTuningIntro".Translate());
+            if (Current.ProgramState == ProgramState.Playing)
+            {
+                if (list.ButtonText("M3AT_FaceTuningOpen".Translate()))
+                {
+                    foreach (Window w in Find.WindowStack.Windows.ToList())
+                    {
+                        if (w.GetType().Name == "Dialog_ModSettings" || w.GetType().Name == "Dialog_Options")
+                        {
+                            w.Close(false);
+                        }
+                    }
+                    FaceTuning.Open();
+                }
+            }
+            else
+            {
+                list.Label("M3AT_FaceTuningNeedsGame".Translate());
+            }
+            int faced = Settings.faceTunes.Keys.Union(Settings.mouthTunes.Keys).Count();
+            if (faced > 0 && list.ButtonText("M3AT_FaceClearAll".Translate(faced)))
+            {
+                Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation("M3AT_FaceClearAllConfirm".Translate(faced), () =>
+                {
+                    Settings.faceTunes.Clear();
+                    Settings.mouthTunes.Clear();
+                    Settings.faceFits.Clear();
+                    Settings.faceFitRows.Clear();
+                    Settings.faceFitMouths.Clear();
+                }, true));
+            }
         }
 
         // The screen-space outline's edge pass, under the outline style while it is screen-space (the only style that reads

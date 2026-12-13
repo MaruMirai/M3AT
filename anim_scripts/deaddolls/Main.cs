@@ -79,6 +79,37 @@ namespace M3AT
             return sb.ToString();
         }
 
+        // --trace: each tick's bones (model-space turn as w x y z, then the parent-relative turn) and the drawn joints,
+        // a line a tick: "tick upper legs | bone qw qx qy qz rw rx ry rz ... | joints x y z ...".
+        internal static TextWriter HarnessTrace;
+        internal static bool HarnessFlung = Environment.GetEnvironmentVariable("DOLL_FLUNG") == "1";
+        internal static bool HarnessBuckle = Environment.GetEnvironmentVariable("DOLL_BUCKLE") != "0";
+        private void TraceTick(Posed p, Ragdoll doll, int tick, float upper, float legs)
+        {
+            StringBuilder sb = new StringBuilder();
+            Func<float, string> num = f => f.ToString("0.#####", CultureInfo.InvariantCulture);
+            sb.Append(tick).Append(' ').Append(num(upper)).Append(' ').Append(num(legs)).Append(' ').Append(doll.Settled ? 1 : 0).Append(" |");
+            foreach (KeyValuePair<string, int> pair in boneIndex.OrderBy(kv => kv.Value))
+            {
+                int b = pair.Value, parent = boneParent[b];
+                Quaternion q = p.whole[b].rotation;
+                Quaternion r = parent < 0 ? q : Quaternion.Inverse(p.whole[parent].rotation) * q;
+                sb.Append(' ').Append(pair.Key);
+                foreach (float f in new[] { q.w, q.x, q.y, q.z, r.w, r.x, r.y, r.z })
+                {
+                    sb.Append(' ').Append(num(f));
+                }
+                Vector3 h = p.whole[b].MultiplyPoint3x4(p.shape.boneHead[b]);
+                sb.Append(' ').Append(num(h.x)).Append(' ').Append(num(h.y)).Append(' ').Append(num(h.z));
+            }
+            sb.Append(" |");
+            foreach (Vector3 v in doll.drawn)
+            {
+                sb.Append(' ').Append(num(v.x)).Append(' ').Append(num(v.y)).Append(' ').Append(num(v.z));
+            }
+            HarnessTrace.WriteLine(sb.ToString());
+        }
+
         // WalkFigures' numbers.
         private const float HarnessFallHurry = 1.5f, HarnessFallOut = 0.8f;
         private const float HarnessUpperLetGo = 0.45f, HarnessLegsLetGo = 0.65f;
@@ -120,6 +151,14 @@ namespace M3AT
             float hit = Mathf.Clamp01(speed / HarnessHitFull);
             float agrees = speed > 0f ? FallAgrees(fall, whole, way) : 1f;
             float held = Mathf.Lerp(1f - 0.8f * hit, 1f, (agrees + 1f) / 2f);
+            if (HarnessFlung && speed >= 2f)
+            {
+                held = 0f;   // (WalkFigures: flung faster than FlingLetGo, let go at once, and its legs give way)
+                if (HarnessBuckle)
+                {
+                    Buckle(p, doll);
+                }
+            }
             int tick = 0;
             const float Tick = 1f / 60f;
             for (; tick < 60 * 12; tick++)
@@ -136,7 +175,11 @@ namespace M3AT
                     legs = (1f - Mathf.SmoothStep(0f, 1f, fallen / Mathf.Lerp(HarnessLegsLetGo, HarnessLegsLetGo * 0.5f, hit))) * held;
                 }
                 Ragdolled(p, doll, Tick, upper, legs, Matrix4x4.identity, 1f);
-                if (doll.Settled && fallen >= 1f)
+                if (HarnessTrace != null)
+                {
+                    TraceTick(p, doll, tick, upper, legs);
+                }
+                if (doll.Settled && fallen >= 1f && HarnessTrace == null)
                 {
                     break;
                 }
@@ -237,7 +280,11 @@ namespace M3AT
             float[] speeds = { 0.3f, 0.9f, 1.6f, 2.56f };
             for (int i = 2; i < argv.Length; i++)
             {
-                if (argv[i] == "--ways")
+                if (argv[i] == "--trace")
+                {
+                    i += 3;
+                }
+                else if (argv[i] == "--ways")
                 {
                     ways = int.Parse(argv[++i], CultureInfo.InvariantCulture);
                 }
@@ -247,6 +294,18 @@ namespace M3AT
                 }
             }
             SkinnedFigure s = SkinnedFigure.HarnessDolls(folder);
+            int traceAt = Array.IndexOf(argv, "--trace");
+            if (traceAt >= 0)
+            {
+                // --trace <fall> <way degrees> <speed>: one drop, every tick written to out.
+                using (StreamWriter w = new StreamWriter(outPath))
+                {
+                    SkinnedFigure.HarnessTrace = w;
+                    s.HarnessDrop(argv[traceAt + 1], float.Parse(argv[traceAt + 2], CultureInfo.InvariantCulture), float.Parse(argv[traceAt + 3], CultureInfo.InvariantCulture));
+                }
+                Console.WriteLine("TRACED to " + outPath);
+                return 0;
+            }
             List<string> falls = new List<string> { "die" };
             for (int k = 2; k < 40; k++)
             {

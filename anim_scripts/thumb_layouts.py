@@ -64,9 +64,10 @@ def title(img, where, subtitle=True, size=150, at=None):
         tx, ty = 24, 14
         sx = tx + wide + round(22 * k)
         lines = [(sx, ty + round(30 * k), "Maru's 3D"), (sx, ty + round(84 * k), "Animated Toons")]
-    if at in ("br", "bl", "tr", "tl"):   # (a corner: the letters' own box against the edges, 28 px in, 22 px down/up)
+    if at in ("br", "bl", "tr", "tl", "bm", "tm"):   # (a corner or the middle of an edge: the letters' own box 28 px in, 22 px down/up)
         box = sh.textbbox((0, 0), "M3AT", font=big)
-        at = (W - box[2] - 28 if at[1] == "r" else 28 - box[0], H - box[3] - 22 if at[0] == "b" else 22 - box[1])
+        at = ((W - box[2] - box[0]) // 2 if at[1] == "m" else W - box[2] - 28 if at[1] == "r" else 28 - box[0],
+              H - box[3] - 22 if at[0] == "b" else 22 - box[1])
         lines = []
     if at is not None:
         dx, dy = at[0] - tx, at[1] - ty
@@ -87,8 +88,14 @@ def title(img, where, subtitle=True, size=150, at=None):
 
 def title_of(img, spec):
     """The title as a spec asks: "title", "subtitle" (default true), "title_size", "title_at" [x, y] or a corner
-    ("tl", "tr", "bl", "br"); "title_behind" true draws it under the pawns."""
-    return title(img, spec.get("title", "left"), spec.get("subtitle", True), spec.get("title_size", 150), spec.get("title_at"))
+    ("tl", "tr", "bl", "br") or an edge's middle ("tm", "bm"); "title_alpha" below 1 for a see-through title; "title_behind" true draws it under the pawns."""
+    alpha = spec.get("title_alpha", 1.0)   # (below 1: the title see-through, letters and their shadow alike)
+    if alpha >= 1:
+        return title(img, spec.get("title", "left"), spec.get("subtitle", True), spec.get("title_size", 150), spec.get("title_at"))
+    layer = title(Image.new("RGBA", img.size, (0, 0, 0, 0)), spec.get("title", "left"), spec.get("subtitle", True),
+                  spec.get("title_size", 150), spec.get("title_at"))
+    layer.putalpha(layer.getchannel("A").point(lambda v: round(v * alpha)))
+    return Image.alpha_composite(img.convert("RGBA"), layer)
 
 
 def main():

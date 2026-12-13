@@ -320,3 +320,29 @@ What worked, and the traps:
   finder had picked 2.9 s. To find such a span: print each frame's change from the last to see where the strikes fall,
   then measure seams only for spans starting in the rest before one. Result `layouts/g_carry_chop_wolfein_*`: loops of
   1.6-1.7 s, Steam GIFs 720 wide with 96 colours (had been 560-640 wide with 48-64).
+- **Pops and crossfades (2026-12-11/12):** Maru saw jerky jumps in the new pistol takes. They were in the game's own photos:
+  for several shooters the upper body snaps to another pose for 1-3 frames just before each shot (every 15 frames) and
+  back. **Probably a real draw glitch in play** (a tick or two before an autopistol shot), not looked into yet; the Genie
+  and Yttakin barely show it. `cutout_library.py` now replaces such runs (1-3 frames that leave a pose and come straight
+  back to it) with the frame before (`--keep-pops` leaves them); a recoil doesn't return that fast and is kept. Waves:
+  one gesture of about 2.5 s from rest to rest whose ends never quite match (the mouth mid-word), so `--blend N` cuts N
+  frames past the loop's end and crossfades them (premultiplied) into its first N; the waves use `--span 85 --min 2.8
+  --max 3.6 --blend 6` (`spans.txt`). New takes: `wave_<hair>` (the same woman bare-headed, `CutSceneWave(hair)`, seed
+  1919; her face layers still vary between takes), `wolfchop_<hair>`, `pistol_<who>` (vanilla people), all chibi, all from
+  the carrier's angle but the waves. A take run without M3AT Apparel (the autotest's `w.xml` list lacks it) gets
+  trousers for the wave's skirt.
+- **In-game outlines in cut-outs (2026-12-13, Maru):** IsoRim's photo (`Api.CaptureView`) makes no scene grabs, so our
+  screen-space outline is drawn there as the plain silhouette (lighter, no lines inside the figure or at clothing edges):
+  every cut-out before this had it. `M3AT_CUT_VIEW=main` takes the pairs from the main view instead
+  (`Api.RequestSceneImage`, `CutScenePicture`): the main camera put on the cut pose (the autotest's `Pose`, with the cut's
+  40-degree field of view, `cutViewFov`), and the subject left out of its picture by our drawer
+  (`WalkFigures.HiddenTestPawn`, test-only: `DrawFigure` returns true without drawing, so IsoRim draws nothing of it,
+  shadow included; nothing was left behind in five takes). Each picture is halved (2x2 averaged) in the game; the window
+  here was 2426x2125, so frames are 1213x1062. Cut into `<library>/<take>/mainview/`. `M3AT_BODYSTYLE=chibi` (new) forces
+  the chibi's own body for a run whatever the player chose (Maru's settings were on Humanoid from 2026-12-13).
+- **Hiding the subject broke its eases (2026-12-13):** the first main-view pistol take fired from the chest, never at eye
+  level. Our drawer counts a pawn as drawn on only if it was drawn within 2 frames (`recent`, and about ten such checks:
+  aim, duck, cover, step, getting up, pools, tail...); the main-view pair hides the subject for about 7 frames a moment,
+  so every moment its eases started afresh and the aim snapped to the moment's target, lower between shots. They all read
+  `WalkFigures.SeenGap` now (2 in play; the cut-outs set 15 while taking main-view pictures, `CutEnd` puts it back). The
+  five main-view takes were filmed again after the fix; the first versions are in `<library>/_old/`.

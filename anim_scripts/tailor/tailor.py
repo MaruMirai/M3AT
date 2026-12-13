@@ -33,7 +33,7 @@ import fabric
 
 # ------------------------------------------------------------------------------------------------------------ openings
 KIND_WORDS = [('neck', 'neck'), ('collar', 'neck'), ('armhole', 'armhole'), ('sleeve', 'sleeve'), ('wrist', 'cuff'),
-              ('waist', 'waist'), ('ankle', 'leg'), ('_leg', 'leg'), ('thigh_top', 'leg'), ('stocking_top', 'leg'),
+              ('waist', 'waist'), ('ankle', 'leg'), ('trouser_cuff', 'leg'), ('_leg', 'leg'), ('thigh_top', 'leg'), ('stocking_top', 'leg'),
               ('boot_top', 'leg'), ('hem', 'hem'), ('coat_hip', 'hem'), ('_top', 'top'), ('_band', 'hem'),
               ('_bottom', 'hem')]
 

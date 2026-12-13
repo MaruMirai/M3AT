@@ -1011,6 +1011,41 @@ lengths and girths, not an adult's absolute sizes, so it stays in the chibi's fa
     Blender IK aimed the hands ~10% further from the feet than the game (`StyleDrawnScale`); now scaled by the chibi
     rig's scale over the style's. The night's Blender videos of those clips had the fault; the game was right.
 
+
+**A posable copy on the current body, and the gym clips on it (2026-12-12, Maru asked for Humanoid versions of the Rimbody page).**
+`Models/v2body.blend` has the Humanoid keys but no copy to pose, and `build_blend.py` can't be re-run (its data folder is the
+body before the chest rebuild). `anim_scripts/stylized/posable_now.py` makes one: `dump` reads an older posable file's
+`metarig_stylized` (tails, rolls, driver expressions) into a json, `build` copies the current rig and Body/Head as
+build_blend.py does, puts the joints at the current `Humanoid joints (json)` moves (the head joint has moved 0.23 units
+since Dec 10, head t2), takes the drivers' rewritten expressions from the dump, sets the head's shrink from
+`M3AT body styles (json)` (1.0 now; the Dec 10 copy's 1.2 shrank the new head twice) and grows the copy to the chibi's
+height by measuring (x1.069), not by the old scale drivers. **The Head's `Humanoid` key isn't driven by Body's in the
+current file**: set it by hand, or the head stays the chibi's shrunk and sinks into the shoulders. File:
+`Models/unused/v2body_humanoid_posable_2026-12-12.blend` (from `v2body_stylized_2026-12-10.blend`'s dump). Its idle matches the game's Humanoid.
+`anim_scripts/mocap/render_gym_style.py <posable .blend> <out> [clips] [--jobs n] [--size px] [--slow k] [--no-ik]`
+renders anim.txt's gym clips (props from its gym_prop/gym_fixed lines, in model space for both figures) as 2x2 videos,
+chibi beside the style, with arm_ik.py's object rule for every gym clip (hands to the chibi's hand places). The game's
+`StyleArms.ObjectClips` doesn't list the gym clips, so in the game the Humanoid's hands miss the bar; `--no-ik` shows that.
+Videos `previews/rimbody_humanoid_2026-12-12/`, a section at the top of `previews/rimbody_latest.html`; not judged by Maru.
+Seven Blender jobs at once failed silently when memory was short (4 GB free); three worked (6 minutes for all 21 clips).
+**Round 2 (2026-12-12 evening, Maru's notes on round 1):** in the game, `StyleArms.ObjectClips` now has `gym_` (every gym clip's hands
+at the chibi's hand places) and `FreeArmClips` has `gym_dummy` (its guard the style's own arms; `ObjectClip` leaves out free clips);
+`arm_ik.py` matches (`FREE_CLIPS`). In Blender, `render_gym_style.py`'s `FITS` give the Humanoid its own fits (rendered for Maru,
+not in the game): `reach` (each wrist at the style's shoulder plus the chibi's shoulder-to-wrist grown by the arms' length ratio,
+so full extension where the chibi's is full; bench, dumbbell press and curl, chunk press), `follow`/`rigid` (the props moved with
+the hands), `neck` (the squat's bar on the style's own `spine.004`), `hang` (pull-ups: the body lowered till the arms hang
+straight, only while the chibi's wrists are near the rail's height, never the feet into the floor), `lie` (the ball: moved level
+toward the ball's middle by the skin's gap to it), `meet` (the deadlift's bar brought to the hands by their shortfall while the
+chibi's hands are on it), `free` (the dummy). The curl's Humanoid is posed from `curl_take` (before the chibi's elbows were
+opened off its head). A clip given as `gym_x=key` is posed from `gym_procedural.CLIPS[key]` (checked against the export: the
+push-up both ways matches to a few pixels). `arm_ik.solve_arms(targets=...)` takes explicit wrist places (keys `.L`/`.R`,
+armature space; round 1's first try passed `L`/`R` and was silently ignored). **To ship the fits** the game needs a style's own
+versions of clips: bake the fitted Humanoid pose and props as e.g. `gym_bench@Humanoid` in anim.txt (turns from the posable rig,
+hips as baked, so the game must skip `legScale` and StyleArms for them) and have RimbodyMotion pick them by the pawn's style.
+Not built.
+Round 3: `lie` now pins (the style's hips follow the chibi's hip path exactly, moved by one offset for the clip: across, the gap
+fit's mean, three passes; up, the style's mean extra hip height), as the frame-by-frame gap slid it about; `meet_up` (the
+deadlift 0.02 cells more, eased by the bar's height off its lowest: the style's bigger hand closes further from the wrist).
 ## A curvy body key from a player's character (2026-12-09; not judged by Maru, nothing in the game)
 
 A player gave Maru "Character Export.blend" to have in the game: a curvy anime woman (541-vertex nude body, a 156-vertex
@@ -1137,7 +1172,107 @@ grown pawn. Nothing changes for an export without one, so the shipped body is as
   (`Models/unused/humanoid_armour_keys_2026-12-12/power_armour_humanoid_keys.blend`: the armour on the rig's body, each key
   driven by the body's, `show_old` to compare) and found it fine as is. Mods' own hard garments are still fitted by bones
   in the game (`ModGarments.FitKeys`): left to their makers (Maru), who can make armour `made_on Humanoid`.
-
+- **Hard armours' collars lowered on the Humanoid (2026-12-13, Maru, on the devlog cast's marine, the power armour: "the
+  armor is still being pulled way up into the head"):** every hard armour but plate has a collar ring weighted to the
+  head bone (0.9-1.0). On the chibi its top (0.90 cells) stops at the head's lowest point (0.897); on the Humanoid,
+  fitted from the skin, it topped out at 0.972-0.979, above the head's lowest point (0.952), riding up the nape and the
+  sides of the head, a hump behind the helmet from behind and three quarters. **Fix (own Humanoid keys only, the chibi
+  unchanged):** `Models/unused/armour_collar_humanoid_2026-12-13/collar_squash.py` squashes the collar down towards 0.90
+  cells as drawn on the Humanoid so its top is at 0.93 (fully where the head weight is 0.5 or more, less below, fading out
+  0.16-0.22 cells off the middle; at most 0.044-0.049 cells), into the Humanoid key of the ten (`PowerArmor` and its
+  `Prestige`, `ArmorMarineGrenadier`, `ArmorCataphract`, its `Prestige` and `Phoenix`, `ArmorRecon` and its `Prestige`,
+  `ArmorLocust`, `MechlordSuit`). Put into the .glb files by `style_keys_to_glb.py`, but `keys_into_glb.py` for
+  MechlordSuit (Blender's round trip added 2 vertices and failed its check) and for the grenadier, Phoenix and locust
+  (the round trip nudged vertices 0.00001, which flipped centre-line ties and moved their other keys by up to 0.03);
+  then a plain export gave exactly the wanted Humanoid key and every other key as installed, and its ten garment files
+  were installed. A milder version (top at 0.945, meeting the head) was tried in the game too; pictures (devlog cast,
+  Humanoid, now / 0.945 / 0.93): `previews/armour_collar_humanoid_2026-12-13/marine_collar_compare.png`. No neck shows
+  under the helmets. Files before: that folder's `glb_before/` and `installed_before/`. **A refit
+  (`M3AT_STYLE_REFIT=1`) fits the collar from the skin again and undoes this: run `collar_squash.py` after it.**
+  Trap met on the way: offline, a garment's own `ShrinkHead` key must be kept for what isn't on the head (EvenShrink.cs
+  lerps it to the head's even shrink by head weight, so at weight 0 it stays whole); taking it off made the backpacks'
+  top edge look lifted 0.05 cells into a plate behind the head, which the game never drew.
+- **Footwear's Humanoid key (2026-12-12, Maru: the tops of the shoes and boots "tangled and spiky", mainly "the steep
+  angle of the tongue, where the front goes up way too high"; Blender renders looked good to Maru, in the game not judged):**
+  two causes, both in the plain fit. (1) The push back out of the reshaped skin (`fit_one`) snapped half the shoe's points
+  (46 of 95 a foot, up to 0.034 cells) to the nearest skin of the Humanoid's longer, taller foot, which jumps between
+  faces: folds down the sides. (2) The top hem lies across the band from the body's top foot ring (128-136 on the right;
+  about 0.065 cells high on Humanoid, barely moved) to the ankle ring (119-127, lifted 0.046), and climbed with it by how
+  far up it each point lay: 0.135 at the front (the chibi 0.113), 0.086 at the heel (0.104). **`STYLE_CARRY`
+  (`style_carried`), for garments with a `style_carry` property, the style key only (its corrections as before):** each
+  point carried by its rest skin triangle at its gap along the triangle's new normal; with `'hem'` (Shoes, Boots, Socks)
+  each open ring keeps its rest heights (plus its mean rise: Shoes 0.0004, Boots 0.014), is laid back on the reshaped skin
+  at its gap, and its moves are smoothed along it 6 times (Shoes' hem now 0.104-0.113, Boots' 0.138-0.143); Sandals `True`
+  (carried only); `'cuffs'` (Pants, FlakPants, LongJohns: their cuffs lie in the same band) takes the carried, levelled
+  moves for the open rings below `STYLE_CARRY_LOW` (6 rig units) alone, the rest of the garment fitted as before (Pants'
+  cuff 0.082-0.092 on Humanoid, 0.088-0.099 chibi). Tried and dropped: the ring inside the hem taking half the hem's change
+  (pulled down into the Humanoid's flat instep: skin through a diamond on the shoe's front); smoothing the sandals' strap
+  edges (a lumpier toe).
+- **Maru's cuff line (2026-12-13; drawn as a cut on the right leg in `Models/unused/panthem.blend`, meant only to show
+  where the loop goes, not to go into the body):** with the hem across the shoes' triangles, a shoe triangle crossing it had
+  one corner tucked under the cuff and one not, and the shoe's dark top came through the trousers in specks at any offset.
+  The body was cut along the line for an hour the same morning (`anim_scripts/cuff_ring/`, kept, not used); put back.
+  - **`trouser_cuff` is Maru's line exactly:** a new kind of loop, `"path": {"exact": 1}` (`loop_cut.exact_nodes`, the
+    editor's "The points are the hem"): its points are the hem's own points, each on the body edge or vertex it lies on,
+    joined straight across the triangles between, nothing snapped. His ten points on the front and sides (the eleventh,
+    inside a triangle, left out: the hem passes 0.02 from it) and the foot's ring at the back (vertices 326-328, 333 on
+    the left). `Models/unused/agent_work/cuffring_2026-12-13/hem_loop.py` made it from `anim_scripts/cuff_ring/cuff_ring.json`.
+  - **Shoes and Socks are creased along it** (`garments.json` `"rings": ["trouser_cuff"]`, `loop_cut.creases`): their
+    triangles are split along that loop's hem and both sides kept, so the cuff lies on a ring of the shoe's own and no shoe
+    triangle crosses it (each is wholly under the trousers, not drawn, or wholly below). The crease's points are pinned to
+    the body's edges as the cuff's are (`PinnedHems.PinsOf` and `find_pins.py` look inside an `under_legwear` garment too,
+    not only at its rim), or the two would part as the ankle bends.
+  - Pants, FlakPants, LongJohns, Shoes and Socks rebuilt, unwrapped, tailored, Humanoid keys written. `try`, skin through
+    over the 27 poses: Pants 3.36 to 6.05, LongJohns 4.02 to 6.54 (the heel through the back of the line, lower than the
+    old cuff, with the foot pointed: the shoes cover it), Shoes 1.24 as before. Only those five files went into the mod.
+  - **The screen outline** ranked the shoes worn with the trousers (same apparel) over them, so the ink line fell on the
+    shoe's side of the cuff: `EdgeOrder.Covers` takes the same `underLegwear` exception as `OverOf`.
+  - Seen in the game (`cuffseam`, dark shoes under grey trousers): chibi clean; Humanoid with two specks left at the outer
+    corner of a cuff (Female front, Hulk).
+  - `style_carry` `'cuffs'` no longer levels the cuff (it is on the shoe's crease, and moves with it); a garment point over
+    a body vertex is carried along the skin's normal there.
+  - `SkinnedFigure.UnderOf`: a shoe corner within `HemSame` (0.004 cells) of a cuff point counts as under it.
+  - `garments.json` had been put back to the shared `ankle` hem by a session working on another garment from an old copy;
+    set again.
+- **The trousers off the shoes' hem (same day, Maru: the shared hem "is a holdover from the original body where clothes had
+  to match body faces fully"):** `SEAMS` is empty (it had shared only 7 of the 48 cuff points since the loop-cut rebuild,
+  `SEAM_NEAR` 1e-4 against cuffs 0.001-0.01 units off the shoes' ring) and `garments.json`'s `meet` is gone from Pants and
+  FlakPants. They are cut on a loop of their own, **`trouser_cuff`**: `ankle` copied, down 0.35 units, its back four points
+  (0-3) up 0.2 again, so the cuff is 0.35 below the shoes' top at the front and 0.15 at the back, inside the shoe (the
+  shoe 0.15 off the skin over the trousers' 0.1; the game hides the trousers' triangles under it, `HideGarments`, and
+  tucks the cuff's edge, `TuckUnder`). Lowered all round the heel came through the cuff's back when the foot pointed
+  (`try`: show-through sum 3.10 installed, 6.63 all round, 3.36 with the back raised; the worst left at the heel in
+  pool_climb and run6, where shoes cover it). Shoes and Socks stay on `ankle`. **LongJohns on `trouser_cuff` too (Maru: rebuild it on the new
+  shoulders):** rebuilt on the lowered neck (below), its neckline comes out a slightly shallower V; 612 vertices, 734
+  triangles (603, 732 before), `try` show-through 3.08 to 4.24 (the heel in pool_climb and run6, as the trousers), thin
+  triangles under 5 degrees 8 to 16; built, unwrapped, tailored and its key copies zeroed as the trousers. The .glb before
+  (the neck work's `follow_body.py` carry) is `glb_before_keys/LongJohns.glb` there.
+  `tailor.py`'s `KIND_WORDS` reads `trouser_cuff` as a leg opening. Pants and FlakPants rebuilt (`lg.sh build`),
+  re-unwrapped (`paint_cloth.py --kind wrap`), tailored (`dump_rig.py` again, `tailor.py --into`), and the copies of the
+  body's `Humanoid*` and `Armoured` keys the build writes zeroed (`zero_body_keys.py --keep` the rest, as the installed
+  ones had them under the old name `Stylized`, which nothing reads); 284 vertices and 340 triangles, as before. Work and
+  everything before: `Models/unused/agent_work/cuffs_2026-12-12/` (`inst/` the .glb before, `glb_before_keys/` the seven
+  before their keys, `chibi_before/` the mod's files before, `lib/`, the `try*` folders).
+- **Kept as each garment's own keys (Maru: "do it with a key so mod makers can tell how things will look on each body"):**
+  `style_keys_to_glb.py` wrote the seven Humanoid keys from that export into Shoes, Boots, Socks, Sandals, Pants,
+  FlakPants and LongJohns `.glb`, so the export takes them as hand keys from now on (`STYLE_CARRY` only remakes them:
+  after the Humanoid body changes, zero them, export, and write them again). Two faults in that script mended on the way:
+  its glTF export kept 4 bone influences (paint_cloth's garments carry more: "weights CHANGED") and dropped the object's
+  custom properties (`tint_mask`, `from_loops`); now `export_all_influences` and `export_extras`, and its check compares
+  the properties too. The old `Stylized*` keys are still in five of them (unread). **Mods' own footwear** is fitted in the
+  game by `ModGarments.FitKeys` (the plain fit, push included), so another mod's shoes would fold and climb on Humanoid
+  the same way unless made `made_on Humanoid` or given their own Humanoid key: not changed.
+- Into the mod: `garment_{Shoes,Boots,Socks,Sandals}.txt` (Humanoid key), `garment_{Pants,FlakPants,LongJohns}.txt`/`.png`
+  (the new cut), from scratch exports.
+- **With pinned hems (`PinnedHems.cs`):** pins are found on the chibi at rest; in a body shape the pin's correction is
+  worked out on that shape's edge and cancels unbent, so a keyed hem point sits where its key puts it in every shape at
+  rest, its part along the edge follows the edge through bends, and only what the key moved it off the edge is posed by
+  the blended weights. Measured (`find_pins.py` on the export, then each pin against its edge in the shape): on the chibi
+  0 off; on Humanoid the levelled hems lie off their edges by mean 0.010-0.014, most 0.021 cells (Shoes, Socks, Pants;
+  Boots 0.017), so a hard ankle bend can let them drift under about 0.01 cells. Not seen in the game's stills. The last export's clip bake was killed
+  (earlyoom picks Blender when memory runs short; its garments were complete), so check `anim.txt` came from a full run
+  before copying one in. Checked in Blender renders of the exported files (rest pose; scratchpad `feet_bl.py`, not kept)
+  and in the game (`bodystyle` with `M3AT_BODYSTYLE=Humanoid M3AT_STYLE_WEAR="Apparel_BasicShirt Apparel_Pants"`).
 
 ## Hip helper bones for sitting (2026-12-11, Maru: "try helper bones to help the hip thigh joints in a seated position"; not judged, not in `Models/v2body.blend`, not exported)
 

@@ -347,6 +347,61 @@ namespace M3AT
             list.GapLine(10f);
         }
 
+        // The same choice as BodyChoice, as a drop-down box at the top of the options' Pawns section: the chibi, each body
+        // style and each pack that changes the body. Nothing is drawn while there is only the chibi to choose.
+        internal static void BodyDropdown(Listing_Standard list, float labelShare)
+        {
+            SkinnedFigure skin = WalkFigures.SkinForAddOns;
+            if (skin == null)
+            {
+                return;
+            }
+            List<AddOns.AddOn> bodies = ContentSources.Packs().Where(a => MeshBody(a, ContentPart.BodyShape)).ToList();
+            IList<string> styles = skin.BodyStyles;
+            if (bodies.Count == 0 && styles.Count == 0)
+            {
+                return;
+            }
+            AddOns.AddOn on = bodies.FirstOrDefault(a => ContentSources.UsesPack(a.packageId, ContentPart.BodyShape));
+            Settings settings = SettingsMod.Settings;
+            string chosen = settings != null && on == null && skin.HasStyle(settings.bodyStyle) ? settings.bodyStyle : null;
+            string shown = on != null ? "M3AT_BodyChoicePack".Translate(on.name).ToString()
+                : chosen != null ? "M3AT_BodyStyle".Translate(chosen).ToString() : "M3AT_BodyChibi".Translate().ToString();
+            string tip = bodies.Count > 0 ? "M3AT_BodyChoiceTip".Translate() + "\n\n" + "M3AT_BodyChoiceNote".Translate() : "M3AT_BodyChoiceStylesNote".Translate().ToString();
+            if (!list.ButtonTextLabeledPct("M3AT_BodyChoice".Translate(), shown, labelShare, TextAnchor.MiddleLeft, null, tip))
+            {
+                return;
+            }
+            List<FloatMenuOption> options = new List<FloatMenuOption>();
+            options.Add(new FloatMenuOption("M3AT_BodyChibi".Translate(), () =>
+            {
+                SetStyle(null);
+                if (on != null)
+                {
+                    ContentSources.SetBody(null);
+                }
+            }));
+            foreach (string style in styles)
+            {
+                string picked = style;
+                options.Add(new FloatMenuOption("M3AT_BodyStyle".Translate(style), () =>
+                {
+                    SetStyle(picked);
+                    if (on != null)
+                    {
+                        ContentSources.SetBody(null);   // a style is a shape of M3AT's own body, not a pack's
+                    }
+                }));
+            }
+            foreach (AddOns.AddOn a in bodies)
+            {
+                string id = a.packageId;
+                options.Add(new FloatMenuOption("M3AT_BodyChoicePack".Translate(a.name) + " (" + "M3AT_BodyChoiceNote".Translate() + ")",
+                    () => ContentSources.SetBody(id)));
+            }
+            Find.WindowStack.Add(new FloatMenu(options));
+        }
+
         // A body style chosen (null: the chibi's own), saved; it takes effect at once, as every draw asks for its shape.
         private static void SetStyle(string style)
         {

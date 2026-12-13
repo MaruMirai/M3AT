@@ -118,6 +118,24 @@ class Laid:
     def cross(self):
         """The crossed edges: {(i, j): share from i}."""
         self.crossed = {}
+        if getattr(self, 'exact', None):
+            # Its own points; at a body vertex on it, the edges leaving to one side count as crossed there, so the two
+            # sides come apart (flood).
+            K = self.exact
+            P = [exact_place(k) for k in K]
+            on = {k[1] for k in K if k[0] == 'v'}
+            for n, k in enumerate(K):
+                if k[0] == 'e':
+                    self.crossed[(k[1], k[2])] = k[3]
+                    continue
+                a, b = P[n - 1] - P[n], P[(n + 1) % len(K)] - P[n]
+                _, s = self.dist(P[n])
+                side = self.N[s].cross(b.normalized() - a.normalized())
+                for j in neigh[k[1]]:
+                    if j not in on and (V[j] - P[n]).dot(side) > 0:
+                        i, j = min(k[1], j), max(k[1], j)
+                        self.crossed.setdefault((i, j), 0.001 if i == k[1] else 0.999)
+            return
         for i, j in edges:
             A, B = V[i], V[j]
             L = (B - A).length
@@ -202,6 +220,57 @@ def tris_of_edge():
 TRIS_OF_EDGE = None
 
 
+EXACT_ON = 0.03     # rig units: a point of an exact loop this near a body vertex is on it
+EXACT_OFF = 0.1     # and one further than this from every body edge isn't a hem point
+
+
+def exact_nodes(L, entry):
+    """A loop with "path": {"exact": 1}: its control points are the hem's own points, in order, each on the body vertex
+    or edge it lies on, joined straight across the triangles between (a hem drawn by hand on the body's edges, closer to
+    its vertices than a curve laid through them can keep to). [('v', i) or ('e', i, j, share)], or None, saying why,
+    where a point is on no edge or two neighbours share no triangle: the hem is then found as any other's."""
+    if not entry.get('mirror') and not entry.get('asymmetric') and symmetric:
+        print('  PATH %s: exact is for a loop round a limb or an asymmetric one; its hem is found near the curve' % L.name)
+        return None
+    nodes = []
+    for n, cp in enumerate(entry['points']):
+        p = common.from_bone(body, cp['bone'], cp['at'])
+        at, _, k, _ = body.nearest(p)
+        tri = body.tris[k]
+        if L.name.endswith('.R'):
+            at = Vector((-at.x, at.y, at.z))
+            tri = tuple(mirror[i] for i in tri)
+        v = min(tri, key=lambda i: (V[i] - at).length)
+        if (V[v] - at).length < EXACT_ON:
+            nodes.append(('v', v))
+            continue
+        best = None
+        for i, j in ((tri[0], tri[1]), (tri[1], tri[2]), (tri[2], tri[0])):
+            i, j = min(i, j), max(i, j)
+            ab = V[j] - V[i]
+            t = max(0.0, min(1.0, (at - V[i]).dot(ab) / ab.length_squared))
+            d = (V[i] + ab * t - at).length
+            if best is None or d < best[0]:
+                best = (d, i, j, t)
+        if best[0] > EXACT_OFF:
+            print('  PATH %s: point %d is on no body edge (%.2f off), so the hem is found near the curve' % (L.name, n, best[0]))
+            return None
+        nodes.append(('e',) + best[1:])
+    if L.name.endswith('.R'):
+        nodes.reverse()
+    faces = [set(t) for t in body.tris]
+    for a, b in zip(nodes, nodes[1:] + nodes[:1]):
+        both = set(a[1:2 if a[0] == 'v' else 3]) | set(b[1:2 if b[0] == 'v' else 3])
+        if not any(both <= f for f in faces):
+            print('  PATH %s: two neighbouring points share no triangle (%s, %s), so the hem is found near the curve' % (L.name, a, b))
+            return None
+    return nodes
+
+
+def exact_place(k):
+    return V[k[1]].copy() if k[0] == 'v' else V[k[1]].lerp(V[k[2]], k[3])
+
+
 def set_costs(L, entry):
     """L's hem costs from its loops.json entry, per curve sample (choose_path reads L.c_off[j] and the rest at the curve
     sample j nearest each step): the loop's "path" snap and its points' own snaps blended along the curve
@@ -227,6 +296,8 @@ def set_costs(L, entry):
     L.snaps = snaps
     L.c_off, L.c_cut, L.c_turn, L.c_reach = costs['off'], costs['cut'], costs['turn'], costs['reach']
     L.cost_slip = path.get('slip', PATH_SLIP)
+    L.exact = exact_nodes(L, entry) if path.get('exact') else None
+    L.each = path.get('each', 0.0)   # rig units: how far each hem point may go to a body vertex of its own (snap_each)
 
 
 def up_of(L):
@@ -278,6 +349,55 @@ def landed_text(x):
     return 'hem vs drawn line %+.2f (%+.2f to %+.2f; %s), + is %s' % (x['mean'], x['least'], x['most'], sides, x['word'])
 
 
+def snap_each(L, path, closed):
+    """The hem (choose_path's nodes in order; closed: its first node isn't repeated) with each point snapped on its own:
+    a crossing within L.each of an end of the body edge it is on goes onto that vertex, nearest first, and the rest stay
+    where they were drawn. Where snap moves the hem onto a ring as a whole, this takes the vertices it happens to pass.
+    The crossings beside it on the same vertex's other edges go with it, as the hem now meets those edges at the vertex.
+    Not onto a vertex the hem would then visit twice, nor, for a mirrored loop, one on the middle plane."""
+    path = list(path)
+    L.snapped = set()
+    wants = []
+    for k in path:
+        if k[0] == 'e':
+            _, i, j = k
+            t, length = L.crossed[(i, j)], (V[j] - V[i]).length
+            wants += [(t * length, i, k), ((1 - t) * length, j, k)]
+    for d, v, k in sorted(wants):
+        if d > L.each:
+            break
+        if k not in path or ('v', v) in path or (symmetric and L.name.endswith('.L') and V[v].x <= MIRROR_GAP):
+            continue
+        n = len(path)
+        at = {x for x in range(n) if path[x][0] == 'e' and v in path[x][1:]}
+        run = [path.index(k)]   # the crossings on v's edges, in a row through this one
+        for way in (1, -1):
+            x = run[0] + way
+            while (closed or 0 <= x < n) and x % n in at and x % n not in run:
+                run.append(x % n)
+                x += way
+        if len(run) != len(at) or (closed and n - len(run) < 2):
+            continue   # (the hem comes back to this vertex elsewhere, or the whole loop would close onto it)
+        path[run[0]] = ('v', v)
+        path = [p for x, p in enumerate(path) if x == run[0] or x not in at]
+        L.snapped.add(v)
+    # Three vertices in a row round one triangle: straight along its third side, or the triangle lies wholly on the hem,
+    # on neither side of it.
+    flat = {frozenset(t) for t in body.tris}
+    again = True
+    while again and len(path) > 3:
+        again = False
+        n = len(path)
+        for x in range(n) if closed else range(1, n - 1):
+            three = [path[x - 1], path[x], path[(x + 1) % n]]
+            if all(p[0] == 'v' for p in three) and frozenset(p[1] for p in three) in flat:
+                L.snapped.discard(path[x][1])
+                del path[x]
+                again = True
+                break
+    return path
+
+
 def choose_path(L):
     """The cheapest closed hem round L's curve on the body's own edges and crossings (both kinds of point Methods
     allows): steps along a body edge between two vertices near the curve cost only their straying; a step across a
@@ -292,6 +412,16 @@ def choose_path(L):
     alone, from the middle plane to the middle plane, and mirrored (found whole, the crop top's neckline was higher on
     one side). Sets L.on (the hem's body vertices) and L.crossed (the edges it crosses)."""
     global TRIS_OF_EDGE
+    if getattr(L, 'exact', None):
+        L.on = {k[1] for k in L.exact if k[0] == 'v'}
+        L.crossed = {(k[1], k[2]): k[3] for k in L.exact if k[0] == 'e'}
+        L.snapped = set()
+        L.path_cost = 0.0
+        L.hem_points = [exact_place(k) for k in L.exact + L.exact[:1]]
+        d = [L.dist(p)[0] for p in L.hem_points]
+        L.hem = (sum(d) / len(d), max(d), 0.0, max([slip(i, j, t) for (i, j), t in L.crossed.items()] or [0.0]))
+        L.landed = landed(L, L.hem_points)
+        return True
     if TRIS_OF_EDGE is None:
         TRIS_OF_EDGE = tris_of_edge()
     n = len(L.S)
@@ -416,6 +546,15 @@ def choose_path(L):
         print('  PATH %s: no closed hem found near the curve; the plain cut is kept' % L.name)
         return False
     path = best[1]
+    L.snapped = set()
+    if getattr(L, 'each', 0.0) > 0:
+        closed = len(path) > 1 and path[0] == path[-1]
+        path = snap_each(L, path[:-1] if closed else path, closed)
+        if closed:
+            path.append(path[0])
+        for k in path:
+            if k not in nodes:
+                nodes[k] = (V[k[1]], L.dist(V[k[1]])[1] / n)
     L.on = {k[1] for k in path if k[0] == 'v'}
     L.crossed = {(k[1], k[2]): L.crossed[(k[1], k[2])] for k in path if k[0] == 'e'}
     if half:
@@ -700,6 +839,47 @@ def build(gname, spec):
     return cut_and_make(gname, spec, laid, set(seeds))
 
 
+def creases(spec, laid):
+    """The garment's "rings": loops it isn't cut off at, only creased along: its triangles are split where that loop's
+    hem runs and both sides are kept, so another garment's hem (the trousers' cuff over the shoes) lies on a ring of this
+    one's own and no triangle of it crosses that hem. [(loop, f)]: f for each body vertex, as a hem's (cut_and_make), + on
+    one side."""
+    out = []
+    for ln in spec.get('rings', ()):
+        loop = LOOPS[ln]
+        mirrored = bool(loop.get('mirror'))
+        L = laid_one(ln, loop)
+        if not choose_path(L):
+            continue
+        made = [L]
+        if mirrored and symmetric:
+            R = Laid(ln + '.R', *common.lay_loop(body, loop, mirror=True))
+            R.on = {mirror[i] for i in L.on}
+            R.crossed = {}
+            for (i, j), t in L.crossed.items():
+                mi, mj = mirror[i], mirror[j]
+                R.crossed[(min(mi, mj), max(mi, mj))] = t if mi < mj else 1 - t
+            made.append(R)
+        for L in made:
+            side = [0] * NV
+            beside = [i for e in L.crossed for i in e if i not in L.on] + [j for i in L.on for j in neigh[i] if j not in L.on]
+            stack = beside[:1]
+            for i in stack:
+                side[i] = 1
+            while stack:
+                i = stack.pop()
+                for j in neigh[i]:
+                    if not side[j] and j not in L.on and (min(i, j), max(i, j)) not in L.crossed:
+                        side[j] = 1
+                        stack.append(j)
+            if all(side[i] or i in L.on for i in range(NV)):
+                print('  LEAK %s: the ring doesn\'t close on the skin' % L.name)
+                continue
+            L.f = [0.0 if i in L.on else (L.dist(V[i])[0] if side[i] else -L.dist(V[i])[0]) for i in range(NV)]
+            out.append(L)
+    return out
+
+
 def snap_plain(L):
     """The plain cut's hem (Methods 3 and 4): body vertices within SNAP of the drawn curve, and the ends of crossed
     edges it passes within SNAP of, are on it."""
@@ -762,6 +942,7 @@ def cut_and_make(gname, spec, laid, seeds):
         return dict(w)
 
     pieces = []   # (triangle, [points as weight dicts])
+    rings = creases(spec, laid)
     clipped = 0
     cut_by = {}   # a body triangle kept in part: the loops that cut it
     for k, tri in enumerate(body.tris):
@@ -787,7 +968,30 @@ def cut_and_make(gname, spec, laid, seeds):
             if len(poly) < 3:
                 break
         if len(poly) >= 3:
-            pieces.append((k, poly))
+            parts = [poly]
+            for L in rings:   # split along it, both sides kept
+                if not (any(e in L.crossed for e in ends) or any(i in L.on for i in tri)):
+                    continue
+                split = []
+                for part in parts:
+                    fs = [f_at(L, w) for w in part]
+                    if all(x >= -1e-9 for x in fs) or all(x <= 1e-9 for x in fs):
+                        split.append(part)
+                        continue
+                    a_side, b_side = [], []
+                    for a in range(len(part)):
+                        b = (a + 1) % len(part)
+                        if fs[a] >= 0:
+                            a_side.append(part[a])
+                        if fs[a] <= 0:
+                            b_side.append(part[a])
+                        if fs[a] * fs[b] < 0:
+                            c = cut_point_(L, part[a], part[b], fs[a], fs[b])
+                            a_side.append(c)
+                            b_side.append(c)
+                    split += [x for x in (a_side, b_side) if len(x) >= 3]
+                parts = split
+            pieces += [(k, part) for part in parts]
             if any(len(w) > 1 for w in poly):
                 cut_by[k] = [L.name for L in touching if any(f_at(L, {i: 1.0}) < 0 for i in tri)]
 

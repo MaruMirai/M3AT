@@ -288,13 +288,22 @@ GARMENT_PROPS['RobeRoyal'] = {'defs': 'Apparel_RobeRoyal'}
 # The collared shirt is also drawn for Royalty's eltex shirt.
 GARMENT_PROPS['CollarShirt'] = {'defs': 'Apparel_CollarShirt, Apparel_PsyfocusShirt'}
 GARMENT_PROPS['TribalA'] = {'bridge': True}   # cut skin-tight from the body, so lifted out of its creases (bridged)
-GARMENT_PROPS['Shoes'] = {'with_legwear': True, 'colour': (0.30, 0.21, 0.15)}
-# Garments that meet edge to edge: the trousers' cuffs were moved onto the shoes' top rings (in Pants.glb), but each
-# garment's fit is smoothed over its own neighbours (filled(), the push back out of the skin), so in Fat and Thin the two
-# rings drifted apart again (by up to 0.013 cells) and the seam showed through. Each vertex of the garment named here
-# that sits on one of the other's takes the other's move in every key (its own hand-made keys too, as the shoes'
-# Babylimbs); the other is written first.
-SEAMS = {'Pants': 'Shoes'}
+GARMENT_PROPS['Shoes'] = {'with_legwear': True, 'colour': (0.30, 0.21, 0.15), 'style_carry': 'hem'}
+# Footwear on a body style (2026-12-12, Maru: the tops of the shoes and boots on Humanoid tangled and spiky): see
+# STYLE_CARRY. The shoes, boots and socks also have their top ring levelled; the sandals' strap edges are left as carried.
+for _name in ('Boots', 'Socks'):
+    GARMENT_PROPS.setdefault(_name, {})['style_carry'] = 'hem'
+GARMENT_PROPS.setdefault('Sandals', {})['style_carry'] = True
+# Under what is worn on the legs (2026-12-12, Maru: shoes inside the trousers, boots outside): the game draws legwear
+# over these, whatever the apparel's layer (SkinnedFigure.PieceGoesOver); the boots go over trousers by their layer.
+for _name in ('Shoes', 'Socks', 'Sandals'):
+    GARMENT_PROPS.setdefault(_name, {})['under_legwear'] = True
+# Garments that meet edge to edge: each vertex of the garment named here that sits on one of the other's (within
+# SEAM_NEAR at rest) takes the other's move in every key; the other is written first. None now: the trousers' cuffs
+# were cut on the shoes' top ring (loop_cut's "meet") and shared their moves, a holdover from the first body, where
+# clothes had to be the body's own faces; since 2026-12-12 (Maru) the trousers have a loop of their own
+# (trouser_cuff), a little below the shoes' top, so the shoes go over the cuff and no gap can open.
+SEAMS = {}
 SEAM_NEAR = 1e-4   # Blender units: how near at rest a vertex must be to the other garment's to share its moves
 seam_fits = {}     # a SEAMS source written so far: (its rest places, {key: its moves})
 # The baby romper (make_baby_romper.py: the kid romper sleeveless and short in the leg) is apparel of no def: "baby_romper"
@@ -338,6 +347,10 @@ for _under, _def, _layers, _groups, _like in (('Underwear', 'UnderWhere_Panties'
         GARMENT_PROPS[_under]['defs'] = _def
     GARMENTS[_under] = (_layers, _groups)
 GARMENT_PROPS['Loincloth']['part_weights'] = True
+# The trousers' cuffs are on the body's cuff ring (trouser_cuff), which the shoes have too: 'cuffs' carries their low
+# rings with it, the rest of them fitted as before. (Set here, after the underwear's entries above, which replace LongJohns'.)
+for _name in ('Pants', 'FlakPants', 'LongJohns'):
+    GARMENT_PROPS.setdefault(_name, {})['style_carry'] = 'cuffs'
 # Its flaps hang clear of the thighs, which swing out from under them: skin hidden under a flap would show as a hole, so
 # only the briefs hide the body (parts_hide: triangles wholly of vertices keeping their own weights hide nothing).
 GARMENT_PROPS['Loincloth']['parts_hide'] = False
@@ -993,6 +1006,102 @@ def style_fit_wanted(props, hard):
         return bool(props.get('style_fit'))
     return hard and bool(props.get('hide_body', False)) and not props.get('held', False) and not props.get('bone')
 
+# Footwear on a body style (a garment whose property "style_carry" is set): its style key (not the style's corrections) is
+# each point carried by the skin triangle under it at rest, at its own gap along that triangle's new normal, and nothing
+# more. The plain fit's push back out of the reshaped skin snapped half the shoe's points to the nearest skin of the
+# Humanoid's longer, taller foot, which jumps between faces: folds down the sides (46 of 95 points a foot off their skin
+# by up to 0.034 cells). With "hem", each open ring (the top) then keeps the heights it has at rest, raised by its mean
+# rise, and is laid back on the reshaped skin at its gap: it sits across the band from the foot's top ring (barely moved
+# on Humanoid) to the ankle ring (lifted 0.046 cells), and carried it climbed with the band, most at the front, where it
+# lies highest up it (2026-12-12, Maru: the tongue's front went up far too high; 0.135 cells at the front, 0.086 at the
+# heel, against the chibi's 0.113 and 0.104). Then its moves are smoothed along it STYLE_CARRY_HEM times. (Giving the
+# ring inside it a share of the change pulled that ring down into the Humanoid's flat instep, and the skin showed through.)
+# With "cuffs" (trousers), only open rings lower than STYLE_CARRY_LOW (rig units at rest; the ankle's are about 2.5,
+# the knee about 9) are carried, and only their points are taken; the rest of the garment keeps its fit. They aren't
+# levelled: the cuff is on a ring of the body's own (trouser_cuff, the cuff ring cut 2026-12-13), which the shoes share.
+STYLE_CARRY_HEM = 6
+STYLE_CARRY_LOW = 6.0
+
+def vertex_normals(places):
+    out = [Vector() for _ in places]
+    for i, j, k in rest_tris:
+        n = (places[j] - places[i]).cross(places[k] - places[i])
+        for v in (i, j, k):
+            out[v] += n
+    return [n.normalized() for n in out]
+
+def style_carried(deltas, g_rest, over, place, hem, low=None):
+    """The moves (see STYLE_CARRY), and the vertices on the rings levelled (low given: on the low rings, not levelled)."""
+    shape = [p + d for p, d in zip(rest, deltas)]
+    was_out, now_out = vertex_normals(rest), vertex_normals(shape)
+    first = {}
+    for v, k in enumerate(place):
+        first.setdefault(k, v)
+    mv, gaps = [None] * len(first), [0.0] * len(first)
+    for k, v in first.items():
+        tri, bw = over[v]
+        # Over a body vertex: along the skin's own way out there, not that of whichever triangle beside it was found
+        # nearest, so two garments on one ring (the trousers' cuff over the shoe) stay one outside the other.
+        corner = next((i for i, x in zip(tri, bw) if x > 0.999), None)
+        if corner is not None:
+            gaps[k] = (g_rest[v] - rest[corner]).dot(was_out[corner])
+            mv[k] = shape[corner] + now_out[corner] * gaps[k] - g_rest[v]
+            continue
+        a, b, c = (rest[i] for i in tri)
+        loc = a * bw[0] + b * bw[1] + c * bw[2]
+        gap = gaps[k] = (g_rest[v] - loc).dot((b - a).cross(c - a).normalized())
+        a, b, c = (shape[i] for i in tri)
+        mv[k] = a * bw[0] + b * bw[1] + c * bw[2] + (b - a).cross(c - a).normalized() * gap - g_rest[v]
+    if hem:
+        # (open edges: those of one triangle, by place)
+        count = {}
+        for t in hem:
+            for x, y in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
+                x, y = place[x], place[y]
+                if x != y:
+                    e = (min(x, y), max(x, y))
+                    count[e] = count.get(e, 0) + 1
+        ring = {}
+        for (x, y), n in count.items():
+            if n == 1:
+                ring.setdefault(x, []).append(y)
+                ring.setdefault(y, []).append(x)
+        tree = BVHTree.FromPolygons(shape, rest_tris)
+        seen, levelled = set(), set()
+        for start in list(ring):
+            if start in seen:
+                continue
+            loop, todo = [], [start]
+            while todo:
+                k = todo.pop()
+                if k not in seen:
+                    seen.add(k)
+                    loop.append(k)
+                    todo += ring[k]
+            if low is not None and sum(g_rest[first[k]].z for k in loop) / len(loop) > low:
+                for k in loop:
+                    del ring[k]
+                continue
+            levelled.update(loop)
+            if low is not None:
+                for k in loop:   # (the cuff is on a ring of the body's, and stays on it)
+                    del ring[k]
+                continue
+            rise = sum(mv[k].z for k in loop) / len(loop)   # (Blender's z is up)
+            for k in loop:
+                v = first[k]
+                q = g_rest[v] + mv[k]
+                q.z = g_rest[v].z + rise
+                loc, _, ti, _ = tree.find_nearest(q)
+                a, b, c = (shape[i] for i in rest_tris[ti])
+                mv[k] = loc + (b - a).cross(c - a).normalized() * gaps[k] - g_rest[v]
+        for _ in range(STYLE_CARRY_HEM):
+            mv = [m * 0.5 + sum((mv[j] for j in ring[k]), Vector()) / len(ring[k]) * 0.5 if k in ring else m
+                  for k, m in enumerate(mv)]
+    else:
+        levelled = set()
+    return [mv[place[v]] for v in range(len(g_rest))], {v for v in range(len(g_rest)) if place[v] in levelled}
+
 def style_parts(name):
     """(style, None) for a body style's key, (style, plain key) for one of its corrections, else None."""
     if name in BODY_STYLES:
@@ -1129,6 +1238,15 @@ MTL = os.path.basename(out) + '.mtl'
 # lines). It writes nothing the game reads and takes a couple of minutes, so it is left out unless asked for: run it after
 # changing a garment or the body.
 CHECK_FITS = '--fit' in sys.argv[sys.argv.index('--') + 2:]
+# --only-clips NAMES (after the output folder; comma-separated, shell wildcards: --only-clips carried_bridal,work_*): bakes
+# only the clips named (and idle, which clip_pass measures every hand's roll against) and puts them into the output
+# folder's anim.txt in place of the ones there, every other clip and line kept as it was; writes nothing else (no skin,
+# garments, rig, OBJ frames or clip.txt). Minutes, not the whole export's 40, and it ships no other work in walk.py: a
+# full export bakes every clip from walk.py as it stands, other sessions' unfinished work too (dev_notes/clips.md). The
+# anim.txt before it is kept in Models/unused (anim_before_only_<time>.txt). It says how far each clip it put in moved,
+# and which lines it kept that walk.py would now write otherwise (weapon, holster, gear lines...: a full export's work).
+# A clip's tool line goes with it (work_<kind>), as do a gym clip's prop lines; the shield draws need the garments, so
+# they can't be baked alone. ./export_clips.sh wraps it for the mod's folder.
 _after = sys.argv[sys.argv.index('--') + 2:]
 ONLY = [p for p in _after[_after.index('--only-clips') + 1].split(',') if p] if '--only-clips' in _after else None
 # --no-clips: writes skin.txt, rig.txt, the garments, ears, tails and horns, then stops, without baking a clip (the slower
@@ -1619,6 +1737,51 @@ def solid_weights(name, part, rest, weights):
     print('SOLID %s %s: %d vertices at %d places, weights %s'
           % (name, part, len(piece), len(found), ', '.join('%s %.2f' % (names[b], w) for b, w in mean)))
 
+# Head parts: a soft garment with the custom property "head_parts" has each loose part of it (not joined to the rest by
+# triangles, vertices at one place counted as one) whose vertices are mostly the head's (more than HEAD_PART_SHARE of
+# them more than half on walk.HEAD) put wholly on the head, so it turns with the head as one hard piece while the rest
+# keeps the body's weights: the ceremonial hood's mask, whose teeth hang below the chin over the cloth, took the chest's
+# weights at their tips and the head's at their roots, and stretched as the head turned (2026-12-12, Maru). A number
+# for the property is the share to pass instead: the ceremonial hood's cloth, fitted to the head mesh over the skull,
+# is 0.75 on the head and its mask 0.94, so it takes 0.9.
+HEAD_PART_SHARE = 0.5
+
+def head_part_weights(name, rest, weights, tris, share=HEAD_PART_SHARE):
+    """Puts the loose parts of rest that mostly ride the head wholly on it, in place in weights."""
+    head = bone_index[walk.HEAD]
+    root = list(range(len(rest)))
+    def find(x):
+        while root[x] != x:
+            root[x] = root[root[x]]
+            x = root[x]
+        return x
+    first = {}
+    for i, p in enumerate(rest):
+        k = tuple(round(c, 5) for c in p)
+        if k in first:
+            root[find(i)] = find(first[k])
+        else:
+            first[k] = i
+    for t in tris:
+        root[find(t[0])] = find(t[1])
+        root[find(t[1])] = find(t[2])
+    count, on_head = {}, {}
+    for i in range(len(rest)):
+        r = find(i)
+        count[r] = count.get(r, 0) + 1
+        if sum(w for b, w in weights[i] if b == head) > 0.5:
+            on_head[r] = on_head.get(r, 0) + 1
+    parts = {r for r, k in on_head.items() if k > share * count[r]}
+    if len(parts) == len(count):
+        print('HEAD PARTS %s: all of it rides the head; left as it is' % name)
+        return
+    moved = 0
+    for i in range(len(rest)):
+        if find(i) in parts:
+            weights[i] = [(head, 1.0)]
+            moved += 1
+    print('HEAD PARTS %s: %d of %d loose parts (%d vertices) put wholly on the head' % (name, len(parts), len(count), moved))
+
 def base_shape(o):
     """The mesh's vertices in its base shape (world), whatever its keys are set to."""
     keys = o.data.shape_keys
@@ -1758,51 +1921,6 @@ def texture_pixels(image, opaque):
 
 class Props:
     """A garment's custom properties: its own, else GARMENT_PROPS'."""
-# Head parts: a soft garment with the custom property "head_parts" has each loose part of it (not joined to the rest by
-# triangles, vertices at one place counted as one) whose vertices are mostly the head's (more than HEAD_PART_SHARE of
-# them more than half on walk.HEAD) put wholly on the head, so it turns with the head as one hard piece while the rest
-# keeps the body's weights: the ceremonial hood's mask, whose teeth hang below the chin over the cloth, took the chest's
-# weights at their tips and the head's at their roots, and stretched as the head turned (2026-12-12, Maru). A number
-# for the property is the share to pass instead: the ceremonial hood's cloth, fitted to the head mesh over the skull,
-# is 0.75 on the head and its mask 0.94, so it takes 0.9.
-HEAD_PART_SHARE = 0.5
-
-def head_part_weights(name, rest, weights, tris, share=HEAD_PART_SHARE):
-    """Puts the loose parts of rest that mostly ride the head wholly on it, in place in weights."""
-    head = bone_index[walk.HEAD]
-    root = list(range(len(rest)))
-    def find(x):
-        while root[x] != x:
-            root[x] = root[root[x]]
-            x = root[x]
-        return x
-    first = {}
-    for i, p in enumerate(rest):
-        k = tuple(round(c, 5) for c in p)
-        if k in first:
-            root[find(i)] = find(first[k])
-        else:
-            first[k] = i
-    for t in tris:
-        root[find(t[0])] = find(t[1])
-        root[find(t[1])] = find(t[2])
-    count, on_head = {}, {}
-    for i in range(len(rest)):
-        r = find(i)
-        count[r] = count.get(r, 0) + 1
-        if sum(w for b, w in weights[i] if b == head) > 0.5:
-            on_head[r] = on_head.get(r, 0) + 1
-    parts = {r for r, k in on_head.items() if k > share * count[r]}
-    if len(parts) == len(count):
-        print('HEAD PARTS %s: all of it rides the head; left as it is' % name)
-        return
-    moved = 0
-    for i in range(len(rest)):
-        if find(i) in parts:
-            weights[i] = [(head, 1.0)]
-            moved += 1
-    print('HEAD PARTS %s: %d of %d loose parts (%d vertices) put wholly on the head' % (name, len(parts), len(count), moved))
-
     def __init__(self, g):
         self.g, self.table = g, GARMENT_PROPS.get(g.name, {})
     def __contains__(self, k):
@@ -2169,6 +2287,9 @@ def write_garment(g, path):
             g_weights.append([(b, w / total) for b, w in ws])
     for part in [x.strip() for x in props.get('solid_parts', '').split(',') if x.strip()]:
         solid_weights(g.name, part, g_rest, g_weights)
+    if props.get('head_parts', False):
+        hp = props['head_parts']
+        head_part_weights(g.name, g_rest, g_weights, tris, HEAD_PART_SHARE if hp is True else float(hp))
     garment_fits.append({'name': g.name, 'rest': g_rest, 'weights': g_weights, 'over': over, 'gap': gap, 'sink': 0.0})
     hide = [] if props.get('fur', False) or props.get('held', False) or not props.get('hides', True) else hidden_under(g_rest, [t for k, t in enumerate(tris) if k not in glass_tris and (props.get('parts_hide', True) or not all(i in own_parts for i in t))], props.get('bone'), props.get('hide_reach', HIDE_REACH))
     hide_groups = [x.strip() for x in props.get('hide_groups', '').split(',') if x.strip()]
@@ -2215,6 +2336,9 @@ def write_garment(g, path):
         if props.get('with_legwear', False):
             f.write('# with_legwear: also drawn under apparel covering only the legs; colour: its own, not the apparel\'s.\n')
             f.write('with_legwear yes\n')
+        if props.get('under_legwear', False):
+            f.write('# under_legwear: apparel on the legs is drawn over it (trousers over the shoes\' tops), unless it reaches the floor itself.\n')
+            f.write('under_legwear yes\n')
         if props.get('baby_romper', False):
             f.write('# baby_romper: worn by a baby a few hours old with nothing over its trunk or legs.\n')
             f.write('baby_romper yes\n')
@@ -2308,9 +2432,6 @@ def write_garment(g, path):
                     if dist < SEAM_NEAR:
                         shared[i] = j
                 print('SEAM %s: %d vertices take %s\'s moves in every key' % (g.name, len(shared), SEAMS[g.name]))
-    if props.get('head_parts', False):
-        hp = props['head_parts']
-        head_part_weights(g.name, g_rest, g_weights, tris, HEAD_PART_SHARE if hp is True else float(hp))
         if g.name in SEAMS.values():
             seam_fits[g.name] = (list(g_rest), {})
         def fit_one(name, deltas):
@@ -2370,9 +2491,16 @@ def write_garment(g, path):
             return fits[name]
         # Hard body armour on a body style (STYLE_FIT): its style keys fitted from the skin, smoothed, kept off it.
         styled = style_fit_wanted(props, hard) and {name for name in body_keys if style_parts(name) is not None}
+        carry = props.get('style_carry', False)
         soft_cache = {}
         for name, deltas in body_keys.items():
-            if styled and name in styled and (STYLE_REFIT or not any(d.length > 1e-6 for d in own.get(name, ()))):
+            if carry and name in BODY_STYLES and not any(d.length > 1e-6 for d in own.get(name, ())):
+                if carry == 'cuffs':
+                    cuffs, on = style_carried(deltas, g_rest, over, place, tris, STYLE_CARRY_LOW)
+                    fitted = [cuffs[i] if i in on else d for i, d in enumerate(fit_of(name))]
+                else:
+                    fitted = style_carried(deltas, g_rest, over, place, tris if carry == 'hem' else None)[0]
+            elif styled and name in styled and (STYLE_REFIT or not any(d.length > 1e-6 for d in own.get(name, ()))):
                 fitted = style_fitted(name, g_rest, over, outward, place, near, pieces, fit_of, soft_cache)
             else:
                 fitted = fit_of(name)
@@ -2906,7 +3034,6 @@ if NO_CLIPS:
     hide_edges.run(out)
     print('EXPORT --no-clips: skin, rig, garments, ears, tails and horns written; anim.txt, clip.txt and the frames left as they were')
     sys.exit(0)
-
 
 clips = []
 masks = {}
@@ -3477,16 +3604,23 @@ if os.environ.get('M3AT_NO_GYM') != '1':
     import gym_procedural as GP
     S_CELL = Matrix.Diagonal((GP.CELL, GP.CELL, GP.CELL, 1))   # a placing in cells as Blender units (render_gym.in_blender)
 
-    def gym_bake(name, at, n, seconds, once, held=False):
+    def gym_bake(name, at, n, seconds, once, held=False, fresh_limits=False):
         """Bakes one gym clip through export_loop, with the hands held as its setup left them; returns its recorder."""
         global pose_worst
         rec = gym_export.Recorder(at, once, n)
         orig = walk.hands_held
         walk.hands_held = lambda nm, o=orig, h=held, c=name: h if nm == c else o(nm)
+        # (fresh_limits: each frame's arm limits from scratch instead of carried from the frame before. Off: tried 2026-12-13
+        # for the plank's get-down, it changed nothing there (that fault was the renders' reading of anim.txt, not the clip)
+        # and turned the pull-up's ways in and out half round)
+        limits = walk.limit_arms
+        if fresh_limits:
+            walk.limit_arms = lambda X, seen=None, held=None, f=limits: f(X, None, held)
         try:
             pose_worst = max(pose_worst, export_loop(name, rec, n, seconds))
         finally:
             walk.hands_held = orig
+            walk.limit_arms = limits
             walk.HANDS_HELD = False
         if once:
             GYM_LINES.append('gym_once %s\n' % name)
@@ -3532,10 +3666,14 @@ if os.environ.get('M3AT_NO_GYM') != '1':
         n = len(poses)
         once = not d.get('loop', True)
 
-        def dump_at(t, poses=poses, props=props, n=n):
+        if name == 'gym_deadlift':   # (the hands brought onto the bar, gym_procedural.deadlift_touch; 2026-12-12)
+            GP._deadlift['low'] = min(p.translation.z for p in props if p is not None)
+
+        def dump_at(t, poses=poses, props=props, n=n, name=name):
             i = min(n - 1, int(round(t * n))) if t < 1.0 else n - 1
             i %= n
-            return poses[i], ({slot: (model, props[i])} if props[i] is not None else {})
+            X, M = GP.deadlift_touch(poses[i], props[i]) if name == 'gym_deadlift' else (poses[i], props[i])
+            return X, ({slot: (model, M)} if M is not None else {})
         rec = gym_bake(name, dump_at, n, n / float(d.get('fps', 30)), once)
         gym_props(name, rec, n, blender_units=True)
         print('GYM %s: %d frames from the pose dump, %.2f s%s' % (name, n, n / float(d.get('fps', 30)), ', once' if once else ''))

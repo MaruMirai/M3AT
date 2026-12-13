@@ -3825,6 +3825,9 @@ def twist_about(M, axis):
 # it, so the rifle pointed every which way on its way to the guard (Maru, 2026-12-05). The limits were made for hands
 # holding nothing (crouch, tame_kneel's petting hand, read, eat_sit). HANDS_HELD is set while bake_loop bakes one.
 HELD_CLIPS = ('drafted_', 'aim_', 'fire_', 'nock_', 'melee_', 'draw_', 'throw_', 'reload', 'hip_', 'shield_draw_')
+# Clips whose hands are planted flat on the floor (the gym's plank and its ways in and out, 2026-12-13): the wrist limit would
+# straighten the wrist and lift the palm off the mat, so their wrists are left as placed ('tool': limit_arms' wrist steps off, thumbs as they are).
+FLAT_HAND_CLIPS = ('gym_plank',)
 HANDS_HELD = False
 # Both thumbs opened away from the fingers in every clip that holds a weapon (HANDS_HELD), the same for every weapon, so a
 # handle has room in the hand and sits in the nook between the thumb and the index finger rather than against the thumb
@@ -3849,6 +3852,8 @@ def hands_held(name):
     base = name.partition('~')[0]
     if base.startswith(HELD_CLIPS):
         return True
+    if base.startswith(FLAT_HAND_CLIPS):
+        return 'tool'
     return 'tool' if HELD_TOOL_CLIPS and base.startswith(HELD_TOOL_CLIPS) else False
 
 # Each arm's angles limit_arms measured on the frame before, while a clip is baked (bake, bake_loop clear it at the start):
@@ -4123,6 +4128,8 @@ def stand_at(t, drafted=None):
             # The left arm in the shield guard, as shield_at holds it (the game lays that over it too).
             fist = X[CHEST_BONE] @ (head[HIPS] + Vector(SHIELD_FIST) * LEG)
             clamp = max(clamp, hip_hand_straight(X, fist, lift=SHIELD_ELBOW, palm=SHIELD_PALM))
+        if drafted == 'unarmed':
+            hold_unarmed_fists(X)
         return X, clamp
     finally:
         g.update(saved)
@@ -9648,8 +9655,60 @@ def strike_at(t, clip):
     """A strike clip (strike_names) at t (0 .. 1 through it, the guard at both ends): from its type's take (mocap_strike) if it
     has one, else from its keys. Returns the pose and the worst overreach."""
     if mocap_strike(clip) is not None:
-        return mocap_strike_at(t, clip)
-    return strike_keyed_at(t, clip)
+        X, clamp = mocap_strike_at(t, clip)
+    else:
+        X, clamp = strike_keyed_at(t, clip)
+    if strike_names()[clip][1] == 'unarmed':
+        hold_unarmed_fists(X)
+    return X, clamp
+
+# Unarmed fighting's fists (Maru, 2026-12-12): each hand held in the fist it makes as it lands its own punch (its turn on
+# the forearm, and every finger's and the thumb's on the hand), all through the unarmed stance and every unarmed strike:
+# the guard hand had hung bent 14-18 degrees toward the palm and 17-22 toward the little finger through the other hand's
+# punch. Worked out once from melee_fist_R and melee_fist_L at their furthest reach, the hold off (UNARMED_FISTS False
+# leaves the clips as they were).
+UNARMED_FISTS = True
+_unarmed_fist = {}
+
+def _fist_branch(side):
+    return sorted(bones['hand.' + side].children_recursive, key=lambda b: len(b.parent_recursive))
+
+def unarmed_fist(side):
+    """(the hand's turn on its forearm, {finger: its turn on the hand}) as it lands its own punch."""
+    if side not in _unarmed_fist:
+        global UNARMED_FISTS
+        was, UNARMED_FISTS = UNARMED_FISTS, False
+        try:
+            clip = 'melee_fist_' + side
+            best = None
+            for i in range(41):
+                X, _ = strike_at(i / 40, clip)
+                fist = X['hand.' + side] @ tail['hand.' + side]
+                if best is None or fist.y < best[0]:
+                    best = (fist.y, X)
+            X = best[1]
+            hq = X['hand.' + side].to_quaternion()
+            _unarmed_fist[side] = (X['forearm.' + side].to_quaternion().inverted() @ hq,
+                                   {b.name: hq.inverted() @ X[b.name].to_quaternion() for b in _fist_branch(side) if b.name in X})
+        finally:
+            UNARMED_FISTS = was
+    return _unarmed_fist[side]
+
+def hold_unarmed_fists(X):
+    """Both hands put in their punching fists (unarmed_fist), the wrists where they are."""
+    if not UNARMED_FISTS:
+        return
+    for side in ('L', 'R'):
+        on_arm, fingers = unarmed_fist(side)
+        hn = 'hand.' + side
+        p = X[hn] @ head[hn]
+        hq = X['forearm.' + side].to_quaternion() @ on_arm
+        X[hn] = Matrix.Translation(p) @ hq.to_matrix().to_4x4() @ Matrix.Translation(-head[hn])
+        for b in _fist_branch(side):
+            if b.name not in fingers or b.parent.name not in X:
+                continue
+            at = X[b.parent.name] @ head[b.name]
+            X[b.name] = Matrix.Translation(at) @ (hq @ fingers[b.name]).to_matrix().to_4x4() @ Matrix.Translation(-head[b.name])
 
 def strike_keyed_at(t, clip):
     """A strike clip (strike_names) at t (0 .. 1 through it, the guard at both ends) from its keys. Returns the pose and
@@ -10048,6 +10107,11 @@ def draw_at(t, clip):
 # By type and slot. A gun on the back (the rifle's clips, which the launcher and heavy types play too) lies with its
 # handle low by the small of the back and its barrel up to a shoulder (Maru, 2026-12-09: the low take "will also be used
 # for most guns which are barrel upwards"): 'back' leans it up to the left, the low take's way, 'back_2' to the right.
+# A gun down a pack's side (muzzle down, handle high by the shoulder) plays the high take (Maru, 2026-12-13: "the
+# overhead one for the pack"), pack_R as taken, pack_L mirrored. A bow (held in the left hand, its grip in its middle)
+# plays the low take ("underarm for bows") drawn by the left hand on the back, either slot, so it stays in the hand
+# that holds it; down a pack's side too (Maru: its grip sits too low for the high take), by the hand on that side,
+# pack_R's passed to the left hand in front (draw_shares). The take is always laid out right-handed (take_right_hold): a left-handed hold is mirrored for it.
 DRAW_TAKE_SLOTS = {('melee_2h', 'back_2'): ('draw2h_upright', False), ('melee_2h', 'back'): ('draw2h_upright', True),
                    ('melee_2h', 'pack_R'): ('draw2h_upright', False), ('melee_2h', 'pack_L'): ('draw2h_upright', True),
                    ('rifle', 'back'): ('draw2h_lowright', False), ('rifle', 'back_2'): ('draw2h_lowright', True),
@@ -10136,11 +10200,6 @@ def take_file(take):
 
 def take_pose(C, sec, base):
     """A tracker take at sec seconds into it, from the waist up on base's hips and legs."""
-# A gun down a pack's side (muzzle down, handle high by the shoulder) plays the high take (Maru, 2026-12-13: "the
-# overhead one for the pack"), pack_R as taken, pack_L mirrored. A bow (held in the left hand, its grip in its middle)
-# plays the low take ("underarm for bows") drawn by the left hand on the back, either slot, so it stays in the hand
-# that holds it; down a pack's side too (Maru: its grip sits too low for the high take), by the hand on that side,
-# pack_R's passed to the left hand in front (draw_shares). The take is always laid out right-handed (take_right_hold): a left-handed hold is mirrored for it.
     n = C['frames']
     f = min(max(sec * C['fps'], 0.0), n - 1 - 1e-6)
     return upper_from(dict(base), mocap_at(C, f / n, Quaternion()))

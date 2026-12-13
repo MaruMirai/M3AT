@@ -14,7 +14,7 @@ What is shown (all from the cutter's own code, loop_cut.py and common.py, so wha
 - cyan: the hem the cutter picks near that curve (choose_path: on the body's own edges where it can, across triangles
   where it must), with its numbers in the panel (slip over 0.3 has sunk into bent joints).
 - the garment, cut on the loops as they are now (unsaved), re-cut a moment after each change.
-- the control points: white, corners red.
+- the control points: white, corners red; green, with "Snap each vertex" ticked: the body vertices hem points went onto.
 
 A loop is a mesh of points joined in a ring (a mirrored loop: its left, +x, side only; the right is its mirror). Edit
 points: G to move (they snap to the skin), select two neighbours and Subdivide to add one, X > Dissolve Vertices to
@@ -70,6 +70,8 @@ class Info:
         self.stats = None          # (mean off, most off, zigzag, worst slip)
         self.crossings = 0
         self.on = 0
+        self.snapped = None        # body vertices hem points were snapped to one by one (None: that mode is off)
+        self.snapped_at = []
         self.leak = False
         self.grazed = 0
 
@@ -140,7 +142,7 @@ def path_defaults():
     m = S.lc
     import common
     return {'snap': common.SNAP_DEFAULT, 'off': m.PATH_OFF, 'turn': m.PATH_TURN, 'cut': m.PATH_CUT,
-            'slip': m.PATH_SLIP, 'reach': m.PATH_REACH, 'slide': 0.0}
+            'slip': m.PATH_SLIP, 'reach': m.PATH_REACH, 'slide': 0.0, 'each': 0.4}
 
 
 # ---------------------------------------------------------------------------------------------------------- the rings
@@ -383,6 +385,11 @@ def compute_info(name, entry):
     info.on = len(getattr(L, 'on', ()))
     if ok:
         info.stats = L.hem
+        if L.each > 0:
+            info.snapped = len(L.snapped)
+            info.snapped_at = [m.V[v].copy() for v in sorted(L.snapped)]
+            if L.middle:
+                info.snapped_at += [flip(p) for p in info.snapped_at if abs(p.x) > 1e-3]
         info.landed = getattr(L, 'landed', None)
         hem = L.hem_points
         if L.middle:
@@ -398,9 +405,11 @@ def compute_info(name, entry):
 def path_of(obj):
     p = obj.loop_path
     out = {}
-    for k in ('snap', 'off', 'turn', 'cut', 'slip', 'reach', 'slide'):
+    for k in ('snap', 'each', 'off', 'turn', 'cut', 'slip', 'reach', 'slide'):
         if getattr(p, 'use_' + k):
             out[k] = round(getattr(p, k), 5)
+    if p.exact:
+        out['exact'] = 1
     return out
 
 
@@ -624,6 +633,7 @@ def draw():
             c, h, pts, corners = geometry(live[act.name])
             draw_lines(line, c, (1.0, 0.9, 0.1, 1.0), 4.0)
             draw_lines(line, h, (0.1, 0.95, 1.0, 1.0), 4.0)
+            draw_points(point, lift(live[act.name].snapped_at), (0.2, 1.0, 0.3, 1.0), 13.0)
             draw_points(point, pts, (1.0, 1.0, 1.0, 1.0), 9.0)
             draw_points(point, corners, (1.0, 0.15, 0.15, 1.0), 13.0)
         if S.place is not None:
@@ -736,6 +746,7 @@ def _new_loop_object(name, pts, corners, mirror, entry=None):
         obj['loop_saved_name'] = name
         path = entry.get('path', {})
         d = path_defaults()
+        obj.loop_path.exact = bool(path.get('exact'))
         for k in d:
             setattr(obj.loop_path, 'use_' + k, k in path)
             setattr(obj.loop_path, k, path.get(k, d[k]))
@@ -826,6 +837,17 @@ class LoopPath(bpy.types.PropertyGroup):
                                                  'drawn line (cutting triangles), 1 jumps to the nearest ring; the '
                                                  'costs below, where ticked, override it')
     snap: bpy.props.FloatProperty(name='Snap', default=0.3, min=0.0, max=1.0, update=path_changed)
+    use_each: bpy.props.BoolProperty(name='Snap each vertex', update=path_changed,
+                                     description='Each hem point goes onto the body vertex nearest it, if one is within '
+                                                 'this distance, and the rest stay on the drawn line (Snap, unticked, '
+                                                 'is then 0: the loop is not pulled onto a ring as a whole)')
+    each: bpy.props.FloatProperty(name='Distance', default=0.4, min=0.0, soft_max=2.0, step=5, precision=2,
+                                  description='Rig units: how far a hem point may move to a body vertex',
+                                  update=path_changed)
+    exact: bpy.props.BoolProperty(name='The points are the hem', update=path_changed,
+                                  description='Each point is a hem point on the body edge or vertex it lies on, joined '
+                                              'in order; nothing is snapped. Neighbours must share a body triangle. '
+                                              'For loops round a limb')
     use_off: bpy.props.BoolProperty(name='Off the curve', update=path_changed,
                                     description='Cost of the hem running off the drawn curve (a small value lets it '
                                                 'move onto a nearby ring of the body)')
@@ -1033,6 +1055,65 @@ class LOOPED_OT_even(bpy.types.Operator):
         return {'FINISHED'}
 
 
+FLAT_LIMB = 0.7   # a limb whose bone rises less than this of its length (the arms, held out) isn't cut level
+
+
+def levelled(info, mirror, count):
+    """(points, corner flags) of the loop made level: the body sliced flat through the drawn curve's mean height, round
+    the same limb (or the trunk), as count points. Raises RingError where there is no such ring."""
+    import common
+    # (without the path's slide, which moves the points again when the result is laid)
+    curve = common.lay_loop(body(), {k: v for k, v in info.entry.items() if k != 'path'})[0]
+    mid = sum(curve, Vector()) / len(curve)
+    if mirror:
+        bones = [cp['bone'] for cp in info.entry['points']]
+        head, tail = body().bone_line(max(set(bones), key=bones.count))
+        if abs((tail - head).normalized().z) < FLAT_LIMB:
+            raise RingError('this limb lies too flat to be cut level')
+    p = min(curve, key=lambda q: abs(q.z - mid.z)).copy()
+    p.z = mid.z
+    contour = slice_body(p, Vector((0.0, 0.0, 1.0)), None)
+    if contour is None:
+        raise RingError('a level slice doesn\'t close round the body at this height')
+    middle = sum(contour, Vector()) / len(contour)
+    if (middle - mid).length > 2.0:
+        raise RingError('a level slice at this height goes round another part of the body')
+    pts, flags = resample(contour, count)
+    if not mirror and not info.entry.get('asymmetric'):
+        sym = symmetrize(pts, flags)
+        if sym is None:
+            raise RingError('a level slice at this height doesn\'t go round the middle')
+        pts, flags = sym
+    return pts, flags
+
+
+class LOOPED_OT_level(bpy.types.Operator):
+    bl_idname = 'looped.level'
+    bl_label = 'Make level'
+    bl_description = ('Redraw the loop as a horizontal ring at its mean height, instead of square to the limb. Dips and '
+                      'corners (a V neck) are lost. Its settings are kept')
+
+    @classmethod
+    def poll(cls, context):
+        o = active_loop(context)
+        return o is not None and context.mode == 'OBJECT' and o.name in S.cache and bool(S.cache[o.name].curves)
+
+    def execute(self, context):
+        obj = active_loop(context)
+        info = S.cache[obj.name]
+        mirror = bool(obj.get('loop_mirror'))
+        try:
+            pts, flags = levelled(info, mirror, len(info.ctrl))
+        except RingError as e:
+            self.report({'WARNING'}, str(e))
+            return {'CANCELLED'}
+        write_ring(obj, pts, flags)
+        obj.data.use_mirror_x = not mirror and ring_is_symmetric(pts)
+        S.stale.add(obj.name)
+        tick()
+        return {'FINISHED'}
+
+
 class LOOPED_OT_duplicate(bpy.types.Operator):
     bl_idname = 'looped.duplicate'
     bl_label = 'Duplicate'
@@ -1049,6 +1130,7 @@ class LOOPED_OT_duplicate(bpy.types.Operator):
         for k in path_defaults():
             setattr(obj.loop_path, 'use_' + k, getattr(src.loop_path, 'use_' + k))
             setattr(obj.loop_path, k, getattr(src.loop_path, k))
+        obj.loop_path.exact = src.loop_path.exact
         show_only(obj)
         tick()
         return {'FINISHED'}
@@ -1257,11 +1339,12 @@ def rotate(v, axis, deg):
     return Matrix.Rotation(math.radians(deg), 3, axis.normalized()) @ v
 
 
-def preview_at(origin, way, mode='AUTO', tilt_a=0.0, tilt_b=0.0, count=0):
+def preview_at(origin, way, mode='AUTO', tilt_a=0.0, tilt_b=0.0, count=0, level=False):
     """What placing a loop at the body under the ray origin + t way would place: the body sliced by a plane through the
     hit, round the limb there (mirrored to the left) or round the trunk; the slice as control points; their loop laid
     and cut (compute_info). mode: AUTO (by the weights there, as the cutter anchors points), TRUNK or LIMB; tilts in
-    degrees (forward and back; sideways for limbs only, as a loop round the middle stays symmetric)."""
+    degrees (forward and back; sideways for limbs only, as a loop round the middle stays symmetric). level: round a limb,
+    sliced horizontally rather than square to its bone (the trunk always is); the tilts are from there."""
     import common
     P = {}
     b = body()
@@ -1285,12 +1368,17 @@ def preview_at(origin, way, mode='AUTO', tilt_a=0.0, tilt_b=0.0, count=0):
             tri = b.bvh.find_nearest(p)[2]
         head, tail = b.bone_line(bone)
         axis = (tail - head).normalized()
+        if level and abs(axis.z) < FLAT_LIMB:
+            P['text'] = 'this limb lies too flat to be cut level (H: square to the bone)'
+            return P
+        if level:
+            axis = Vector((0.0, 0.0, 1.0 if axis.z > 0 else -1.0))
         across = axis.cross(Vector((0.0, -1.0, 0.0)))
         if across.length < 1e-3:
             across = Vector((1.0, 0.0, 0.0))
         n = rotate(axis, across, tilt_a)
         n = rotate(n, axis.cross(across), tilt_b)
-        what = 'round %s (mirrored to the right)' % bone
+        what = 'round %s%s (mirrored to the right)' % (bone, ', level' if level else '')
     else:
         n = rotate(Vector((0.0, 0.0, 1.0)), Vector((1.0, 0.0, 0.0)), tilt_a)
         # Tilted sideways (tilt_b, + down to the figure's left), the slice is no longer the same both sides: an
@@ -1343,6 +1431,7 @@ class LOOPED_OT_place(bpy.types.Operator):
         self.tilt_b = 0.0
         self.mode = 'AUTO'
         self.lock = False
+        self.level = context.scene.loop_level
         self.count = 0
         self.mouse = (event.mouse_x - self.region.x, event.mouse_y - self.region.y)
         S.place = {}
@@ -1352,13 +1441,14 @@ class LOOPED_OT_place(bpy.types.Operator):
 
     def help(self):
         return ('Click: place   Ctrl+wheel / Up, Down: tilt   Shift+wheel / Left, Right: tilt sideways (limbs)   '
-                'Alt+wheel / +, -: points   Tab: auto / trunk / limb   L: lock the place   R: reset   Esc: cancel')
+                'Alt+wheel / +, -: points   Tab: auto / trunk / limb   H: level / square to the limb   L: lock the place   R: reset   Esc: cancel')
 
     def update(self, context):
         try:
             origin = view3d_utils.region_2d_to_origin_3d(self.region, self.rv3d, self.mouse)
             way = view3d_utils.region_2d_to_vector_3d(self.region, self.rv3d, self.mouse)
-            S.place = preview_at(origin, way, self.mode, self.tilt_a, self.tilt_b, self.count)
+            S.place = preview_at(origin, way, self.mode, self.tilt_a, self.tilt_b, self.count,
+                                 self.level)
         except Exception as e:
             S.place = {'text': 'failed: %s' % e}
         S.batches.clear()
@@ -1409,6 +1499,8 @@ class LOOPED_OT_place(bpy.types.Operator):
             self.tilt_b += step if up else -step
         elif t == 'TAB':
             self.mode = {'AUTO': 'TRUNK', 'TRUNK': 'LIMB', 'LIMB': 'AUTO'}[self.mode]
+        elif t == 'H':
+            self.level = context.scene.loop_level = not self.level
         elif t == 'L':
             self.lock = not self.lock
         elif t == 'R':
@@ -1442,8 +1534,9 @@ def hem_text(info):
     if not info.ok:
         return 'no closed hem found near the curve (the cutter falls back to a plain cut)'
     off, most, zig, slip = info.stats
-    return '%d cut edges, %d on body vertices, off %.2f (most %.2f), zigzag %.3f, slip %.2f%s' % (
-        info.crossings, info.on, off, most, zig, slip,
+    return '%d cut edges, %d on body vertices%s, off %.2f (most %.2f), zigzag %.3f, slip %.2f%s' % (
+        info.crossings, info.on, '' if info.snapped is None else ' (%d snapped one by one)' % info.snapped,
+        off, most, zig, slip,
         ('; ' + S.lc.landed_text(info.landed)) if getattr(info, 'landed', None) else '')
 
 
@@ -1513,6 +1606,7 @@ class LOOPED_PT_panel(bpy.types.Panel):
         act = active_loop(context)
         row = layout.row(align=True)
         row.operator('looped.place', text='Place new loop', icon='ADD').replace = False
+        row.prop(scene, 'loop_level', toggle=True)
         r = row.row(align=True)
         r.enabled = act is not None
         r.operator('looped.place', text='Re-place active', icon='FILE_REFRESH').replace = True
@@ -1555,6 +1649,7 @@ class LOOPED_PT_panel(bpy.types.Panel):
                 r = col.row(align=True)
                 r.operator('looped.even')
                 r.prop(scene, 'loop_count', text='Points')
+                col.operator('looped.level', icon='REMOVE')
                 if not act.get('loop_mirror'):
                     col.operator('looped.symmetric', icon='MOD_MIRROR')
                 r = col.row(align=True)
@@ -1564,7 +1659,8 @@ class LOOPED_PT_panel(bpy.types.Panel):
             sub.label(text='How the hem follows the curve (unticked: the cutter\'s default;')
             sub.label(text='   slip cost now %g%s)' % (S.lc.PATH_SLIP, ', LOOP_SLIP' if 'LOOP_SLIP' in os.environ else ''))
             p = act.loop_path
-            for k in ('snap', 'off', 'turn', 'cut', 'slip', 'reach', 'slide'):
+            sub.prop(p, 'exact')
+            for k in ('snap', 'each', 'off', 'turn', 'cut', 'slip', 'reach', 'slide'):
                 r = sub.row(align=True)
                 r.prop(p, 'use_' + k)
                 rr = r.row(align=True)
@@ -1587,7 +1683,7 @@ class LOOPED_PT_panel(bpy.types.Panel):
 # --------------------------------------------------------------------------------------------------------- starting up
 
 CLASSES = (LoopPath, LOOPED_OT_edit_points, LOOPED_OT_done, LOOPED_OT_toggle_corner, LOOPED_OT_symmetric,
-           LOOPED_OT_even, LOOPED_OT_duplicate, LOOPED_OT_delete, LOOPED_OT_garment_loop, LOOPED_OT_select,
+           LOOPED_OT_even, LOOPED_OT_level, LOOPED_OT_duplicate, LOOPED_OT_delete, LOOPED_OT_garment_loop, LOOPED_OT_select,
            LOOPED_OT_save, LOOPED_OT_reload, LOOPED_OT_place, LOOPED_UL_loops, LOOPED_PT_panel)
 
 
@@ -1606,6 +1702,8 @@ def register():
                                          description='Draw the lines through the body too')
     T.loop_body_wire = bpy.props.BoolProperty(default=True, update=body_wire,
                                               description='Show the body\'s edges (a hem on them cuts no triangles)')
+    T.loop_level = bpy.props.BoolProperty(name='Level', default=False,
+                                          description='Place loops round a limb horizontally, not square to its bone (H while placing)')
     T.loop_count = bpy.props.IntProperty(default=0, min=0, max=200,
                                          description='Points for Even out (0: about one every 1.4 rig units)')
     T.loop_seeds = bpy.props.StringProperty(update=seeds_changed,

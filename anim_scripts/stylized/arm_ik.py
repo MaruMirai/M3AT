@@ -40,7 +40,10 @@ SURF_NEAR, SURF_FAR = float(os.environ.get('STYLE_IK_SURF_NEAR', '0.18')), float
 # The clips whose hands work on a thing at a fixed place (an instrument, a bench, a desk): the style's hands aimed at the
 # chibi's hands' own place (armature space, the floor under the figure the origin; the chibi's hips as its clip puts them),
 # not against the body, scaled by the chibi's drawn size over the style's (KeptHeight; here the rigs' object scales). StyleArms.cs's ObjectClips (2026-12-09 night). STYLE_IK_OBJECTS=0 to leave them out.
-OBJECT_CLIPS = ('work_piano', 'work_harp', 'work_drum', 'work_bench', 'work_hammer_bench', 'work_research')
+# The Rimbody gym clips too (2026-12-12): their props are placed in the clip's model space, the same for every body. Not
+# the spinning dummy (FREE_CLIPS: its guard is the style's own arms; StyleArms.cs's FreeArmClips).
+OBJECT_CLIPS = ('work_piano', 'work_harp', 'work_drum', 'work_bench', 'work_hammer_bench', 'work_research', 'gym_')
+FREE_CLIPS = ('gym_dummy',)
 OBJECTS = os.environ.get('STYLE_IK_OBJECTS', '1') == '1'
 
 # A head clip's own outer window where wider than SURF_FAR (StyleArms.cs's HeadClipFar): rubbing cold hands holds the
@@ -113,7 +116,9 @@ def _turn(pb, q):
     m = pb.matrix.copy()
     pb.matrix = Matrix.LocRotScale(m.translation, q.to_matrix() @ m.to_3x3(), None)
 
-def solve_arms(rc, rs, weight=None, scale=None, clip=None):
+def solve_arms(rc, rs, weight=None, scale=None, clip=None, targets=None):
+    # targets: {side: the wrist's place, the style's armature space}: those hands put there, whatever the rules give
+    # (render_gym_style.py's Humanoid gym fits, 2026-12-12).
     w = WEIGHT if weight is None else weight
     if w <= 0: return {}
     scale = scale or trunk_scale(rc, rs)
@@ -157,13 +162,15 @@ def solve_arms(rc, rs, weight=None, scale=None, clip=None):
             hit = tree.find_nearest(pc['hand' + side].head)
             gap = (hit[3] if hit[0] is not None else 1e9) / CELL_UNITS
             c = min(max((CONTACT_FAR - gap) / (CONTACT_FAR - CONTACT_NEAR), 0.0), 1.0); ws = w * max(c * c * (3 - 2 * c), face)
-        if OBJECTS and clip is not None and clip.startswith(OBJECT_CLIPS):
+        if OBJECTS and clip is not None and clip.startswith(OBJECT_CLIPS) and not clip.startswith(FREE_CLIPS):
             # The chibi's hand where it is drawn, put in the style's armature: the posable copy is grown to the chibi's
             # height by its object scale (build_blend.py's kept-height driver, x1.106), so its armature space is that
             # much larger; as the game's StyleDrawnScale (the chibi's kept height over the style's). (Before 2026-12-10
             # the chibi's place was used as it is, which aimed the hands 10% further from the feet than the game.)
             grow = rc.matrix_world.to_scale().x / rs.matrix_world.to_scale().x
             target = pc['hand' + side].head * grow; ws = w
+        if targets and side in targets:
+            target, ws = targets[side], 1.0
         target = ps['hand' + side].head.lerp(target, ws)
         d = (hl - sl).normalized(); off = el - sl; pole = Rs @ (off - d * off.dot(d))
         plans.append((side, target, pole, ps['hand' + side].matrix.to_3x3().copy(), ps['hand' + side].head.copy()))

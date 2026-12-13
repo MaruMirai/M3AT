@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Patch>
+  <!-- The Rimbody meshes pack's barbells draw nothing on the floor while M3AT draws one in its lifter's hands (Source/GymBarbellPatch.cs). -->
+  <Operation Class="M3AT.GymBarbellPatch" />
+</Patch>

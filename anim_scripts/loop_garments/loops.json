@@ -3031,5 +3031,141 @@
   "mirror": false,
   "from": "loop_tool",
   "body": "v2body.blend"
+ },
+ "trouser_cuff": {
+  "points": [
+   {
+    "bone": "shin.L",
+    "at": [
+     1.1983,
+     0.86058,
+     -0.9817
+    ],
+    "corner": true
+   },
+   {
+    "bone": "shin.L",
+    "at": [
+     1.208,
+     0.8593,
+     -1.0429
+    ],
+    "corner": true
+   },
+   {
+    "bone": "shin.L",
+    "at": [
+     1.1755,
+     0.85642,
+     -1.1053
+    ],
+    "corner": true
+   },
+   {
+    "bone": "foot.L",
+    "at": [
+     0.6878,
+     0.74518,
+     -1.0437
+    ],
+    "corner": true
+   },
+   {
+    "bone": "foot.L",
+    "at": [
+     0.5795,
+     0.76204,
+     -1.0539
+    ],
+    "corner": true
+   },
+   {
+    "bone": "foot.L",
+    "at": [
+     -0.2901,
+     0.95539,
+     -1.0918
+    ],
+    "corner": true
+   },
+   {
+    "bone": "shin.L",
+    "at": [
+     -1.0968,
+     0.8086,
+     -1.8431
+    ],
+    "corner": true
+   },
+   {
+    "bone": "shin.L",
+    "at": [
+     -1.238,
+     0.81108,
+     -1.7603
+    ],
+    "corner": true
+   },
+   {
+    "bone": "shin.L",
+    "at": [
+     -1.2706,
+     0.81453,
+     -1.6042
+    ],
+    "corner": true
+   },
+   {
+    "bone": "shin.L",
+    "at": [
+     -1.2918,
+     0.84161,
+     -0.7745
+    ],
+    "corner": true
+   },
+   {
+    "bone": "shin.L",
+    "at": [
+     -1.1392,
+     0.86001,
+     0.2782
+    ],
+    "corner": true
+   },
+   {
+    "bone": "shin.L",
+    "at": [
+     -0.5446,
+     0.86,
+     1.2409
+    ],
+    "corner": true
+   },
+   {
+    "bone": "shin.L",
+    "at": [
+     0.5419,
+     0.85999,
+     1.0351
+    ],
+    "corner": true
+   },
+   {
+    "bone": "shin.L",
+    "at": [
+     1.0501,
+     0.85999,
+     0.0498
+    ],
+    "corner": true
+   }
+  ],
+  "mirror": true,
+  "from": "Maru, panthem.blend",
+  "body": "v2body.blend",
+  "path": {
+   "exact": 1
+  }
  }
 }

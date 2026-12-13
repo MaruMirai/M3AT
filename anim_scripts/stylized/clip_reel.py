@@ -102,10 +102,13 @@ def probe_size(video):
         return 0
 
 
-def cut(video, start_s, length_s, out):
+def cut(video, start_s, length_s, out, width=0, crf=20):
+    """width 0 keeps the run's own size (1600x900 from the autotest); the first page (Dec 11) cut at 960 and crf 25,
+    which Maru found too soft to judge by."""
+    scale = ["-vf", "scale=%d:-2" % width] if width else []
     subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", "%.3f" % start_s, "-i", video,
-                    "-t", "%.3f" % length_s, "-vf", "scale=960:-2", "-an", "-c:v", "libx264", "-preset", "veryfast",
-                    "-crf", "25", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out], check=True)
+                    "-t", "%.3f" % length_s] + scale + ["-an", "-c:v", "libx264", "-preset", "medium",
+                    "-crf", str(crf), "-pix_fmt", "yuv420p", "-movflags", "+faststart", out], check=True)
 
 
 def clip_order(anim):
@@ -146,6 +149,8 @@ def main():
     ap.add_argument("--title", default="Humanoid body: every clip in the game")
     ap.add_argument("--intro", default="")
     ap.add_argument("--recut", action="store_true")
+    ap.add_argument("--width", type=int, default=0, help="cut videos to this width (0: the run's own)")
+    ap.add_argument("--crf", type=int, default=20)
     a = ap.parse_args()
     root = os.path.abspath(a.folder)
     out_dir = os.path.join(root, "clips")
@@ -172,6 +177,9 @@ def main():
             names.update(f[3].keys())
         stem = os.path.splitext(os.path.basename(v))[0]
         for clip in names:
+            # (the quick test's map has corpses lying off camera, posed every frame: their poses only from the corpses run)
+            if base_name(clip) == "dead" and "corpse" not in stem:
+                continue
             for s0, s1 in stretches(frames, clip):
                 sc = score(frames, s0, s1, clip, stem)
                 if sc > 0:
@@ -190,7 +198,7 @@ def main():
         out = os.path.join(out_dir, safe + ".mp4")
         if a.recut or not os.path.exists(out):
             try:
-                cut(v, start, end - start, out)
+                cut(v, start, end - start, out, a.width, a.crf)
             except subprocess.CalledProcessError as e:
                 print("cut failed", clip, e, file=sys.stderr)
                 continue
@@ -217,6 +225,74 @@ def main():
     write_page(root, a, wanted, picks, grades, videos)
 
 
+# Review: each clip marked approve, reshoot or fix (the last two with a note). Save writes review.json beside the page
+# when the page is served by anim_scripts/review_server.py (POST /save); opened as a file it downloads review.json
+# instead. Clips approved in the saved review are hidden. Unsaved marks are kept in the browser (localStorage).
+REVIEW_BAR = ('<div id=bar><button id=save>Save</button><label><input type=checkbox id=showok> show approved</label>'
+              '<span id=count></span><span id=msg></span></div>')
+REVIEW_JS = r"""<script>
+const KEY = 'review:' + location.pathname;
+let saved = {}, marks = {};
+const figs = [...document.querySelectorAll('figure[data-clip]')];
+function draw() {
+  const show = document.getElementById('showok').checked;
+  let n = {approve: 0, reshoot: 0, fix: 0};
+  for (const f of figs) {
+    const c = f.dataset.clip, m = marks[c] || {};
+    f.className = m.status || '';
+    if (m.status) n[m.status]++;
+    f.querySelectorAll('.rv button').forEach(b => b.classList.toggle('on', b.dataset.s === m.status));
+    const t = f.querySelector('textarea');
+    t.style.display = m.status && m.status !== 'approve' ? '' : 'none';
+    if (document.activeElement !== t) t.value = m.note || '';
+    f.style.display = (saved[c] && saved[c].status === 'approve' && !show) ? 'none' : '';
+  }
+  document.getElementById('count').textContent =
+    `${n.approve} approved, ${n.reshoot} to reshoot, ${n.fix} to fix, ${figs.length - n.approve - n.reshoot - n.fix} unmarked`;
+}
+function keep() { localStorage.setItem(KEY, JSON.stringify(marks)); draw(); }
+for (const f of figs) {
+  const rv = document.createElement('div'); rv.className = 'rv';
+  for (const [s, label] of [['approve', 'Approve'], ['reshoot', 'Reshoot'], ['fix', 'Needs fixing']]) {
+    const b = document.createElement('button'); b.dataset.s = s; b.textContent = label;
+    b.onclick = () => {
+      const c = f.dataset.clip, m = marks[c] || {};
+      if (m.status === s) delete m.status; else m.status = s;
+      m.when = new Date().toISOString().slice(0, 16);
+      if (!m.status && !m.note) delete marks[c]; else marks[c] = m;
+      keep();
+      if (m.status && m.status !== 'approve') f.querySelector('textarea').focus();
+    };
+    rv.appendChild(b);
+  }
+  const t = document.createElement('textarea'); t.placeholder = 'What is wrong, or what to film';
+  t.oninput = () => { const c = f.dataset.clip; marks[c] = marks[c] || {}; marks[c].note = t.value; keep(); };
+  f.appendChild(rv); f.appendChild(t);
+}
+document.getElementById('showok').onchange = draw;
+document.getElementById('save').onclick = async () => {
+  const body = JSON.stringify(marks, null, 1), msg = document.getElementById('msg');
+  try {
+    const r = await fetch('save', {method: 'POST', headers: {'Content-Type': 'application/json'}, body});
+    if (!r.ok) throw new Error(r.status);
+    saved = JSON.parse(body); localStorage.removeItem(KEY);
+    msg.textContent = 'Saved to review.json at ' + new Date().toLocaleTimeString();
+  } catch (e) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([body], {type: 'application/json'})); a.download = 'review.json'; a.click();
+    saved = JSON.parse(body);
+    msg.textContent = 'Not served by review_server.py: review.json downloaded instead (move it beside this page).';
+  }
+  draw();
+};
+(async () => {
+  try { const r = await fetch('review.json', {cache: 'no-store'}); if (r.ok) saved = await r.json(); } catch (e) {}
+  marks = Object.assign(JSON.parse(JSON.stringify(saved)), JSON.parse(localStorage.getItem(KEY) || '{}'));
+  draw();
+})();
+</script>"""
+
+
 def write_page(root, a, wanted, picks, grades, videos):
     colours = {"fine": "#3a7d44", "small": "#b28704", "fixed": "#2f6fb2", "bad": "#b23a3a", "n/a": "#666",
                "not filmed": "#7a3a7a"}
@@ -227,7 +303,16 @@ def write_page(root, a, wanted, picks, grades, videos):
     seen = len(wanted) - len(missing)
     css = ("body{background:#1b1b1f;color:#ddd;font:15px sans-serif;margin:20px}h1{margin:0 0 6px}h2{margin:30px 0 8px;"
            "border-top:1px solid #444;padding-top:10px}p{margin:0 0 8px;color:#aaa}.g{display:flex;flex-wrap:wrap;gap:12px}"
-           "figure{margin:0;width:420px}video{width:420px;background:#000;border-radius:4px;display:block}"
+           "figure{margin:0;width:560px}video{width:560px;background:#000;border-radius:4px;display:block}"
+           "figure.approve{outline:3px solid #3a7d44}figure.reshoot{outline:3px solid #b28704}figure.fix{outline:3px solid #b23a3a}"
+           ".rv{margin-top:4px;display:flex;gap:4px}.rv button{flex:1;background:#2a2a30;color:#ccc;border:1px solid #555;"
+           "border-radius:3px;padding:3px;cursor:pointer;font-size:12px}.rv button.on{color:#fff}"
+           ".rv button.on[data-s=approve]{background:#3a7d44}.rv button.on[data-s=reshoot]{background:#b28704}"
+           ".rv button.on[data-s=fix]{background:#b23a3a}figure textarea{width:100%;box-sizing:border-box;margin-top:4px;"
+           "background:#111;color:#eee;border:1px solid #555;border-radius:3px;font:13px sans-serif;min-height:44px}"
+           "#bar{position:sticky;top:0;z-index:9;background:#1b1b1fee;padding:8px 0;border-bottom:1px solid #444;"
+           "display:flex;gap:12px;align-items:center}#bar button{background:#2f6fb2;color:#fff;border:0;border-radius:4px;"
+           "padding:6px 16px;font-size:14px;cursor:pointer}#msg{color:#aaa;font-size:13px}"
            "figcaption{font-size:12px;color:#999;margin-top:3px;line-height:1.35}figcaption b{color:#eee;font-size:14px}"
            ".t{color:#fff;padding:1px 6px;border-radius:3px;font-size:11px;margin-left:6px}a{color:#8ab4f8}"
            ".miss{color:#c88}nav a{margin-right:10px}.was{color:#777}")
@@ -236,7 +321,8 @@ def write_page(root, a, wanted, picks, grades, videos):
     if a.intro:
         h.append("<p>%s</p>" % a.intro)
     h.append("<p>%d of %d clips found in the game's videos; each video is the clip's best stretch, cut from the scenario that"
-             " played it (its link under the video opens the whole scenario). Hover a video for its controls.</p>" % (seen, len(wanted)))
+             " played it (its link under the video opens the whole scenario). Click a video to play it.</p>" % (seen, len(wanted)))
+    h.append(REVIEW_BAR)
     h.append("<nav>" + "".join('<a href="#%s">%s</a>' % (re.sub(r"\W", "", g), html.escape(g)) for g, _ in GROUPS + [("Other", "")]
                                if by_group.get(g)) + '<a href="#missing">Not found</a><a href="#whole">Whole videos</a></nav>')
     for g, _ in GROUPS + [("Other", "")]:
@@ -256,9 +342,11 @@ def write_page(root, a, wanted, picks, grades, videos):
                     tag = '<span class=t style="background:%s" title="grade in the Dec 9 night review">%s</span>' % (
                         colours.get(grade[0], "#555"), html.escape(grade[0]))
                 note = '<br><span class=was>Dec 9: %s</span>' % html.escape(grade[1]) if grade and grade[1] else ""
-                h.append('<figure><video src="%s" controls loop muted autoplay playsinline preload=metadata></video>'
+                if os.path.basename(pk["video"]).startswith("clips_"):
+                    note = '<br><span class=miss>no scenario plays it: shown over the idle from the waist up, without props</span>' + note
+                h.append('<figure data-clip="%s"><video src="%s#t=0.3" controls loop muted playsinline preload=metadata></video>'
                          '<figcaption><b>%s</b>%s<br>from <a href="%s">%s</a> at %.1f s (%s)%s</figcaption></figure>' % (
-                             html.escape(pk["file"]), html.escape(k), tag, html.escape(pk["video"]),
+                             html.escape(k), html.escape(pk["file"]), html.escape(k), tag, html.escape(pk["video"]),
                              html.escape(os.path.basename(pk["video"])), pk["start"], html.escape(pk["step"]), note))
         h.append("</div>")
     h.append('<h2 id="missing">Not found in any video (%d)</h2><p class=miss>%s</p>' % (
@@ -267,6 +355,7 @@ def write_page(root, a, wanted, picks, grades, videos):
     h.append(" ".join('<a href="%s">%s</a>' % (html.escape(os.path.relpath(v, root)), html.escape(
         os.path.basename(os.path.dirname(os.path.dirname(v))) + "/" + os.path.basename(v))) for v in videos))
     h.append("</p>")
+    h.append(REVIEW_JS)
     with open(os.path.join(root, "index.html"), "w") as f:
         f.write("\n".join(h))
     print("page:", os.path.join(root, "index.html"), "-", seen, "of", len(wanted), "clips;", len(missing), "missing")

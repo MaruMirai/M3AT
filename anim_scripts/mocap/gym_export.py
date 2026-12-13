@@ -57,6 +57,7 @@ if os.environ.get('M3AT_GYM_NIGHT') == '1':
 DUMPS = [
     ('gym_deadlift', 'deadlift', 'bar', 'pack:Rimbody_Barbell'),
     ('gym_squat', 'squat', 'bar', 'pack:Rimbody_Barbell'),
+    ('gym_squat_in', 'squat_in', 'bar', 'pack:Rimbody_Barbell'),   # (its way in, approved 2026-12-13: dump_squat_in.py)
     ('gym_chunk_squat', 'chunk_squat', 'chunk', 'carried'),
     ('gym_chunk_lift', 'chunk_lift', 'chunk', 'carried'),
     ('gym_chunk_press', 'chunk_press', 'chunk', 'carried'),

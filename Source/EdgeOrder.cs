@@ -31,7 +31,7 @@ namespace M3AT
         private bool Covers(int h, int g, GarmentMask mask, Apparel[] worn)
         {
             return h != g && (mask & (GarmentBit(h))) != 0 && (NoHideMask & (GarmentBit(h))) == 0 && worn[h] != null && worn[g] != null
-                && (worn[h] != worn[g] || IsSkirt(h) != IsSkirt(g)) && PieceGoesOver(h, g, worn[h].def.apparel, worn[g].def.apparel);
+                && (worn[h] != worn[g] || IsSkirt(h) != IsSkirt(g) || pieces[h].underLegwear != pieces[g].underLegwear) && PieceGoesOver(h, g, worn[h].def.apparel, worn[g].def.apparel);
         }
 
         // Ranks the garments worn (as HideGarments is given them) by height, then outer layer, then moves any that OverOf

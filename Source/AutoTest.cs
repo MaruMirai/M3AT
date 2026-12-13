@@ -292,7 +292,13 @@ namespace M3AT
             // in it (with M3AT_MODELS an export that has it); the player's own choice is put back at the end.
             string runStyle = WalkFigures.RenamedStyle(LaunchEnv.Get("M3AT_BODYSTYLE"));
             string playerStyle = SettingsMod.Settings.bodyStyle;
-            if (!string.IsNullOrEmpty(runStyle))
+            // ("chibi": the chibi's own body for the run, whatever the player chose, 2026-12-13)
+            if (runStyle == "chibi" || runStyle == "none")
+            {
+                SettingsMod.Settings.bodyStyle = "";
+                report.AppendLine("Body style for the whole run: the chibi's own.").AppendLine();
+            }
+            else if (!string.IsNullOrEmpty(runStyle))
             {
                 SettingsMod.Settings.bodyStyle = runStyle;
                 report.AppendLine("Body style for the whole run: " + runStyle + ".").AppendLine();
@@ -952,6 +958,7 @@ namespace M3AT
                 case "woundsteps": return WoundStepsTest();
                 case "clothwounds": return ClothWoundsTest();
                 case "explode": return ExplodeTest();
+                case "ragdolls": return RagdollsTest(null);
                 case "lively": return LivelyTest(null);
                 case "lively_wave": return LivelyTest("wave");
                 case "lively_sad": return LivelyTest("sad");
@@ -1047,6 +1054,8 @@ namespace M3AT
                 case "masks": return MasksTest();
                 case "tailorgear": return TailorGearTest();
                 case "wrapaim": return WrapAimTest();
+                case "devlogcast": return DevlogCastTest();
+                case "devlogwear": return DevlogWearTest();
                 case "griptool": return GripToolTest();
                 case "shieldbelt": return ShieldBeltTest();
                 case "keptheight": return KeptHeightTest();
@@ -1091,10 +1100,10 @@ namespace M3AT
                 case "armourgrid": return ArmourGridTest();
                 case "visorglass": return VisorGlassTest();
                 case "hairglass": return HairGlassTest();
-                case "underwear": return UnderwearTest();
-                case "raceclothes": return RaceClothesTest();
                 case "seamlines": return SeamLinesTest();
                 case "stylemouth": return StyleMouthTest();
+                case "underwear": return UnderwearTest();
+                case "raceclothes": return RaceClothesTest();
                 case "clothesdevlog": return ClothesDevlogTest(DevlogOutfits, "clothesdevlog");
                 case "packclothes": return ClothesDevlogTest(PackOutfits, "packclothes");
                 case "milira3d": return Milira3DTest();
@@ -1152,6 +1161,10 @@ namespace M3AT
             if (name.StartsWith("feed_"))
             {
                 return FeedTest(name.Substring("feed_".Length));
+            }
+            if (name.StartsWith("ragdolls_"))
+            {
+                return RagdollsTest(name.Substring("ragdolls_".Length));
             }
             if (name.StartsWith("tend_"))
             {
@@ -3321,6 +3334,14 @@ namespace M3AT
                 for (int k = 0; k < pawns.Length; k++)
                 {
                     pawns[k] = NewPawn(middle + IntVec3.East * (2 * k - pawns.Length + 1), guns[k]);
+                    for (int w = 0; packs && k > 0 && w < 2; w++)
+                    {
+                        ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(w == 0 ? "CE_Apparel_Backpack" : "Apparel_PackJump");
+                        if (def != null)
+                        {
+                            pawns[k].apparel.Wear((Apparel)ThingMaker.MakeThing(def, def.MadeFromStuff ? GenStuff.DefaultStuffFor(def) : null), false);
+                        }
+                    }
                     Hold(pawns[k]);
                 }
             }
@@ -3334,14 +3355,6 @@ namespace M3AT
             lookHeight = 0.6f;
             lookPitch = 15f;
             try
-                    for (int w = 0; packs && k > 0 && w < 2; w++)
-                    {
-                        ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(w == 0 ? "CE_Apparel_Backpack" : "Apparel_PackJump");
-                        if (def != null)
-                        {
-                            pawns[k].apparel.Wear((Apparel)ThingMaker.MakeThing(def, def.MadeFromStuff ? GenStuff.DefaultStuffFor(def) : null), false);
-                        }
-                    }
             {
                 // (M3AT_DRAWHOLSTER_MODES: also with the arm corrections off, "noout,noclear,none", to tell which shakes it)
                 string modes = "all," + (LaunchEnv.Get("M3AT_DRAWHOLSTER_MODES") ?? "");
@@ -3927,6 +3940,8 @@ namespace M3AT
         // Combat Extended's backpack under headwear, which goes with the head and so is left out of what pushes a pack off
         // the back (SkinnedFigure.IsHeadwear): bare-headed, then the hood (its drape over the back of the neck pushed the
         // pack ~0.06 off), the tribal headdress, the cowboy hat and the simple helmet, pictured from behind (_a) and the side (_b).
+        // Then the robe and the burka (Ideology), whose head piece is a loose part on the head left out the same way
+        // (Holsters.ClearTris): the pack should lie on the burka as on the robe, not on its cape.
         private static IEnumerator PackHatsTest()
         {
             ClearPatch();
@@ -3937,9 +3952,11 @@ namespace M3AT
             }
             foreach (string hat in new[] { "none", "Apparel_HatHood", "Apparel_TribalHeaddress", "Apparel_CowboyHat", "Apparel_SimpleHelmet",
                 "Apparel_Robe", "Apparel_Burka" })
-        // Then the robe and the burka (Ideology), whose head piece is a loose part on the head left out the same way
-        // (Holsters.ClearTris): the pack should lie on the burka as on the robe, not on its cape.
             {
+                if (hat != "none" && DefDatabase<ThingDef>.GetNamedSilentFail(hat) == null)
+                {
+                    continue;
+                }
                 Pawn pawn = NewPawn(middle, null);
                 pawn.apparel.DestroyAll();
                 foreach (string defName in new[] { "Apparel_Pants", "Apparel_BasicShirt", "CE_Apparel_Backpack", hat })
@@ -3949,10 +3966,6 @@ namespace M3AT
                     {
                         pawn.apparel.Wear((Apparel)ThingMaker.MakeThing(def, def.MadeFromStuff ? GenStuff.DefaultStuffFor(def) : null), false);
                     }
-                if (hat != "none" && DefDatabase<ThingDef>.GetNamedSilentFail(hat) == null)
-                {
-                    continue;
-                }
                 }
                 Hold(pawn);
                 Look(pawn, 180f);
@@ -6860,16 +6873,34 @@ namespace M3AT
                 Rand.PopState();
             }
             pawn.gender = Gender.Female;
+            pawn.ageTracker.AgeBiologicalTicks = 25L * GenDate.TicksPerYear;   // grown, so a body style (M3AT_BODYSTYLE) is drawn
             float strength = SettingsMod.Settings.bodyShapeStrength;
             bool varied = SettingsMod.Settings.variedBodies;
             SettingsMod.Settings.variedBodies = false;
+            // M3AT_CUFF_NOSHOES=1: the fake shoes off, to tell what is the trousers' own at the cuff from the shoes'.
+            bool shoesWere = SettingsMod.Settings.shoes;
+            if (LaunchEnv.Get("M3AT_CUFF_NOSHOES") == "1")
+            {
+                SettingsMod.Settings.shoes = false;
+            }
             pawn.apparel.DestroyAll();
-            foreach (string name in new[] { "Apparel_Pants", "Apparel_BasicShirt" })
+            // M3AT_CUFF_WEAR: more apparel defNames worn too (a mod's shoes or boots, to see the trousers over or under them).
+            List<string> names = new List<string> { "Apparel_Pants", "Apparel_BasicShirt" };
+            string more = LaunchEnv.Get("M3AT_CUFF_WEAR");
+            if (!string.IsNullOrEmpty(more))
+            {
+                names.AddRange(more.Split(new[] { ' ', ',' }, StringSplitOptions.RemoveEmptyEntries));
+            }
+            foreach (string name in names)
             {
                 ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(name);
                 if (def != null)
                 {
                     pawn.apparel.Wear((Apparel)ThingMaker.MakeThing(def, GenStuff.DefaultStuffFor(def)), false);
+                }
+                else
+                {
+                    Note("M3AT_CUFF_WEAR: no apparel " + name);
                 }
             }
             Hold(pawn);
@@ -6893,11 +6924,46 @@ namespace M3AT
                 }
             }
             SettingsMod.Settings.bodyShapeStrength = strength;
+            // M3AT_CUFF_WALK=1: then walking, close from the front quarter, where a stride lifts the cuff off the shoe's top
+            // (SkinnedFigure.KeepCuffBand; M3AT_CUFF_BAND=0 for the band hidden as before).
+            if (LaunchEnv.Get("M3AT_CUFF_WALK") == "1")
+            {
+                pawn.story.bodyType = BodyTypeDefOf.Female;
+                // Pale skin and green trousers, as the screenshot: a gap shows plain against them.
+                pawn.story.skinColorOverride = new Color(0.96f, 0.84f, 0.72f);
+                foreach (Apparel worn in pawn.apparel.WornApparel)
+                {
+                    if (worn.def.defName == "Apparel_Pants")
+                    {
+                        worn.SetColor(new Color(0.55f, 0.62f, 0.5f), false);
+                    }
+                }
+                pawn.Drawer.renderer.SetAllGraphicsDirty();
+                lookDistance = 0.8f;
+                lookPitch = 25f;
+                for (int leg = 0; leg < 2; leg++)
+                {
+                    Job walk = JobMaker.MakeJob(JobDefOf.Goto, middle + new IntVec3(leg == 0 ? 6 : 0, 0, 0));
+                    walk.playerForced = true;
+                    pawn.jobs.StartJob(walk, JobCondition.InterruptForced);
+                    for (int i = 0; i < 60 && (i == 0 || pawn.pather.Moving); i++)
+                    {
+                        Look(pawn, leg == 0 ? 60f : 240f);
+                        yield return Ticks(2, "cuffseam_walk", pawn);
+                        if (i % 3 == 1)
+                        {
+                            yield return Shot("walk" + leg + "_" + i);
+                        }
+                    }
+                }
+                Hold(pawn);
+            }
             SettingsMod.Settings.variedBodies = varied;
+            SettingsMod.Settings.shoes = shoesWere;
             lookDistance = LookDistance;
             lookHeight = LookHeight;
             lookPitch = LookPitch;
-            Note("Look: no see-through line or step where the trousers' cuffs meet the shoes, in any body type.");
+            Note("Look: the trousers' cuffs over the shoes' tops (boots over the trousers), no see-through line or gap, in any body type.");
         }
 
         // Pinned hems (PinnedHems.cs, found as the models load; wants UnderWhere): a woman in a tank top and panties held in a
@@ -12284,6 +12350,220 @@ namespace M3AT
             lookYaw = 0f;
         }
 
+        // devlogwear (2026-12-12, devlog pictures of 0.5.0 against now): one man and one woman (fixed seeds) in vanilla
+        // outfits and armour, each close from the front and three quarters at 11:00 in clear weather. Cloth dyed a fixed
+        // colour; armour left in its stuff's colour. The same code runs in the 0.5.0 worktree.
+        private static IEnumerator DevlogWearTest()
+        {
+            int hour = GenLocalDate.HourOfDay(map);
+            Find.TickManager.DebugSetTicksGame(Find.TickManager.TicksGame + ((11 - hour + 24) % 24) * GenDate.TicksPerHour);
+            map.weatherManager.curWeather = WeatherDefOf.Clear;
+            map.weatherManager.lastWeather = WeatherDefOf.Clear;
+            string[][] outfits =
+            {
+                new[] { "jacket", "dye", "Apparel_CollarShirt", "Apparel_Pants", "Apparel_Jacket", "Apparel_CowboyHat" },
+                new[] { "duster", "dye", "Apparel_BasicShirt", "Apparel_Pants", "Apparel_Duster" },
+                new[] { "parka", "dye", "Apparel_BasicShirt", "Apparel_Pants", "Apparel_Parka", "Apparel_Tuque" },
+                new[] { "flak", "", "Apparel_BasicShirt", "Apparel_FlakPants", "Apparel_FlakVest", "Apparel_AdvancedHelmet" },
+                new[] { "plate", "", "Apparel_BasicShirt", "Apparel_Pants", "Apparel_PlateArmor", "Apparel_SimpleHelmet" },
+                new[] { "recon", "", "Apparel_ArmorRecon", "Apparel_ArmorHelmetRecon" },
+                new[] { "marine", "", "Apparel_PowerArmor", "Apparel_PowerArmorHelmet" },
+                new[] { "cataphract", "", "Apparel_ArmorCataphract", "Apparel_ArmorHelmetCataphract" },
+            };
+            Color dye = new Color(0.25f, 0.45f, 0.7f);
+            int[] seeds = { 20261212, 20261213 };
+            foreach (int seed in seeds)
+            {
+                Pawn pawn = null;
+                for (int tries = 0; tries < 20; tries++)
+                {
+                    Rand.PushState(seed + tries * 101);
+                    try
+                    {
+                        pawn = NewPawn(middle, null);
+                    }
+                    finally
+                    {
+                        Rand.PopState();
+                    }
+                    bool wanted = seed == seeds[0] ? pawn.gender == Gender.Male : pawn.gender == Gender.Female;
+                    if (wanted && pawn.ageTracker.AgeBiologicalYears >= 20)
+                    {
+                        break;
+                    }
+                    pawn.Destroy();
+                    pawn = null;
+                }
+                if (pawn == null)
+                {
+                    Note("devlogwear: no pawn for seed " + seed);
+                    continue;
+                }
+                string who = pawn.gender == Gender.Male ? "m" : "f";
+                foreach (string[] outfit in outfits)
+                {
+                    pawn.apparel.DestroyAll();
+                    for (int i = 2; i < outfit.Length; i++)
+                    {
+                        ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(outfit[i]);
+                        if (def == null)
+                        {
+                            Note("devlogwear " + outfit[0] + ": not loaded: " + outfit[i]);
+                            continue;
+                        }
+                        Apparel worn = (Apparel)ThingMaker.MakeThing(def, GenStuff.DefaultStuffFor(def));
+                        if (outfit[1] == "dye")
+                        {
+                            worn.SetColor(dye, false);
+                        }
+                        pawn.apparel.Wear(worn, false);
+                    }
+                    pawn.jobs.StopAll();
+                    pawn.drafter.Drafted = false;
+                    pawn.Position = middle;
+                    pawn.Notify_Teleported();
+                    pawn.Rotation = Rot4.South;
+                    lookDistance = 2.2f;
+                    lookHeight = 0.6f;
+                    Look(pawn, 0f);
+                    yield return Ticks(40, "devlogwear_" + outfit[0], pawn);
+                    yield return Shot(who + "_" + outfit[0] + "_front");
+                    Look(pawn, 35f);
+                    yield return Ticks(10, "devlogwear_" + outfit[0], pawn);
+                    yield return Shot(who + "_" + outfit[0] + "_34");
+                }
+                pawn.Destroy();
+            }
+            lookDistance = LookDistance;
+            lookHeight = LookHeight;
+        }
+
+
+        // devlogcast (2026-12-12, devlog pictures of the released 0.5.0 against now, Chibi and Humanoid): seven grown people
+        // (fixed seeds, men and women by turn) in different outfits, some bare-headed to show the hair, two in armour, at
+        // 11:00 in clear weather. Each whole from the front, three quarters, the side and the back, then the face close from
+        // the front and three quarters. Written only from helpers 0.5.0 also has, so the same code runs in its worktree.
+        // M3AT_CAST_FACE_HEIGHT: the face shots' look height over the pawn's drawn size (1.12 by default, the chibi's face; 1.23 the Humanoid's).
+        private static IEnumerator DevlogCastTest()
+        {
+            int hour = GenLocalDate.HourOfDay(map);
+            Find.TickManager.DebugSetTicksGame(Find.TickManager.TicksGame + ((11 - hour + 24) % 24) * GenDate.TicksPerHour);
+            map.weatherManager.curWeather = WeatherDefOf.Clear;
+            map.weatherManager.lastWeather = WeatherDefOf.Clear;
+            float faceHeight = 1.12f;
+            float.TryParse(LaunchEnv.Get("M3AT_CAST_FACE_HEIGHT") ?? "", System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out faceHeight);
+            if (faceHeight <= 0f)
+            {
+                faceHeight = 1.12f;
+            }
+            // name, cloth colour (r,g,b or empty for the stuff's own), apparel
+            string[][] cast =
+            {
+                new[] { "jacket", "0.25,0.45,0.70", "Apparel_CollarShirt", "Apparel_Pants", "Apparel_Jacket" },
+                new[] { "duster", "0.55,0.35,0.20", "Apparel_BasicShirt", "Apparel_Pants", "Apparel_Duster" },
+                new[] { "parka", "0.70,0.25,0.25", "Apparel_BasicShirt", "Apparel_Pants", "Apparel_Parka", "Apparel_Tuque" },
+                new[] { "shirt", "0.30,0.55,0.35", "Apparel_CollarShirt", "Apparel_Pants" },
+                new[] { "cowboy", "0.60,0.50,0.30", "Apparel_BasicShirt", "Apparel_Pants", "Apparel_CowboyHat" },
+                new[] { "tribal", "", "Apparel_TribalA" },
+                new[] { "flak", "", "Apparel_BasicShirt", "Apparel_FlakPants", "Apparel_FlakVest" },
+                new[] { "marine", "", "Apparel_PowerArmor", "Apparel_PowerArmorHelmet" },
+            };
+            for (int c = 0; c < cast.Length; c++)
+            {
+                string[] look = cast[c];
+                Gender want = c % 2 == 0 ? Gender.Male : Gender.Female;
+                Pawn pawn = null;
+                for (int tries = 0; tries < 30; tries++)
+                {
+                    Rand.PushState(20261212 + c * 1009 + tries * 101);
+                    try
+                    {
+                        pawn = NewPawn(middle, null);
+                    }
+                    finally
+                    {
+                        Rand.PopState();
+                    }
+                    if (pawn.gender == want && pawn.ageTracker.AgeBiologicalYears >= 20)
+                    {
+                        break;
+                    }
+                    pawn.Destroy();
+                    pawn = null;
+                }
+                if (pawn == null)
+                {
+                    Note("devlogcast: no pawn for " + look[0]);
+                    continue;
+                }
+                Color dye = Color.white;
+                bool dyed = false;
+                if (look[1].Length > 0)
+                {
+                    string[] rgb = look[1].Split(',');
+                    dye = new Color(float.Parse(rgb[0], System.Globalization.CultureInfo.InvariantCulture),
+                        float.Parse(rgb[1], System.Globalization.CultureInfo.InvariantCulture),
+                        float.Parse(rgb[2], System.Globalization.CultureInfo.InvariantCulture));
+                    dyed = true;
+                }
+                pawn.apparel.DestroyAll();
+                for (int i = 2; i < look.Length; i++)
+                {
+                    ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(look[i]);
+                    if (def == null)
+                    {
+                        Note("devlogcast " + look[0] + ": not loaded: " + look[i]);
+                        continue;
+                    }
+                    Apparel worn = (Apparel)ThingMaker.MakeThing(def, GenStuff.DefaultStuffFor(def));
+                    if (dyed)
+                    {
+                        worn.SetColor(dye, false);
+                    }
+                    pawn.apparel.Wear(worn, false);
+                }
+                Note("devlogcast " + look[0] + ": " + pawn.LabelShort + ", " + pawn.gender + ", hair " + (pawn.story.hairDef?.defName ?? "-")
+                    + ", beard " + (pawn.style?.beardDef?.defName ?? "-"));
+                pawn.jobs.StopAll();
+                pawn.drafter.Drafted = true;
+                pawn.Position = middle;
+                pawn.Notify_Teleported();
+                pawn.Rotation = Rot4.South;
+                string who = (c + 1) + "_" + look[0];
+                float[] yaws = { 0f, 35f, 90f, 180f };
+                string[] views = { "front", "34", "side", "back" };
+                lookDistance = 2.6f;
+                lookHeight = 0.72f;
+                for (int v = 0; v < yaws.Length; v++)
+                {
+                    Look(pawn, yaws[v]);
+                    yield return Ticks(v == 0 ? 60 : 8, "devlogcast_" + look[0], pawn);
+                    yield return Shot(who + "_body_" + views[v]);
+                }
+                // The face's height goes with the pawn's drawn size (women and some bodies stand smaller).
+                float size = WalkFigures.SizeForApi(pawn);
+                Note("devlogcast " + look[0] + ": size " + size.ToString("0.000"));
+                float faceDistance = 0.85f;
+                float.TryParse(LaunchEnv.Get("M3AT_CAST_FACE_DISTANCE") ?? "", System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out faceDistance);
+                lookDistance = (faceDistance > 0f ? faceDistance : 0.85f) * size;
+                lookHeight = faceHeight * size;
+                lookPitch = 10f;   // nearly level, so the face isn't seen from above its fringe
+                Look(pawn, 0f);
+                yield return Ticks(8, "devlogcast_" + look[0], pawn);
+                yield return Shot(who + "_face_front");
+                Look(pawn, 35f);
+                yield return Ticks(8, "devlogcast_" + look[0], pawn);
+                yield return Shot(who + "_face_34");
+                lookPitch = LookPitch;
+                pawn.Destroy();
+            }
+            lookDistance = LookDistance;
+            lookHeight = LookHeight;
+        }
+
+
         // The broadwrap over a shirt on a man, a woman, a hulk and a thin pawn, aiming an assault rifle at a wall to the
         // south, close up from round about: its hem lies on the shoulders, which the aim lifts and draws forward
         // (2026-12-05, the shirt's shoulder showed through the hem).
@@ -16900,7 +17180,7 @@ namespace M3AT
             Vector3 forward = new Vector3(Mathf.Sin(yaw), 0f, Mathf.Cos(yaw));
             Vector3 target = new Vector3(lookAt.x, lookHeight, lookAt.z);
             Vector3 eye = target - forward * (lookDistance * Mathf.Cos(pitch)) + Vector3.up * (lookDistance * Mathf.Sin(pitch));
-            return IsoRim.ViewPose.FromEye(eye, lookYaw, lookPitch, LookFov);
+            return IsoRim.ViewPose.FromEye(eye, lookYaw, lookPitch, cutViewFov > 0f ? cutViewFov : LookFov);   // (the cut-outs' own, AutoTestCutouts.cs)
         }
 
         // A picture from the scenario's side (its yaw) and one from 90 degrees round, so a move seen end-on in one shows in

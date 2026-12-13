@@ -327,7 +327,9 @@ namespace M3AT
             }
             for (int i = 0; i < n; i++)
             {
-                if (!rim[place[i]])
+                // (low footwear's points within it too: it is creased where the trousers' cuff lies on it, at the same places on
+                // the body's edges, and pinned as the cuff is or the two part as the ankle bends)
+                if (!rim[place[i]] && !piece.underLegwear)
                 {
                     continue;
                 }

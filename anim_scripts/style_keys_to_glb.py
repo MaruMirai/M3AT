@@ -68,7 +68,8 @@ def state(o):
         for n in (mat.node_tree.nodes if mat and mat.node_tree else []):
             if n.type == 'TEX_IMAGE' and n.image:
                 image = tuple(n.image.size)
-    return places, weights, keys, image
+    props = {k: str(o[k]) for k in o.keys() if not k.startswith('_')}   # (custom properties: tint_mask, from_loops...)
+    return places, weights, keys, image, props
 
 failed = False
 for path in glbs:
@@ -111,7 +112,9 @@ for path in glbs:
             kb.data[i].co = ref.data[i].co + m3i @ g_keys[k].get(j, Vector())
         kb.value = 0.0
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', export_morph=True, export_morph_normal=False,
-                              export_skins=True, export_apply=False, use_selection=False)
+                              export_skins=True, export_all_influences=True, export_extras=True, export_apply=False, use_selection=False)
+    # (export_all_influences: paint_cloth.py writes every bone influence, and the 4 kept by default changed the weights;
+    # export_extras: the object's custom properties, tint_mask and from_loops, were dropped without it)
     o = load(path)
     after = state(o)
     moved = max((a - b).length for a, b in zip(after[0], before[0])) if len(after[0]) == len(before[0]) else float('inf')
@@ -124,10 +127,10 @@ for path in glbs:
             break
         key_err = max(key_err, max((got[i] - g_keys[k].get(j, Vector())).length for i, j in enumerate(match)))
     others = all(k in after[2] for k in before[2])
-    ok = moved < 1e-4 and same_w and key_err < 1e-3 and others and after[3] == before[3]
-    print('%s %s: vertices %d -> %d, moved at most %.6f, weights %s, keys within %.6f, image %s -> %s'
+    ok = moved < 1e-4 and same_w and key_err < 1e-3 and others and after[3] == before[3] and after[4] == before[4]
+    print('%s %s: vertices %d -> %d, moved at most %.6f, weights %s, keys within %.6f, image %s -> %s, properties %s'
           % ('WROTE' if ok else 'FAIL', path, len(before[0]), len(after[0]), moved, 'same' if same_w else 'CHANGED',
-             key_err, before[3], after[3]))
+             key_err, before[3], after[3], 'same' if after[4] == before[4] else '%s -> %s' % (before[4], after[4])))
     failed = failed or not ok
 if failed:
     raise SystemExit(1)

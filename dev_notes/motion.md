@@ -57,20 +57,21 @@ The IsoRim pack for DBH (`james.isorimwaylith.dbhmodels`, Workshop 3827392706) p
 
 ### Ragdolls (`Source/Ragdoll.cs`, part of `SkinnedFigure`; `ragdolls`, on)
 
-- A pawn that falls where it stood falls limp. Drawing only, unless flung: the hips are held near its cell (`HipsFree`, `HipsHeld`).
+- A pawn that falls where it stood falls limp. Drawing only, unless flung: the game still has the body in its cell, so the hips are held near the cell's middle (`HoldHips`): free to `HipsFree` (0.3 cells), the whole body's outward drift slowed more and more out to `HipsHeld` (0.6), and past it the whole body moved back with its last place (no speed given). Until 2026-12-11 the hips and belly alone were held, from 0.25 to 0.4 cells, and pulled back by a move that left them moving back: bodies hit an invisible wall and bounced, the head and limbs swinging on round the stopped hips (Maru).
 - Twenty joints (`JointBones`: hips, belly, neck, head middle, each limb's four), each with a weight (`JointMass`) and size (`Radii`, per shape), held by the bones between (`Links`, pelvis and chest braced), Verlet-stepped on game time (`StepSeconds`: `Time.deltaTime` × game speed; interpolated from `before`).
-- Tone: springs between joints a bone apart at the ragdoll pose's lengths (`ToneLinks`, `DownedTone`, `DeadTone`); a pull toward a place worked out from the joints themselves put energy in and walked the body. Limits (`Drives`: cones about the ragdoll pose; elbows and knees as hinges limited in bend and twist from the pose's plane, `ElbowTwist`/`KneeTwist`, and the shoulder's and hip's roll, else knees rolled out flat) slow near the edge (`SoftMargin`, `SoftDamp`) and stop there (`Stop`: the movement into the limit taken out and moved with where it was a step ago). Limbs kept out of the trunk and each other the same way (`Apart`).
+- Tone: springs between joints a bone apart at the ragdoll pose's lengths (`ToneLinks`, `DownedTone`, `DeadTone`); a pull toward a place worked out from the joints themselves put energy in and walked the body. Limits (`Drives`: cones about the ragdoll pose; elbows and knees as hinges limited in bend and twist from the pose's plane, `ElbowTwist`/`KneeTwist`; a knee never quite straight, `KneeLeast` 10 degrees (at -5 a limp leg lay bent back against the limit, Maru 2026-12-12), and the shoulder's and hip's roll, else knees rolled out flat) slow near the edge (`SoftMargin`, `SoftDamp`) and stop there (`Stop`: the movement into the limit taken out and moved with where it was a step ago), on every pass of the step with the limbs' frames worked out again before each (`Frames`; applied once before the passes, the bones held at length undid them, wrists bending to 150 degrees against 70). A hinge is read the way that is in range, else the way the limit moves it least (`HingeOf`, `HingeMiss`): a bent elbow whose plane rolled past a quarter turn was read as bent back and straightened in a tick. Limbs kept out of the trunk and each other the same way (`Apart`). The knees and ankles kept within `KneesApartMost` and `AnklesApartMost` hip widths (`Spread`; each hip's cone let both legs go out sideways at once, and a quarter of falls ended in the splits, the ankles up to seven hip widths apart). Each joint's speed against the body's whole kept under `LimbFastest` (`CapSpeeds`, on `at - last`, the speed carried: where the ground, a limit and the bones can't all be met, each pass's fix became speed, and a body at rest kicked its legs up at 30 cells a second; at 6 cells a second a shin still folded 100 degrees in a step).
 - Ground at 0 with friction (`Friction`, `StaticSlip`); walls and furniture nearby as boxes (`Surroundings`: impassable buildings, else `fillPercent` from `BlockFill` up to `Api.SurfaceHeight`; the map edge a wall).
-- The fall: joints held to the canned fall (`Pin`, `HoldTo`), let go from the upper body down, then the legs (`UpperLetGo`, `LegsLetGo`), sooner the harder the blow (`dollHit`) and the more it goes against the canned fall (`dollHeld`, `SkinnedFigure.FallAgrees`). The blow (`Blown`, a postfix beside `Struck` that records even a killing blow, `blows`; from `dinfo.Angle` and `Amount`, `PushLeast`..`PushMost`, `PushBlast`) throws the trunk, the shoulders more than the hips and the feet back, once the upper body is let go (`pending`). A body lying already is thrown again (`PushLying`). Slowed from `CalmFrom` to `CalmTo` after the last throw; at rest when nothing moves faster than `SettleSpeed` for `SettleSteps` (at most `LongestSteps`).
-- Bone turns rebuilt from the joints (`Ragdoll.Frames`, `Turns`: pelvis and chest from three joints, head from neck and chest, a bent limb from its bend's plane, else the least turn from the group above, hands and feet the least turn from the lower bone; on top of the ragdoll pose's turns) put in place of the pose by `SkinnedFigure.Override` between `Chain` and `Finish`, the breathing (`lie`'s, `Nudge`) on top while alive. Drawn at its own place and yaw (`Origin`, `Yaw`), rested on its lowest point once at rest.
+- The fall: joints held to the canned fall (`Pin`, `HoldTo`), let go from the upper body down, then the legs (`UpperLetGo`, `LegsLetGo`), sooner the harder the blow (`dollHit`) and the more it goes against the canned fall (`dollHeld`, `SkinnedFigure.FallAgrees`). The blow (`Blown`, a postfix beside `Struck` that records even a killing blow, `blows`; from `dinfo.Angle` and `Amount`, `PushLeast`..`PushMost`, `PushBlast`) throws the body, each joint by its height over the lowest (the neck's 1), so it tips over its feet, once the upper body is let go (`pending`; fixed shares sending the feet back against the trunk swung it about the hips and knees, Maru 2026-12-11). Falling, the feet stay planted (`planted`, `Ground`: a foot on the ground kept at its place at the step's start) until the hips are under `PlantedTill` of their standing height or it is thrown up, and the ankles and toes are never held to the canned fall, so the body goes over its feet. A body lying already is thrown again (`PushLying`, a quarter). A pawn down or dead as a hit comes (`TakeDamagePrefix` on `Thing.TakeDamage`, a corpse's `InnerPawn` too, `downAtHit`; game-side, so the same whether watched or not) is flung at `PushLying` of the speed as well (2026-12-11: two-handed blows to lying pawns slid them across the floor). Slowed from `CalmFrom` to `CalmTo` after the last throw; at rest when nothing moves faster than `SettleSpeed` for `SettleSteps` (at most `LongestSteps`).
+- Bone turns rebuilt from the joints (`Ragdoll.Frames`, `Turns`: pelvis and chest from three joints, head from neck and chest, each limb bone the least turn from the one above twisted about itself toward the bend's plane, an angle under a quarter turn weighed by how bent it is and how far the bend is the pose's way (`Limb`; a slerp between whole frames threw the upper arm half round in a tick), hands and feet the least turn from the lower bone, drawn turning on it no faster than `EndTurnFastest` (a hand landing while its forearm swung on flicked half round); on top of the ragdoll pose's turns) put in place of the pose by `SkinnedFigure.Override` between `Chain` and `Finish`, the breathing (`lie`'s, `Nudge`) on top while alive. Drawn at its own place and yaw (`Origin`, `Yaw`), rested on its lowest point once at rest.
 - Dropped when the body leaves the ground or its cell (`Cell`) or crawls. One at rest is saved with the map (`Source/RagdollRests.cs`, a `MapComponent`: joints, cell, yaw, place by pawn id), so it lies as it fell after loading (`SavedDoll`).
 - With ragdolls off a fall plays its own clip.
+- Checking (2026-12-11): `anim_scripts/deaddolls/run.sh <out.txt> --trace <fall> <way> <speed>` writes one drop tick by tick (bones' turns and heads, the drawn joints; `dev_notes/tools.md`); a scratch script of that day measured each bone's turn per tick against its neighbours' (pops), hinge bend jumps and late jitter over every die variant, four ways, two speeds. Before that day's fixes the median fall's worst pop was 107 degrees a tick (max 159), elbow and knee jumps 80; after, 28 (max 64, the upper arm as a hard blow lands) and 24, every fall at rest by about 4 s. In the game: the `ragdolls` autotest.
 
 ### Flings (`Source/Flings.cs`, a `MapComponent`; `flingBodies`, `flingWeapons`, on, ragdolls on too)
 
 The first things this mod moves in the game rather than only draws, so they run on game ticks with no real time, drawing or random numbers, the same for every player, and are saved.
 - Bodies: a blow leaving a humanlike downed or dead (`Blown`) throws it if a blast from `FlingBlastFrom` damage, a shot (`isRanged`) from `FlingShotFrom`, or any other blow with a way (`dinfo.Angle`) from `FlingMeleeFrom` (`FlingSpeedOf`: the damage plus that of the same kind within `FlingSameWay` of the same way in the last `FlingGatherTicks`, `GatheredDamage`, so a shotgun's pellets count as one; `FlingBlastLeast`..`Most`, `FlingShotLeast`..`Most`, `FlingMeleeLeast`..`Most`, by body size within `FlingHeaviest`..`FlingLightest`, up at `FlingUp`; times `flingPower`). In flight a body is one point (`Flings.FlyBody`: `Gravity`; a wall cell, deep water, a closed door or the map edge stops it `BodyRadius` off, `WallBounce`, `BodyBounce`, `BodySlide`); the pawn or corpse's `Position` follows cell by cell (`TickBody`, `Notify_Teleported`, its job kept), not in a bed.
-- The ragdoll follows on the drawing side: `WalkFigures.Flung` moves its `Cell` (its `Surroundings` come again), the hips held to the point (`Follow`, `Ragdoll.Following`), then to the middle of the landing cell (`FlingSettle`), `Origin` and `Yaw` kept; left behind off screen by `FlingLost` it is dropped; a pawn already lying gets one; a new one takes the flight's speed (`Push`'s `up`) and from `FlingLetGo` isn't held to the canned fall; a throw slower than the body's flight is ignored (`Flings.Throw`).
+- The ragdoll follows on the drawing side: `WalkFigures.Flung` moves its `Cell` (its `Surroundings` come again), the hips held to the point (`Follow`, `Ragdoll.Following`), then to the middle of the landing cell (`FlingSettle`), `Origin` and `Yaw` kept; left behind off screen by `FlingLost` it is dropped; a pawn already lying gets one; a new one takes the flight's speed (`Push`'s `up`) and from `FlingLetGo` isn't held to the canned fall; a throw slower than the body's flight is ignored (`Flings.Throw`). Let go at once, a thrown body went over stiff as a board (nothing bends it but the canned fall it left): its legs give way as it is made (`Ragdoll.Buckle`, `BuckleSpeed`: each knee sent forward the way the ragdoll pose bends it, the foot kept back, the hips down; 2026-12-11), so it folds at the knees in the air; it still lands with straight legs mostly.
 - Weapons: a prefix and postfix on `Pawn.DropAndForbidEverything` take the `Primary` a pawn dropped going down (`Flings.TakeWeapon`), a tick later so the killing blow is known (`BlowOf`); it flies (`Launch`, by a hash of its id and the tick; `Fly`, `ItemBounce`, `ItemKeeps`, `ItemStops`), staying spawned on its cell but hidden (`Flings.Hidden`: a first prefix on `SectionLayer_ThingsGeneral.TakePrintFrom` and on `Thing.DynamicDrawPhaseAt`), the component saving only a reference (a save loaded without the mod has it lying there); picked up meanwhile, the flight ends; `GenPlace.TryPlaceThing` moves it where it lands. Drawn in `MapComponentUpdate` by `WalkFigures.DrawFlying` (`DrawSlab`) from the hand as last drawn (`HeldLast`, `Ease.held*`), tumbling, laid flat as it lands.
 - `Flings.Hide` also hides apparel being put on (`dev_notes/apparel.md`).
 
@@ -193,3 +194,139 @@ Clips and fits are made in Blender (`RIMBODY_TODO.md`, `anim_scripts/mocap/gym_p
 - **Chunk squat judder** (2026-12-10 night): the pawn-anchored workouts were placed at `pawn.DrawPos`, which includes the driver's `ForcedBodyOffset` (`Pawn_DrawTracker.DrawPos`: tweened place + jitter + lean + `OffsetForcedByJob` + flying): Rimbody's chunk squat sets it to a random sideways jiggle every tick (`JobDriver_DoChunkSquats.pawnNudge.x = Rand.Range(-jiggle, jiggle)`), so the whole figure shook. Now placed at the middle of the pawn's cell (it stands still while working out).
 - New lead-ins: `gym_bike_in` (and `_m`), `gym_bench_in_m`, `gym_pushup_in` (drafts, only in an export made with `M3AT_GYM_NIGHT=1`; `RIMBODY_TODO.md`, 2026-12-10 night). Each is used only if the export has it.
 - `gymvideos` autotest (2026-12-09, video, same `M3AT_ADD_MODS`): each workout filmed on its own (`gymvideos_<name>.mp4`), close from the front quarter (yaw 210; the bench, push-up and plank from the side, 280; `M3AT_GYM_YAW` sets one for all), the colony's people held away (`HoldOthersAway`): the man starts two cells off, so the walk to it and the lead-in are in, then the loop, kept fresh for 600 ticks and then let tire so Rimbody ends the job, and 2 game seconds of the way out (ended by the test at tick 1000 if still going; filmed until its way out is over, 2026-12-10: the plank's getting up is 6.4 s and was cut off). `M3AT_GYM_FROM=x,z` starts the man there (cells from the workout's spot; 0,-2 by default) and adds `_from<x>_<z>` to the videos' names, to see which side of the bench or bike he gets on from. The clips seen and when are noted; `M3AT_GYM_CASES` (comma separated: treadmill, bike, bench, pullup, dummy, dumbbells, kettlebell, ball, pushup, plank, chunksquat, chunkpress) films only those. Each workout takes about 5 minutes to render and `autotest.sh` stops the game after 30, so run four at a time.
+
+**2026-12-12 (Maru's notes, in `gym_procedural.py`, rendered on both bodies, not exported or judged):** the bench way in's wrists
+are kept within `BENCH_WRIST_MOST` (35 degrees, `_soften_wrist`, by `walk.wrist_bend`) off the forearm until the arms go up to the bar
+(the take folded the right hand back as it reached down and sat; the bar grip itself reads 108 by that measure). The plank way in
+and out no longer slide or lift the hands (`PLANK_HAND_STEPS`, `_plan_hands`/`_stepped_hands`): getting down, the chibi's
+shoulders are 0.40 cells up when the take's hands touch (1.29 of the arm's reach to the hold's places), so the hands reach out
+through the air and touch down once, on the hold's places, as those come in reach (2.46 s); getting up, the hold's places go out
+of reach only while the upper body rises before going down (2.7-3.5 s), so there the upper body is bent down more at the hips
+(`_extra_tips`, up to 16 degrees, stopped by the chest's clearance) and the left collarbone turned down (`_extra_drops`,
+`walk.drop_shoulder`, up to 22), and the hands stay put until they go out of reach for good (4.6-4.8 s). A body move toward the
+hands didn't help (the shortfall was the shoulder's height). Videos (chibi beside Humanoid) `previews/rimbody_humanoid_2026-12-12b/`,
+`previews/rimbody_latest.html` round 2. To ship: `./export_clips.sh gym_bench_in,gym_plank_in,gym_plank_out` once approved.
+
+**Round 3 (2026-12-12 night, Maru's notes on round 2; rendered, not exported or judged):** bench way in: the take's forearm
+twist on the upper arm cut to `BENCH_FORE_TWIST_MOST` 40 (it was up to 102, the pinch at the elbow; `_untwist_forearm`) and the hand's
+whole turn on the forearm to `BENCH_HAND_MOST` 30 (`_ease_hand`); the rise to the bar blends each arm bone's turn on its parent
+(`_blend_arm_local`; the per-bone world blend spun the left hand 172 degrees); the first leg up lands at the pad's very end
+(`BENCH_FIRST_FOOT`) and moves up as the other leg comes on (knee 150 -> 123 degrees, thigh to trunk 20 -> 44). Plank way out: the
+left foot lands `PLANK_OUT_LEFT_FOOT` 0.09 cells further left (leg IK, the knee leant out `PLANK_OUT_KNEE_OUT`, foot turn kept).
+Dummy: each hand held in its own blow's landing fist throughout (`_hold_fist`). Dumbbells: **`_take_pose` now caps the collars and
+limits the arms before putting the weights in the fists**: `apply_pose` (the export, the game) does that after, which at the
+press's top pulled the hands up to 0.1 cells off the weights (0.04 in the shipped clip); the chibi press's top comes out a little
+lower. `curl_half` (half the fit's elbow opening) for the Humanoid. Back squat lead-in: `bbsq_02.csv` 5..36 s imported as
+`anim_scripts/gym_squat_in_raw_clip.json` (pick up 5-8, chest hold 9-17, over the head onto the back 18-21, standing 22 on);
+the cut and timing are Maru's call before a fit. Videos `previews/rimbody_humanoid_2026-12-12c/`.
+
+**Round 4 (2026-12-12 night):** the deadlift touch-up (`gym_procedural.deadlift_touch`, `DEADLIFT_*`), on both bodies through the
+export (export_frames.py's dump clips call it for `gym_deadlift`) and the renders (`CLIPS['deadlift']`, the dump played by
+`dump_clip`): the arms held to the rig's limits first, then the right hand brought down (IK, repeated as the limits run again)
+till its palm is as far onto the bar's shaft (`DEADLIFT_SHAFT`: the OBJ's 0.3035 up, 0.069 thick) as the left's, then the bar
+raised to the higher palm (`DEADLIFT_TOUCH_GAP`, -0.005: as pressed as at the pickup), eased by its height off the floor. At
+the top the right wrist was 0.02 higher than the left and its palm 0.02 off; now level, the bar 0.02 up. Rendered
+(`previews/rimbody_humanoid_2026-12-12d/`), not exported. **Where Rimbody's squat weight is:** `Rimbody_Barbell` (and
+`Rimbody_PrimitiveBarbell`) is one building for both deadlift and squats, the whole barbell lying on the floor; with
+`moveBase` the squat lifts that picture to the shoulders (`movingpartAnimOffset`); the part graphic is only the near plate.
+No rack (`Rimbody_WeightRack` is a linked facility). So the squat's lead-in picks it up off the floor (the take's 5-21 s), and
+a way out would put it down. **The unarmed guard wrist:** `melee_fist_R`'s guard (left) hand is bent 14-18 toward the palm and
+17-22 toward the little finger all through (the striking hand straight); the dummy's `_hold_fist` fixes it only in the dummy.
+
+**Round 5 (2026-12-12 night):** the back squat's lead-in, `gym_procedural.squat_in_at` (`CLIPS['squat_in']`, `SQIN_*`): the
+deadlift dump (touched up) from frame 150 round to 112 at 1.25x, merged over 0.5 s into the squat take
+(`gym_squat_in_raw`, bbsq_02 from 5 s) at 8 s, moved level to meet it, the take to 20 s (9-17 s, standing with the bar at the
+hips, 5x; 17-20 s over the head onto the back, 1.2x), eased over 0.8 s into the squat dump's first frame; 9.7 s. The bar
+(`_palm_bar`) against the palms by their measured facing (the shaft's half thickness and the hand's off each palm), so under
+an overhand grip and on top in a hold; through the merges put against the blended hands. Not in gym_export yet (`gym_squat_in`,
+once), the squat itself not played in the game. Humanoid: `meet_palms` (render_gym_style.py) for the deadlift, the neck rule
+eased in for the lead-in. Videos `previews/rimbody_humanoid_2026-12-12e/`.
+
+**Round 6 (2026-12-12 night): the squat lead-in rebuilt** (`squat_in2_at`, `_sq2_build`, `SQ2_*`; the first try kept as
+`CLIPS['squat_in_v1']`): planned every frame at 30 fps first, as the deadlift was. The deadlift to where its bar stops rising,
+merged into the take at 9.0 s (8 s was still its own pickup's rise: the dip and shake), the take retimed by its own phases
+(`SQ2_SPEED`: standing 9-12.5 at 5x, the raise to the shoulders 12.5-17.5 at 2x, the press 17.5-18, the overhead hold 18-21 at 4x,
+the lowering onto the back 21-22.5), its body smoothed (`_smooth_poses`, each bone's turn a gaussian over `SQ2_BODY_SMOOTH` frames,
+the bones chained again); the bar planned: held against the chest where the deadlift's top had it, then the take's smoothed
+palms' path less the palms' way round (`SQ2_PALMS`: over, front, under, the loop's), pulled toward the shoulders where the arms
+don't reach, smoothed; the head tucked (`_tuck`, up to `SQ2_TUCK_MOST` 70) as far as it clears; the hands put on it by
+`gym_fit.hand_on_measured` (which takes the palm's *surface* point) at the deadlift's width, widening to the loop's. 10.8 s.
+**The chibi can't pass the bar over its head with its hands on it:** arm reach (upper arm + forearm) 0.26 cells, head radius
+0.26; wrists at most ~1.09 cells up (shoulders 0.83) against the head's top at 1.35 (1.27 tucked 70 degrees); the bar goes
+0.07 into the top of the head. The Humanoid does it (render_gym_style's `window` for the reach rule over the overhead stretch;
+the neck rule no longer undoes another rule's targets before its own ease). Videos `previews/rimbody_humanoid_2026-12-12f/`.
+
+**Round 7 (2026-12-12 night, Maru: accept the chibi's head clipping, arms at full extension; up the front, over the top):** the
+lead-in's bar path is a Catmull-Rom curve in a level frame at the shoulders' middle facing the chest's way (across, forward,
+up): the deadlift's hang -> the chest's front (Body vertices at shoulder height) + clearance -> the face's front + clearance at
+0.55 of the top -> the top over the shoulders at full reach (`sqrt(reach^2 - dx^2)` + hand half + shaft radius) -> the loop's
+bar on the back; the take paces it stage by stage (its smoothed palms' rise within 12.5-17.5, 17.5-18 and, falling,
+21-22.5; held between). The palms' turn goes by the body's side of the bar (contact -fwd), not its front. The ease into the
+loop is `_blend_local` (down the skeleton) with the hands put back on the bar each frame. Humanoid: `meet`/`meet_palms` on for
+`gym_squat_in` too. Videos `previews/rimbody_humanoid_2026-12-12g/`.
+
+**Round 8 (2026-12-12 night):** the lead-in measured against the posed chibi body (arms out): the bar had gone 0.06 cells into
+the belly and chest at 4.5-6 s (the take stands belly forward of the bar's line). Now the deadlift's top pose is held through
+the standing and blended (`_blend_local`) into the take as its raise starts (`_sq2_take_secs_to`); through the raise the bar
+is pushed forward off the posed body (`SQ2_BODY_GAP`, apply_pose + the evaluated Body mesh each frame, widened and smoothed),
+raised where the straight arms can't reach that far forward, else drawn back toward the shoulders (the hands stay on it).
+Closest 0.001 cells; wrists within 0.009. Overhead hold `SQ2_SPEED` 18-21 s at 10x. Humanoid: `window` (6.3, 9.3) and the
+neck `ramp` 1.8 s overlap, and the neck rule lerps from the reach rule's offsets and targets (no dip between them). Videos
+`previews/rimbody_humanoid_2026-12-12h/`.
+
+**Speed variants (2026-12-13):** `M3AT_SQ2_SPEED=brisk|relaxed` (`SQ2_VARIANTS`) plays the lead-in in 7.8 or 12.9 s against 10.3;
+videos `previews/rimbody_humanoid_2026-12-13_<variant>/`, side by side at the top of `previews/rimbody_latest.html`, Maru's pick
+pending. The Humanoid's reach window and neck ease are given in take seconds (`window_take`, `neck_take`,
+`squat_in2_second_of`), so they keep to the same moments at any speed.
+
+**Steadied (2026-12-13, Maru picked brisk, slower from the chest to overhead, the bar's horizontal wobble out):** `SQ2_VARIANTS`'
+`pick` is the default (8.8 s; `middle`, `brisk`, `relaxed` by `M3AT_SQ2_SPEED`). `_steady_bar`: the bar's axis held to the
+deadlift's (it had followed the chest's yaw, -4 to +7 degrees, the plates swinging nearly 0.2 cells) and eased to the loop's as it
+comes down; across a straight ease; the height never falling on the way up; forward and back the smoothest line
+(`_smooth_between`, least jerk inside per-frame limits) between the arms' reach and the posed body and face, never forward again
+once out. Humanoid (`steady` in render_gym_style's FITS): its rules' bar moves recorded over the clip, averaged, then played,
+and the bar stopped at its final height on the back. Before: `Models/unused/gym_procedural_before_steady_2026-12-13.py`.
+
+**In the game (2026-12-13, Maru approved the lead-in):** exported (`./export_clips.sh`): `gym_squat_in` (a pose dump,
+`Models/unused/gym_dumps/squat_in.json`, written by `anim_scripts/mocap/dump_squat_in.py` from `squat_in2_at`: the plan reads Body and
+Head apart, which the export has joined; `gym_export.DUMPS`), and the reviewed bench lead-in, plank in/out, press, curl and deadlift.
+At the export's rate the lead-in's last frame had turned the hands 170 degrees to the loop's grip (the loop holds the bar the
+other way round): the hands now turn over in their palms on the back by the inside (`SQ2_TURN` -1; by the outside the forearm
+winds past `limit_arms`), the fingers' way set square to the bar (`ways_at`). `clip_pass.settle` (export_frames' clip pass)
+eases any bone turning over 500 degrees a second against its parent in the gym's one-shots (`SETTLE`) over 0.3 s: the plank's
+arms had rolled 69 degrees in a frame, the bench's feet 150. Every lead-in meets its loop within a degree.
+**Played** (`RimbodyMotion.cs`): `deadlift_name` and `squats_name` (lead-in `gym_squat_in`), anchored on the bar (`GymAnchor.Prop`,
+`anchorClip`: the lead-in's first frame, where the bar is on the floor), turned round if Rimbody faces the pawn the other way.
+The bar is drawn at its own size (`GymProps`: a building's bar keeps its scale, its shaft where the hands are, and low it keeps
+the floor: a big man, 1.21 against 1.08, had his barbell drawn 12% big), as the meshes pack's model of the barbell he is at
+(`GymBarOf`: the primitive one's own). **Not working yet: leaving the floor barbell out while it is lifted.** `GymBarbellPatch`
+(`Patches/RimbodyBarbell.xml`) gives the pack's two barbell ModelDefs a `byState` entry (`Models/nothing.obj`: a triangle under
+the floor, as IsoRim drops degenerate ones and then a faceless model) for `GymBarState`'s state (`Api.AddModelState`); the patch
+applies and the model loads, but IsoRim never notes the barbell's state (`StateModels.StateReport` stays null), so it isn't
+rebuilt. Maru may ask the pack's maker for an Api 6 state of his own. **Humanoid:** its own versions of the fitted clips,
+`<clip>@Humanoid`, baked by `render_gym_style.py --bake` (from the shipped anim.txt: run it after exporting a gym clip) into
+`Models/chibi/anim_styles.txt` (`style_keyed`, the k rows as anim.txt's, the root move divided by the style's leg scale so the
+game's scaling gives it back; one-frame flips of its own arm solving settled as above), which `SkinnedFigure.ReadAnim` appends;
+`GymStyled` plays them; StyleArms leaves `@` clips alone (`FreeArmClip`). `gymvideos` autotest: `deadlift`, `squat` cases
+(`workout` index kept on the driver), the barbell's state traced. Seen on both bodies 2026-12-13.
+
+**Reading anim.txt back in Blender can misshow arms (2026-12-13):** `clip_renders.pose_frame` (so `render_gym_style.py` on shipped
+clips, and any check posed that way) showed the plank's get-down with the hands rising 0.3 cells out to the front and 0.2 up
+(1.5-2.75 s); the clip is right: `walk.bake_loop` gives the script's own hands (checked), and the game plays it right (the plank's
+`gymvideos` video). Not yet found where it goes wrong (the live rig's arm_aim and helpers, or the clip pass's forearm roll, as
+only the arms differ); judge shipped arms in the game. `clip_pass.settle` now eases only spikes (a frame `SETTLE_SPIKE` times
+faster than those either side). Tried and taken out: baking gym clips with each frame's arm limits fresh (`fresh_limits`; no
+change to the plank, and it turned the pull-up's ways in and out half round). The dummy put back as exported at 10:44 (a later
+export differed by 15 degrees in the right arm's first frames, from uncommitted walk.py work since).
+
+**Plank hands planted (2026-12-13, Maru: still a bend at the elbow, slightly floating; plant them on the final spot as soon as he
+bends down):** rendered (`previews/rimbody_plank_2026-12-13/`), approved, exported and seen in the game (hands on the mat,
+`autotest-videos/rimbody_barbell_2026-12-13/gymvideos_plank_planted.mp4`). The way in plants at the first frame the hold's places
+are in reach (`kt`, 1.79 s; was 2.46), the upper body bent and the shoulders dropped from when the take's hands are half way down
+(`PLANK_PLANT_AT`) by `_reach_by_body` (the way out's bend and drop, now shared); sooner can't be: crouched, the places are 1.57 of
+the arm's reach away and the chest's clearance stops the bend at about 12 degrees. **The float was the rig:** the hands were placed on
+the mat, but `apply_pose`'s rig (the v2 shoulder helpers moving the shoulder joint as the arm swings) carried the wrist 0.03-0.05
+cells up and down (the game's RigProgram does the same). `_through_rig` poses the rig, measures each wrist against where the
+placing put it, and aims again by the miss (`PLANK_RIG_PASSES`); wrists now within 0.002 cells. `walk.FLAT_HAND_CLIPS`
+(`gym_plank`) marks the plank's clips' hands held ('tool') so `limit_arms` leaves their flat wrists alone. Before:
+`Models/unused/gym_procedural_before_plank_plant_2026-12-13.py`.

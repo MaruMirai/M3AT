@@ -45,7 +45,8 @@ MOST_PUSH = 1.0    # ... each place pushed at most this many times the garment's
 NO_CLEAR = ('Bandolier', 'gorget', 'BodyStrap', 'ShoulderBag', 'scarf', 'collar', 'hatHood', 'Sandals', 'broadwrap',
             'ceremonialCultistMask', 'warVeil')   # straps and
                    # bags kept as they are (no one distance off the body to keep)
-SEAMS = {'Pants': 'Shoes'}   # as export_frames.py's: the first's vertices on the second's at rest are put back on them
+SEAMS = {}   # as export_frames.py's (empty since 2026-12-12: the trousers have their own cuff loop inside the shoes): the
+# first's vertices on the second's at rest are put back on them
 SEAM_NEAR = 1e-4   # body units: how near they were
 DEBUG = None       # FOLLOW_DEBUG=<garment>: print each shortfall the first round finds in it
 HIDE_REACH = 0.04 / 0.0424   # export_frames.py's HIDE_REACH and HIDE_LOOK (cells) in body units (its scale, cells a unit)

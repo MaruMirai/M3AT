@@ -313,6 +313,8 @@ def loop_snaps(loop):
     the loop nor any of its points gives one (then the cutter's own defaults apply, as before snap existed)."""
     whole = loop.get('path', {}).get('snap')
     own = [cp.get('snap') for cp in loop['points']]
+    if whole is None and loop.get('path', {}).get('each'):
+        whole = 0.0   # each vertex snapped on its own (loop_cut.snap_each): from the drawn line, not a hem already on a ring
     if whole is None and all(s is None for s in own):
         return None
     base = SNAP_DEFAULT if whole is None else whole

@@ -11,6 +11,10 @@ pass".)
      the rig's fore_line does (against the upper arm swung onto the forearm's line, so the elbow's bend isn't in it), put
      on the turn nearest the idle's for the clip as a whole, and wrapped only where a hand turns more than ROLL_MOST from
      the idle's (fast blows, throws and draws behind the back: 31 clip-sides). The hand and fingers keep their world turns.
+  0. settle(), first: in the gym's one-shot clips (SETTLE), where one way of posing hands over to another (a foot leaving the
+     floor for the bench, the arms taking the plank's hold), a bone that turned more than SETTLE_JUMP against its parent in
+     one frame (a spike: SETTLE_SPIKE times the frames either side) carries on from where it was and is eased onto the new way over SETTLE_SECONDS (2026-12-13: an arm rolled
+     69 degrees in a frame getting down into the plank).
   2. check(): any clip bone still turning more than POP_DEGREES against its parent in one frame, printed (POP); a check,
      changing nothing.
 
@@ -24,6 +28,10 @@ ROLL_MOST = 300.0       # degrees from the idle's a hand's roll is kept continuo
 FOREARM_SHARE = 0.5     # the forearm's share of the hand's roll: walk.FOREARM_TWIST, and roll_total.py's 2
 ROLL_REPORT = 30.0      # degrees a forearm is turned by before a clip is named in the CLIP line
 POP_DEGREES = 90.0
+SETTLE = ('gym_bench_in', 'gym_plank_in', 'gym_plank_out', 'gym_squat_in')
+SETTLE_JUMP = 500.0     # degrees a second
+SETTLE_SECONDS = 0.3
+SETTLE_SPIKE = 3.0       # times faster than the frames either side for a frame to count as a jump
 PITCHED = ('aim_', 'fire_', 'nock_', 'hip_aim', 'hip_fire')
 
 
@@ -43,6 +51,7 @@ def run(clips, deform, keyed, heads):
         print('CLIP pass off')
         return
     bi = {n: i for i, n in enumerate(deform)}
+    settle(clips, deform, keyed, bi, heads)
     roll(clips, bi, heads)
     check(clips, deform, keyed, bi)
 
@@ -97,6 +106,70 @@ def roll(clips, bi, heads):
     if wrapped:
         print('CLIP roll: the hand turns more than %.0f degrees from the idle\'s, so its roll still wraps, in %d clip-sides: %s'
               % (ROLL_MOST, len(wrapped), ', '.join(wrapped)))
+
+
+def parents(deform, keyed, bi):
+    import bpy
+    par = {}   # (the nearest bone the clips pose: the rig's helpers between, which the upper arm hangs on, aren't)
+    posed = set(deform[:keyed])
+    for n in deform[:keyed]:
+        b = bpy.data.objects['metarig'].data.bones[n].parent
+        while b is not None and b.name not in posed:
+            b = b.parent
+        par[n] = bi[b.name] if b is not None else None
+    return par
+
+
+def settle(clips, deform, keyed, bi, heads):
+    par = parents(deform, keyed, bi)
+    for name, frames, seconds in clips:
+        if name not in SETTLE:
+            continue
+        n, rate = len(frames), len(frames) / seconds
+        span = max(2, int(round(SETTLE_SECONDS * rate)))
+        local = {}
+        eased = {}
+        for b in deform[:keyed]:
+            i, p = bi[b], par[b]
+            q = [quat(ks[i]) if p is None else quat(ks[p]).inverted() @ quat(ks[i]) for ks in frames]
+            # (the jumps looked for in the clip as it came: looked for in what is eased, a big one set itself off again
+            # each frame and was only put off)
+            raw, off, since, length = [x.copy() for x in q], None, 0, span
+            step = [0.0] + [min(x, 360.0 - x) for x in (math.degrees(raw[f - 1].rotation_difference(raw[f]).angle) for f in range(1, n))]
+            for f in range(1, n):
+                d = step[f]
+                around = max(step[f - 1], step[f + 1] if f + 1 < n else 0.0)
+                # (a spike: a frame far faster than both its neighbours; a fast move that keeps on, as the plank's hands
+                # reaching forward, is real, and held back it threw the hands 0.3 cells past where they land, 2026-12-13)
+                if d * rate > SETTLE_JUMP and d > SETTLE_SPIKE * around and f < n - 2:
+                    off = q[f - 1] @ raw[f].inverted()
+                    if off.w < 0.0:
+                        off = -off
+                    since, length = f, min(span, n - 1 - f)   # (done by the last frame, which the loop after it starts from)
+                    eased[b] = max(eased.get(b, 0.0), d)
+                if off is not None:
+                    t = min((f - since) / length, 1.0)
+                    q[f] = Quaternion().slerp(off, 1.0 - t * t * (3.0 - 2.0 * t)) @ raw[f]
+            local[b] = q
+        if not eased:
+            continue
+        # (a bone's place is where its parent carries its joint; the root's kept)
+        offs = {b: None if par[b] is None else [frames[f][par[b]].inverted() @ (frames[f][bi[b]] @ heads[b]) for f in range(n)] for b in deform[:keyed]}
+        for f, ks in enumerate(frames):
+            for b in sorted(deform[:keyed], key=lambda b: depth(b, par, deform)):
+                i, p = bi[b], par[b]
+                at = ks[i] @ heads[b] if p is None else ks[p] @ offs[b][f]
+                q = local[b][f] if p is None else quat(ks[p]) @ local[b][f]
+                ks[i] = Matrix.Translation(at) @ q.to_matrix().to_4x4() @ Matrix.Translation(-heads[b])
+        print('CLIP settle: %s, eased over %.2f s: %s' % (name, SETTLE_SECONDS, ', '.join('%s %.0f' % (b, d) for b, d in sorted(eased.items(), key=lambda x: -x[1]))))
+
+
+def depth(b, par, deform):
+    k = 0
+    while par[b] is not None:
+        b = deform[par[b]]
+        k += 1
+    return k
 
 
 def check(clips, deform, keyed, bi):

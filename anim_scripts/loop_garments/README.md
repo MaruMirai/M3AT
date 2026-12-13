@@ -17,6 +17,7 @@ All through `anim_scripts/loop_garments/lg.sh` (run from anywhere):
 | `lg.sh loop show <loop> [--rings] [--brief]` | its points, its hem, where the hem landed, the garments cut on it | 2-4 s |
 | `lg.sh loop rings <loop>` | the body's own edge rings near the loop, and the `slide` that reaches each | 3 s |
 | `lg.sh loop place <new> <bone>:<share> [--tilt d] [--side d] [--points n] [--snap s]` | a new loop, sliced round the body there | 3 s |
+| `lg.sh loop level <loop>` | redraw it as a horizontal ring at its mean height (dips and corners go; settings kept); `place ... --level` places one so, not square to the limb | 3 s |
 | `lg.sh loop move <loop> <points> --up d` (or `--x/--y/--z d`) | move points, back onto the skin | 3 s |
 | `lg.sh loop set <loop> <points\|all> snap=<0..1> corner=<0\|1>` | a point's own snap or corner (`snap=` removes it) | 3 s |
 | `lg.sh loop path <loop> snap=.. slide=..` | the loop's settings (below; `key=` removes one) | 3 s |
@@ -90,11 +91,12 @@ One garment a line. Keys:
 | Key | Meaning |
 |---|---|
 | `layer` | `OnSkin` (0.1 off the skin), `Middle` (0.2), `Shell` (0.3), `Webbing` (0.4), in rig units: what it goes over |
-| `offset` | its own distance off the skin instead (socks 0.08 under shoes 0.15, boots 0.2) |
+| `offset` | its own distance off the skin instead, in wearing order: socks 0.04, shoes 0.06 (under the trousers' 0.1, which go over their tops), tights and stockings 0.08, boots 0.2 (over the trousers) |
 | `loops` | the loops that are its hems: neck, waist, sleeves, legs... |
 | `seeds` | where the garment is: a bone whose middle is inside it (`spine.002` for a top, `thigh.L`, `thigh.R` for trousers, `foot.L`, `foot.R` for shoes), or `"bone:share:side"`, the skin at that share along the bone on that side (front, back, left, right, up, down), for a band between two loops that no bone's middle is in (`"spine:0.8:left"`). It says which side of each loop to keep: a seed outside the band keeps the wrong side (a skirt band seeded on `spine` took both legs) |
 | `lift` | `true`: its hems stand a little further out, for a top worn over trousers |
-| `meet` | `{"ankle": 0.15}`: hem points on that loop stand at that offset, so two garments cut on one loop meet edge to edge |
+| `rings` | `["trouser_cuff"]`: loops it is only creased along, not cut off at: its triangles split along that loop's hem, both sides kept (the shoes, so the trousers' cuff lies on a ring of their own) |
+| `meet` | `{"ankle": 0.15}`: hem points on that loop stand at that offset, so two garments cut on one loop meet edge to edge. No garment uses it now: the trousers once met the shoes this way, and since 2026-12-12 have their own loop (`trouser_cuff`) a little below the shoes' top, the shoes going over the cuff; overlap an outer garment rather than meeting it |
 | `like` | `"Jacket"`: take that garment's entry and change only what this one gives |
 | `defs` | the RimWorld apparel defNames it is drawn for, if its name isn't the game's own garment name |
 | `top_only` | a top other garments are cut from, not built on its own |
@@ -201,6 +203,14 @@ To put the hem on the upper ring: `lg.sh loop path shorts_leg slide=-0.1 snap=1`
 `lg.sh loop set hem_level 0,1 snap=0` with `path hem_level snap=1` keeps the front on the drawn line while the back
 takes the ring. To move one part of a hem after it has snapped, either move those points (`move --up`) or give them
 their own snap.
+
+**A hem drawn exactly (`exact`):** `lg.sh loop path <loop> exact=1`: the loop's points are the hem's own points, each on the body edge or vertex it lies on, joined straight across the triangles between; neighbours must share a body triangle. For a hem placed point by point (the trousers' cuff). In the editor, "The points are the hem".
+
+**Snapping each point on its own (`each`):** `lg.sh loop path <loop> each=0.4` puts every hem point that is within 0.4
+rig units of a body vertex (along the body edge it cuts) onto that vertex, and leaves the rest on the drawn line; the
+loop is not pulled onto a ring as a whole (`snap` is 0 unless given). Raise it and more points snap: the trousers' cuff
+takes 2 vertices at 0.2, 4 at 0.4 and all 9 of a ring at 0.8. In the editor: "Snap each vertex" under the loop's
+settings, the snapped ones shown green. On a narrow strap a long reach can bring two hems together (`RINGS`).
 
 `rings` measures each ring from the line as it is drawn now; once slid, `show` measures from the slid line, so the
 same hem reads less there.

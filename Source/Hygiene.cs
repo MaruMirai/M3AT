@@ -99,7 +99,7 @@ namespace M3AT
             Vector3 now = pawn.DrawPos;
             if (e.poolFrame != frame)
             {
-                bool recent = frame - e.poolFrame <= 2;
+                bool recent = frame - e.poolFrame <= WalkFigures.SeenGap;
                 float game = Time.deltaTime * Find.TickManager.TickRateMultiplier;
                 Vector3 moved = recent ? now - e.poolAt : Vector3.zero;
                 moved.y = 0f;

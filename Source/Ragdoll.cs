@@ -121,7 +121,7 @@ namespace M3AT
         // hip's own roll, as the joints don't show it. Left free, a body on its back rolled its raised knees out flat, the
         // shins folded sideways (the hip turned a quarter round), as nothing else holds it.
         private const float ElbowLeast = -5f, ElbowMost = 150f, ElbowTwist = 70f;
-        private const float KneeLeast = -5f, KneeMost = 155f, KneeTwist = 30f;
+        private const float KneeLeast = 10f, KneeMost = 155f, KneeTwist = 30f;   // (KneeLeast -5: a limp leg lay bent back against it)
         private const float SoftMargin = 20f;   // degrees inside a limit where movement is slowed
         private const float SoftDamp = 0.5f;    // at the limit, the share of a joint's movement from its pivot taken each step
 
@@ -136,9 +136,9 @@ namespace M3AT
         private const float DeadTone = 0.006f;        // and dead
         private const float ToneDamp = 0.12f;         // of a tone spring's stretching or shrinking taken each step
         private const float Pin = 0.5f;               // of the way to the canned fall a held joint is drawn each step
-        private const float HipsFree = 0.25f;         // cells the hips may go from the cell's middle before the ground holds them
-        private const float HipsHeld = 0.4f;          // and past which they are drawn back
-        private const float HipsDrag = 0.3f;          // of the hips' speed lost each step at HipsHeld
+        private const float HipsFree = 0.3f;          // cells the hips may go from the cell's middle before the body is slowed
+        private const float HipsHeld = 0.6f;          // and past which it is moved back
+        private const float HipsDrag = 0.25f;         // of the body's drift outward lost each step at HipsHeld
         private const float CalmFrom = 2.5f;          // game seconds after it was last thrown: from here it is slowed more and more
         private const float CalmTo = 5f;              // to CalmDrag of its speed each step here, so it comes to rest
         private const float CalmDrag = 0.25f;         // (a body propped on its big head can rock a long while)
@@ -147,6 +147,12 @@ namespace M3AT
         private const int LongestSteps = 60 * 8;      // at rest after this long whatever
         private const float RadiusShare = 0.85f;      // a joint's size: this share of the body's median distance from its bone
         private const float WallHeight = 10f;         // cells: a wall's top, out of reach
+        private const float KneesApartMost = 2.2f;    // hip widths (the ragdoll pose's hip joints apart) the knees may be apart at most
+        private const float AnklesApartMost = 2.8f;   // and the ankles: free, a limp body on its back did the splits (seven hip widths)
+        private const float LimbFastest = 3f;         // cells per game second a joint may move against the body as a whole (CapSpeeds)
+        private const float PlantedTill = 0.5f;       // of the hips' standing height: falling, the feet stay planted till the hips are this low
+        private const float BuckleSpeed = 3f;       // cells per game second a thrown body's knees are sent forward (Buckle)
+        private const float EndTurnFastest = 1200f;   // degrees per game second a hand or foot is drawn turning on its forearm or shin at most
 
         // The rig's side of it, worked out once: which bone each joint is and each bone's group, or null if the export
         // lacks a bone it needs (an older one), and then there are no ragdolls.
@@ -412,12 +418,17 @@ namespace M3AT
             private float[] radius = new float[Joints];
             private float size;
             private float carry;   // game seconds not yet stepped
+            private float drawnSeconds;   // game seconds Advance last moved it on (0: paused; at rest, a second, so the hands and feet catch up)
+            private readonly Quaternion[] endShown = new Quaternion[4];   // each hand's and foot's turn on its lower bone as last drawn
+            private bool endsShown;
             private int still, steps;
             private Vector3[] pinFrom, pinTo;   // the canned fall's joints at the last step and now, cells
             private bool pinStepped;   // stepped since pinTo was set: the next frame's fall starts from it
             private Vector3 pending;   // the felling blow's push (cells per game second), not yet given
             private float pendingUp;   // and up, for a body flung, the whole of it alike
             private float pinUpper, pinLegs;    // how hard the upper body and the legs are held to it, 0 .. 1
+            private bool planted;        // going over its feet: a foot on the ground stays put (Ground)
+            private float standingHips;  // cells: the hips' height as it began to fall
             private readonly Quaternion[] groups = new Quaternion[Groups];
             private readonly Vector3[] scratch = new Vector3[Joints];
             private readonly Vector3[] bends = new Vector3[4];   // each limb's hinge normal as the ragdoll pose has it, turned with the limb (Frames)
@@ -469,12 +480,14 @@ namespace M3AT
                 // Thrown once the upper body is let go of the canned fall, which would otherwise take the push back out.
                 pending = way.normalized * speed;
                 pendingUp = up;
+                standingHips = at[JointHips].y;
+                planted = up <= 0f;
                 Settled = false;
                 still = steps = 0;
             }
 
-            // Thrown by a blow: the trunk carried along the push, the shoulders and head more than the hips so it spins
-            // back over its feet, and the feet a little the other way, as the ground holds them while the body goes.
+            // Thrown by a blow: each joint carried along the push by its height, so it tips over its feet, which the
+            // ground holds; lying, the same by height above the ground (the higher parts the more).
             public void Push(Vector3 way, float speed, float up = 0f)
             {
                 if (speed <= 0f)
@@ -483,15 +496,42 @@ namespace M3AT
                 }
                 Vector3 v = way.normalized * speed * StepSeconds;
                 Vector3 lift = new Vector3(0f, up * StepSeconds, 0f);
+                // Each joint by its height over the lowest (the neck's height 1): the body turned over its feet, which the
+                // ground holds. Pushed by fixed shares, the feet sent back against the trunk, it was swung about the hips
+                // and knees.
+                float low = float.MaxValue;
                 for (int j = 0; j < Joints; j++)
                 {
-                    float share = j == JointHead || j == JointNeck ? 1.4f : j == JointArmL || j == JointArmR ? 1.3f
-                        : j == JointBelly ? 1f : j == JointHips ? 0.7f
-                        : j >= JointLegL && (j - JointLegL) % 4 >= 2 ? -0.3f   // ankles and toes
-                        : j >= JointLegL ? 0.4f : 0.9f;
+                    low = Mathf.Min(low, at[j].y);
+                }
+                float tall = Mathf.Max(at[JointNeck].y - low, 0.2f * size);
+                for (int j = 0; j < Joints; j++)
+                {
+                    float share = Mathf.Clamp((at[j].y - low) / tall, 0f, 1.3f);
                     last[j] -= v * share + lift;
                 }
                 Wake();
+            }
+
+            // Its legs give way: each knee sent forward the way it bends (as the ragdoll pose bends it, turned with the
+            // pelvis) and the hips down, at speed (cells per game second). For a body thrown hard enough to leave the canned
+            // fall at once, which would otherwise go over stiff as a board, as nothing else bends it.
+            internal void Buckle(DollShape shape, float speed)
+            {
+                Frames(shape, at);
+                Vector3[] pose = shape.pose;
+                float v = speed * StepSeconds;
+                for (int leg = JointLegL; leg <= JointLegR; leg += 4)
+                {
+                    Vector3 forward = groups[GroupPelvis] * (pose[leg + 1] - 0.5f * (pose[leg] + pose[leg + 2]));
+                    if (forward.sqrMagnitude > 1e-10f)
+                    {
+                        last[leg + 1] -= forward.normalized * v;
+                        last[leg + 2] += forward.normalized * v * 0.3f;   // (the foot kept back, so the knee bends rather than the leg swinging)
+                    }
+                }
+                last[JointHips] += new Vector3(0f, v * 0.5f, 0f);
+                last[JointBelly] += new Vector3(0f, v * 0.3f, 0f);
             }
 
             // Set moving again (thrown, or gone limper as it died where it lay), and slowed to rest afresh.
@@ -554,8 +594,10 @@ namespace M3AT
                 if (Settled)
                 {
                     Array.Copy(at, drawn, Joints);
+                    drawnSeconds = 1f;   // (the hands and feet catch up at once)
                     return;
                 }
+                drawnSeconds = seconds;
                 carry = Mathf.Min(carry + seconds, MostSteps * StepSeconds);
                 int n = Mathf.FloorToInt(carry / StepSeconds);
                 for (int i = 0; i < n && !Settled; i++)
@@ -599,7 +641,10 @@ namespace M3AT
                     pinStepped = true;
                     for (int j = 0; j < Joints; j++)
                     {
-                        float k = Pin * (j >= JointLegL || j == JointHips ? pinLegs : pinUpper);
+                        // (the ankles and toes left to the ground, so the body goes over its planted feet rather than the canned
+                        // fall swinging them about the hips)
+                        bool foot = j >= JointLegL && (j - JointLegL) % 4 >= 2;
+                        float k = foot ? 0f : Pin * (j >= JointLegL || j == JointHips ? pinLegs : pinUpper);
                         if (k <= 0f)
                         {
                             continue;
@@ -612,11 +657,23 @@ namespace M3AT
                         last[j] = at[j] - Vector3.Lerp(v, moving, k);
                     }
                 }
+                // Planted until it has gone over (the hips under PlantedTill of their standing height) or is thrown up.
+                if (planted && (at[JointHips].y < standingHips * PlantedTill || pendingUp > 0f))
+                {
+                    planted = false;
+                }
                 HoldHips();
-                Limits(shape);
                 Apart();
+                // The limits on every pass, not once before them: the bones held at length afterwards undid them, and a hand
+                // or foot (the lightest joints) ended up bent half again past its range, its turn flipping as it went.
                 for (int it = 0; it < Iterations; it++)
                 {
+                    if (it > 0)
+                    {
+                        Frames(shape, at);   // (the limits go by the limbs' frames, which the last pass moved)
+                    }
+                    Limits(shape);
+                    Spread(shape);
                     for (int k = 0; k < shape.length.Length; k++)
                     {
                         Keep(Links[2 * k], Links[2 * k + 1], shape.length[k] * size);
@@ -624,6 +681,7 @@ namespace M3AT
                     Ground(false);
                 }
                 Ground(true);
+                CapSpeeds();
                 float fastest = 0f;
                 for (int j = 0; j < Joints; j++)
                 {
@@ -640,6 +698,33 @@ namespace M3AT
                 }
             }
 
+            // Each joint's speed against the body's as a whole kept under LimbFastest. Where the ground, a limit and the bones
+            // can't all be met at once (a foot lying flat against its ankle's range), each pass's fix became speed, and a
+            // body at rest kicked its legs up at thirty cells a second. A thrown body's own speed is untouched.
+            private void CapSpeeds()
+            {
+                // (the speed a joint carries into the next step is at - last: the limits move last as well as at)
+                Vector3 whole = Vector3.zero;
+                float mass = 0f;
+                for (int j = 0; j < Joints; j++)
+                {
+                    whole += (at[j] - last[j]) * JointMass[j];
+                    mass += JointMass[j];
+                }
+                whole /= mass;
+                float most = LimbFastest * StepSeconds;
+                for (int j = 0; j < Joints; j++)
+                {
+                    Vector3 own = at[j] - last[j] - whole;
+                    float now = own.magnitude;
+                    if (now > most)
+                    {
+                        last[j] = at[j] - whole - own * (most / now);
+                    }
+                }
+            }
+
+
             // Two joints held their length apart, each moved by its share (the lighter the more).
             private void Keep(int a, int b, float length)
             {
@@ -655,8 +740,11 @@ namespace M3AT
                 at[b] -= fix * wb;
             }
 
-            // The hips kept near the cell's middle: free to HipsFree, the ground holding them harder out to HipsHeld, and
-            // drawn back past it (the belly with them, so the trunk isn't stretched).
+            // The hips kept near the cell's middle (the game still has the body there): free to HipsFree, then the whole
+            // body's drift along the ground slowed more and more out to HipsHeld, and past it the whole body moved back
+            // with where it was a step ago, so no speed is given. Held by the hips and belly alone, and drawn back by a
+            // move that left them moving back, the body hit an invisible wall a step off: the hips stopped and bounced while
+            // the head and limbs flew on round them.
             private void HoldHips()
             {
                 Vector3 off = at[JointHips] - cellMiddle;
@@ -666,14 +754,25 @@ namespace M3AT
                 {
                     return;
                 }
-                float drag = Following ? 0f : HipsDrag * Smooth(HipsFree, HipsHeld, far);
-                Vector3 back = far > HipsHeld ? off * ((far - HipsHeld) / far) * 0.3f : Vector3.zero;
-                for (int j = JointHips; j <= JointBelly; j++)
+                Vector3 out1 = off / far;
+                float drag = HipsDrag * Smooth(HipsFree, HipsHeld, far);
+                Vector3 back = far > HipsHeld ? out1 * (far - HipsHeld) : Vector3.zero;
+                // The body's drift: its weighted speed along the ground, outward only (coming back in is left alone).
+                Vector3 drift = Vector3.zero;
+                float mass = 0f;
+                for (int j = 0; j < Joints; j++)
                 {
-                    Vector3 v = at[j] - last[j];
-                    v.y = 0f;
-                    last[j] += v * drag;
+                    drift += (at[j] - last[j]) * JointMass[j];
+                    mass += JointMass[j];
+                }
+                drift /= mass;
+                float outward = Mathf.Max(0f, Vector3.Dot(drift, out1));
+                Vector3 slow = Following ? Vector3.zero : out1 * (outward * drag);
+                for (int j = 0; j < Joints; j++)
+                {
+                    last[j] += slow;
                     at[j] -= back;
+                    last[j] -= back;
                 }
             }
 
@@ -690,6 +789,12 @@ namespace M3AT
                     {
                         at[j].y = r;
                         touching = true;
+                    }
+                    if (planted && touching && j >= JointLegL && (j - JointLegL) % 4 >= 2)
+                    {
+                        // Planted: the foot held where it was at the step's start, so the legs turn over it.
+                        at[j].x = before[j].x;
+                        at[j].z = before[j].z;
                     }
                     if (blocks.Count > 0)
                     {
@@ -745,6 +850,27 @@ namespace M3AT
                 }
             }
 
+            // The legs kept from splaying: the knees and the ankles no further apart than KneesApartMost and AnklesApartMost
+            // hip widths. Each hip may swing its thigh a cone's width from the pose, and the cones let both legs go out
+            // sideways at once, which nothing else stopped.
+            private void Spread(DollShape shape)
+            {
+                float hips = (shape.pose[JointLegR] - shape.pose[JointLegL]).magnitude * size;
+                Together(JointLegL + 1, JointLegR + 1, hips * KneesApartMost);
+                Together(JointLegL + 2, JointLegR + 2, hips * AnklesApartMost);
+            }
+
+            private void Together(int a, int b, float most)
+            {
+                Vector3 d = at[b] - at[a];
+                float now = d.magnitude;
+                if (now <= most || now < 1e-6f)
+                {
+                    return;
+                }
+                Stop(a, b, d * ((now - most) / now));
+            }
+
             // The limbs kept out of the trunk and out of each other (each a ball at its joint), once a step.
             private void Apart()
             {
@@ -796,9 +922,11 @@ namespace M3AT
                 Limb(shape, x, JointLegR, GroupLegR, groups[GroupPelvis], 3);
             }
 
-            // A limb's three turns: the upper and lower bones from the limb's bend (the plane its three joints make, as the
-            // ragdoll pose's is) while it is bent, else turned the least way from the group above; the end bone (hand,
-            // foot) turned the least way from the lower one.
+            // A limb's three turns: the upper and lower bones turned the least way from the group above, then each twisted
+            // about itself toward the limb's bend (the plane its three joints make, as the ragdoll pose's is) by how bent it
+            // is; the end bone (hand, foot) turned the least way from the lower one. The twist is an angle about the bone,
+            // under a quarter turn (only a bend the pose's way twists it), so it can't flip: blended as a whole turn toward the
+            // bend's frame, two frames nearly half a turn apart threw the upper arm round in a tick.
             private void Limb(DollShape shape, Vector3[] x, int first, int group, Quaternion above, int limb)
             {
                 Vector3[] pose = shape.pose;
@@ -808,10 +936,15 @@ namespace M3AT
                 Quaternion upLeast = Quaternion.FromToRotation(above * upN, up) * above;
                 bends[limb] = upLeast * bendN;
                 float bent = bend.magnitude / Mathf.Max(1e-9f, up.magnitude * low.magnitude);   // the sine of the bend
-                float w = Vector3.Dot(bend, bends[limb]) > 0f ? Smooth(0.1f, 0.35f, bent) : 0f;
-                Quaternion upper = w > 0f ? Quaternion.Slerp(upLeast, Look(up, bend) * Quaternion.Inverse(Look(upN, bendN)), w) : upLeast;
-                Quaternion lowLeast = Quaternion.FromToRotation(upper * lowN, low) * upper;
-                Quaternion lower = w > 0f ? Quaternion.Slerp(lowLeast, Look(low, bend) * Quaternion.Inverse(Look(lowN, bendN)), w) : lowLeast;
+                float agree = Vector3.Dot(bend, bends[limb]) / Mathf.Max(1e-9f, bend.magnitude * bends[limb].magnitude);
+                float w = Smooth(0.1f, 0.35f, bent) * Smooth(0f, 0.5f, agree);
+                Quaternion upper = w > 0f ? Quaternion.AngleAxis(w * Vector3.SignedAngle(bends[limb], bend, up), up) * upLeast : upLeast;
+                Quaternion lower = Quaternion.FromToRotation(upper * lowN, low) * upper;
+                if (w > 0f)
+                {
+                    float rest = Vector3.SignedAngle(lower * bendN, bend, low);
+                    lower = Quaternion.AngleAxis(w * Mathf.Clamp(rest, -90f, 90f), low) * lower;
+                }
                 groups[group] = upper;
                 groups[group + 1] = lower;
                 groups[group + 2] = Quaternion.FromToRotation(lower * (pose[first + 3] - pose[first + 2]), x[first + 3] - x[first + 2]) * lower;
@@ -876,7 +1009,11 @@ namespace M3AT
             }
 
             // A hinge's bend now (degrees from straight, + the way the ragdoll pose bends, - bent back) and its twist (degrees
-            // its bend has turned about the upper bone out of its plane), with their limits.
+            // its bend has turned about the upper bone out of its plane), with their limits. The same place reads two ways: bent
+            // forward with its plane turned by twist, or bent back with it turned by twist less half a turn. Read the second
+            // way whenever the twist passed a quarter turn, an elbow bent hard whose plane rolled a little too far was taken
+            // for one bent back, and the limit straightened it in a step (150 degrees in a tick). So it is read the way that
+            // is in range, or, if neither is, the way the limit moves it least.
             private void HingeOf(Drive d, out float bend, out float twist, out float least, out float most, out float twistMost)
             {
                 bool knee = d.joint >= JointLegL;
@@ -888,14 +1025,28 @@ namespace M3AT
                 HingeAxes(d, limb, out u, out side, out n);
                 Vector3 v = (at[d.joint] - at[d.pivot]).normalized;
                 float s = Vector3.Dot(v, side), o = Vector3.Dot(v, n);
-                bend = Mathf.Atan2(Mathf.Sqrt(s * s + o * o), Vector3.Dot(v, u)) * Mathf.Rad2Deg;
-                twist = Mathf.Atan2(o, s) * Mathf.Rad2Deg;
-                if (twist > 90f || twist < -90f)
+                float b = Mathf.Atan2(Mathf.Sqrt(s * s + o * o), Vector3.Dot(v, u)) * Mathf.Rad2Deg;   // 0 .. 180
+                float t = Mathf.Atan2(o, s) * Mathf.Rad2Deg;
+                float backT = t > 0f ? t - 180f : t + 180f;
+                float forward = HingeMiss(b, t, least, most, twistMost), back = HingeMiss(-b, backT, least, most, twistMost);
+                if (back < forward)
                 {
-                    // Bent back: the twist taken from the plane's other side.
-                    bend = -bend;
-                    twist = twist > 0f ? twist - 180f : twist + 180f;
+                    bend = -b;
+                    twist = backT;
                 }
+                else
+                {
+                    bend = b;
+                    twist = t;
+                }
+            }
+
+            // How far (radians the joint moves, roughly) a hinge read as bend and twist is out of its range.
+            private static float HingeMiss(float bend, float twist, float least, float most, float twistMost)
+            {
+                float outBend = Mathf.Max(0f, Mathf.Max(bend - most, least - bend));
+                float outTwist = Mathf.Max(0f, Mathf.Abs(twist) - twistMost) * Mathf.Abs(Mathf.Sin(bend * Mathf.Deg2Rad));
+                return outBend + outTwist;
             }
 
             // A hinge's axes: u along the upper bone, side toward its bend, n its axis.
@@ -983,6 +1134,25 @@ namespace M3AT
                     x[j] = drawn[j] / size;
                 }
                 Frames(shape, x);
+                // A hand or foot landing while its forearm or shin swings on could turn half round on it in a tick (a point
+                // has no turn of its own to keep): drawn turning no faster than EndTurnFastest.
+                int[] ends = { GroupArmL + 2, GroupArmR + 2, GroupLegL + 2, GroupLegR + 2 };
+                for (int e = 0; e < ends.Length; e++)
+                {
+                    int g = ends[e];
+                    Quaternion on = Quaternion.Inverse(groups[g - 1]) * groups[g];
+                    if (endsShown)
+                    {
+                        float angle = Quaternion.Angle(endShown[e], on), most = EndTurnFastest * drawnSeconds;
+                        if (angle > most)
+                        {
+                            on = Quaternion.Slerp(endShown[e], on, most / angle);   // (the engine has no Quaternion.RotateTowards)
+                        }
+                        groups[g] = groups[g - 1] * on;
+                    }
+                    endShown[e] = on;
+                }
+                endsShown = true;
                 for (int b = 0; b < turn.Length; b++)
                 {
                     turn[b] = groups[fig.boneGroup[b]] * shape.turn[b];
@@ -1004,6 +1174,12 @@ namespace M3AT
             doll.SetShape(shape.radius, size);
             doll.Start(JointsOf(p), way, speed, up);
             return doll;
+        }
+
+        // A body thrown clear of the canned fall: its legs give way (Ragdoll.Buckle).
+        public void Buckle(Posed p, Ragdoll doll)
+        {
+            doll.Buckle(DollOf(p.shape), BuckleSpeed);
         }
 
         // A ragdoll that has come to rest, made again from its saved joints (cells).

@@ -24,9 +24,12 @@ Commands (a loop by name; points by number, as `show` lists them, several as 1,2
                                         middle, a point's mirror moves with it (the cutter evens the two sides anyway)
   set <loop> <points|all> snap=<0..1> corner=<0|1>     a point's own snap (blended along the curve to the next
                                         point's) or corner; "snap=" removes it
-  path <loop> key=value ...             the loop's "path": snap (0 the drawn line .. 1 the nearest ring), slide, off, cut,
+  path <loop> key=value ...             the loop's "path": snap (0 the drawn line .. 1 the nearest ring), each
+                                        (rig units: each hem point onto a body vertex this near), exact (1: the points are the hem),
+                                        slide, off, cut,
                                         turn, reach, slip ("key=" removes one)
   even <loop> [n]                       respaced evenly along its curve (corners kept), to n points or one every 1.4
+  level <loop>                          redrawn as a horizontal ring at its mean height (also: place ... --level)
   smooth <loop> [points] [--amount a] [--times t]
                                         rounds the drawn curve: each point eased toward its neighbours' middle (a 0..1,
                                         default 0.5, t times, default 2), then back onto the skin; corners stay put
@@ -259,7 +262,7 @@ def cmd_rings(a):
 
 
 def cmd_place(a):
-    o = options(a, {'tilt': float, 'side': float, 'points': int, 'from': str, 'snap': float, 'replace': bool})
+    o = options(a, {'tilt': float, 'side': float, 'points': int, 'from': str, 'snap': float, 'replace': bool, 'level': bool})
     name, at = a[0], a[1]
     if name in LOOPS and not o.get('replace'):
         raise Fail('there is a loop %s already (--replace to place it again: its path settings are kept)' % name)
@@ -274,7 +277,8 @@ def cmd_place(a):
     ways = {'front': (0, -1, 0), 'back': (0, 1, 0), 'left': (1, 0, 0), 'right': (-1, 0, 0)}
     way = Vector(ways[o.get('from', 'front')])
     origin = p if limb else Vector((0.0, p.y, p.z))
-    P = ed.preview_at(origin, way, 'LIMB' if limb else 'TRUNK', o.get('tilt', 0.0), o.get('side', 0.0), o.get('points', 0))
+    P = ed.preview_at(origin, way, 'LIMB' if limb else 'TRUNK', o.get('tilt', 0.0), o.get('side', 0.0), o.get('points', 0),
+                      bool(o.get('level')))
     print('PLACE %s' % ' | '.join(P.get('text', '').split(' | ')[:3]))
     if 'info' not in P:
         raise Fail('nothing placed')
@@ -375,7 +379,7 @@ def cmd_set(a):
     report(name, e)
 
 
-PATH_KEYS = ('snap', 'slide', 'off', 'cut', 'turn', 'reach', 'slip')
+PATH_KEYS = ('snap', 'each', 'exact', 'slide', 'off', 'cut', 'turn', 'reach', 'slip')
 
 
 def cmd_path(a):
@@ -412,6 +416,25 @@ def cmd_even(a):
     new = ed.entry_from_ring(pts, flags, mirror)
     ed.keep_point_snaps(e, new)
     for k in ('path', 'body'):
+        if k in e:
+            new[k] = e[k]
+    new['from'] = 'loop_tool'
+    LOOPS[name] = new
+    changed(name)
+    report(name, new)
+
+
+def cmd_level(a):
+    """Redrawn as a horizontal ring at its mean height, with as many points; its path is kept, its corners are not."""
+    name = a[0]
+    e = loop(name)
+    mirror = bool(e.get('mirror'))
+    try:
+        pts, flags = ed.levelled(ed.compute_info(name, e), mirror, len(e['points']))
+    except ed.RingError as x:
+        raise Fail(str(x))
+    new = ed.entry_from_ring(pts, flags, mirror)
+    for k in ('path', 'body', 'asymmetric'):
         if k in e:
             new[k] = e[k]
     new['from'] = 'loop_tool'

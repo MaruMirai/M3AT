@@ -461,7 +461,8 @@ def pin(g, body):
     BN, E, bw = body._pin_data
     Wn = g.W / np.maximum(g.W.sum(1, keepdims=True), 1e-12)
     w = [{int(b): float(x) for b, x in zip(np.nonzero(r)[0], r[np.nonzero(r)[0]])} for r in Wn]
-    found, _ = find_pins.pins_of(g.V / c, w, g.T, body.V / c, bw, BN, E)
+    # (low footwear, under_legwear in the game's file, is pinned inside too: creased under the trousers' cuff)
+    found, _ = find_pins.pins_of(g.V / c, w, g.T, body.V / c, bw, BN, E, g.name in ('Shoes', 'Socks', 'Sandals'))
     g.pins = [(i, a, b, t, gap * c) for i, a, b, t, gap, _slip, _place in found]
     if not g.pins:
         return g

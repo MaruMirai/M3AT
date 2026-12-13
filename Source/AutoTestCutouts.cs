@@ -63,6 +63,7 @@ namespace M3AT
             public (string, string)[] wear = new (string, string)[0];
             public string weapon;         // (a|b: the first of these that is loaded; also in wear names)
             public string race;           // a race's ThingDef (Kiiro_Race...): made by a kind of that race, null: a human
+            public int seed;              // not 0: the generator's seed, so one person can be filmed in several hairstyles
         }
 
         private sealed class CutScene
@@ -587,7 +588,7 @@ namespace M3AT
 
         // A gunner drafted and shooting at sandbags off to one side (east when off.x > 0: then seen from yaw -30, facing
         // the picture's right). waitAim: the first frame waits for the aim to be up (else the reload or raise is filmed).
-        private static CutScene CutGunner(string name, CutLook look, IntVec3 off, bool waitAim = true)
+        private static CutScene CutGunner(string name, CutLook look, IntVec3 off, bool waitAim = true, float pitch = 8f)
         {
             CutGround(12, 5);
             Pawn p = CutPawn(middle, look);
@@ -600,7 +601,7 @@ namespace M3AT
             return new CutScene
             {
                 name = name, subjects = new[] { p }, focus = () => p.DrawPos, each = t => CutShootAt(p, target),
-                ready = waitAim ? () => CutAiming(p) : (Func<bool>)null, yaws = new[] { off.x > 0 ? -30f : 30f, 0f }, pitch = 8f, settle = waitAim ? 90 : 5,
+                ready = waitAim ? () => CutAiming(p) : (Func<bool>)null, yaws = new[] { off.x > 0 ? -30f : 30f, 0f }, pitch = pitch, settle = waitAim ? 90 : 5,
             };
         }
 
@@ -765,13 +766,18 @@ namespace M3AT
         }
 
         // Waving and chatting to a friend standing behind the camera (out of the picture), so the wave comes at the camera.
-        private static CutScene CutSceneWave()
+        private static CutScene CutSceneWave() => CutSceneWave(null);
+
+        // hair: the same woman (a fixed seed) bare-headed in that hairstyle (2026-12-11, Maru: a few hairstyles instead of
+        // the hood); null: the first take's look, curly hair under a yellow hood.
+        private static CutScene CutSceneWave(string hair)
         {
             CutGround(10, 6);
             Pawn a = CutPawn(middle, new CutLook
             {
-                gender = Gender.Female, age = 19, hair = "Curly", hairColour = "#e86a8a", skin = "#f4d6c0",
-                wear = new[] { ("Apparel_ShirtRuffle|Apparel_BasicShirt", "#fff4e0"), ("Apparel_Skirt|Apparel_Pants", "#2f5fa8"), ("Apparel_HatHood|Apparel_Tuque", "#f0d040") },
+                gender = Gender.Female, age = 19, hair = hair ?? "Curly", hairColour = "#e86a8a", skin = "#f4d6c0", seed = hair != null ? 1919 : 0,
+                wear = hair != null ? new[] { ("Apparel_ShirtRuffle|Apparel_BasicShirt", "#fff4e0"), ("Apparel_Skirt|Apparel_Pants", "#2f5fa8") }
+                    : new[] { ("Apparel_ShirtRuffle|Apparel_BasicShirt", "#fff4e0"), ("Apparel_Skirt|Apparel_Pants", "#2f5fa8"), ("Apparel_HatHood|Apparel_Tuque", "#f0d040") },
             });
             Pawn b = CutPawn(middle + new IntVec3(4, 0, -5), new CutLook { gender = Gender.Male, age = 30, hair = "Mop", hairColour = "#302018" });
             Hold(a);
@@ -779,7 +785,7 @@ namespace M3AT
             int nextTry = 0;
             return new CutScene
             {
-                name = "wave", subjects = new[] { a }, focus = () => a.DrawPos,
+                name = hair != null ? "wave_" + hair.ToLowerInvariant() : "wave", subjects = new[] { a }, focus = () => a.DrawPos,
                 each = t =>
                 {
                     a.Rotation = Rot4.South;
@@ -969,8 +975,84 @@ namespace M3AT
             };
         }
 
+        // One Wolfein (a fixed seed) felling a tree to her east, seen as the carrier is (from 30 degrees round, 16 up), in the
+        // hairstyle given (null: her race's own); the tree left out of the photos (2026-12-11, Maru: the Wolfein doing the
+        // axe swing, with other hairstyles).
+        private static CutScene CutSceneWolfChop(string hair)
+        {
+            CutGround(10, 5);
+            IntVec3 treeAt = middle + new IntVec3(1, 0, 0);
+            Plant tree = PreviewTree(treeAt);
+            Pawn p = CutPawn(middle, new CutLook
+            {
+                race = "Wolfein_Race", gender = Gender.Female, age = 24, seed = 4242, hair = hair,
+                wear = new (string, string)[] { ("Wolfein_MaidOutfit", null) },
+            });
+            if (p.skills != null)
+            {
+                p.skills.GetSkill(SkillDefOf.Plants).Level = 0;
+            }
+            return new CutScene
+            {
+                name = "wolfchop_" + (hair ?? "own").ToLowerInvariant(),
+                subjects = new[] { p },
+                focus = () => p.DrawPos + new Vector3(0.25f, 0f, 0f),
+                each = t =>
+                {
+                    if (tree == null || tree.Destroyed)
+                    {
+                        tree = PreviewTree(treeAt);
+                    }
+                    if (tree != null && p.CurJobDef != JobDefOf.CutPlant)
+                    {
+                        Job chop = JobMaker.MakeJob(JobDefOf.CutPlant, tree);
+                        chop.playerForced = true;
+                        p.jobs.StartJob(chop, JobCondition.InterruptForced);
+                    }
+                },
+                yaws = new[] { -30f, 0f },
+                hide = () => new Thing[] { tree },
+            };
+        }
+
+        // Pistol shooters for the thumbnail (2026-12-11; vanilla people only, Maru): each fires an autopistol east, seen as the
+        // carrier is.
+        private static readonly (string, CutLook)[] CutPistolCast =
+        {
+            ("genie", new CutLook { gender = Gender.Female, age = 24, xenotype = "Genie", hair = "Ponytails", hairColour = "#1e1a2a", skin = "#f0d4bc",
+                wear = new[] { ("Apparel_CollarShirt", "#f0c040"), ("Apparel_Pants", "#2a3a5e"), ("Apparel_Jacket", "#c03a3a") } }),
+            ("cowgirl", new CutLook { gender = Gender.Female, age = 29, hair = "Long", hairColour = "#d8a040", skin = "#f0c8a0",
+                wear = new[] { ("Apparel_CollarShirt", "#f0e8d8"), ("Apparel_Pants", "#3a4a6a"), ("Apparel_Duster", "#9a5a2a"), ("Apparel_CowboyHat", "#5a3a20") } }),
+            ("soldier", new CutLook { gender = Gender.Female, body = "Female", age = 31, xenotype = "Hussar", hair = "Bob", hairColour = "#e8d8a0",
+                wear = new[] { ("Apparel_BasicShirt", "#5a6a48"), ("Apparel_Pants", "#3a4030"), ("Apparel_FlakVest", null), ("Apparel_SimpleHelmet", null) } }),
+            ("impid", new CutLook { gender = Gender.Male, age = 27, xenotype = "Impid", hair = "Mohawk", hairColour = "#1c1c22",
+                wear = new (string, string)[] { ("Apparel_PowerArmor", null) } }),
+            ("sanguophage", new CutLook { gender = Gender.Male, body = "Thin", age = 35, xenotype = "Sanguophage", hair = "GreasySwoop", hairColour = "#e8e8f0",
+                wear = new[] { ("Apparel_CollarShirt", "#1a1a22"), ("Apparel_Pants", "#1a1a22"), ("Apparel_Duster", "#8a1a2a") } }),
+            ("yttakin", new CutLook { gender = Gender.Female, age = 23, xenotype = "Yttakin", hair = "BraidedKnot", hairColour = "#d8d0c0",
+                wear = new[] { ("Apparel_BasicShirt", "#e6dcc6"), ("Apparel_Pants", "#3b3550"), ("Apparel_Jacket", "#2f6b8e") } }),
+            ("parka", new CutLook { gender = Gender.Male, age = 45, hair = "Mop", hairColour = "#9a8a7a", skin = "#f0d0b8", beard = "Full",
+                wear = new[] { ("Apparel_BasicShirt", "#c8c0b0"), ("Apparel_Pants", "#3a3a48"), ("Apparel_Parka", "#2f6fb0"), ("Apparel_Tuque", "#e0c040") } }),
+            ("tribal", new CutLook { gender = Gender.Female, age = 26, xenotype = "Neanderthal", hair = "Primal", hairColour = "#5a2e18",
+                wear = new[] { ("Apparel_TribalA", "#9a7448"), ("Apparel_TribalHeaddress", null) } }),
+        };
+
         private static IEnumerable<(string, Func<CutScene>, int)> CutNightTakes()
         {
+            // (AFU's women's hairstyles and Gloomy's, built by M3AT: Maru, 2026-12-11, not vanilla ones nor Roland's AFU pack,
+            // run with M3AT_SKIP_MODS="roland.afuhair.m3at")
+            foreach (string hair in new[] { null, "AFUhairF05", "AFUhairF12", "AFUhairF23", "AFUhairF38", "longA", "ponyA", "twinA", "side_ponyA" })
+            {
+                yield return ("wolfchop_" + (hair ?? "own").ToLowerInvariant(), () => CutSceneWolfChop(hair), 240);
+            }
+            foreach ((string who, CutLook look) in CutPistolCast)
+            {
+                yield return ("pistol_" + who, () =>
+                {
+                    look.weapon = "Gun_Autopistol";
+                    return CutGunner("pistol_" + who, look, new IntVec3(10, 0, -1), true, 16f);
+                }, 240);
+            }
             // Guns
             yield return ("minigun", () => CutGunner("minigun", new CutLook
             {
@@ -1067,6 +1149,10 @@ namespace M3AT
             yield return ("swim", CutSceneSwim, 200);
             // Life
             yield return ("wave", CutSceneWave, 300);
+            foreach (string hair in new[] { "Curly", "AFUhairF05", "AFUhairF12", "AFUhairF23", "AFUhairF38", "longA", "ponyA", "twinA" })
+            {
+                yield return ("wave_" + hair.ToLowerInvariant(), () => CutSceneWave(hair), 300);
+            }
             yield return ("eat", CutSceneEat, 300);
             yield return ("fall", CutSceneFall, 180);
             yield return ("smith", () => CutBench("smith", "FueledSmithy", "Make_MeleeWeapon_Mace", "Steel", 75, new CutLook
@@ -1240,6 +1326,7 @@ namespace M3AT
                 frames++;
             }
             File.WriteAllText(Path.Combine(dir, "take.txt"), "frames " + frames + "\nfps " + (60 / CutEvery()) + "\nsubjects " + s.subjects.Length + "\n");
+            Note("cutanims " + s.name + ": drawn as " + string.Join(", ", s.subjects.Select(p => p.def.defName + " " + IsoRim.Api.FigureModeOf(p) + " (kind " + p.kindDef?.defName + ")")));
             Note("cutanims " + s.name + ": " + frames + " frames at " + (60 / CutEvery()) + " a second in `cutanim_" + s.name + "/`");
             CutTidy(s);
         }
@@ -1281,10 +1368,35 @@ namespace M3AT
                     h.DeSpawn();
                 }
             }
-            yield return CutPhoto(Path.Combine(dir, tag + "_with.png"), pose, width, height, null);
-            for (int k = 0; k < s.subjects.Length; k++)
+            if (CutMainView())
             {
-                yield return CutPhoto(Path.Combine(dir, tag + "_wo" + k + ".png"), pose, width, height, s.subjects[k]);
+                // The main view on the same pose (Pose reads these), the subject hidden from our drawer for its pictures.
+                lookAt = new Vector3(f.x, 0f, f.z);
+                lookYaw = yaw;
+                lookPitch = s.pitch;
+                lookDistance = s.distance;
+                lookHeight = s.height;
+                cutViewFov = CutFov;
+                WalkFigures.SeenGap = 15;   // (the subject's hidden frames don't break its eases)
+                yield return null;
+                yield return null;
+                yield return CutScenePicture(Path.Combine(dir, tag + "_with.png"));
+                for (int k = 0; k < s.subjects.Length; k++)
+                {
+                    WalkFigures.HiddenTestPawn = s.subjects[k].thingIDNumber;
+                    yield return null;
+                    yield return null;
+                    yield return CutScenePicture(Path.Combine(dir, tag + "_wo" + k + ".png"));
+                }
+                WalkFigures.HiddenTestPawn = -1;
+            }
+            else
+            {
+                yield return CutPhoto(Path.Combine(dir, tag + "_with.png"), pose, width, height, null);
+                for (int k = 0; k < s.subjects.Length; k++)
+                {
+                    yield return CutPhoto(Path.Combine(dir, tag + "_wo" + k + ".png"), pose, width, height, s.subjects[k]);
+                }
             }
             foreach ((Thing h, IntVec3 at, Rot4 rot) in hidden)
             {
@@ -1292,6 +1404,57 @@ namespace M3AT
                 {
                     GenSpawn.Spawn(h, at, map, rot);
                 }
+            }
+        }
+
+        // M3AT_CUT_VIEW=main (2026-12-13): the pictures taken from the main view (Api.RequestSceneImage) rather than IsoRim's
+        // offscreen photo (Api.CaptureView). The photo makes no scene grabs, so our screen-space outline is drawn there as the
+        // plain silhouette (no lines inside the figure, none at clothing edges, lighter); the main view draws it as in play.
+        // The subject is left out of its picture by our drawer (WalkFigures.HiddenTestPawn), not despawned. Slower, and the
+        // window's size: each picture is halved (2x2 pixels averaged), so a 4K window gives about 1900x1060, the framing of
+        // the photos' 1920x1080.
+        private static bool CutMainView()
+        {
+            return LaunchEnv.Get("M3AT_CUT_VIEW") == "main";
+        }
+
+        private static float cutViewFov;   // (Pose: the main view's field of view while cut-out pictures are taken from it; 0 off)
+
+        private static IEnumerator CutScenePicture(string file)
+        {
+            bool done = false;
+            bool asked = IsoRim.Api.RequestSceneImage(tex =>
+            {
+                if (tex != null)
+                {
+                    int w = tex.width / 2, h = tex.height / 2, W = tex.width;
+                    Color32[] px = tex.GetPixels32();
+                    Color32[] half = new Color32[w * h];
+                    for (int y = 0; y < h; y++)
+                    {
+                        for (int x = 0; x < w; x++)
+                        {
+                            Color32 a = px[2 * y * W + 2 * x], b = px[2 * y * W + 2 * x + 1], c = px[(2 * y + 1) * W + 2 * x], d = px[(2 * y + 1) * W + 2 * x + 1];
+                            half[y * w + x] = new Color32((byte)((a.r + b.r + c.r + d.r + 2) / 4), (byte)((a.g + b.g + c.g + d.g + 2) / 4),
+                                (byte)((a.b + b.b + c.b + d.b + 2) / 4), 255);
+                        }
+                    }
+                    Texture2D small = new Texture2D(w, h, TextureFormat.RGBA32, false);
+                    small.SetPixels32(half);
+                    small.Apply(false, false);
+                    File.WriteAllBytes(file, small.EncodeToPNG());
+                    UnityEngine.Object.Destroy(small);
+                    UnityEngine.Object.Destroy(tex);
+                }
+                done = true;
+            }, new IsoRim.SceneImageOptions { IncludeOverlays = false });
+            for (int i = 0; asked && i < 180 && !done; i++)
+            {
+                yield return null;
+            }
+            if (!asked)
+            {
+                Note("cut: main view picture not taken for " + Path.GetFileName(file));
             }
         }
 
@@ -1349,6 +1512,9 @@ namespace M3AT
 
         private static void CutEnd()
         {
+            WalkFigures.HiddenTestPawn = -1;
+            WalkFigures.SeenGap = 2;
+            cutViewFov = 0f;
             WalkFigures.TalkTestPawn = -1;
             WalkFigures.TalkTestClip = null;
             lookPitch = LookPitch;
@@ -1532,7 +1698,7 @@ namespace M3AT
             // (the generator threw once for the Highmate, 2026-12-08, run first in a fresh game: another seed then)
             for (int attempt = 0; pawn == null; attempt++)
             {
-                Rand.PushState(20261208 + (look.hair ?? "").GetHashCode() + look.age + attempt * 7919);
+                Rand.PushState(20261208 + (look.seed != 0 ? look.seed : (look.hair ?? "").GetHashCode()) + look.age + attempt * 7919);
                 try
                 {
                     PawnGenerationRequest req = new PawnGenerationRequest(raceKind ?? PawnKindDefOf.Colonist, Faction.OfPlayer,

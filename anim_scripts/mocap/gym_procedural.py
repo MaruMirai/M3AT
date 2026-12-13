@@ -613,11 +613,47 @@ def _transition(name, t, tip=None, hands=True):
     if tip is None:
         m = len(_p2['tips_' + name])
         k = min(int(t * m), m - 1)
-        tip = _p2['tips_' + name][k] * (1 - w)
+        tip = _p2['tips_' + name][k] * (1 - w) + _extra_tip(name, t)   # (_extra_tip: getting up, the hands kept in reach)
     if tip:
         X = _hinged(X, tip)
         R = _hinged(R, tip)
+    if name == 'gym_plank_out' and PLANK_OUT_LEFT_FOOT:
+        # Getting up onto one knee, the left foot came down over toward the kneeling right knee (x -0.02, right of its
+        # own hip at +0.04; Maru, 2026-12-12: less of a crossover): the left leg turned out about an upright through its
+        # hip as the foot comes up and over (PLANK_OUT_FOOT_FROM .. _TO seconds), so it lands that much further left.
+        k = ease((t * _p2['secs_' + name] - PLANK_OUT_FOOT_FROM) / (PLANK_OUT_FOOT_TO - PLANK_OUT_FOOT_FROM))
+        if k > 0.0:
+            # (by the leg's IK, the knee bent the take's way and the foot given back its own turn after, so nothing jumps
+            # as it starts; turning the leg about the hip had flung the knee out where the foot passed under the hip)
+            for Y in (X, R):
+                hip = Y['thigh.L'] @ head['thigh.L']
+                ankle = Y['foot.L'] @ head['foot.L']
+                pole = Y['shin.L'] @ head['shin.L'] - hip
+                pole = pole + Vector((pole.length * PLANK_OUT_KNEE_OUT * k, 0, 0))   # (the knee out over the foot too)
+                feet = {b.name: Y[b.name].copy() for b in [walk.bones['foot.L']] + list(walk.bones['foot.L'].children_recursive) if b.name in Y}
+                walk.leg_to('L', hip, ankle + Vector((PLANK_OUT_LEFT_FOOT * CELL * k, 0, 0)), pole, Y)
+                at = Y['shin.L'] @ head['foot.L']
+                was = feet['foot.L']
+                move = Matrix.Translation(at - was @ head['foot.L'])
+                for nm, M in feet.items():
+                    Y[nm] = move @ M
+    if name in _extra_drops:   # (getting up: the shoulders down where the bend can't keep the hands in reach, _plan_hands)
+        drops, n = _extra_drops[name]
+        f = min(max(t, 0.0), 1.0) * n
+        i = min(int(f), n - 1)
+        u = f - i
+        for sd in 'LR':
+            deg = drops[sd][i] * (1 - u) + drops[sd][i + 1] * u
+            if deg > 1e-4:
+                sh, ua = 'shoulder.' + sd, 'upper_arm.' + sd
+                pivot = X[sh] @ head[sh]
+                axis = (X[sh] @ head[ua] - pivot).cross(_p2['palms'][sd] - pivot)
+                if axis.length > 1e-9:
+                    turn_branch(X, sh, about(pivot, axis.normalized(), deg))
     if not hands:
+        return X, {}
+    if PLANK_HAND_STEPS:
+        _stepped_hands(name, t, time, X, R, planted)
         return X, {}
     # The hands: as the take's while up; flat on the floor where they land (the take's palm moved down onto it), slid
     # along the floor toward under the shoulder if it is out of reach there (never lifted), and onto the hold's pinned
@@ -632,6 +668,178 @@ def _transition(name, t, tip=None, hands=True):
                 at = _within_reach(X, s, at)
             _palm_place(X, s, at, facing_down=planted, R=R)
     return X, {}
+
+
+# Hands that stay where they are put (Maru, 2026-12-12: on the way down the palms slid forward along the mat, and on
+# the way up both jumped off it before the body went down). Getting down, the take's hands come down while the chibi's
+# shoulders are still too high for its short arms to reach the mat (0.40 cells up as the take's hands touch, 1.29 of
+# the arm's reach), so the hands reach out through the air to the hold's places and touch down once, there, as those
+# come in reach; they never slide. Getting up, the hold's places go out of reach only while the upper body rises before
+# it goes down (2.7 to 3.5 s, up to 1.29 of the reach), so there the upper body is bent down at the hips as far as the
+# arms need (_hinge_needed, blurred), and the hands stay on their places until they go out of reach for good, then go
+# back to the take's hands, lifting PLANK_STEP_LIFT cells. Planned once a transition from the body without its hands
+# (_transition(hands=False)). PLANK_HAND_STEPS False: the hands as before.
+PLANK_HAND_STEPS = True
+PLANK_REACH_IN = 0.6        # seconds the hands take reaching through the air to their places before touching down
+PLANK_THROUGH_RIG = True     # hands placed through the rig's own helpers (_through_rig)
+PLANK_RIG_PASSES = 4
+PLANK_PLANT_AT = 0.5        # how far down the take's hands are (_planted) when they are planted on the hold's places
+PLANK_STEP_LIFT = 0.05
+PLANK_LEAVE = 0.35          # seconds a hand takes to go from its place back to the take's hand
+PLANK_OUT_FREE = 3.6        # seconds into getting up after which the hands may leave (before it they are bent for)
+_hand_plans = {}
+_extra_tips = {}
+_extra_drops = {}
+PLANK_SHOULDER_MOST = 25.0  # degrees a collarbone may be turned down getting up
+PLANK_OUT_LEFT_FOOT = 0.09  # cells the left foot lands further left getting up onto one knee (0: as the take)
+PLANK_OUT_KNEE_OUT = 0.3    # the knee's aim leant that much (of its length) to the left with it
+PLANK_OUT_FOOT_FROM, PLANK_OUT_FOOT_TO = 5.1, 5.5   # seconds it moves out over (the foot up and over to its place)
+
+
+def _reach_by_body(name, ts, n, frames, palms):
+    """Over frames (indices of ts), the upper body bent down at the hips as far as the arms need to reach the hold's
+    places (_hinge_needed, up to PLANK_TIP_MOST and the chest's clearance), then each collarbone turned down for what is
+    still short (walk.drop_shoulder): both widened and blurred, so they come and go smoothly (_extra_tips,
+    _extra_drops). Returns the bodies as they then are."""
+    frames = set(frames)
+    bodies = [_transition(name, t, hands=False)[0] for t in ts]
+    reach = lambda k, side: _wrist_share(bodies[k], side, palms[side])
+    extra = [max(0.0, _hinge_needed(bodies[k], palms)) if k in frames and max(reach(k, 'L'), reach(k, 'R')) > PLANK_REACH else 0.0
+             for k in range(n + 1)]
+    _hand_plans[name] = 'planning'
+    total = [0.0] * (n + 1)
+    for _ in range(3):   # (again from the bent body, for what the blur took off the top)
+        wide = [max(extra[max(0, k - 6):k + 7]) for k in range(n + 1)]
+        total = [a + b for a, b in zip(total, _mean_blur(wide, 6))]
+        _extra_tips[name] = (total, n)
+        bodies = [_transition(name, t, hands=False)[0] for t in ts]
+        extra = [max(0.0, _hinge_needed(bodies[k], palms)) if k in frames and max(reach(k, 'L'), reach(k, 'R')) > PLANK_REACH
+                 else 0.0 for k in range(n + 1)]
+        if max(extra) < 0.2:
+            break
+    drops = {}
+    for sd in 'LR':
+        need = [0.0] * (n + 1)
+        for k in frames:
+            if _wrist_share(bodies[k], sd, palms[sd]) > PLANK_REACH:
+                need[k] = walk.drop_shoulder(dict(bodies[k]), sd, palms[sd], PLANK_SHOULDER_MOST)[0] * 1.15
+        wide = [max(need[max(0, k - 6):k + 7]) for k in range(n + 1)]
+        drops[sd] = _mean_blur(wide, 6)
+    _extra_drops[name] = (drops, n)
+    bodies = [_transition(name, t, hands=False)[0] for t in ts]
+    print('PLANK hands %s: upper body bent down at most %.1f degrees more, shoulders turned down at most L %.1f R %.1f; '
+          'worst reach over those frames L %.3f R %.3f' % (name, max(total), max(drops['L']), max(drops['R']),
+          max(_wrist_share(bodies[k], 'L', palms['L']) for k in frames), max(_wrist_share(bodies[k], 'R', palms['R']) for k in frames)))
+    return bodies
+
+
+def _plan_hands(name):
+    """{side: {'touch' or 'leave': seconds}} and the upper body's extra bend and the shoulders' drops a frame
+    (_extra_tips, _extra_drops) that keep the hands' places in reach while they are on them."""
+    if name in _hand_plans:
+        return _hand_plans[name]
+    secs = _p2['secs_' + name]
+    n = int(round(secs * 24))
+    ts = [f / n for f in range(n + 1)]
+    bodies = [_transition(name, t, hands=False)[0] for t in ts]
+    palms = _p2['palms']
+    reach = lambda k, side: _wrist_share(bodies[k], side, palms[side])
+    plan = {}
+    if name == 'gym_plank_in':
+        # Planted on the hold's places as soon as the take's hands come down (Maru, 2026-12-13: touching down later, once
+        # in reach, the arms stayed bent and he floated): from then until the places are in reach of themselves, the
+        # upper body bent down and the shoulders dropped to reach them.
+        k0 = next(k for k in range(n + 1) if _planted(name, ts[k]) >= PLANK_PLANT_AT)
+        kr = max(next((k for k in range(k0, n + 1) if reach(k, side) <= PLANK_REACH), n) for side in 'LR')
+        if kr > k0:
+            bodies = _reach_by_body(name, ts, n, range(k0, kr + 1), palms)
+        # (crouched as the take's hands come down, the places are further ahead than the short arms reach however far he
+        # bends, the chest's clearance off the mat stopping the bend: so down on them at the first frame they are in reach)
+        kt = next((k for k in range(k0, n + 1) if max(_wrist_share(bodies[k], sd, palms[sd]) for sd in 'LR') <= 1.0), kr)
+        for side in 'LR':
+            plan[side] = {'touch': ts[kt] * secs, 'leave': None}
+    else:
+        free = int(PLANK_OUT_FREE / secs * n)
+        bodies = _reach_by_body(name, ts, n, range(free), palms)
+        for side in 'LR':
+            kl = next((k for k in range(free, n + 1) if _wrist_share(bodies[k], side, palms[side]) > PLANK_REACH), n)
+            plan[side] = {'touch': None, 'leave': ts[kl] * secs}
+    for side in 'LR':
+        print('PLANK hands %s %s: %s' % (name, side, plan[side]))
+    _hand_plans[name] = plan
+    return plan
+
+
+def _extra_tip(name, t, table=None):
+    e = (_extra_tips if table is None else table).get(name)
+    if not e:
+        return 0.0
+    vals, n = e
+    f = min(max(t, 0.0), 1.0) * n
+    i = min(int(f), n - 1)
+    u = f - i
+    return vals[i] * (1 - u) + vals[i + 1] * u
+
+
+def _stepped_hands(name, t, time, X, R, planted):
+    plan = _plan_hands(name)
+    wants = {}
+    floor_z = FLOOR[0] * CELL
+    for side in 'LR':
+        hn = 'hand.' + side
+        P = plan[side]
+        place = _p2['palms'][side]
+        raw_palm = R[hn] @ head[hn].lerp(tail[hn], 0.5)
+        if P['touch'] is not None:
+            if time >= P['touch']:
+                at, down = place, 1.0
+            else:
+                u = (time - (P['touch'] - PLANK_REACH_IN)) / PLANK_REACH_IN
+                if u <= 0.0:
+                    continue
+                u = ease(u)
+                at = raw_palm.lerp(place, u)
+                down = u
+        else:
+            if time <= P['leave']:
+                at, down = place, 1.0
+            else:
+                u = min((time - P['leave']) / PLANK_LEAVE, 1.0)
+                if u >= 1.0:
+                    continue
+                at = place.lerp(raw_palm, ease(u)) + Vector((0, 0, PLANK_STEP_LIFT * CELL * math.sin(math.pi * u)))
+                down = 1.0 - ease(u)
+        _palm_place(X, side, at, facing_down=down, R=R)
+        wants[side] = (at, down)
+    _through_rig(X, wants, R)
+
+
+def _through_rig(X, wants, R):
+    """The hands put where wanted on the rig itself (as the export and the game pose it): the v2 rig's helpers move the
+    shoulder joint as the arm swings (the shoulder's lift and rhythm), which carried a hand planted on the mat 0.03 to
+    0.05 cells up and down (Maru, 2026-12-13: he floated). Posed, the wrist's miss measured and the aim shifted by it,
+    a few times over. wants: {side: (palm place, how flat on the floor)}."""
+    if not PLANK_THROUGH_RIG or not wants or bpy.context.scene is None:
+        return
+    held = walk.HANDS_HELD
+    walk.HANDS_HELD = walk.hands_held('gym_plank')
+    try:
+        shift = {sd: Vector() for sd in wants}
+        goal = {sd: X['hand.' + sd] @ head['hand.' + sd] for sd in wants}   # (the wrist where the placing put it, before the rig)
+        for _ in range(PLANK_RIG_PASSES):
+            walk.apply_pose(X)
+            bpy.context.view_layer.update()
+            worst = 0.0
+            for sd, (at, down) in wants.items():
+                hn = 'hand.' + sd
+                miss = goal[sd] - walk.arm.pose.bones[hn].head
+                worst = max(worst, miss.length)
+                shift[sd] += miss
+                _palm_place(X, sd, at + shift[sd], facing_down=down, R=R)
+            if worst < 0.001 * CELL:
+                break
+    finally:
+        walk.HANDS_HELD = held
 
 
 def _hinged(X, deg):
@@ -1577,6 +1785,7 @@ def _bench_take_hands(X, bar):
 PAD_HALF = 0.155            # cells: the pad's half width
 PAD_FOOT_X = 0.09           # cells: the ankles at most this far out (the feet on the pad, its edge 0.155)
 PAD_TOE_ROOM = 0.02         # cells: the toes kept this far up from the pad's low end
+BENCH_FIRST_FOOT = 0.02     # cells up the pad from its low end the first foot's ankle lands, till the other leg comes on
 PAD_SOLE = 0.053            # cells: the ankle joint over the sole (the floor's, BENCH_FEET)
 
 
@@ -1632,7 +1841,14 @@ def _lead_in_legs(X, onto, starts):
         start = starts[side] if u > 0.0 else Vector((take.x, take.y, min(take.z, BENCH_STEP_MOST * CELL)))
         toe = (head['toe.' + side] - head['foot.' + side]).length
         px = max(-PAD_FOOT_X * CELL, min(PAD_FOOT_X * CELL, take.x))
-        py = max(take.y, (BENCH_PAD[0][0] + PAD_TOE_ROOM) * CELL + toe)
+        low = (BENCH_PAD[0][0] + PAD_TOE_ROOM) * CELL + toe
+        py = max(take.y, low)
+        # The first leg up lands at the pad's low end while the body comes on, and moves up to its place as the other
+        # leg swings on (Maru, 2026-12-12: set high on the pad at once, the left knee folded to 150 degrees into the chest).
+        other = 'R' if side == 'L' else 'L'
+        if _bench_take['onto_at'][side] < _bench_take['onto_at'][other]:
+            first = (BENCH_PAD[0][0] + BENCH_FIRST_FOOT) * CELL   # (its ankle at the pad's very end, the toes over it)
+            py = first + (py - first) * ease(onto[other])
         pad = Vector((px, py, (pad_top(py / CELL) + PAD_SOLE) * CELL))
         # Up first, then across: the foot clears the pad's edge before it comes over it.
         rise, across = ease(min(1.0, u / 0.6)), ease(max(0.0, (u - 0.25) / 0.75))
@@ -1699,6 +1915,12 @@ def bench_in_take_at(t):
             _bench_take['onto_at']['L'], _bench_take['onto_at']['R']))
     onto = {sd: ease((t * seconds - _bench_take['onto_at'][sd]) / BENCH_ONTO_SECONDS) for sd in ('L', 'R')}
     _lead_in_legs(X, onto, _bench_take['onto_from'])
+    # The wrists (Maru, 2026-12-12: an awkward hand bend as the take reaches down for the bench and sits): a hand the take
+    # bends further than BENCH_WRIST_MOST off its forearm is turned back toward the forearm's line, about the wrist.
+    for side, sign in (('L', 1), ('R', -1)):
+        _untwist_forearm(X, side, BENCH_FORE_TWIST_MOST)
+        _soften_wrist(X, side, sign, BENCH_WRIST_MOST)
+        _ease_hand(X, side, BENCH_HAND_MOST)
     # The hands (Maru, 2026-12-09: once lying, straight up to the bar, without the take's fidgeting): from
     # BENCH_ARMS_AT they go up onto the racked bar over BENCH_ARMS_SECONDS, closing round it, and hold it there until
     # it comes off the hooks.
@@ -1713,10 +1935,146 @@ def bench_in_take_at(t):
     if reach > 0:
         Y = {kk: m.copy() for kk, m in X.items()}
         _bench_take_hands(Y, bar)
-        for name in Y:
-            if name.startswith(('upper_arm', 'forearm', 'hand', 'thumb')) and name in X:
-                X[name] = _lerp_matrix(X[name], Y[name], reach)
+        # Each arm bone's turn on its parent blended down the arm from the shoulder (2026-12-12: blended each in the
+        # world, the left hand spun up to 172 degrees about its forearm on the way up to the bar).
+        for side in ('L', 'R'):
+            _blend_arm_local(X, Y, side, reach)
     return X, {'bar': (BAR_OBJ, _bar_matrix(bar, Vector((1, 0, 0))))}
+
+
+BENCH_WRIST_MOST = 35.0     # degrees a hand may bend off its forearm in the bench's way in (either way)
+
+
+BENCH_FORE_TWIST_MOST = 40.0   # degrees the forearm may be twisted about itself on the upper arm (the take: up to 102)
+BENCH_HAND_MOST = 30.0         # degrees the hand may be turned on its forearm, every way together (twist too)
+
+
+def _rest_q(b):
+    return walk.bones[b].matrix_local.to_quaternion()
+
+
+def _twist_split(q):
+    """(swing, twist angle in degrees, signed) of q about its own y (a bone's length)."""
+    tw = Quaternion((q.w, 0.0, q.y, 0.0))
+    if tw.magnitude < 1e-9:
+        return q, 0.0
+    tw.normalize()
+    ang = 2.0 * math.degrees(math.atan2(tw.y, tw.w))
+    ang = (ang + 180.0) % 360.0 - 180.0
+    return q @ tw.inverted(), ang
+
+
+def _set_local(X, b, parent_world, q_local):
+    """Bone b (and what hangs on it) turned about its head so its turn in its parent's frame (rest frames) is q_local."""
+    old = X[b].to_quaternion() @ _rest_q(b)
+    new = parent_world @ q_local
+    delta = new @ old.inverted()
+    p = X[b] @ head[b]
+    turn_branch(X, b, Matrix.Translation(p) @ delta.to_matrix().to_4x4() @ Matrix.Translation(-p))
+
+
+def _untwist_forearm(X, side, most):
+    """The forearm's twist about itself on the upper arm (the take's, pinching the skin at the elbow) cut to most degrees;
+    the hand turns with it."""
+    ua, fa = 'upper_arm.' + side, 'forearm.' + side
+    pw = X[ua].to_quaternion() @ _rest_q(ua)
+    q = pw.inverted() @ (X[fa].to_quaternion() @ _rest_q(fa))
+    swing, ang = _twist_split(q)
+    if abs(ang) <= most:
+        return
+    keep = math.copysign(most, ang)
+    _set_local(X, fa, pw, swing @ Quaternion((0, 1, 0), math.radians(keep)))
+
+
+def _ease_hand(X, side, most):
+    """The hand's whole turn on its forearm (bends and twist) scaled down to most degrees."""
+    fa, hn = 'forearm.' + side, 'hand.' + side
+    pw = X[fa].to_quaternion() @ _rest_q(fa)
+    q = pw.inverted() @ (X[hn].to_quaternion() @ _rest_q(hn))
+    ang = math.degrees(q.angle)
+    if ang > 180.0:
+        ang = 360.0 - ang
+    if ang <= most:
+        return
+    _set_local(X, hn, pw, Quaternion().slerp(q, most / ang))
+
+
+def _soften_wrist(X, side, sign, most):
+    """The hand's turn off its forearm scaled down (about the wrist, the fingers with it) until neither of its bends
+    (walk.wrist_bend: toward the palm or back, toward the thumb or away) is past most degrees."""
+    b = max(abs(v) for v in walk.wrist_bend(X, side, sign))
+    if b <= most:
+        return
+    hn, fa = 'hand.' + side, 'forearm.' + side
+    qf = X[fa].to_quaternion()
+    q = X[hn].to_quaternion() @ qf.inverted()   # the hand's turn off the forearm's
+    lo, hi = 0.0, 1.0
+    p = X[hn] @ head[hn]
+    base = {k: X[k].copy() for k in X}
+    for _ in range(18):   # the most of that turn that keeps within most
+        mid = (lo + hi) / 2
+        Y = dict(base)
+        delta = (Quaternion().slerp(q, mid) @ qf) @ X[hn].to_quaternion().inverted()
+        turn_branch(Y, hn, T(p) @ delta.to_matrix().to_4x4() @ T(-p))
+        if max(abs(v) for v in walk.wrist_bend(Y, side, sign)) <= most:
+            lo = mid
+        else:
+            hi = mid
+    delta = (Quaternion().slerp(q, lo) @ qf) @ X[hn].to_quaternion().inverted()
+    turn_branch(X, hn, T(p) @ delta.to_matrix().to_4x4() @ T(-p))
+
+
+def _blend_arm_local(X, Y, side, w):
+    """X's arm (upper arm down to the fingers) eased toward Y's by w, each bone's turn on its parent slerped (the
+    shorter way), the joints chained from the shoulder (X's)."""
+    chain = [b for b in [walk.bones['upper_arm.' + side]] + list(walk.bones['upper_arm.' + side].children_recursive)
+             if b.name in X and b.name in Y and b.parent.name in X]
+    chain.sort(key=lambda b: len(b.parent_recursive))
+    new = {}
+    for b in chain:
+        pn = b.parent.name
+        px, py = X[pn].to_quaternion(), Y[pn].to_quaternion()
+        qa = px.inverted() @ X[b.name].to_quaternion()
+        qb = py.inverted() @ Y[b.name].to_quaternion()
+        if qa.dot(qb) < 0.0:
+            qb = -qb
+        pw = new[pn] if pn in new else X[pn]
+        q = pw.to_quaternion() @ qa.slerp(qb, w)
+        at = pw @ head[b.name]
+        new[b.name] = Matrix.Translation(at) @ q.to_matrix().to_4x4() @ Matrix.Translation(-head[b.name])
+    X.update(new)
+
+
+def _blend_local(A, B, w):
+    """Pose A eased toward B by w down the skeleton: the root's place and turn, then each bone's turn on its parent,
+    the joints chained (blended each in the world, an arm came apart: the wrist 2.8 arm lengths off the shoulder)."""
+    if w <= 0.0:
+        return dict(A)
+    if w >= 1.0:
+        return dict(B)
+    order = sorted((b for b in walk.bones if b.name in A and b.name in B), key=lambda b: len(b.parent_recursive))
+    out = {}
+    for b in order:
+        nm = b.name
+        if b.parent is None or b.parent.name not in out:
+            la, qa, _ = A[nm].decompose()
+            lb, qb, _ = B[nm].decompose()
+            if qa.dot(qb) < 0:
+                qb = -qb
+            out[nm] = Matrix.Translation(la.lerp(lb, w)) @ qa.slerp(qb, w).to_matrix().to_4x4()
+            continue
+        pn = b.parent.name
+        qa = A[pn].to_quaternion().inverted() @ A[nm].to_quaternion()
+        qb = B[pn].to_quaternion().inverted() @ B[nm].to_quaternion()
+        if qa.dot(qb) < 0:
+            qb = -qb
+        q = out[pn].to_quaternion() @ qa.slerp(qb, w)
+        at = out[pn] @ head[nm]
+        out[nm] = Matrix.Translation(at) @ q.to_matrix().to_4x4() @ Matrix.Translation(-head[nm])
+    for nm in A:
+        if nm not in out:
+            out[nm] = A[nm]
+    return out
 
 
 def _lerp_matrix(A, B, w):
@@ -2316,6 +2674,25 @@ DUMMY_FACE = 0.17           # cells from the dummy's middle to the face the fist
 _dummy = {}
 
 
+def _fist_branch(side):
+    """The hand's own bones under it (fingers, thumb), parents first."""
+    return sorted(walk.bones['hand.' + side].children_recursive, key=lambda b: len(b.parent_recursive))
+
+
+def _hold_fist(X, side, hand_on_arm, fingers):
+    """The hand turned on its forearm by hand_on_arm and each finger on the hand as given (turns, armature space), the
+    wrist kept where it is."""
+    hn = 'hand.' + side
+    p = X[hn] @ head[hn]
+    hq = X['forearm.' + side].to_quaternion() @ hand_on_arm
+    X[hn] = Matrix.Translation(p) @ hq.to_matrix().to_4x4() @ Matrix.Translation(-head[hn])
+    for b in _fist_branch(side):
+        if b.name not in fingers or b.parent.name not in X:
+            continue
+        at = X[b.parent.name] @ head[b.name]
+        X[b.name] = Matrix.Translation(at) @ (hq @ fingers[b.name]).to_matrix().to_4x4() @ Matrix.Translation(-head[b.name])
+
+
 def _dummy_blow(t):
     """(clip, t within its blow or None between blows) for t round the loop."""
     span = DUMMY_STRIKE + DUMMY_REST
@@ -2337,6 +2714,15 @@ def dummy_setup():
                 best = (fist, i / 40)
         reach.append(best)
     _dummy['hits'] = [r[1] for r in reach]
+    # Each hand's fist as it lands its own blow (its turn on the forearm, and every finger's on the hand), held all
+    # through (Maru, 2026-12-12: during the right hand's blow the left wrist hung oddly down).
+    _dummy['fist'] = {}
+    for clip, (fist, u) in zip(DUMMY_CLIPS, reach):
+        side = clip[-1]
+        X, _ = walk.strike_at(u, clip)
+        hq = X['hand.' + side].to_quaternion()
+        _dummy['fist'][side] = (X['forearm.' + side].to_quaternion().inverted() @ hq,
+                                {b.name: hq.inverted() @ X[b.name].to_quaternion() for b in _fist_branch(side) if b.name in X})
     front = min(r[0].y for r in reach) / CELL
     # The arm bar's near face: the post's middle 0.17 behind it (the bars' half depth is about 0.075 past the post).
     _dummy['at'] = front + DUMMY_TOUCH - DUMMY_FACE
@@ -2375,6 +2761,8 @@ def dummy_at(t):
     else:
         X, _ = walk.strike_at(u, clip)
     X = _bob_weave(X, t, k, u)
+    for side in 'LR':
+        _hold_fist(X, side, *_dummy['fist'][side])
     # The dummy's turn: kicked at each hit, easing back toward its rest before the next.
     spin = 0.0
     n = len(DUMMY_CLIPS)
@@ -2386,6 +2774,876 @@ def dummy_at(t):
             * (1 if since < 1.0 / n + 0.2 else 0.0)
     M = Matrix.Translation(Vector((0, _dummy['at'], 0))) @ Matrix.Rotation(math.radians(DUMMY_YAW + spin), 4, 'Z')
     return X, {'dummy': (os.path.join(PACK, 'Rimbody_SpinningDummy.obj'), M)}
+
+
+# ===================================================================================== the deadlift touch-up
+# (Maru, 2026-12-12: the hands float a little off the bar, the right higher than the left at the top.) The deadlift is
+# the pose dump of render_video.py's fit (Models/unused/gym_dumps/deadlift.json); played through here (DEADLIFT_TOUCH)
+# by both the export (gym_export's dump clips) and the renders (CLIPS['deadlift']): the arms held to the rig's limits
+# first (as walk.apply_pose will: the export did it after the fit, moving the hands off the bar as the dumbbells' were),
+# then, while both hands are on the bar, the right wrist brought down to the left's height (IK, the elbow its own way,
+# the hand's turn kept), and the bar raised to the palms (DEADLIFT_TOUCH_GAP cells between palm and shaft), eased in
+# by its height off the floor (it stays on the floor at the pickup).
+DEADLIFT_TOUCH = True
+DEADLIFT_SHAFT = (0.3035, 0.069)   # the barbell OBJ's shaft: its middle's height and half thickness (model units)
+DEADLIFT_TOUCH_GAP = -0.005        # cells from the palm's surface to the shaft's (as the pickup holds it: pressed a little in)
+DEADLIFT_ON = 0.06                 # cells: palms within this of the shaft count as on it (not the drop, the swing)
+_deadlift = {}
+
+
+def _shaft_gap(X, side, M):
+    """How far the palm's middle is off the shaft's surface (Blender units), and the shaft's up way."""
+    hn = 'hand.' + side
+    palm = X[hn] @ head[hn].lerp(tail[hn], 0.5)
+    mid = M @ Vector((0.0, 0.0, DEADLIFT_SHAFT[0]))
+    along = (M.to_3x3() @ Vector((1.0, 0.0, 0.0))).normalized()
+    d = palm - mid
+    d = d - along * d.dot(along)
+    r = DEADLIFT_SHAFT[1] * M.to_3x3().to_scale().x
+    return d.length - r - walk.HAND_HALF * walk.LEG
+
+
+def deadlift_touch(X, M):
+    """The dump's pose X and bar placing M (Blender units) touched up as above; returns them."""
+    X = dict(X)
+    if walk.COLLAR_CAP:
+        walk.cap_collars(X)
+    if walk.ARM_LIMITS:
+        walk.limit_arms(X, None)
+    if M is None or not DEADLIFT_TOUCH:
+        return X, M
+    gl, gr = _shaft_gap(X, 'L', M), _shaft_gap(X, 'R', M)
+    on = DEADLIFT_ON * CELL
+    if max(gl, gr) > on:
+        return X, M
+    k = ease(min(1.0, (on - max(gl, gr)) / (0.3 * on)))   # (whole once both are near it)
+    hn = 'hand.R'
+    wl = X['hand.L'] @ head['hand.L']
+    wr = X[hn] @ head[hn]
+    for _ in range(4):   # (the rig's arm limits run again as the pose is set, and can lift it back: repeated till it stays)
+        wr = X[hn] @ head[hn]
+        over = _shaft_gap(X, 'R', M) - _shaft_gap(X, 'L', M)   # the right palm as far onto the bar as the left's
+        if over <= 0.001 * CELL:
+            break
+        want = wr.z - over
+        branch = [walk.bones[hn]] + list(walk.bones[hn].children_recursive)
+        keep = {b.name: X[b.name].copy() for b in branch if b.name in X}
+        elbow = X['forearm.R'] @ head['forearm.R']
+        sh = X['upper_arm.R'] @ head['upper_arm.R']
+        u = (wr - sh).normalized()
+        pole = (elbow - sh) - u * (elbow - sh).dot(u)
+        pole = X[CHEST_BONE].to_3x3().inverted() @ pole.normalized()
+        target = Vector((wr.x, wr.y, wr.z + (want - wr.z) * k))
+        walk.arm_to('R', -1, target, X, pole=pole)
+        move = Matrix.Translation((X['forearm.R'] @ head[hn]) - wr)
+        for nm, Mb in keep.items():
+            X[nm] = move @ Mb
+        if walk.ARM_LIMITS:
+            walk.limit_arms(X, None)
+    low = _deadlift.get('low')
+    lift = 1.0 if low is None else ease(min(max((M.translation.z - low) / (0.05 * CELL), 0.0), 1.0))
+    g = max(_shaft_gap(X, 'L', M), _shaft_gap(X, 'R', M)) - DEADLIFT_TOUCH_GAP * CELL   # (the higher palm onto it)
+    if g > 0.0:
+        M = Matrix.Translation(Vector((0.0, 0.0, g * k * lift))) @ M
+    return X, M
+
+
+def dump_clip(stem, slot, model):
+    """(at, seconds): a pose dump played as a CLIPS entry, the deadlift touched up; props in cells."""
+    import json
+    with open(os.path.join(os.path.dirname(os.path.dirname(HERE)), 'Models', 'unused', 'gym_dumps', stem + '.json')) as f:
+        d = json.load(f)
+    poses = [{b: Matrix([v[0:4], v[4:8], v[8:12], v[12:16]]) for b, v in fr['bones'].items()} for fr in d['frames']]
+    props = [Matrix([fr['prop'][0:4], fr['prop'][4:8], fr['prop'][8:12], fr['prop'][12:16]]) if fr['prop'] else None for fr in d['frames']]
+    n = len(poses)
+    if stem == 'deadlift':
+        _deadlift['low'] = min(p.translation.z for p in props if p is not None)
+    S = Matrix.Diagonal((CELL, CELL, CELL, 1)).inverted()
+
+    def at(t):
+        i = min(n - 1, int(round(t * n))) % n
+        X, M = (deadlift_touch(poses[i], props[i]) if stem == 'deadlift' else (poses[i], props[i]))
+        return X, ({slot: (model, S @ M)} if M is not None else {})
+    return at, n / float(d.get('fps', 30))
+
+
+# ===================================================================================== the back squat's lead-in
+# (Maru, 2026-12-12: Rimbody's barbell lies on the floor and is lifted for the squats; the deadlift's lift is the better
+# one, then the squat take, sped up, so the squats start sooner.) The deadlift (its touched-up dump) from standing after
+# its drop (SQIN_DL_FROM) round to the top of its pull (SQIN_DL_TO, frames of the 30 fps dump, SQIN_DL_SPEED times
+# faster); merged over SQIN_MERGE seconds into the squat take (bbsq_02, anim_scripts/gym_squat_in_raw_clip.json, which
+# starts 5 s into it) at SQIN_TAKE_FROM s, played to SQIN_TAKE_TO s at the speeds in SQIN_TAKE_SPEED (the long hold at the
+# chest fastest), the body moved where it meets the deadlift; then eased into the squat loop's first frame (pose and bar)
+# over SQIN_INTO seconds. The bar: the deadlift's, then between the palms (the arms held to the rig's limits first), then
+# the loop's, each eased into the next.
+SQIN_DL_FROM, SQIN_DL_TO, SQIN_DL_SPEED = 150, 112, 1.25
+SQIN_MERGE = 0.5
+SQIN_TAKE_FROM, SQIN_TAKE_TO = 8.0, 20.0
+SQIN_TAKE_SPEED = ((8.0, 9.0, 1.0), (9.0, 17.0, 5.0), (17.0, 20.0, 1.2))   # (from, to, times faster) in take seconds: the standing with the bar at the hips (9-17) fastest
+SQIN_INTO = 0.8
+SQIN_TAKE_START = 5.0       # take seconds where gym_squat_in_raw begins
+_dumps = {}
+
+
+def _dump(stem):
+    if stem not in _dumps:
+        import json
+        with open(os.path.join(os.path.dirname(os.path.dirname(HERE)), 'Models', 'unused', 'gym_dumps', stem + '.json')) as f:
+            d = json.load(f)
+        poses = [{b: Matrix([v[0:4], v[4:8], v[8:12], v[12:16]]) for b, v in fr['bones'].items()} for fr in d['frames']]
+        props = [Matrix([fr['prop'][0:4], fr['prop'][4:8], fr['prop'][8:12], fr['prop'][12:16]]) if fr['prop'] else None
+                 for fr in d['frames']]
+        _dumps[stem] = (poses, props, float(d.get('fps', 30)))
+    return _dumps[stem]
+
+
+def _take_secs(a, b):
+    """Seconds the retimed take plays from take time a to b."""
+    out = 0.0
+    for f0, f1, k in SQIN_TAKE_SPEED:
+        lo, hi = max(a, f0), min(b, f1)
+        if hi > lo:
+            out += (hi - lo) / k
+    return out
+
+
+def _take_time(sec):
+    """The take time sec seconds into the retimed take (from SQIN_TAKE_FROM)."""
+    t = SQIN_TAKE_FROM
+    for f0, f1, k in SQIN_TAKE_SPEED:
+        span = (f1 - f0) / k
+        if sec <= span:
+            return f0 + sec * k
+        sec -= span
+        t = f1
+    return t + sec
+
+
+def _palm_bar(X, scale):
+    """The barbell against the palms (Blender units): each palm's own facing (gym_fit's measured palm) puts the shaft's
+    middle its half thickness and the hand's off the palm, under an overhand grip, on top in the chest hold; the bar
+    through the two such points' middle, along them, level."""
+    r = DEADLIFT_SHAFT[1] * scale + walk.HAND_HALF * walk.LEG
+    pts = []
+    for side, sign in (('L', 1), ('R', -1)):
+        hn = 'hand.' + side
+        n0 = gym_fit._measured_palm()
+        n0.x *= -sign
+        facing = (X[hn].to_3x3().normalized() @ n0).normalized()
+        pts.append(X[hn] @ head[hn].lerp(tail[hn], 0.5) + facing * r)
+    mid = (pts[0] + pts[1]) / 2
+    ax = pts[1] - pts[0]
+    ax.z = 0.0
+    ax = -(ax.normalized() if ax.length > 1e-6 else Vector((-1.0, 0.0, 0.0)))
+    up = Vector((0.0, 0.0, 1.0))
+    R = Matrix((ax, up.cross(ax), up)).transposed()
+    return Matrix.Translation(mid - (R @ Vector((0.0, 0.0, DEADLIFT_SHAFT[0] * scale)))) @ R.to_4x4() @ Matrix.Scale(scale, 4)
+
+
+def _blend_m(A, B, w):
+    la, qa, sa = A.decompose()
+    lb, qb, sb = B.decompose()
+    return Matrix.LocRotScale(la.lerp(lb, w), qa.slerp(qb, w), sa.lerp(sb, w))
+
+
+def _squat_in_parts():
+    poses, props, fps = _dump('deadlift')
+    n = len(poses)
+    _deadlift['low'] = min(p.translation.z for p in props if p is not None)
+    dl_frames = list(range(SQIN_DL_FROM, n)) + list(range(0, SQIN_DL_TO + 1))
+    dl_secs = len(dl_frames) / fps / SQIN_DL_SPEED
+    take_secs = _take_secs(SQIN_TAKE_FROM, SQIN_TAKE_TO)
+    return poses, props, fps, dl_frames, dl_secs, take_secs
+
+
+def squat_in_seconds():
+    _, _, _, _, dl_secs, take_secs = _squat_in_parts()
+    return dl_secs + take_secs + SQIN_INTO
+
+
+def _squat_take_pose(T):
+    clip = _take_clip('gym_squat_in_raw')
+    p = (T - SQIN_TAKE_START) * clip.get('fps', 30) / clip['frames']
+    X = walk.mocap_at(clip, min(max(p, 0.0), 0.9999), Quaternion())
+    if walk.COLLAR_CAP:
+        walk.cap_collars(X)
+    if walk.ARM_LIMITS:
+        walk.limit_arms(X, None)
+    return X
+
+
+def squat_in_at(t):
+    poses, props, fps, dl_frames, dl_secs, take_secs = _squat_in_parts()
+    total = dl_secs + take_secs + SQIN_INTO
+    sec = min(max(t, 0.0), 0.9999) * total
+    scale = props[0].to_3x3().to_scale().x
+    # the deadlift part (its last frame held through the merge)
+    k = min(sec, dl_secs) / dl_secs * (len(dl_frames) - 1)
+    i = int(k)
+    fi = dl_frames[i]
+    XD, MD = deadlift_touch(poses[fi], props[fi])
+    # where the take is moved to meet it: its hips over the deadlift's at the merge's start (level only)
+    if 'sqin_shift' not in _deadlift:
+        last = dl_frames[-1]
+        XL, _ = deadlift_touch(poses[last], props[last])
+        XT = _squat_take_pose(SQIN_TAKE_FROM)
+        d = XL[HIPS] @ head[HIPS] - XT[HIPS] @ head[HIPS]
+        _deadlift['sqin_shift'] = Vector((d.x, d.y, 0.0))
+    shift = T(_deadlift['sqin_shift'])
+    if sec <= dl_secs - SQIN_MERGE:
+        return XD, {'bar': (BAR_OBJ, Matrix.Diagonal((CELL, CELL, CELL, 1)).inverted() @ MD)}
+    ts = max(0.0, sec - (dl_secs - SQIN_MERGE))
+    XT = walk.moved_all(shift, _squat_take_pose(_take_time(min(ts, take_secs))))
+    MT = _palm_bar(XT, scale)
+    # (in the merges the bar is put against the blended hands, the deadlift's or the loop's own placing's difference from
+    # that eased in or out: blended apart, the hands left it for a moment)
+    if ts < SQIN_MERGE:
+        w = ease(ts / SQIN_MERGE)
+        X = _blend(XD, XT, w)
+        M = _blend_m(MD, _palm_bar(XD, scale), w)   # (the deadlift's bar eased onto the palm rule's...)
+        M = Matrix.Translation(_palm_bar(X, scale).translation - _palm_bar(XD, scale).translation) @ M if w > 0 else M
+        M = _blend_m(M, _palm_bar(X, scale), w)
+    else:
+        X, M = XT, MT
+    into = sec - (dl_secs - SQIN_MERGE + take_secs)
+    if into > 0.0:
+        sp, sm, _ = _dump('squat')
+        w = ease(min(into / SQIN_INTO, 1.0))
+        X = _blend(X, sp[0], w)
+        M = _blend_m(_palm_bar(X, scale), Matrix.Translation(_palm_bar(X, scale).translation - _palm_bar(sp[0], scale).translation) @ sm[0], w)
+    return X, {'bar': (BAR_OBJ, Matrix.Diagonal((CELL, CELL, CELL, 1)).inverted() @ M)}
+
+
+# ---- the lead-in made as the deadlift was (Maru, 2026-12-12, on the first: a lot of shake from the take's hands, the bar
+# leaving them past the neck and sitting in the head, the grip narrowed to the take's): planned for every frame first
+# (SQ2_FPS), each part smoothed. The deadlift to the top of its pull (where the bar stops rising); the take's body from
+# SQIN_TAKE_FROM (merged as before, retimed by SQIN_TAKE_SPEED), each bone's turn smoothed over SQ2_BODY_SMOOTH frames
+# each way; the bar's path planned in the chest's frame: hanging as at the deadlift's top, then over the take's over-the-
+# head stretch (SQ2_OVER, paced by how far along its own path the take's hands are) up a curve in front of the face, over
+# the head at the arms' reach and down onto the back where the squat loop holds it, smoothed; the head tucked forward
+# as far as the bar needs to clear it (SQ2_HEAD_CLEAR), smoothed; the hands put on the bar (gym_fit.hand_on_measured),
+# at the deadlift's width, widening to the loop's as it comes down onto the back, the palms going round from over the
+# bar (the deadlift's grip) by its front to under it (pressing) and on to the loop's; then eased into the loop.
+SQ2_FPS = 30
+SQ2_FROM, SQ2_TO = 9.0, 22.5  # take seconds: standing with the bar at the hips (its own pickup over) .. the bar on the back
+SQ2_SPEED = ((9.0, 12.5, 5.0),    # standing, the bar at the hips
+             (12.5, 17.5, 2.0),   # the slow raise to the shoulders
+             (17.5, 18.0, 1.0),   # the press overhead
+             (18.0, 21.0, 10.0),  # held overhead (Maru, 2026-12-12: shorter; was 4x)
+             (21.0, 22.5, 1.0))   # lowered onto the back
+# Speed variants to compare (Maru, 2026-12-12), picked by M3AT_SQ2_SPEED=middle|brisk|relaxed|pick (the default): the
+# deadlift's speed, each take stretch's, and the ease into the loop (seconds).
+SQ2_VARIANTS = {
+    'middle': (1.25, SQ2_SPEED, 0.8),   # (the first, 10.3 s)
+    'brisk': (1.5, ((9.0, 12.5, 8.0), (12.5, 17.5, 3.0), (17.5, 18.0, 1.2), (18.0, 21.0, 15.0), (21.0, 22.5, 1.3)), 0.6),
+    'relaxed': (1.0, ((9.0, 12.5, 4.0), (12.5, 17.5, 1.5), (17.5, 18.0, 1.0), (18.0, 21.0, 6.0), (21.0, 22.5, 0.9)), 1.0),
+    # Maru's pick, 2026-12-13: brisk, but slower from the chest to overhead
+    'pick': (1.5, ((9.0, 12.5, 8.0), (12.5, 15.0, 3.5), (15.0, 17.5, 1.6), (17.5, 18.0, 0.7), (18.0, 21.0, 12.0), (21.0, 22.5, 1.3)), 0.6),
+}
+SQ2_VARIANT = os.environ.get('M3AT_SQ2_SPEED', 'pick')
+SQIN_DL_SPEED, SQ2_SPEED, SQ2_INTO = SQ2_VARIANTS[SQ2_VARIANT]
+SQ2_PALMS = ((12.5, 16.0), (16.0, 17.5), (21.0, 22.5))   # take seconds the palms go round: over -> the body's side, -> under, under -> the loop's
+SQ2_BODY_SMOOTH = 6           # frames each way the take's body turns are smoothed (a gaussian, sigma a third of it)
+SQ2_BAR_SMOOTH = 8            # frames each way the bar's path is smoothed
+SQ2_HEAD_CLEAR = 0.03         # cells between the bar's surface and the head
+SQ2_BODY_GAP = 0.02           # cells between the bar's surface and the body's front on its way up
+SQ2_TUCK_MOST = 70.0          # degrees the head may be tucked forward under the bar
+SQ2_REACH = 0.97              # share of the arm's reach the bar's top is planned at
+SQ2_TURN = float(os.environ.get('M3AT_SQ2_TURN', '-1'))   # the hands turned over on the back, the fingers going by the inside (-1; by the outside, 1, the forearm winds past walk.limit_arms' most and the right hand ended half a turn off the loop's)
+SQ2_CURL = 0.6                # the fists round the bar (of walk.FIST)
+_sq2 = {}
+
+
+def _gauss_weights(w):
+    import math as _m
+    sig = max(w / 3.0, 1e-3)
+    return [_m.exp(-0.5 * (k / sig) ** 2) for k in range(-w, w + 1)]
+
+
+def _smooth_poses(seq, w):
+    """Each bone's turn (and the root's place) averaged over w frames each way, then the bones chained again from the
+    root (as apply_pose will: turns only)."""
+    if w <= 0:
+        return seq
+    g = _gauss_weights(w)
+    n = len(seq)
+    names = [b.name for b in sorted(walk.bones, key=lambda b: len(b.parent_recursive)) if b.name in seq[0]]
+    out = []
+    for i in range(n):
+        X = {}
+        for nm in names:
+            q0 = seq[i][nm].to_quaternion()
+            acc = Vector((0.0, 0.0, 0.0, 0.0))
+            for k, wt in zip(range(-w, w + 1), g):
+                q = seq[min(max(i + k, 0), n - 1)][nm].to_quaternion()
+                if q.dot(q0) < 0.0:
+                    q = -q
+                acc += Vector((q.w, q.x, q.y, q.z)) * wt
+            q = Quaternion(acc).normalized()
+            b = walk.bones[nm]
+            if b.parent is None or b.parent.name not in X:
+                loc = sum((seq[min(max(i + k, 0), n - 1)][nm] @ head[nm] * wt for k, wt in zip(range(-w, w + 1), g)), Vector()) / sum(g)
+            else:
+                loc = X[b.parent.name] @ head[nm]
+            X[nm] = Matrix.Translation(loc) @ q.to_matrix().to_4x4() @ Matrix.Translation(-head[nm])
+        for nm in seq[i]:
+            if nm not in X:
+                X[nm] = seq[i][nm]
+        out.append(X)
+    return out
+
+
+def _smooth_points(pts, w):
+    g = _gauss_weights(w)
+    n = len(pts)
+    return [sum((pts[min(max(i + k, 0), n - 1)] * wt for k, wt in zip(range(-w, w + 1), g)), Vector()) / sum(g) for i in range(n)]
+
+
+def _chest_frame(X):
+    b = walk.bones[CHEST_BONE]
+    return X[CHEST_BONE] @ b.matrix_local
+
+
+def _bar_m(center, axis_x, scale):
+    """A barbell placing (Blender units) with its shaft's middle at center, along axis_x (level)."""
+    ax = Vector((axis_x.x, axis_x.y, 0.0)).normalized()
+    up = Vector((0.0, 0.0, 1.0))
+    R = Matrix((ax, up.cross(ax), up)).transposed()
+    return Matrix.Translation(center - R @ Vector((0.0, 0.0, DEADLIFT_SHAFT[0] * scale))) @ R.to_4x4() @ Matrix.Scale(scale, 4)
+
+
+def _bar_center(M):
+    return M @ Vector((0.0, 0.0, DEADLIFT_SHAFT[0]))
+
+
+def _bar_axis(M):
+    return (M.to_3x3() @ Vector((1.0, 0.0, 0.0))).normalized()
+
+
+def _catmull(P, u):
+    """A Catmull-Rom curve through the points P (ends doubled) at u (0 .. 1 by segments)."""
+    m = len(P) - 1
+    x = min(max(u, 0.0), 1.0) * m
+    i = min(int(x), m - 1)
+    t = x - i
+    p0, p1, p2, p3 = P[max(i - 1, 0)], P[i], P[i + 1], P[min(i + 2, m)]
+    return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t)
+
+
+def _sq2_head_points():
+    if 'head_pts' not in _sq2:
+        ob = bpy.data.objects['Head']
+        M = walk.arm.matrix_world.inverted() @ ob.matrix_world
+        _sq2['head_pts'] = [M @ v.co for v in ob.data.vertices]   # rest, armature space (rides spine.006)
+    return _sq2['head_pts']
+
+
+def _tuck(X, deg):
+    """The head (spine.006 and what hangs on it) tucked forward deg degrees about its joint, about the chest's across."""
+    if abs(deg) < 1e-4:
+        return X
+    Y = dict(X)
+    hb = 'spine.006'
+    pivot = X[hb] @ head[hb]
+    ax = (_chest_frame(X).to_3x3() @ Vector((1.0, 0.0, 0.0))).normalized()
+    turn_branch(Y, hb, about(pivot, ax, deg * _sq2['tuck_sign']))
+    return Y
+
+
+def _sq2_head_gap(X, center, axis, r):
+    """The bar's surface's nearest to the head (Blender units)."""
+    M = X['spine.006']
+    best = 1e9
+    for v in _sq2_head_points()[::2]:
+        p = M @ v
+        d = p - center
+        d = d - axis * d.dot(axis)
+        best = min(best, d.length - r)
+    return best
+
+
+def _hands_on_bar(X, center, axis, width, contact, scale, ways=None):
+    """Both palms on the bar at width (Blender units between the palms' middles), each on the contact side (a way
+    from the shaft's middle, square to it), the fist closed round it. ways: {side: the fingers' way across the palm}."""
+    r = DEADLIFT_SHAFT[1] * scale   # (hand_on_measured takes the palm's surface: on the shaft's)
+    miss = 0.0
+    for side, sign in (('L', 1), ('R', -1)):
+        along = axis if (axis.x > 0) == (sign > 0) else -axis   # (the left hand at +x)
+        at = center + along * width / 2 + contact * r
+        facing = -contact
+        sh = X['upper_arm.' + side] @ head['upper_arm.' + side]
+        arm = at - sh
+        fingers = arm - axis * arm.dot(axis) - facing * arm.dot(facing)
+        if fingers.length < 1e-6:
+            fingers = facing.cross(axis)
+        if ways:
+            fingers = ways[side]
+        pole_w = Vector((sign * 1.0, 0.4, -0.3)).lerp(Vector((sign * 1.0, 0.1, 0.4)), min(max((at.z - sh.z) / (0.2 * CELL), 0.0), 1.0))
+        pole = X[CHEST_BONE].to_3x3().inverted() @ pole_w
+        for _ in range(2):
+            gym_fit.hand_on_measured(side, sign, at, fingers.normalized(), facing, X, pole=pole)
+            if walk.ARM_LIMITS:
+                walk.limit_arms(X, None)
+        miss = max(miss, gym_fit.MISSED.get(side, Vector()).length)
+        walk.close_hand(X, side, sign, SQ2_CURL)
+    return miss
+
+
+def _sq2_take_secs():
+    return sum((f1 - f0) / k for f0, f1, k in SQ2_SPEED)
+
+
+def _sq2_take_time(sec):
+    """The take time sec seconds into the retimed take (SQ2_SPEED)."""
+    for f0, f1, k in SQ2_SPEED:
+        span = (f1 - f0) / k
+        if sec <= span:
+            return f0 + sec * k
+        sec -= span
+    return SQ2_TO
+
+
+def _sq2_take_secs_to(Tq):
+    """Seconds the retimed take (SQ2_SPEED) takes from its start to take time Tq."""
+    out = 0.0
+    for f0, f1, k in SQ2_SPEED:
+        lo, hi = f0, min(f1, Tq)
+        if hi > lo:
+            out += (hi - lo) / k
+    return out
+
+
+def _sq2_timing():
+    poses, props, fps = _dump('deadlift')
+    n = len(poses)
+    zs = [p.translation.z for p in props]
+    top = max(zs[:n // 2 + n // 4])
+    f_top = next(k for k in range(n) if zs[k] >= top - 0.003 * CELL)   # (the deadlift until its bar stops rising)
+    dl_frames = list(range(SQIN_DL_FROM, n)) + list(range(0, f_top + 1))
+    a = len(dl_frames) / fps / SQIN_DL_SPEED
+    return dl_frames, a, _sq2_take_secs()
+
+
+def squat_in2_second_of(Tq):
+    """The lead-in's second at which the take is at Tq (take seconds), whatever the speeds (SQ2_VARIANT)."""
+    return _sq2_timing()[1] + _sq2_take_secs_to(Tq)
+
+
+def squat_in2_seconds():
+    _, a, b = _sq2_timing()
+    return a + b + SQ2_INTO
+
+
+def _smooth_between(want, weight, lo, hi, fixed, lam=1000.0):
+    """The smoothest line (least change of acceleration) near want by weight, held between lo and hi each frame and
+    going on from the fixed values before it. (ADMM on the box: plain numpy, Blender has no solver.)"""
+    import numpy as np
+    m, n = len(fixed), len(want)
+    w = np.array([1e5] * m + list(weight))
+    y0 = np.array(list(fixed) + list(want))
+    lo_, hi_ = np.array(list(fixed) + list(lo)), np.array(list(fixed) + list(hi))
+    D = np.diff(np.eye(m + n), 3, axis=0)
+    P = lam * D.T @ D + np.diag(w)
+    rho = 1.0
+    inv = np.linalg.inv(P + rho * np.eye(m + n))
+    z, u = np.clip(y0, lo_, hi_), np.zeros(m + n)
+    for _ in range(4000):
+        x = inv @ (w * y0 + rho * (z - u))
+        z = np.clip(x + u, lo_, hi_)
+        u += x - z
+    return list(x[m:])
+
+
+def _steady_bar(body, centers, contacts, widths, us, skins, before, ax0, ax1, end, r_bar, arm, r_off):
+    """The planned bar without its wobble (Maru, 2026-12-13): it had turned with the chest (4 degrees one way, then 5 to 7
+    the other, the long bar's plates swinging nearly 0.2 cells) and gone forward and back twice on its way up. Held square
+    to the deadlift's way till it comes down behind, then eased to the loop's; across, straight to the loop's place; its
+    height never falling on the way up; and forward and back the smoothest line between how far forward the arms reach
+    and how far back the body and face let it (where the two cross, the hands stay on it)."""
+    import numpy as np
+    n = len(body)
+    if ax0.dot(ax1) < 0:
+        ax1 = -ax1
+    top = next(i for i in range(n) if us[i] >= 0.75)
+    down = max(i for i in range(n) if us[i] <= 0.75)
+    axes = [ax0.lerp(ax1, ease((i - down) / max(n - 1 - down, 1))).normalized() for i in range(n)]
+    contacts = [(c - a * c.dot(a)).normalized() for c, a in zip(contacts, axes)]
+    C = CELL
+    xs = [before[-1].x + (end.x - before[-1].x) * ease(i / max(n - 1, 1)) for i in range(n)]
+    zs, run = [], before[-1].z
+    for i in range(n):
+        run = max(run, centers[i].z) if i <= top else centers[i].z
+        zs.append(run)
+    big = [9e3] * n
+    zs = [v * C for v in _smooth_between([z / C for z in zs], [1.0] * n, [-v for v in big], big, [b.z / C for b in before], 300.0)]
+    grid = [v * 0.004 for v in range(-125, 76)]   # cells, forward (-) to back
+    lo, hi, crossed = [], [], 0
+    for i, X in enumerate(body):
+        a = axes[i]
+        sh = {sd: X['upper_arm.' + sd] @ head['upper_arm.' + sd] for sd in 'LR'}
+        can = []
+        for g in grid:
+            c = Vector((xs[i], g * C, zs[i]))
+            if all((c + (a if (a.x > 0) == (sg > 0) else -a) * widths[i] / 2 + contacts[i] * r_off - sh[sd]).length <= arm
+                   for sd, sg in (('L', 1), ('R', -1))):
+                can.append(g)
+        y = centers[i].y / C
+        l_, h_ = (can[0], can[-1]) if can else (y, y)
+        if us[i] < 0.5:   # (up the front: clear of the body and the face)
+            pts = list(skins.get(i, [])) + [X['spine.006'] @ v for v in _sq2_head_points()]
+            q = np.array([tuple(p) for p in pts]) / C
+            q = q[np.abs(q[:, 0] - xs[i] / C) < 0.25]
+            dz = q[:, 2] - zs[i] / C
+            need = r_bar / C + SQ2_BODY_GAP
+            near = np.abs(dz) < need
+            if near.any():   # (the furthest back that clears every point in front of it)
+                front = float((q[near, 1] - np.sqrt(need ** 2 - dz[near] ** 2)).min())
+                if front < l_:
+                    crossed += 1
+                h_ = max(l_, min(h_, front))
+        elif us[i] >= 0.75 and i > down:
+            l_, h_ = min(y, h_) - 0.004, max(y, l_) + 0.004   # (down behind: as planned)
+        lo.append(l_); hi.append(h_)
+    # (never forward again once it is out: each frame's limits drawn in by the later frames' back limit and the earlier
+    # ones' forward limit, from the furthest out on, where they leave room)
+    out = min(range(top), key=lambda i: centers[i].y if us[i] < 0.1 else 9e9)
+    h2, l2 = list(hi), list(lo)
+    for i in range(down - 1, out - 1, -1):
+        h2[i] = min(h2[i], h2[i + 1])
+    for i in range(out + 1, down + 1):
+        l2[i] = max(l2[i], l2[i - 1])
+    tight = sum(1 for i in range(out, down + 1) if l2[i] > h2[i])
+    for i in range(out, down + 1):
+        if l2[i] <= h2[i]:
+            lo[i], hi[i] = l2[i], h2[i]
+    print('GYM squat lead-in: no room to keep it from going forward again in %d frames' % tight)
+    want = [c.y / C for c in centers]
+    weight = [0.0005 if i <= down else 1.0 for i in range(n)]
+    ys = _smooth_between(want, weight, lo, hi, [b.y / C for b in before])
+    print('GYM squat lead-in: the bar steadied; the arms short of clearing the body in %d frames; off its limits at most %.3f cells'
+          % (crossed, max(max(l_ - y, y - h_, 0.0) for y, l_, h_ in zip(ys, lo, hi))))
+    return [Vector((x, y * C, z)) for x, y, z in zip(xs, ys, zs)], axes, contacts
+
+
+def _sq2_build():
+    poses, props, fps = _dump('deadlift')
+    _deadlift['low'] = min(p.translation.z for p in props if p is not None)
+    dl_frames, A, B = _sq2_timing()
+    total = A + B + SQ2_INTO
+    N = int(round(total * SQ2_FPS))
+    scale = props[0].to_3x3().to_scale().x
+    r_bar = DEADLIFT_SHAFT[1] * scale
+    r_off = r_bar + walk.HAND_HALF * walk.LEG
+    loopP, loopM, _ = _dump('squat')
+    L0, M0 = loopP[0], loopM[0]
+    _sq2['tuck_sign'] = 1.0
+    t1 = _tuck(L0, 20.0)
+    _sq2['tuck_sign'] = 1.0 if (t1['spine.006'] @ tail['spine.006']).y < (L0['spine.006'] @ tail['spine.006']).y else -1.0
+
+    def dl_at(sec):
+        x = min(sec * fps * SQIN_DL_SPEED, len(dl_frames) - 1)
+        i = int(x)
+        j = min(i + 1, len(dl_frames) - 1)
+        Xa, Ma = deadlift_touch(poses[dl_frames[i]], props[dl_frames[i]])
+        Xb, Mb = deadlift_touch(poses[dl_frames[j]], props[dl_frames[j]])
+        return _blend(Xa, Xb, x - i), _blend_m(Ma, Mb, x - i)
+    XD, MD = dl_at(A)
+    XT0 = _squat_take_pose(SQ2_FROM)
+    d = XD[HIPS] @ head[HIPS] - XT0[HIPS] @ head[HIPS]
+    shift = T(Vector((d.x, d.y, 0.0)))
+    secs = [k / SQ2_FPS for k in range(N + 1)]
+    kA = next(k for k, s_ in enumerate(secs) if s_ >= A)
+    Ts = [_sq2_take_time(secs[k] - A) for k in range(kA, N + 1)]
+    # the deadlift's top held through the standing (the take stands with its belly forward of the bar's line), merged
+    # into the take over SQIN_MERGE seconds as its raise starts (SQ2_PALMS[0][0])
+    raw = []
+    t_raise = A + _sq2_take_secs_to(SQ2_PALMS[0][0])
+    XR = _squat_take_pose(SQ2_PALMS[0][0])
+    dd = XD[HIPS] @ head[HIPS] - XR[HIPS] @ head[HIPS]
+    shift = T(Vector((dd.x, dd.y, 0.0)))
+    for k, Tk in zip(range(kA, N + 1), Ts):
+        XT = walk.moved_all(shift, _squat_take_pose(Tk))
+        w = ease((secs[k] - t_raise) / SQIN_MERGE)
+        raw.append(_blend_local(XD, XT, w))
+    body = _smooth_poses(raw, SQ2_BODY_SMOOTH)
+    pl = lambda X, s_: X['hand.' + s_] @ head['hand.' + s_].lerp(tail['hand.' + s_], 0.5)
+    width0 = (pl(XD, 'L') - pl(XD, 'R')).length
+    width1 = (pl(L0, 'L') - pl(L0, 'R')).length
+    ax0, ax1 = _bar_axis(MD), _bar_axis(M0)
+    def side_of(X, M, ax):
+        c = (pl(X, 'L') + pl(X, 'R')) / 2 - _bar_center(M)
+        return (c - ax * c.dot(ax)).normalized()
+    contact0, contact1 = side_of(XD, MD, ax0), side_of(L0, M0, ax1)
+    # each frame's palms' way round the bar (in the chest's frame, so it turns with the body), and the grip's width
+    def contact_at(X, Tk):
+        F3 = _chest_frame(X).to_3x3()
+        fwd = F3 @ Vector((0.0, 0.0, 1.0))
+        if fwd.y > 0:
+            fwd = -fwd
+        fwd = fwd.normalized()
+        back_ = Vector((-fwd.x, -fwd.y, 0.0)).normalized()
+        down = (Vector((0.0, 0.0, -0.87)) + back_ * 0.5).normalized()   # (under the bar and a little behind it, as a pressing palm)
+        mix = lambda a_, b_, w: a_.lerp(b_, w).normalized()
+        (p0, p1), (p2, p3), (p4, p5) = SQ2_PALMS
+        if Tk < p0:
+            return contact0
+        back = -fwd   # (from hanging under the palm to resting on it the wrist turns by the body's side of the bar)
+        if Tk < p1:
+            return mix(contact0, back, ease((Tk - p0) / (p1 - p0)))
+        if Tk < p3:
+            return mix(back, down, ease((Tk - p2) / (p3 - p2)))
+        if Tk < p4:
+            return down
+        return mix(down, contact1, ease((Tk - p4) / (p5 - p4)))
+    contacts = [contact_at(X, Tk) for X, Tk in zip(body, Ts)]
+    widths = [width0 + (width1 - width0) * ease((Tk - SQ2_PALMS[2][0]) / (SQ2_PALMS[2][1] - SQ2_PALMS[2][0])) for Tk in Ts]
+    # The bar's way (Maru, 2026-12-12: up the front, over the top, down behind onto the back; on the take's palms it went
+    # up through the body): a curve in a frame at the shoulders' middle, level, facing where the chest faces (across,
+    # forward, up): from where the deadlift's top hangs it, up the front clear of the chest, past the face as far forward
+    # as the arms reach, straight up to the arms' full reach over the shoulders, then back and down to where the squat
+    # loop holds it on the back. Along it at the take's pace, stage by stage (SQ2_STAGES: the take's palms' rise within
+    # each, smoothed and never going back); held to what the arms reach (the top is planned at full reach).
+    reach = (walk.tail['upper_arm.L'] - walk.head['upper_arm.L']).length + (walk.tail['forearm.L'] - walk.head['forearm.L']).length
+    hl = (walk.tail['hand.L'] - walk.head['hand.L']).length
+    hh = walk.HAND_HALF * walk.LEG
+
+    def frame_of(X):
+        sm = (X['upper_arm.L'] @ head['upper_arm.L'] + X['upper_arm.R'] @ head['upper_arm.R']) / 2
+        F3 = _chest_frame(X).to_3x3()
+        fwd = F3 @ Vector((0.0, 0.0, 1.0))
+        if fwd.y > 0:
+            fwd = -fwd
+        fwd.z = 0.0
+        fwd.normalize()
+        up = Vector((0.0, 0.0, 1.0))
+        acr = fwd.cross(up).normalized()
+        return Matrix((acr, fwd, up)).transposed(), sm   # (local (across, forward, up) -> world)
+
+    def to_local(X, p):
+        R, o = frame_of(X)
+        return R.transposed() @ (p - o)
+
+    def to_world(X, q):
+        R, o = frame_of(X)
+        return o + R @ q
+    # the body's front at the shoulders and the face's, from the squat loop's standing first frame
+    R0, o0 = frame_of(L0)
+    dg = bpy.context.evaluated_depsgraph_get()
+    bod = bpy.data.objects['Body']
+    Mb = walk.arm.matrix_world.inverted() @ bod.matrix_world
+    chest_front = max(((R0.transposed() @ (Mb @ v.co - o0)).y for v in bod.data.vertices
+                       if abs((R0.transposed() @ (Mb @ v.co - o0)).z) < 0.06 * CELL), default=0.1 * CELL)
+    face = [R0.transposed() @ (L0['spine.006'] @ v - o0) for v in _sq2_head_points()]
+    face_front = max(q.y for q in face)
+    gap = r_bar + 0.02 * CELL
+    shx = abs(to_local(L0, L0['upper_arm.L'] @ head['upper_arm.L']).x)
+    dx = max(width0 / 2 - shx, 0.0)
+    top = math.sqrt(max(reach * reach - dx * dx, 0.0)) + hh + r_bar
+    P0 = to_local(XD, _bar_center(MD))
+    P1 = Vector((0.0, chest_front + gap, 0.0))
+    P2 = Vector((0.0, face_front + gap, top * 0.55))
+    P3 = Vector((0.0, 0.02 * CELL, top))
+    P4 = to_local(L0, _bar_center(M0))
+    path = [P0, P1, P2, P3, P4]
+    # pacing: the take's palms' rise within each stage
+    mids = _smooth_points([(pl(X, 'L') + pl(X, 'R')) / 2 for X in raw], SQ2_BAR_SMOOTH)
+    def stage_progress(i0, i1, lo_hi=None):
+        zs = [mids[i].z for i in range(i0, i1 + 1)]
+        if lo_hi == 'down':
+            zs = [-z for z in zs]
+        run, out = zs[0], []
+        for z in zs:
+            run = max(run, z)
+            out.append(run)
+        a_, b_ = out[0], out[-1]
+        return [(v - a_) / (b_ - a_) if b_ - a_ > 1e-9 else 1.0 for v in out]
+    idx = lambda Tq: min(range(len(Ts)), key=lambda i: abs(Ts[i] - Tq))
+    (s0, s1), (s2, s3), (s4, s5) = (12.5, 17.5), (17.5, 18.0), (21.0, 22.5)
+    us = [0.0] * len(Ts)
+    for (t0, t1, u0, u1, mode) in ((s0, s1, 0.0, 0.5, None), (s2, s3, 0.5, 0.75, None), (s4, s5, 0.75, 1.0, 'down')):
+        i0, i1 = idx(t0), idx(t1)
+        pr = stage_progress(i0, i1, mode)
+        for j, i in enumerate(range(i0, i1 + 1)):
+            us[i] = u0 + (u1 - u0) * pr[j]
+    for i, Tq in enumerate(Ts):
+        if s3 <= Tq < s4:
+            us[i] = 0.75
+        elif Tq >= s5:
+            us[i] = 1.0
+    # the body's front at each height (cells up from the shoulders, by 0.02), across the grip's middle: the bar kept
+    # SQ2_BODY_GAP in front of it all the way up (Maru, 2026-12-12: from the hang to the chest it cut into the belly)
+    prof = {}
+    for v in bod.data.vertices:
+        q = R0.transposed() @ (Mb @ v.co - o0)
+        if abs(q.x) < width0 / 2:
+            k = int(round(q.z / (0.02 * CELL)))
+            prof[k] = max(prof.get(k, -9.0), q.y)
+    for v in face:
+        k = int(round(v.z / (0.02 * CELL)))
+        prof[k] = max(prof.get(k, -9.0), v.y)
+    def front_at(z):
+        k = int(round(z / (0.02 * CELL)))
+        return max(prof.get(j, -9.0) for j in range(k - 2, k + 3))
+    centers = []
+    for i, X in enumerate(body):
+        q = _catmull(path, us[i])
+        if 0.0 < us[i] < 0.6:   # (up the front, till over the top)
+            q = Vector((q.x, max(q.y, front_at(q.z) + r_bar + SQ2_BODY_GAP * CELL), q.z))
+        cen = to_world(X, q)
+        sm = frame_of(X)[1]
+        ax = (_chest_frame(X).to_3x3() @ Vector((1.0, 0.0, 0.0))).normalized()
+        def ok(cc):
+            for sd, sg in (('L', 1), ('R', -1)):
+                along = ax if (ax.x > 0) == (sg > 0) else -ax
+                palm = cc + along * widths[i] / 2 + contacts[i] * r_bar
+                wrist = palm + contacts[i] * hh
+                if (wrist - X['upper_arm.' + sd] @ head['upper_arm.' + sd]).length > reach + 0.5 * hl:
+                    return False
+            return True
+        if not ok(cen):
+            lo, hi = 0.0, 1.0
+            for _ in range(20):
+                m = (lo + hi) / 2
+                if ok(cen.lerp(sm, m)):
+                    hi = m
+                else:
+                    lo = m
+            cen = cen.lerp(sm, hi)
+        centers.append(cen)
+    # the posed body (arms left out) kept SQ2_BODY_GAP off the bar till over the top: the bar pushed forward (level) by
+    # what it lacks, the pushes widened and smoothed (the rest profile above misses the take's belly leaning in)
+    pushes = [0.0] * len(body)
+    skins = {}   # (frame: the posed skin without the arms, for _steady_bar)
+    bodob = bpy.data.objects['Body']
+    gn = {g.index: g.name for g in bodob.vertex_groups}
+    armw = ('upper_arm', 'forearm', 'hand', 'f_', 'thumb', 'palm', 'elbow', 'wrist', 'fore_', 'arm_', 'shoulder')
+    skip = {v.index for v in bodob.data.vertices if sum(g.weight for g in v.groups if any(a_ in gn[g.group] for a_ in armw)) > 0.3}
+    Mw = walk.arm.matrix_world.inverted() @ bodob.matrix_world
+    for i, X in enumerate(body):
+        if us[i] >= 0.6 or secs[kA + i] - A < SQIN_MERGE * 0.5:
+            continue
+        walk.apply_pose(X)
+        bpy.context.view_layer.update()
+        me = bodob.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
+        skins[i] = [Mw @ v.co for v in me.vertices if v.index not in skip]
+        ax = (_chest_frame(X).to_3x3() @ Vector((1.0, 0.0, 0.0))).normalized()
+        worst = 9.0
+        for v in me.vertices:
+            if v.index in skip:
+                continue
+            d = Mw @ v.co - centers[i]
+            along = d.dot(ax)
+            if abs(along) > 0.25 * CELL:
+                continue
+            worst = min(worst, (d - ax * along).length - r_bar)
+        pushes[i] = max(0.0, SQ2_BODY_GAP * CELL - worst)
+    pushes = [max(pushes[max(0, i - 8):i + 9]) for i in range(len(pushes))]
+    pushes = [v.x for v in _smooth_points([Vector((p_, 0, 0)) for p_ in pushes], 8)]
+    def reachable(X, i, cc):
+        ax = (_chest_frame(X).to_3x3() @ Vector((1.0, 0.0, 0.0))).normalized()
+        for sd, sg in (('L', 1), ('R', -1)):
+            along = ax if (ax.x > 0) == (sg > 0) else -ax
+            wrist = cc + along * widths[i] / 2 + contacts[i] * (r_bar + hh)
+            if (wrist - X['upper_arm.' + sd] @ head['upper_arm.' + sd]).length > reach + 0.5 * hl:
+                return False
+        return True
+    lifts = [0.0] * len(body)
+    for i, X in enumerate(body):
+        if pushes[i] > 0.0:
+            centers[i] = centers[i] + frame_of(X)[0] @ Vector((0.0, pushes[i] * 1.1, 0.0))
+            # (pushed out of the straight arms' reach: raised till they reach it, the arms swung forward)
+            if not reachable(X, i, centers[i]):
+                if reachable(X, i, centers[i] + Vector((0.0, 0.0, 0.3 * CELL))):
+                    lo, hi = 0.0, 0.3 * CELL
+                    for _ in range(20):
+                        m = (lo + hi) / 2
+                        if reachable(X, i, centers[i] + Vector((0.0, 0.0, m))):
+                            hi = m
+                        else:
+                            lo = m
+                    lifts[i] = hi
+                else:   # (no height reaches it: back toward the shoulders till the hands do; they stay on it)
+                    sm = frame_of(X)[1]
+                    lo, hi = 0.0, 1.0
+                    for _ in range(20):
+                        m = (lo + hi) / 2
+                        if reachable(X, i, centers[i].lerp(sm, m)):
+                            hi = m
+                        else:
+                            lo = m
+                    centers[i] = centers[i].lerp(sm, hi)
+    lifts = [max(lifts[max(0, i - 8):i + 9]) for i in range(len(lifts))]
+    lifts = [v.x for v in _smooth_points([Vector((l_, 0, 0)) for l_ in lifts], 8)]
+    centers = [c_ + Vector((0.0, 0.0, l_)) for c_, l_ in zip(centers, lifts)]
+    centers = _smooth_points(centers, SQ2_BAR_SMOOTH)
+    print('GYM squat lead-in v2: the bar pushed off the body up to %.3f cells, raised to the arms up to %.3f' % (max(pushes) / CELL, max(lifts) / CELL))
+    centers, axes, contacts = _steady_bar(body, centers, contacts, widths, us, skins, [_bar_center(dl_at(secs[k])[1]) for k in range(kA - 4, kA)],
+                                          ax0, ax1, _bar_center(M0), r_bar, reach + 0.5 * hl, r_bar + hh)
+    # the head's tuck, as far as the bar needs (up to SQ2_TUCK_MOST), widened and smoothed
+    tucks = []
+    for i, X in enumerate(body):
+        need = 0.0
+        if _sq2_head_gap(X, centers[i], axes[i], r_bar) < SQ2_HEAD_CLEAR * CELL:
+            for deg in range(5, int(SQ2_TUCK_MOST) + 1, 5):
+                need = deg
+                if _sq2_head_gap(_tuck(X, deg), centers[i], axes[i], r_bar) >= SQ2_HEAD_CLEAR * CELL:
+                    break
+        tucks.append(float(need))
+    tucks = [max(tucks[max(0, i - 6):i + 7]) for i in range(len(tucks))]
+    tucks = [v.x for v in _smooth_points([Vector((t_, 0, 0)) for t_ in tucks], 8)]
+    # The fingers' way over the bar (2026-12-13: left to the arm's line they wandered round it, and the last frame turned
+    # them 170 degrees to the loop's grip, which is the other way round): square to the bar and the palm's way, round it
+    # with the palm as the deadlift's overhand grip has them; then, as the bar comes down onto the back and the hands
+    # slide wider, each hand turned over in its palm, the fingers going by its outside, to the loop's.
+    hand_way = lambda X, sd: (X['hand.' + sd] @ tail['hand.' + sd] - X['hand.' + sd] @ head['hand.' + sd]).normalized()
+    grip = 1.0 if (hand_way(XD, 'L') + hand_way(XD, 'R')).dot(ax0.cross(contact0)) > 0 else -1.0
+    def ways_at(c, ax, w):
+        out = {}
+        for sd, sg in (('L', 1), ('R', -1)):
+            f0 = (ax * grip).cross(c).normalized()
+            if w > 0.0:
+                f1 = hand_way(L0, sd)
+                f1 = (f1 - c * f1.dot(c)).normalized()
+                a_ = math.degrees(math.atan2(f0.cross(f1).dot(c), f0.dot(f1))) % 360.0   # (about the palm's way, one way round)
+                if (Quaternion(c, math.radians(a_ / 2)) @ f0).x * sg * SQ2_TURN < 0:
+                    a_ -= 360.0
+                f0 = Quaternion(c, math.radians(a_ * w)) @ f0
+            out[sd] = f0
+        return out
+    overs = [ease((Tk - SQ2_PALMS[2][0]) / (SQ2_PALMS[2][1] - SQ2_PALMS[2][0])) for Tk in Ts]
+    frames = [dl_at(secs[k]) for k in range(0, kA)]
+    worst, worst_head = 0.0, 1e9
+    for i, k in enumerate(range(kA, N + 1)):
+        X = _tuck(body[i], tucks[i])
+        worst_head = min(worst_head, _sq2_head_gap(X, centers[i], axes[i], r_bar))
+        worst = max(worst, _hands_on_bar(X, centers[i], axes[i], widths[i], contacts[i], scale, ways_at(contacts[i], axes[i], overs[i])))
+        M = _bar_m(centers[i], axes[i], scale)
+        into = secs[k] - (A + B)
+        if into > 0.0:
+            # eased into the loop's first frame down the skeleton, the bar with it, the hands kept on it till the end
+            w = ease(min(into / SQ2_INTO, 1.0))
+            X, M = _blend_local(X, L0, w), _blend_m(M, M0, w)
+            if w < 1.0:
+                cc = (contacts[i].lerp(contact1, w)).normalized()
+                _hands_on_bar(X, _bar_center(M), _bar_axis(M), widths[i] + (width1 - widths[i]) * w, cc, scale, ways_at(cc, _bar_axis(M), 1.0))
+                X = _blend_local(X, L0, ease((w - 0.5) / 0.5))   # (the last of it to the loop's own hands)
+        frames.append((X, M))
+    print('GYM squat lead-in v2: %.2f s (deadlift %.2f, the take %.2f, into %.2f); head tucked up to %.0f degrees; the bar\'s '
+          'surface %.3f cells off the head at the nearest; wrists up to %.3f cells short; grip %.3f -> %.3f cells'
+          % (total, A, B, SQ2_INTO, max(tucks), worst_head / CELL, worst / CELL, width0 / CELL, width1 / CELL))
+    _sq2['frames'] = frames
+
+
+def squat_in2_at(t):
+    if 'frames' not in _sq2:
+        _sq2_build()
+    fr = _sq2['frames']
+    x = min(max(t, 0.0), 1.0) * (len(fr) - 1)
+    i = int(x)
+    X, M = fr[i]
+    if x - i > 1e-3 and i + 1 < len(fr):   # (between the planned frames: the export bakes at 24 a second, not SQ2_FPS)
+        X, M = _blend_local(X, fr[i + 1][0], x - i), _blend_m(M, fr[i + 1][1], x - i)
+    return X, {'bar': (BAR_OBJ, Matrix.Diagonal((CELL, CELL, CELL, 1)).inverted() @ M)}
 
 
 # ===================================================================================== the clip table
@@ -2650,6 +3908,13 @@ def _take_pose(name, t, fix=None):
         if fix:
             _open_elbow(X, side, fix[side])
         walk.close_hand(X, side, sign, CURL_CURL)
+    # The arms held to the rig's limits before the weights are put in the fists: walk.apply_pose (and so the export and
+    # the game) caps the collars and limits the arms, which at the press's top pulled the hands up to 0.1 cells short of
+    # the weights, placed from the pose before (Maru, 2026-12-12: the weights leaving the hands).
+    if walk.COLLAR_CAP:
+        walk.cap_collars(X)
+    if walk.ARM_LIMITS:
+        walk.limit_arms(X, None)
     moving = {side: _in_fist(X, side) for side in ('L', 'R')}
     return X, moving
 
@@ -2691,7 +3956,9 @@ def _take_fix_plan(name):
     return out
 
 
-def dumbbell_take_at(name, fitted=False):
+def dumbbell_take_at(name, fitted=False, share=1.0):
+    """share: how much of the fit's elbow opening (the Humanoid's curl takes half: its smaller head needs less, but the
+    whole take's swing touched it; Maru, 2026-12-12)."""
     def at(t):
         fix = None
         if fitted:
@@ -2701,7 +3968,7 @@ def dumbbell_take_at(name, fitted=False):
             u = (t % 1.0) * TAKE_FIX_FRAMES
             i = int(u)
             a = u - i
-            fix = {s: plan[s][i % TAKE_FIX_FRAMES] * (1 - a) + plan[s][(i + 1) % TAKE_FIX_FRAMES] * a for s in ('L', 'R')}
+            fix = {s: share * (plan[s][i % TAKE_FIX_FRAMES] * (1 - a) + plan[s][(i + 1) % TAKE_FIX_FRAMES] * a) for s in ('L', 'R')}
         X, M = _take_pose(name, t, fix)
         return X, {'db' + s: (dumbbell_obj(), M[s]) for s in ('L', 'R')}
     return at
@@ -2711,6 +3978,7 @@ CLIPS = {
     'curl_take': (dumbbell_take_at('gym_curl'), _take_seconds('gym_curl'), None, []),
     'press_take': (dumbbell_take_at('gym_dbpress'), _take_seconds('gym_dbpress'), _press_take_setup, []),
     'curl_fit': (dumbbell_take_at('gym_curl', True), _take_seconds('gym_curl'), None, []),
+    'curl_half': (dumbbell_take_at('gym_curl', True, 0.5), _take_seconds('gym_curl'), None, []),   # (the Humanoid's)
     'bench_take': (bench_take_at, _take_seconds('gym_bench'), bench_take_setup,
                    [(os.path.join(PACK, 'Rimbody_WeightBench.obj'), (0.0, 0.0, 0.0), 0.0, 1.0)]),
     'bench_in_take': (bench_in_take_at, _take_seconds('gym_bench_in'), bench_take_setup,
@@ -3007,6 +4275,39 @@ def _push_transition(t, tip=None, hands=True):
     if tip:
         X = _hinged(X, tip)
         R = _hinged(R, tip)
+    if name == 'gym_plank_out' and PLANK_OUT_LEFT_FOOT:
+        # Getting up onto one knee, the left foot came down over toward the kneeling right knee (x -0.02, right of its
+        # own hip at +0.04; Maru, 2026-12-12: less of a crossover): the left leg turned out about an upright through its
+        # hip as the foot comes up and over (PLANK_OUT_FOOT_FROM .. _TO seconds), so it lands that much further left.
+        k = ease((t * _p2['secs_' + name] - PLANK_OUT_FOOT_FROM) / (PLANK_OUT_FOOT_TO - PLANK_OUT_FOOT_FROM))
+        if k > 0.0:
+            # (by the leg's IK, the knee bent the take's way and the foot given back its own turn after, so nothing jumps
+            # as it starts; turning the leg about the hip had flung the knee out where the foot passed under the hip)
+            for Y in (X, R):
+                hip = Y['thigh.L'] @ head['thigh.L']
+                ankle = Y['foot.L'] @ head['foot.L']
+                pole = Y['shin.L'] @ head['shin.L'] - hip
+                pole = pole + Vector((pole.length * PLANK_OUT_KNEE_OUT * k, 0, 0))   # (the knee out over the foot too)
+                feet = {b.name: Y[b.name].copy() for b in [walk.bones['foot.L']] + list(walk.bones['foot.L'].children_recursive) if b.name in Y}
+                walk.leg_to('L', hip, ankle + Vector((PLANK_OUT_LEFT_FOOT * CELL * k, 0, 0)), pole, Y)
+                at = Y['shin.L'] @ head['foot.L']
+                was = feet['foot.L']
+                move = Matrix.Translation(at - was @ head['foot.L'])
+                for nm, M in feet.items():
+                    Y[nm] = move @ M
+    if name in _extra_drops:   # (getting up: the shoulders down where the bend can't keep the hands in reach, _plan_hands)
+        drops, n = _extra_drops[name]
+        f = min(max(t, 0.0), 1.0) * n
+        i = min(int(f), n - 1)
+        u = f - i
+        for sd in 'LR':
+            deg = drops[sd][i] * (1 - u) + drops[sd][i + 1] * u
+            if deg > 1e-4:
+                sh, ua = 'shoulder.' + sd, 'upper_arm.' + sd
+                pivot = X[sh] @ head[sh]
+                axis = (X[sh] @ head[ua] - pivot).cross(_p2['palms'][sd] - pivot)
+                if axis.length > 1e-9:
+                    turn_branch(X, sh, about(pivot, axis.normalized(), deg))
     if not hands:
         return X, {}
     if planted > 0.0:
@@ -3040,6 +4341,9 @@ def _bench_in_secs():
     return _take_seconds('gym_bench_in')
 
 
+CLIPS['squat_in'] = (squat_in2_at, squat_in2_seconds(), None, [])
+CLIPS['squat_in_v1'] = (squat_in_at, squat_in_seconds(), None, [])
+CLIPS['deadlift'] = dump_clip('deadlift', 'bar', os.path.join(PACK, 'Rimbody_Barbell.obj')) + (None, [])   # (the export's own, touched up)
 CLIPS.update({
     'bike_in': (bike_in_at, BIKE_IN_SECONDS, bike_in_setup,
                 [(os.path.join(PACK, 'Rimbody_ExerciseBike.obj'), (0.0, 0.0, 0.0), 180.0, 1.0)]),

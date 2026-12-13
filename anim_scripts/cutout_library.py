@@ -101,6 +101,9 @@ def main():
     ap.add_argument("--from", dest="start", type=int, default=0)
     ap.add_argument("--name")
     ap.add_argument("--loop", type=int, nargs=2, metavar=("FIRST", "FRAMES"), help="this loop, not the one found (e.g. one strike, for a short loop)")
+    ap.add_argument("--specks", type=int, default=-1, help="px: keep only the figure's piece and what is within this of it (a detached muzzle flash off; -1 keeps all)")
+    ap.add_argument("--blend", type=int, default=0, help="frames of crossfade: that many frames after the loop's end are cut too and faded into its first ones, for a gesture whose two ends never quite match (a mouth mid-word)")
+    ap.add_argument("--keep-pops", action="store_true", help="leave single-frame pops (a pose there for one frame) in")
     ap.add_argument("--oneshot", type=int, default=0, help="no loop: the first this many frames (from --from) as they come")
     a = ap.parse_args()
     folder = a.take.rstrip("/")
@@ -130,13 +133,15 @@ def main():
     elif a.oneshot:   # (a throw, a fall: played once, not a loop)
         first, n, seam = 0, min(a.oneshot, len(tags)), -1.0
     else:
-        first, n, seam, typical = find_loop(feats, round(a.min * fps), round(a.max * fps), span)
+        # (with --blend, the loop must leave that many frames after it in the take, to fade in)
+        first, n, seam, typical = find_loop(feats[:len(feats) - a.blend] if a.blend else feats, round(a.min * fps), round(a.max * fps), span)
     print(name, a.body, "loop", first, n, "frames,", round(n / fps, 2), "s, seam", round(seam, 2), flush=True)
     # Cut the loop's frames (a frame at a time, kept whole until the box is known).
     cuts, boxes = [], []
     tmpdir = os.path.join(out, ".full")
     os.makedirs(tmpdir, exist_ok=True)
-    for k, t in enumerate(tags[first:first + n]):
+    extra = min(a.blend, max(0, len(tags) - first - n))
+    for k, t in enumerate(tags[first:first + n + extra]):
         rgba = cf.cut(os.path.join(folder, t + "_with.png"), sorted(glob.glob(os.path.join(folder, t + "_wo*.png"))))
         if (rgba[..., 3] > 0).sum() < 50:
             print("  frame", t, "empty", flush=True)
@@ -152,9 +157,54 @@ def main():
         im = Image.open(p).crop((x0, y0, x1, y1))
         im.load()
         os.remove(p)
-        im.save(os.path.join(out, "loop", "f%04d.png" % k))
+        if a.specks >= 0:
+            # (--specks R: only the figure's own piece and what lies within R px of it kept: M3AT's muzzle flash, drawn with
+            # the pawn in the main view, comes out as a greenish blob off the gun, a glow added over the green carpet that
+            # can't be unmixed from it, 2026-12-13)
+            px = np.asarray(im).copy()
+            keep = cf.largest_and_near(px[..., 3] > 0, a.specks)
+            px[..., 3] = np.where(keep, px[..., 3], 0)
+            im = Image.fromarray(px, "RGBA")
+        if k < n:
+            im.save(os.path.join(out, "loop", "f%04d.png" % k))
         images.append(im)
     os.rmdir(tmpdir)
+    # Crossfade (2026-12-12): the frames after the loop's end carry on from its last frame, so the first ones are faded
+    # from those (frame n + j) into their own (frame j) over the blend: the end then flows into the start. Premultiplied,
+    # so the see-through edges blend as edges.
+    if extra and len(images) > n:
+        tail = images[n:]
+        images = images[:n]
+        for j, later in enumerate(tail):
+            w = (j + 1) / (len(tail) + 1)   # share of the loop's own frame
+            pa = np.asarray(later).astype(np.float32); pb = np.asarray(images[j]).astype(np.float32)
+            aa, ab = pa[..., 3:] / 255, pb[..., 3:] / 255
+            alpha = aa * (1 - w) + ab * w
+            col = (pa[..., :3] * aa * (1 - w) + pb[..., :3] * ab * w) / np.maximum(alpha, 1e-4)
+            images[j] = Image.fromarray(np.dstack([np.clip(col, 0, 255), alpha * 255]).round().astype(np.uint8), "RGBA")
+            images[j].save(os.path.join(out, "loop", "f%04d.png" % j))
+        print("  crossfaded the first", len(tail), "frames from the ones after the loop", flush=True)
+    # Pops (2026-12-11): a run of 1-3 frames that leaves a pose and comes straight back to it (the frames either side
+    # agree, the ones between don't) is the game's pose snapping for a tick or two and back (seen before pistol shots),
+    # not motion: those frames are replaced by the one before. A recoil doesn't come back that fast, so it stays. Taken
+    # round the loop's end too. --keep-pops leaves them.
+    if not a.keep_pops and len(images) >= 6:
+        small = [np.asarray(im.reduce(4)).astype(np.float32) for im in images]
+        n_im = len(images)
+        dist = lambda i, j: float(np.abs(small[i % n_im] - small[j % n_im]).mean())
+        popped = []
+        for k in range(n_im):
+            for m in (1, 2, 3):
+                away = [dist(k - 1, k + j) for j in range(m)]
+                if min(away) > 0.5 and dist(k - 1, k + m) < 0.3 * min(away):
+                    for j in range(m):
+                        images[(k + j) % n_im] = images[(k - 1) % n_im]
+                        small[(k + j) % n_im] = small[(k - 1) % n_im]
+                        images[(k + j) % n_im].save(os.path.join(out, "loop", "f%04d.png" % ((k + j) % n_im)))
+                        popped.append((k + j) % n_im)
+                    break
+        if popped:
+            print("  pops replaced by the frame before:", sorted(popped), flush=True)
     ms = round(1000 / fps)
     base = os.path.join(out, name + "_" + a.body)
     images[0].save(base + ".webp", save_all=True, append_images=images[1:], duration=ms, loop=0, lossless=True, method=4)

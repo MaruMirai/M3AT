@@ -123,6 +123,7 @@ namespace M3AT
             public bool overHair;       // a garment's: worn over the hair, pushed out past it rather than tucking it (HatOverHair.cs)
             public bool hidesClothes;   // a garment's: the garments worn under it are left off (body armour, HidesClothes)
             public bool withLegwear;    // a garment's: also worn once the torso and legs are covered (the shoes, WalkFigures.WornGarments)
+            public bool underLegwear;   // a garment's under_legwear line: apparel on the legs goes over it, whatever its layer (shoes, socks, sandals; PieceGoesOver)
             public float hemShare = -1f;   // a skirt's or dress's: how far down the body its hem comes, 0 the top, 1 the feet (HemLengths.cs); -1 none
             public bool forBaby;        // a garment's: worn by a baby a few hours old (the baby romper, WalkFigures.BabyRomperOf)
             public bool pads;           // a garment's: worn with the Pauldrons garment (the marine and cataphract armour, WalkFigures.ArmourPads)
@@ -1532,6 +1533,9 @@ namespace M3AT
                     case "with_legwear":
                         piece.withLegwear = p[1] == "yes";
                         break;
+                    case "under_legwear":
+                        piece.underLegwear = p[1] == "yes";
+                        break;
                     case "baby_romper":
                         piece.forBaby = p[1] == "yes";
                         break;
@@ -1896,14 +1900,31 @@ namespace M3AT
             Clip clip = null;
             int keyed = -1;   // k lines a frame: every bone (-1), or the first keyed (the rest are the rig's helpers, rig.txt)
             int frame = 0, bone = 0;
-            foreach (string raw in File.ReadAllLines(path))
+            List<string> lines = new List<string>(File.ReadAllLines(path));
+            // The gym clips a body style has versions of its own for (<clip>@<style>, fitted to its own reach:
+            // render_gym_style.py --bake), in a file beside it, so baking anim.txt again doesn't lose them.
+            string styled = Path.Combine(Path.GetDirectoryName(path), "anim_styles.txt");
+            if (File.Exists(styled))
+            {
+                lines.AddRange(File.ReadAllLines(styled));
+            }
+            bool skipStyled = false;
+            foreach (string raw in lines)
             {
                 string[] p = raw.Trim().Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
-                if (p.Length == 0 || p[0].StartsWith("#"))
+                if (p.Length == 0 || p[0].StartsWith("#") || skipStyled)
                 {
                     continue;
                 }
-                if (p[0] == "bone")
+                if (p[0] == "style_keyed")
+                {
+                    if (int.Parse(p[1]) != keyed)
+                    {
+                        skipStyled = true;
+                        Log.Warning(Tag + "anim_styles.txt was baked for " + p[1] + " posed bones but anim.txt has " + keyed + "; the body styles' own gym clips are left out.");
+                    }
+                }
+                else if (p[0] == "bone")
                 {
                     boneIndex[p[1]] = heads.Count;
                     heads.Add(Vec(p, 2));
@@ -4555,15 +4576,50 @@ namespace M3AT
         private bool[] HiddenBy(GarmentMask mask, int bare = 0)
         {
             bool[] hide = new bool[pieces[0].tris.Length / 3];
+            int[] all = pieces[0].tris;
+            // The corners of the triangles hidden by low footwear under legwear (shoes), and by anything else.
+            bool[] underShoe = null, underOther = null;
             for (int g = 1; g < pieces.Length && g <= MaxHiding; g++)
             {
                 if ((mask & ~NoHideMask & (GarmentBit(g))) != 0)
                 {
                     bool[] on = bare != 0 && pieces[g].withLegwear ? OnBareLeg(pieces[0], bare) : null;
-                    int[] all = pieces[0].tris;
+                    bool[] corners = null;
+                    if (KeepCuffBand)
+                    {
+                        corners = pieces[g].underLegwear ? (underShoe = underShoe ?? new bool[pieces[0].rest.Length])
+                            : (underOther = underOther ?? new bool[pieces[0].rest.Length]);
+                    }
                     foreach (int k in pieces[g].hides)
                     {
-                        hide[k] |= on == null || !(on[all[3 * k]] || on[all[3 * k + 1]] || on[all[3 * k + 2]]);
+                        if (on == null || !(on[all[3 * k]] || on[all[3 * k + 1]] || on[all[3 * k + 2]]))
+                        {
+                            hide[k] = true;
+                            if (corners != null)
+                            {
+                                corners[all[3 * k]] = corners[all[3 * k + 1]] = corners[all[3 * k + 2]] = true;
+                            }
+                        }
+                    }
+                }
+            }
+            // The ring of shin between the trousers' cuff and the shoe's top under it: each of its triangles has its upper
+            // corners under the trousers and its lower ones under the shoe, so neither garment's hide holds it, and drawn
+            // it showed through the cuff's back corner in a stride (KeepCuffBand). Hidden when every corner is under one or
+            // the other and both have some.
+            if (underShoe != null && underOther != null)
+            {
+                for (int k = 0; k < hide.Length; k++)
+                {
+                    if (hide[k])
+                    {
+                        continue;
+                    }
+                    int a = all[3 * k], b = all[3 * k + 1], c = all[3 * k + 2];
+                    if ((underShoe[a] || underOther[a]) && (underShoe[b] || underOther[b]) && (underShoe[c] || underOther[c])
+                        && (underShoe[a] || underShoe[b] || underShoe[c]) && (underOther[a] || underOther[b] || underOther[c]))
+                    {
+                        hide[k] = true;
                     }
                 }
             }
@@ -4589,7 +4645,16 @@ namespace M3AT
         // it, and how far out from it the one over it may lie, cells (as the exporter's HIDE_REACH and HIDE_LOOK for the body).
         private const float GarmentInside = 0.04f;
         private const float GarmentLook = 0.2f;
+        // And for low footwear under trousers, whose hem is on one of the shoe's own rings (the body's cuff ring): the shoe lies
+        // 0.0017 cells inside the cuff there, and a line out from it passes the cuff's very edge, so it may miss. Less than
+        // the 0.006 to the next of the foot's rings.
+        private const float HemSame = 0.004f;
         private const float GarmentSame = 0.001f;   // cells: a corner this near a vertex of the garment over it is on it
+        // Low footwear under trousers keeps the triangles on its own top edge drawn (the band from the cuff up to the shoe's
+        // top), tucked inside the trousers (TuckUnder): hidden, the cuff lifting off the shoe in a stride showed the bare
+        // shin through the gap, as the shoe's top was gone and the skin there is under neither garment alone (Maru's
+        // screenshot, 2026-12-13). M3AT_CUFF_BAND=0 hides it as before.
+        internal static bool KeepCuffBand = LaunchEnv.Get("M3AT_CUFF_BAND") != "0";
         // The least share of a corner's weights on the bone a garment rides whole (a hat, a mask), or on the bones below it,
         // for the corner to count as under that garment, or as over it. A mask over the face reaches down to the collar of
         // a shirt, which moves with the neck and chest, not the head: hidden at rest, it opened as a hole when the head turned.
@@ -4786,8 +4851,9 @@ namespace M3AT
             {
                 // (Two garments drawn for one apparel, a pair stand-in, don't hide each other, but for a skirt: a uniform drawn
                 // as the collared shirt and a skirt has the shirt tucked in.)
+                // (Nor the shoes worn with the trousers, drawn for the same apparel: the trousers go over them, LegwearOver.)
                 if (h != g && (mask & (GarmentBit(h))) != 0 && (NoHideMask & (GarmentBit(h))) == 0 && worn[h] != null
-                    && (worn[h] != worn[g] || IsSkirt(h) != IsSkirt(g))
+                    && (worn[h] != worn[g] || IsSkirt(h) != IsSkirt(g) || pieces[h].underLegwear != pieces[g].underLegwear)
                     && PieceGoesOver(h, g, worn[h].def.apparel, worn[g].def.apparel))
                 {
                     over |= GarmentBit(h);
@@ -4802,8 +4868,23 @@ namespace M3AT
         // GoesOver for garment h over garment g, drawn for those apparel: a skirt (a Skirt... garment with a hem_share line, HemLengths.cs) goes over
         // whatever is worn with it on the shirt layer or under it (a shirt tucked into it; Kiiro puts its skirts on a layer
         // of its own under its shirts), and only what is on an outer layer (a jacket) goes over it.
+        // Footwear with an under_legwear line (shoes, socks, sandals) goes under what is worn on the legs (trousers drawn over
+        // the shoes' tops, Maru 2026-12-12), whatever its layer (M3AT Apparel's shoes are on Middle, over trousers on OnSkin);
+        // not under legwear that itself reaches the floor (tights, stockings, a vacsuit), which goes under the shoes as
+        // before. Boots have no such line, so they go over the trousers by their layer.
         private bool PieceGoesOver(int h, int g, ApparelProperties outer, ApparelProperties inner)
         {
+            if (pieces[g].underLegwear != pieces[h].underLegwear)
+            {
+                if (pieces[g].underLegwear && LegwearOver(h, outer))
+                {
+                    return true;
+                }
+                if (pieces[h].underLegwear && LegwearOver(g, inner))
+                {
+                    return false;
+                }
+            }
             bool hSkirt = IsSkirt(h), gSkirt = IsSkirt(g);
             if (hSkirt != gSkirt)
             {
@@ -4815,6 +4896,25 @@ namespace M3AT
             }
             return GoesOver(outer, inner);
         }
+
+        // True if garment g, drawn for apparel ap, is legwear that goes over under_legwear footwear: the apparel covers the
+        // legs, and the garment stops short of the floor (its lowest point at rest over FloorReach), unlike tights.
+        private bool LegwearOver(int g, ApparelProperties ap)
+        {
+            if (ap == null || ap.bodyPartGroups == null || !ap.bodyPartGroups.Contains(BodyPartGroupDefOf.Legs))
+            {
+                return false;
+            }
+            Vector3[] rest = pieces[g].rest;
+            float lowest = float.MaxValue;
+            for (int i = 0; rest != null && i < rest.Length; i++)
+            {
+                lowest = Mathf.Min(lowest, rest[i].y);
+            }
+            return lowest > FloorReach;
+        }
+
+        private const float FloorReach = 0.04f;   // cells: legwear reaching lower covers the feet (tights; trousers stop at 0.08)
 
         private bool[] skirtPieces;
 
@@ -4955,7 +5055,7 @@ namespace M3AT
                 }
                 else
                 {
-                    covered[i] = hit >= 0 || OnVertex(outerRest, inner.rest[i]);
+                    covered[i] = hit >= 0 || OnVertex(outerRest, inner.rest[i], inner.underLegwear ? HemSame : GarmentSame);
                 }
             }
             hide = new bool[inner.tris.Length / 3];
@@ -4968,8 +5068,67 @@ namespace M3AT
                     hide[k] = Meets(outerRest, outerTris, low, high, middle, (normal[a] + normal[b] + normal[c]).normalized);
                 }
             }
+            if (KeepCuffBand && inner.underLegwear && !pieces[h].underLegwear)
+            {
+                bool[] rim = OpenEdge(inner);
+                for (int k = 0; k < hide.Length; k++)
+                {
+                    if (rim[inner.tris[3 * k]] || rim[inner.tris[3 * k + 1]] || rim[inner.tris[3 * k + 2]])
+                    {
+                        hide[k] = false;
+                    }
+                }
+            }
             garmentUnder[key] = hide;
             return hide;
+        }
+
+        // Which of the piece's vertices are on its open edge (an edge of one triangle only), vertices at one spot (split for
+        // texture seams) counted as one.
+        private static bool[] OpenEdge(Piece piece)
+        {
+            Vector3[] V = piece.rest;
+            int[] T = piece.tris;
+            Dictionary<(int, int, int), int> index = new Dictionary<(int, int, int), int>();
+            int[] place = new int[V.Length];
+            for (int i = 0; i < V.Length; i++)
+            {
+                (int, int, int) key = (Mathf.RoundToInt(V[i].x * 1e5f), Mathf.RoundToInt(V[i].y * 1e5f), Mathf.RoundToInt(V[i].z * 1e5f));
+                int at;
+                if (!index.TryGetValue(key, out at))
+                {
+                    at = index.Count;
+                    index[key] = at;
+                }
+                place[i] = at;
+            }
+            Dictionary<long, int> uses = new Dictionary<long, int>();
+            for (int i = 0; i + 2 < T.Length; i += 3)
+            {
+                for (int k = 0; k < 3; k++)
+                {
+                    int a = place[T[i + k]], b = place[T[i + (k + 1) % 3]];
+                    long e = ((long)Math.Min(a, b) << 32) | (uint)Math.Max(a, b);
+                    int n;
+                    uses.TryGetValue(e, out n);
+                    uses[e] = n + 1;
+                }
+            }
+            bool[] edgePlace = new bool[index.Count];
+            foreach (KeyValuePair<long, int> e in uses)
+            {
+                if (e.Value == 1)
+                {
+                    edgePlace[(int)(e.Key >> 32)] = true;
+                    edgePlace[(int)(e.Key & 0xffffffffL)] = true;
+                }
+            }
+            bool[] onEdge = new bool[V.Length];
+            for (int i = 0; i < V.Length; i++)
+            {
+                onEdge[i] = edgePlace[place[i]];
+            }
+            return onEdge;
         }
 
         // Which of inner's vertices lie over the body triangles a pose brings out from under outer's edge (outer's opens,
@@ -5044,11 +5203,11 @@ namespace M3AT
 
         // True if point is on one of the piece's vertices. A corner on a garment's open edge, as where trousers cut from the
         // same faces as a shirt meet its hem, can have its line miss by rounding, which would leave that triangle drawn.
-        private static bool OnVertex(Vector3[] rest, Vector3 point)
+        private static bool OnVertex(Vector3[] rest, Vector3 point, float near)
         {
             for (int i = 0; i < rest.Length; i++)
             {
-                if ((rest[i] - point).sqrMagnitude < GarmentSame * GarmentSame)
+                if ((rest[i] - point).sqrMagnitude < near * near)
                 {
                     return true;
                 }
