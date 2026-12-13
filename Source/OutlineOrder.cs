@@ -102,18 +102,19 @@ namespace M3AT
         }
         public static bool FacetSnapArmour
         {
-            get { return FacetSnapOverride ?? ArmourStyle == ArmourShading.FlatPlanes; }
+            get { return ArmourStyle == ArmourShading.LikeClothes ? FacetSnapClothes : FacetSnapOverride ?? ArmourStyle == ArmourShading.FlatPlanes; }
         }
         private static ArmourShading ArmourStyle
         {
-            get { return SettingsMod.Settings == null ? ArmourShading.AutoSmooth : SettingsMod.Settings.armourShading; }
+            get { return SettingsMod.Settings == null ? ArmourShading.LikeClothes : SettingsMod.Settings.armourShading; }
         }
-        // Armour's faceting (Faceted and FlatPlanes 1, else 0) and auto smooth's angle (AutoSmooth: ArmourCrease degrees),
-        // unless Facet or Crease are given at launch or by the autotest, which then hold for armour and clothes alike.
+        // Armour's faceting (Faceted and FlatPlanes 1, LikeClothes the clothes' Facet, else 0) and auto smooth's angle
+        // (AutoSmooth: ArmourCrease degrees; LikeClothes the clothes' Crease), unless Facet or Crease are given at launch
+        // or by the autotest, which then hold for armour and clothes alike.
         public const float ArmourCrease = 30f;
         public static float FacetArmour
         {
-            get { return facetOverride >= 0f ? facetOverride : ArmourStyle == ArmourShading.Faceted || ArmourStyle == ArmourShading.FlatPlanes ? 1f : 0f; }
+            get { return facetOverride >= 0f || ArmourStyle == ArmourShading.LikeClothes ? Facet : ArmourStyle == ArmourShading.Faceted || ArmourStyle == ArmourShading.FlatPlanes ? 1f : 0f; }
         }
         public static float CreaseArmour
         {
@@ -140,7 +141,7 @@ namespace M3AT
         }
         public static float ShadeLowArmour
         {
-            get { return ShadeLow > 0f ? ShadeLow : SettingsMod.Settings == null ? Settings.DefaultShadeArmour : Mathf.Clamp(SettingsMod.Settings.shadeArmour, 0.2f, 0.5f); }
+            get { return ShadeLow > 0f || ArmourStyle == ArmourShading.LikeClothes ? ShadeLowClothes : SettingsMod.Settings == null ? Settings.DefaultShadeArmour : Mathf.Clamp(SettingsMod.Settings.shadeArmour, 0.2f, 0.5f); }
         }
         // Auto smooth on clothes (development only; armour's is its option, CreaseArmour): faces meeting at more than this
         // many degrees keep a hard edge, the rest smoothed (Blender's auto smooth, IsoRim's smooth crease); 0 off. M3AT_CREASE

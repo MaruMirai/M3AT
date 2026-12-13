@@ -21,13 +21,16 @@ namespace M3AT
     // Kept in this order, as the menu lists them.
     // How armour is lit (Settings.armourShading; SkinnedFigure.SetFacet): smooth; auto smooth (faces meeting at more than
     // ArmourCrease degrees keep a hard edge, the rest smooth); faceted (each face lit on its own); flat planes (faces
-    // snapped to IsoRim's 26 directions, as IsoRim lights its own models).
+    // snapped to IsoRim's 26 directions, as IsoRim lights its own models); like clothes (the default since 2026-12-13, Maru:
+    // the clothes' faceting slider and shading depth, no crease; auto smooth's half-flat triangles left coarse helmet
+    // domes blotchy, previews/armour_toon_2026-12-13/). Added last so saved names keep their meaning.
     public enum ArmourShading
     {
         Smooth,
         AutoSmooth,
         Faceted,
         FlatPlanes,
+        LikeClothes,
     }
 
     public enum OutlineMode
@@ -302,7 +305,7 @@ namespace M3AT
         public const float DefaultFacetedClothes = 1f;
         public float facetedSkin = 0f;   // 0 to 1: the same for the skin (SkinnedFigure.FacetSkin), the face too: its cel shade gives way by the same share (FaceShading.cs)
         public float facetedHair = 0f;   // 0 to 1: the same for hair and beards (SkinnedFigure.FacetHair); off by default, as built hair is low-poly and faceted looks blocky
-        public ArmourShading armourShading = ArmourShading.AutoSmooth;   // how armour and armoured helmets are lit (SkinnedFigure.SetFacet); chosen 2026-12-08 over all 30 armours: domes stay round, plate edges crisp
+        public ArmourShading armourShading = ArmourShading.LikeClothes;   // how armour and armoured helmets are lit (SkinnedFigure.SetFacet); auto smooth from 2026-12-08, like clothes since 2026-12-13 (Maru)
         public float shadeClothes = DefaultShadeClothes;   // the sun's shade on the side away from it, on clothes and hair (not the skin or face, SkinnedFigure.ShadeLowSkin): 0.3 to 0.5 (IsoRim's 0.5); lower gives more volume (SkinnedFigure.ShadeLowClothes)
         public const float DefaultShadeClothes = 0.35f;
         public float shadeArmour = DefaultShadeArmour;     // the same on armour, 0.2 to 0.5 (SkinnedFigure.ShadeLowArmour)
@@ -523,7 +526,7 @@ namespace M3AT
             Scribe_Values.Look(ref facetedClothes, "facetedClothes", DefaultFacetedClothes);
             Scribe_Values.Look(ref facetedSkin, "facetedSkin", 0f);
             Scribe_Values.Look(ref facetedHair, "facetedHair", 0f);
-            Scribe_Values.Look(ref armourShading, "armourShading", ArmourShading.AutoSmooth);
+            Scribe_Values.Look(ref armourShading, "armourShading", ArmourShading.LikeClothes);
             Scribe_Values.Look(ref shadeClothes, "shadeClothes", DefaultShadeClothes);
             Scribe_Values.Look(ref shadeArmour, "shadeArmour", DefaultShadeArmour);
             Scribe_Values.Look(ref visorOpacity, "visorOpacity", 1f);
@@ -1050,7 +1053,7 @@ namespace M3AT
 
         private static string ArmourShadingName(ArmourShading style)
         {
-            return style == ArmourShading.Smooth ? "M3AT_ArmourSmooth".Translate() : style == ArmourShading.AutoSmooth ? "M3AT_ArmourAutoSmooth".Translate()
+            return style == ArmourShading.LikeClothes ? "M3AT_ArmourLikeClothes".Translate() : style == ArmourShading.Smooth ? "M3AT_ArmourSmooth".Translate() : style == ArmourShading.AutoSmooth ? "M3AT_ArmourAutoSmooth".Translate()
                 : style == ArmourShading.Faceted ? "M3AT_ArmourFaceted".Translate() : "M3AT_ArmourFlat".Translate();
         }
 
@@ -1294,7 +1297,7 @@ namespace M3AT
                 "M3AT_ArmourShadingTip".Translate()))
             {
                 List<FloatMenuOption> styles = new List<FloatMenuOption>();
-                foreach (ArmourShading style in new[] { ArmourShading.Smooth, ArmourShading.AutoSmooth, ArmourShading.Faceted, ArmourShading.FlatPlanes })
+                foreach (ArmourShading style in new[] { ArmourShading.LikeClothes, ArmourShading.Smooth, ArmourShading.AutoSmooth, ArmourShading.Faceted, ArmourShading.FlatPlanes })
                 {
                     ArmourShading picked = style;
                     styles.Add(new FloatMenuOption(ArmourShadingName(style), () => Settings.armourShading = picked));
@@ -1304,8 +1307,11 @@ namespace M3AT
             // Shown as how dark the shaded side gets (1 - the shade there): 50% is IsoRim's own.
             Settings.shadeClothes = 1f - Mathf.Round(Slider(list, "M3AT_ShadeClothes".Translate(), (1f - Settings.shadeClothes).ToStringPercent(),
                 1f - Settings.shadeClothes, 0.5f, 0.7f, "M3AT_ShadeClothesTip".Translate()) * 100f) / 100f;
-            Settings.shadeArmour = 1f - Mathf.Round(Slider(list, "M3AT_ShadeArmour".Translate(), (1f - Settings.shadeArmour).ToStringPercent(),
-                1f - Settings.shadeArmour, 0.5f, 0.8f, "M3AT_ShadeArmourTip".Translate()) * 100f) / 100f;
+            if (Settings.armourShading != ArmourShading.LikeClothes)   // like clothes, armour takes the clothes' shading depth
+            {
+                Settings.shadeArmour = 1f - Mathf.Round(Slider(list, "M3AT_ShadeArmour".Translate(), (1f - Settings.shadeArmour).ToStringPercent(),
+                    1f - Settings.shadeArmour, 0.5f, 0.8f, "M3AT_ShadeArmourTip".Translate()) * 100f) / 100f;
+            }
             Settings.visorOpacity = Mathf.Round(Slider(list, "M3AT_VisorOpacity".Translate(), Settings.visorOpacity.ToStringPercent(),
                 Settings.visorOpacity, 0f, 1.5f, "M3AT_VisorOpacityTip".Translate()) * 20f) / 20f;
         }

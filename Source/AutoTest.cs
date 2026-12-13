@@ -8176,7 +8176,13 @@ namespace M3AT
             ThingCategoryDef head = DefDatabase<ThingCategoryDef>.GetNamedSilentFail("ArmorHeadgear");
             List<ThingDef> armours = new List<ThingDef>();
             HashSet<int> seen = new HashSet<int>();
-            foreach (ThingDef def in DefDatabase<ThingDef>.AllDefsListForReading.OrderBy(d => d.defName))
+            // M3AT_ARMOURS (defNames, comma-separated) shoots only those, in that order (the kid helmet takes the simple
+            // helmet's garment first in name order, and the adult can't wear it).
+            string[] only = (LaunchEnv.Get("M3AT_ARMOURS") ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+            IEnumerable<ThingDef> candidates = only.Length > 0
+                ? only.Select(n => DefDatabase<ThingDef>.GetNamedSilentFail(n.Trim())).Where(d => d != null)
+                : DefDatabase<ThingDef>.AllDefsListForReading.OrderBy(d => d.defName);
+            foreach (ThingDef def in candidates)
             {
                 if (!def.IsApparel || skin == null || !((body != null && def.IsWithinCategory(body)) || (head != null && def.IsWithinCategory(head))))
                 {
@@ -8189,7 +8195,20 @@ namespace M3AT
                 }
             }
             Note("armourgrid: " + armours.Count + " armours: " + string.Join(", ", armours.Select(d => d.defName + "=" + skin.PieceName(skin.GarmentOf(d)))));
-            var columns = new[] { ("smooth", 0f, false, 0f), ("auto30", 0f, false, 30f), ("auto45", 0f, false, 45f), ("faceted", 1f, false, 0f), ("flat", 1f, true, 0f) };
+            // 2026-12-13 (the coarse helmet domes): auto smooth at 30, 45 and 60, and smooth. The 2026-12-08 run had faceted
+            // and flat planes in place of the last (previews/armour_shading_2026-12-08/); a two-tone trial column was run and
+            // taken out (previews/armour_toon_2026-12-13/). M3AT_ARMOURGRID=clothes: armour lit as the clothes are (the
+            // clothes' faceting, with armour's and with the clothes' shading depth) beside 30 and 45, and as the options
+            // have it ("options"; like clothes by default). Last field: the shading depth (-1 the options').
+            SkinnedFigure.Facet = -1f;
+            float clothesFacet = SkinnedFigure.Facet, clothesShade = SkinnedFigure.ShadeLowClothes;
+            var columns = LaunchEnv.Get("M3AT_ARMOURGRID") == "clothes"
+                ? new[] { ("auto30", 0f, false, 30f, -1f), ("auto45", 0f, false, 45f, -1f),
+                    ("clothesfacet", clothesFacet, false, 180f, -1f), ("asclothes", clothesFacet, false, 180f, clothesShade),
+                    ("options", -1f, false, 0f, -1f) }
+                : new[] { ("auto30", 0f, false, 30f, -1f), ("auto45", 0f, false, 45f, -1f), ("auto60", 0f, false, 60f, -1f),
+                    ("smooth", 0f, false, 180f, -1f) };   // 180: no edge hard (0 would hand back the option's)
+            float shadeWas = SkinnedFigure.ShadeLow;
             ThingDef shirt = DefDatabase<ThingDef>.GetNamed("Apparel_BasicShirt"), pants = DefDatabase<ThingDef>.GetNamed("Apparel_Pants");
             foreach (ThingDef def in armours)
             {
@@ -8209,8 +8228,9 @@ namespace M3AT
                 lookHeight = helmet ? 1.0f : 0.6f;
                 Look(pawn, 30f);
                 yield return Ticks(30, "armourgrid_" + def.defName, pawn);
-                foreach (var (tag, amount, snapped, crease) in columns)
+                foreach (var (tag, amount, snapped, crease, shadeLow) in columns)
                 {
+                    SkinnedFigure.ShadeLow = shadeLow;
                     SkinnedFigure.Facet = amount;
                     SkinnedFigure.FacetSnapOverride = snapped;
                     SkinnedFigure.Crease = crease;
@@ -8221,6 +8241,7 @@ namespace M3AT
             SkinnedFigure.Facet = -1f;
             SkinnedFigure.FacetSnapOverride = null;
             SkinnedFigure.Crease = 0f;
+            SkinnedFigure.ShadeLow = shadeWas;
             lookDistance = LookDistance;
             lookHeight = LookHeight;
         }

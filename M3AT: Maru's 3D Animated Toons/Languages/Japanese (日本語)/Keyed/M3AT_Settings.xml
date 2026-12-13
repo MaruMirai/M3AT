@@ -176,7 +176,8 @@
   <M3AT_FacetedHair>髪の面の陰影</M3AT_FacetedHair>
   <M3AT_FacetedHairTip>髪・ひげ、動物の耳・尻尾・翼・角などを服と同じように、なめらかではなく面ごとに陰影をつける度合い。0%（既定）でなめらか。</M3AT_FacetedHairTip>
   <M3AT_ArmourShading>鎧の陰影</M3AT_ArmourShading>
-  <M3AT_ArmourShadingTip>鎧と防具の兜の照らし方。なめらか: 全体を丸く。オートスムーズ: 曲面は丸いまま、板の縁やバイザーなどの鋭い角ははっきり。ファセット: 面ごとに照らすローポリ風。平面: IsoRim の自前モデルのように少数の均一な面で照らす。ブロック状で、丸い兜ではまだらになります。</M3AT_ArmourShadingTip>
+  <M3AT_ArmourShadingTip>鎧と防具の兜の照らし方。服と同じ（既定）: 服と同じく「服の面の陰影」と「陰影の深さ」の設定で照らす。なめらか: 全体を丸く。オートスムーズ: 曲面は丸いまま、板の縁やバイザーなどの鋭い角ははっきり。ファセット: 面ごとに照らすローポリ風。平面: IsoRim の自前モデルのように少数の均一な面で照らす。ブロック状で、丸い兜ではまだらになります。</M3AT_ArmourShadingTip>
+  <M3AT_ArmourLikeClothes>服と同じ</M3AT_ArmourLikeClothes>
   <M3AT_ArmourSmooth>なめらか</M3AT_ArmourSmooth>
   <M3AT_ArmourAutoSmooth>オートスムーズ</M3AT_ArmourAutoSmooth>
   <M3AT_ArmourFaceted>ファセット</M3AT_ArmourFaceted>
