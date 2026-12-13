@@ -1192,6 +1192,18 @@ grown pawn. Nothing changes for an export without one, so the shipped body is as
   Trap met on the way: offline, a garment's own `ShrinkHead` key must be kept for what isn't on the head (EvenShrink.cs
   lerps it to the head's even shrink by head weight, so at weight 0 it stays whole); taking it off made the backpacks'
   top edge look lifted 0.05 cells into a plate behind the head, which the game never drew.
+- **The pauldrons stretched towards the head on the Humanoid (2026-12-13, Maru: the gap between the pad's inner top
+  corner and the helmet):** the pads (`Pauldrons`, `PauldronsBig`; hard, by their bones) rest on the armour with the
+  chibi's gap, but the Humanoid's smaller helmet reaches only 0.076 cells off the middle at their inner corner's height
+  (the chibi's 0.152 overlaps the pad), leaving a notch of background between pad, armour and helmet. Tried and turned
+  down (Blender renders from the export's files, `previews/armour_collar_humanoid_2026-12-13/`): moving them out (wider
+  shoulders, the notch bigger), in (they climb the armour's slope to the jaw, 0.03 up for 0.025 in), turned flatter or
+  steeper and in (wings, or stood up by the head), 85% size. **Installed (Maru: "0.03 seems fine"):** each pad's inner
+  top edge moved 0.03 cells in towards the head, the share falling to 0 at 60% of the way out, the outer part unmoved
+  and nothing lifted (inner edge 0.127 to 0.097; gap to the armour 0.024, as before). In the Humanoid key of both .glb
+  files (own keys, `keys_into_glb.py`, with the Humanoid_* corrections as they were fitted); a plain export gave
+  exactly that and every other key as installed. Files before: `Models/unused/armour_collar_humanoid_2026-12-13/pauldrons_before/`.
+  Before/after in the game: `previews/armour_collar_humanoid_2026-12-13/marine_before_after_final.png`.
 - **Footwear's Humanoid key (2026-12-12, Maru: the tops of the shoes and boots "tangled and spiky", mainly "the steep
   angle of the tongue, where the front goes up way too high"; Blender renders looked good to Maru, in the game not judged):**
   two causes, both in the plain fit. (1) The push back out of the reshaped skin (`fit_one`) snapped half the shoe's points
