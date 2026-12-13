@@ -619,6 +619,11 @@ The scripts write `Humanoid`; those reading posable files (`clip_renders.py`, `p
 take either name, and `build_blend.py` renames an old data file's `Stylized*` keys. In the game,
 `WalkFigures.RenamedStyle` turns a saved `bodyStyle` and `M3AT_BODYSTYLE`/`M3AT_STYLE` of `Stylized` into `Humanoid`.
 The Head's `Humanoid` key has no driver in v2body.blend (as before the rename; the game sets it from the style).
+**Missed until 2026-12-13: 30 garment .glb files in `Models/garments/`** kept the `Stylized`, `Stylized_<key>` copies of
+the body's keys the loop cutter wrote into them. The exporter takes a garment's own key only by the body key's name, so
+the next export would have dropped them and fitted `Humanoid` from the body. The keys were renamed in the .glb files
+(names only, no data changed). Boots and Sandals already had newer `Humanoid` keys (edited Dec 13), so their stale
+`Stylized` set was dropped. The files before are in `Models/unused/garments_before_humanoid_rename_2026-12-13/`.
 
 Maru asked for an alternative body on a shape key: less chibi, a bit more realistic, still stylized, with new vertices
 where needed (the feet). Built beside the Realistic key, which it doesn't replace: the same way of doing the head
