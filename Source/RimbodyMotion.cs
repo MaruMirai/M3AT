@@ -20,8 +20,9 @@ namespace M3AT
     // clip has the machine (its gym_fixed line) against where IsoRim draws the building (its centre, turned by its
     // rotation; the pack's models face north and fit their footprint); anything else at the pawn, facing its way.
     // A lead-in (the bench's lying down, the jump to the pull-up rail, getting into the plank) plays first, then the
-    // loop; a way out (the drop off the rail, getting up from the plank) plays when the workout ends, while the pawn
-    // stands still where it was (a pawn that walks straight off to its next job skips it). The props: the bench's bar
+    // loop; a way out (the drop off the rail, getting up from the plank) plays when the workout ends, quickened to about
+    // a second (the pawn is on to its next job), unless the same workout is taken again at once, which carries on the
+    // loop with no lead-in (GymRepeatWait). The props: the bench's bar
     // (in place of the meshes pack's, WorkoutPartGraphicPatch), a dumbbell in each hand (one cut from the pack's pair at load, GymDumbbell), the carried kettlebell, chunk or ball
     // where the clip has it (Api.DrawItem), and the barbell of the deadlift and the back squat: Rimbody's barbell is a
     // building lying on the floor, lifted as it is worked with, so IsoRim's own model of it is left out meanwhile (a model
@@ -87,6 +88,14 @@ namespace M3AT
         };
 
         private const float GymOutReach = 1.2f;   // cells: a way out plays only while the pawn is this near where it worked out
+        // A workout's job over (Maru, 2026-12-13): the loop held on for GymRepeatWait ticks in case the pawn takes the
+        // same workout again at once (Rimbody's jobs are fixed lengths, 800 to 2500 ticks, and a pawn still after
+        // recreation often does), which then carries on the loop with no lead-in; else its way out, sped up to
+        // GymOutQuick seconds (the pawn's next job has begun: drafted, it would look as if the draft hadn't taken), but
+        // for its first GymOutRealtime seconds (the pull-up's let go and fall, which can't be quickened: gravity).
+        private const int GymRepeatWait = 12;
+        private const float GymOutQuick = 1.0f;
+        private static float GymOutRealtime(string clip) => clip == "gym_pullup_out" ? 0.6f : 0f;
         private const float TicksPerSecond = 60f;
 
         private static bool gymLooked;
@@ -100,8 +109,14 @@ namespace M3AT
             public GymWorkout workout;
             public Vector3 at;
             public float yaw;
-            public int lastTick;     // the last tick it was seen working out
+            public int lastTick;     // the last tick it was seen working out (or in its way out)
             public int outStart = -1;
+            public int jobId = -1;   // the job (Job.loadID) it was last seen working out in
+            public int workedTick;   // the last tick it was seen counting that job
+            public Thing machine;
+            public float loopPhase = -1f;   // the loop's phase at workedTick (-1: not yet in the loop)
+            public float phaseBase;  // the loop's phase as this job started counting (a repeat carries on the last one's)
+            public bool repeat;      // this job is the same workout started again straight after: no lead-in
         }
         private static readonly Dictionary<int, GymSeen> gymSeen = new Dictionary<int, GymSeen>();
 
@@ -131,6 +146,7 @@ namespace M3AT
         internal static readonly Dictionary<int, int> gymBenchDrawn = new Dictionary<int, int>();   // bench id: the frame its user was drawn by us
 #if AUTOTEST
         internal static readonly Dictionary<int, string> GymDrawn = new Dictionary<int, string>();   // pawn id: the gym clip it was last drawn in
+        internal static readonly List<string> GymRepeats = new List<string>();   // each new job at the same workout: whether it carried on (AUTOTEST)
         internal static readonly Dictionary<int, string> GymSideNotes = new Dictionary<int, string>();   // pawn id: how its side was chosen
 #endif
 
@@ -510,46 +526,72 @@ namespace M3AT
             {
                 gymLeft.Remove(id);
                 GymPlace(pawn, workout, machine, size, out at, out yaw);
+                int jobId = pawn.CurJob.loadID;
+                float loopLength = Mathf.Max(0.1f, skin.SecondsOf(workout.loop));
                 if (seen == null || seen.workout != workout)
                 {
-                    gymSeen[id] = seen = new GymSeen { workout = workout };
+                    gymSeen[id] = seen = new GymSeen { workout = workout, jobId = jobId };
+                }
+                else if (seen.jobId != jobId)
+                {
+                    // A new job at the same workout: straight after the last, at the same machine, place and facing
+                    // (the plank's is picked at random each time), it carries on the loop where it was
+                    seen.repeat = seen.loopPhase >= 0f && seen.outStart < 0 && now - seen.workedTick <= GymRepeatWait + 6
+                                  && seen.machine == machine && (at - seen.at).MagnitudeHorizontal() < 0.05f
+                                  && Mathf.Abs(Mathf.DeltaAngle(yaw, seen.yaw)) < 1f;
+                    seen.phaseBase = seen.repeat
+                        ? seen.loopPhase + (now - seen.workedTick) / TicksPerSecond / loopLength - seconds / loopLength : 0f;
+                    seen.jobId = jobId;
+#if AUTOTEST
+                    GymRepeats.Add(id + " " + workout.loop + (seen.repeat ? " again, no lead-in" : " anew") + " at " + now);
+#endif
                 }
                 seen.at = at;
                 seen.yaw = yaw;
                 seen.lastTick = now;
+                seen.workedTick = now;
+                seen.machine = machine;
                 seen.outStart = -1;
-                string leadClip = GymLead(pawn, workout);
+                string leadClip = seen.repeat ? null : GymLead(pawn, workout);
                 float lead = leadClip != null ? skin.SecondsOf(leadClip) : 0f;
                 if (seconds < lead)
                 {
                     clip = leadClip;
                     phase = OncePhase(clip, seconds / lead);
+                    seen.loopPhase = -1f;
                 }
                 else
                 {
                     clip = workout.loop;
-                    float length = Mathf.Max(0.1f, skin.SecondsOf(clip));
-                    phase = Mathf.Repeat((seconds - lead) / length, 1f);
+                    phase = Mathf.Repeat(seen.phaseBase + (seconds - lead) / loopLength, 1f);
+                    seen.loopPhase = phase;
                 }
-                if (machine != null && clip.StartsWith("gym_bench"))
-                {
-                    gymBenchDrawn[machine.thingIDNumber] = Time.frameCount;
-                }
-                if (machine != null && workout.anchorSlot == "bar" && skin.GymPropsOf(clip) != null && GymModel(GymBarOf(machine)) != null)
-                {
-                    gymBarDrawn[machine.thingIDNumber] = Time.frameCount;
-                }
+                GymMarkProps(workout, clip, machine);
+            }
+            else if (seen != null && seen.loopPhase >= 0f && seen.outStart < 0 && now - seen.workedTick <= GymRepeatWait
+                     && !pawn.Drafted && (pawn.pather == null || !pawn.pather.Moving))
+            {
+                // Just finished: the loop held on a moment, in case the same workout is taken again (GymRepeatWait)
+                workout = seen.workout;
+                machine = seen.machine;
+                at = seen.at;
+                yaw = seen.yaw;
+                clip = workout.loop;
+                phase = Mathf.Repeat(seen.loopPhase + (now - seen.workedTick) / TicksPerSecond / Mathf.Max(0.1f, skin.SecondsOf(clip)), 1f);
+                GymMarkProps(workout, clip, machine);
             }
             else if (seen != null && seen.workout.wayOut != null && skin.Has(seen.workout.wayOut) && now - seen.lastTick < 30
-                     && (pawn.pather == null || !pawn.pather.Moving) && (pawn.DrawPos - seen.at).MagnitudeHorizontal() < GymOutReach * 2f)
+                     && (pawn.DrawPos - seen.at).MagnitudeHorizontal() < GymOutReach * 4f)
             {
-                // Just finished: its way out, from where it worked out, while it stays near.
+                // Then its way out, from where it worked out, quickened (GymOutQuick) but for its real-time start.
                 if (seen.outStart < 0)
                 {
                     seen.outStart = now;
                 }
                 float length = Mathf.Max(0.1f, skin.SecondsOf(seen.workout.wayOut));
-                float t = (now - seen.outStart) / TicksPerSecond / length;
+                float real = Mathf.Min(GymOutRealtime(seen.workout.wayOut), length);
+                float spent = (now - seen.outStart) / TicksPerSecond;
+                float t = (spent < real ? spent : real + (spent - real) * (length - real) / GymOutQuick) / length;
                 if (t >= 1f)
                 {
                     gymSeen.Remove(id);
@@ -602,6 +644,19 @@ namespace M3AT
             GymProps(pawn, clip, phase, machine, at, yaw, size);
             drawn = true;
             return true;
+        }
+
+        // The machine's own moving part left out this frame where the clip draws it (the bench's bar, the barbell).
+        private static void GymMarkProps(GymWorkout workout, string clip, Thing machine)
+        {
+            if (machine != null && clip.StartsWith("gym_bench"))
+            {
+                gymBenchDrawn[machine.thingIDNumber] = Time.frameCount;
+            }
+            if (machine != null && workout.anchorSlot == "bar" && skin.GymPropsOf(clip) != null && GymModel(GymBarOf(machine)) != null)
+            {
+                gymBarDrawn[machine.thingIDNumber] = Time.frameCount;
+            }
         }
 
         // A one-shot clip's phase for t (0 .. 1 through it): its last frame at the end, not its first again.

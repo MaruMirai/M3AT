@@ -308,7 +308,28 @@ rebuilt. Maru may ask the pack's maker for an Api 6 state of his own. **Humanoid
 `Models/chibi/anim_styles.txt` (`style_keyed`, the k rows as anim.txt's, the root move divided by the style's leg scale so the
 game's scaling gives it back; one-frame flips of its own arm solving settled as above), which `SkinnedFigure.ReadAnim` appends;
 `GymStyled` plays them; StyleArms leaves `@` clips alone (`FreeArmClip`). `gymvideos` autotest: `deadlift`, `squat` cases
-(`workout` index kept on the driver), the barbell's state traced. Seen on both bodies 2026-12-13.
+(`workout` index kept on the driver), the barbell's state traced. Seen on both bodies 2026-12-13. **Humanoid plank** (2026-12-13, Maru: arms at a strange angle):
+with no fit, its hands went to the chibi's spots, under the chibi's big head, so ahead of its shoulders. `FITS` `plant`
+(gym_plank hold, gym_plank_in last frame, gym_plank_out first): each planted hand (by the chibi's wrist within 0.06 cells
+of its lowest) shifted level by one amount a clip, the style's shoulder over the chibi's hand at that frame, so the hands
+don't slide; its arm (0.303 cells) is longer than its shoulders are high (0.287), which folded the elbows ~37 degrees, so
+the root bone is turned about the toes (in the rig's space, so the bake keeps it) by what straightens them to 98.5%
+(`plant_straight`; 1.3 degrees in the hold, up to 5.9 briefly on the way out), blurred 4 frames. Baked; in game
+`autotest-videos/rimbody_barbell_2026-12-13/humanoid/gymvideos_plank_straight.mp4` (approved from renders). The cyan
+figure over the pawn in these videos is Rimbody's own workout icon. **Repeats and quick ways out** (2026-12-13, Maru: give up on timing the
+ways out to the job's end; a drafted pawn must be seen to get up at once): Rimbody's workouts are one Delay toil of fixed
+length (`defaultDuration`: push-ups, chunks, dumbbells 800 ticks; plank and strength machines 1000; balance 1500; cardio
+2500; jogging random, picked at the toil's start; `JobDriver.ticksLeftThisToil` counts it down, so a normal end can be
+known), ended early only by `TooTired` (rest under 0.17) or interruptions. As the job ends, the loop is held on for
+`GymRepeatWait` (12 ticks; not drafted, not moving); a new job at the same workout, machine, place and facing within it
+(`GymSeen.repeat`: the plank's facing is random each job, so its repeats mostly start anew) carries on the loop's phase
+with no lead-in (seen 3 ticks apart in game). Otherwise the way out plays at once, quickened to `GymOutQuick` (1 s) but
+for `GymOutRealtime` (the pull-up's first 0.6 s: the let go and fall, as gravity can't be quickened), while the pawn is
+within 4.8 cells. Rimbody's deadlift rep is `125 - MuscleMass` ticks (1.25-2.1 s; up over 95%, a snap down), ours 6.0 s.
+Lead-ins are 4.8-8.8 s against 13-17 s workouts, so reversed lead-ins as ways out (bench, squat) were left (Maru).
+`gymvideos` switches: `M3AT_GYM_REPEAT=1` (the same job queued at t 900, so it starts as the first ends; the pawn kept
+rested till t 1300, held in view at the end), `M3AT_GYM_DRAFT=<t>`; the report notes why each job ended and each repeat.
+Videos `autotest-videos/rimbody_barbell_2026-12-13/gymvideos_pullup_repeat.mp4`, `gymvideos_plank_drafted.mp4`.
 
 **Reading anim.txt back in Blender can misshow arms (2026-12-13):** `clip_renders.pose_frame` (so `render_gym_style.py` on shipped
 clips, and any check posed that way) showed the plank's get-down with the hands rising 0.3 cells out to the front and 0.2 up

@@ -333,6 +333,9 @@ namespace M3AT
                 yield break;
             }
             ClearPatch();
+            GymEnds.Clear();   // (why each job ends, noted per workout)
+            new Harmony("M3AT.autotest.gymvideos").Patch(AccessTools.Method(typeof(Pawn_JobTracker), nameof(Pawn_JobTracker.EndCurrentJob)),
+                prefix: new HarmonyMethod(typeof(AutoTest), nameof(GymEndPrefix)));
             string only = LaunchEnv.Get("M3AT_GYM_CASES");
             float setYaw;
             bool yawSet = float.TryParse(LaunchEnv.Get("M3AT_GYM_YAW") ?? "", System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out setYaw);
@@ -376,10 +379,18 @@ namespace M3AT
                 List<string> clips = new List<string>();
                 List<string> barStates = new List<string>();
                 int ended = -1;
-                for (int t = 0; t < 1600; t += 5)
+                // M3AT_GYM_REPEAT=1: when the job ends the same workout is given again at once (a repeat carries on
+                // its loop with no lead-in); M3AT_GYM_DRAFT=<tick>: the pawn drafted then (its quick way out).
+                bool repeatOnce = LaunchEnv.Get("M3AT_GYM_REPEAT") == "1";
+                int draftAt = -1;
+                int.TryParse(LaunchEnv.Get("M3AT_GYM_DRAFT") ?? "", out draftAt);
+                if (draftAt == 0) draftAt = -1;
+                Job firstJob = c.pawn.CurJob;
+                WalkFigures.GymRepeats.Clear();
+                for (int t = 0, tEnd = repeatOnce ? 2600 : 1600; t < tEnd; t += 5)
                 {
                     yield return Ticks(5, "gymvideos_" + c.name, c.pawn);
-                    if (t < 600)
+                    if (t < 600 || repeatOnce)
                     {
                         GymFresh(one);   // (later let tire, so Rimbody ends the job and the way out is filmed)
                     }
@@ -400,9 +411,31 @@ namespace M3AT
                         lastClip = clip;
                     }
                     bool working = c.pawn.CurJob != null && c.pawn.CurJob.def.defName.StartsWith("Rimbody_");
-                    if (!working && ended < 0)
+                    if (working && repeatOnce && firstJob != null && t >= 900)
+                    {
+                        // (queued while the first runs, so it starts as that one ends, as Rimbody's own repeat would)
+                        Job again = JobMaker.MakeJob(firstJob.def, firstJob.targetA, firstJob.targetB, firstJob.targetC);
+                        again.playerForced = true;
+                        c.pawn.jobs.jobQueue.EnqueueFirst(again);
+                        clips.Add("same workout queued again at " + t);
+                        firstJob = null;
+                    }
+                    if (repeatOnce && firstJob == null && t >= 1300)
+                    {
+                        repeatOnce = false;   // (the second let tire, so it ends: then its way out)
+                    }
+                    if (draftAt > 0 && t == draftAt && c.pawn.drafter != null)
+                    {
+                        c.pawn.drafter.Drafted = true;
+                        clips.Add("drafted at " + t);
+                    }
+                    if (!working && ended < 0 && c.pawn.jobs.jobQueue.Count == 0)
                     {
                         ended = t;
+                        if (repeatOnce || LaunchEnv.Get("M3AT_GYM_REPEAT") == "1")
+                        {
+                            Hold(c.pawn);   // (kept in view for its way out)
+                        }
                     }
                     // (filmed on until its way out, if it has one, is over: the plank's getting up is 6.4 s)
                     string drawnAs;
@@ -411,7 +444,7 @@ namespace M3AT
                     {
                         break;
                     }
-                    if (t == 1000 && ended < 0)
+                    if (t == 1000 && ended < 0 && !repeatOnce && draftAt < 0)
                     {
                         c.pawn.jobs.EndCurrentJob(JobCondition.InterruptForced, true);   // (still at it: ended, for the way out)
                         Hold(c.pawn);
@@ -425,6 +458,15 @@ namespace M3AT
                     Note("gymvideos " + c.name + " side: " + sideNote);
                 }
                 Note("gymvideos " + c.name + ": the pawn's size " + WalkFigures.SizeForApi(c.pawn).ToString("0.000") + " (a standard grown pawn 1.08)");
+                string endsNote;
+                if (GymEnds.TryGetValue(c.pawn.thingIDNumber, out endsNote))
+                {
+                    Note("gymvideos " + c.name + " jobs ended: " + endsNote);
+                }
+                if (WalkFigures.GymRepeats.Count > 0)
+                {
+                    Note("gymvideos " + c.name + " repeats: " + string.Join("; ", WalkFigures.GymRepeats));
+                }
                 Note("gymvideos_" + c.name + tag + ".mp4: " + string.Join(", ", clips) + (ended >= 0 ? "; job over at tick " + ended : ""));
                 if (c.workout >= 0)
                 {
