@@ -214,7 +214,72 @@ namespace M3AT
                     sprites = HairBuilder.From(fitted[0], fitted[1], fitted[2], false, fitted[3]);
                     Console.WriteLine(name + ": fitted from the head " + Path.GetFileName(parts[1]));
                 }
+                // M3AT_HAT_MEASURE: the sprite measures the stand-in rules go by, one line a hat (MEASURE name key=value...):
+                // each view's share of the drawn-over head its sprite covers (as BuiltHats.CoversHead, alpha >= 128) and the
+                // share of the 2D face below the eyes the south sprite covers (CoversFace's "face covered").
+                string faceSaid = null;
+                bool measure = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("M3AT_HAT_MEASURE"));
+                Action<string> said = SkinnedFigure.HatSay;
+                if (measure)
+                {
+                    SkinnedFigure.HatSay = m =>
+                    {
+                        if (m.StartsWith("face covered") && faceSaid == null)
+                        {
+                            faceSaid = m.Substring("face covered ".Length);
+                        }
+                        said?.Invoke(m);
+                    };
+                }
                 SkinnedFigure.Piece hat = figure.BuildHat(name, sprites, frame, out atlas);
+                if (measure)
+                {
+                    SkinnedFigure.HatSay = said;
+                    StringBuilder line = new StringBuilder("MEASURE " + name + " face=" + (faceSaid ?? "-"));
+                    string[] viewNames = { "south", "east", "north" };
+                    for (int v = 0; v < 3; v++)
+                    {
+                        bool[] head = frame.HeadMask(v);
+                        int all = 0, covered = 0;
+                        for (int i = 0; head != null && sprites.px[v] != null && i < head.Length && i < sprites.px[v].Length; i++)
+                        {
+                            if (head[i])
+                            {
+                                all++;
+                                covered += sprites.px[v][i].a >= 128 ? 1 : 0;
+                            }
+                        }
+                        line.Append(" " + viewNames[v] + "=" + ((float)covered / Math.Max(1, all)).ToString("F3", CultureInfo.InvariantCulture));
+                    }
+                    // dark=: of the 2D face below the eyes (CoversFace's rows) that the south sprite covers, the share drawn dark
+                    // (luminance under 60): a hood's shadowed opening is dark all over, a visor a band of it.
+                    bool[] face0 = frame.HeadMask(0);
+                    int chin = 0, dark = 0, solid = 0;
+                    for (int i = 0; face0 != null && i < face0.Length; i++)
+                    {
+                        if (face0[i])
+                        {
+                            chin = Math.Max(chin, i / HairBuilder.Size);
+                        }
+                    }
+                    int from = Mathf.RoundToInt(HairBuilder.HatEyeRow) - 4, to = from + Mathf.RoundToInt(0.4f * (chin - from));
+                    for (int r = Math.Max(0, from); face0 != null && sprites.px[0] != null && r <= to && r < HairBuilder.Size; r++)
+                    {
+                        for (int c = 0; c < HairBuilder.Size; c++)
+                        {
+                            int i = r * HairBuilder.Size + c;
+                            if (face0[i] && sprites.px[0][i].a >= 128)
+                            {
+                                solid++;
+                                Color32 q = sprites.px[0][i];
+                                dark += 0.299f * q.r + 0.587f * q.g + 0.114f * q.b < 60f ? 1 : 0;
+                            }
+                        }
+                    }
+                    line.Append(" dark=" + ((float)dark / Math.Max(1, solid)).ToString("F3", CultureInfo.InvariantCulture));
+                    line.Append(" built=" + (hat != null ? "yes" : "no"));
+                    Console.WriteLine(line.ToString());
+                }
                 if (hat == null)
                 {
                     Console.WriteLine(name + ": nothing built");

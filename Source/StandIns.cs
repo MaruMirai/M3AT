@@ -266,6 +266,18 @@ namespace M3AT
             return AutoStandInsFor(def);
         }
 
+        // Headgear its sprites show worn over the face alone (BuiltHats' face-only rule, 2026-12-11), scored as a mask though not
+        // named one: Rimmu-Nation's face bandanas (FullHead, on its mask base) took the tuque, as unarmoured headgear not
+        // named a mask is matched as a hat; as masks they take a mask (the war mask, 2026-12-12). Filled as the rule finds them (a hat's
+        // sprites are read only when it is first drawn), so stand_ins.py, which reads no sprites, doesn't model it.
+        internal static readonly HashSet<string> WornOverFace = new HashSet<string>();
+
+        // Forgets the scoring's answer for this apparel, to be worked out again (WornOverFace changed).
+        internal void ForgetStandIns(ThingDef def)
+        {
+            standInsOf.Remove(def);
+        }
+
         // The garments the scoring picks for this apparel, whatever the player chose. Cached per def.
         public int[] AutoStandInsFor(ThingDef def)
         {
@@ -366,7 +378,7 @@ namespace M3AT
                 return NoStandIns;
             }
             Profile a = ProfileOf(def, 0);
-            a.mask = IsMaskNamed(def, a.text);
+            a.mask = IsMaskNamed(def, a.text) || WornOverFace.Contains(def.defName);
             a.headNouns = HeadNouns(def.label);
             bool hatNamed = a.headNouns.Overlaps(HatNouns);
             a.helmet = !a.armour && !hatNamed && !a.mask && HelmetWords.IsMatch(a.text);
@@ -440,7 +452,7 @@ namespace M3AT
         internal string StandInScores(ThingDef def, string[] names)
         {
             Profile a = ProfileOf(def, 0);
-            a.mask = IsMaskNamed(def, a.text);
+            a.mask = IsMaskNamed(def, a.text) || WornOverFace.Contains(def.defName);
             a.headNouns = HeadNouns(def.label);
             a.helmet = !a.armour && !a.headNouns.Overlaps(HatNouns) && !a.mask && HelmetWords.IsMatch(a.text);
             List<string> parts = new List<string> { "text '" + a.text + "' layers " + string.Join(" ", a.layers) + " groups "
@@ -711,6 +723,17 @@ namespace M3AT
         // groups, as mods give a long coat the groups of plate armour.
         private static readonly Regex Brackets = new Regex(@"\(.*?\)");
         private static readonly Regex LowerWords = new Regex("[a-z]+");
+
+        // Headgear whose label names it one of our plain garments outright (its head noun a beret, beanie, tuque or crown):
+        // the garment reads cleaner than the hat built from its sprites (BuiltHats' stand-in rules; 2026-12-11, every beret
+        // of the 333 hats judged both ways was its stand-in's better or alike).
+        private static readonly string[] PlainHatNouns = { "beret", "beanie", "tuque", "crown" };
+
+        internal static bool NamedPlainHat(ThingDef def)
+        {
+            HashSet<string> nouns = HeadNouns(def?.label);
+            return Array.Exists(PlainHatNouns, n => nouns.Contains(n));
+        }
 
         private static HashSet<string> HeadNouns(string label)
         {

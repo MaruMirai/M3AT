@@ -78,6 +78,59 @@ namespace M3AT
 
         // Headgear whose build gave nothing (Finish): drawn as its stand-in all the same, so counted as matched.
         private static readonly HashSet<string> builtNothing = new HashSet<string>();
+
+        // Stand-ins by rule (2026-12-11, Maru: the builder stays the default, with rules for when the stand-in reads
+        // better). Tested on the 333 hats judged by hand both ways (tonight's and the 12-10 pass's human-headed ones; the
+        // measures and scoring in previews/night_2026-12-10/1_item_tuning/autorules/): together they take 15 of the 33
+        // whose stand-in was judged better and 5 judged alike, and none of the 239 whose built hat was better.
+        // - Face-only headgear: the south sprite covers FaceOnlyFace of the 2D face below the eyes, while the north covers
+        //   under FaceOnlyBack of the head and the east under FaceOnlySide (masks, face bandanas, half masks, scout
+        //   visors; built, a lump over the whole head or a bared scalp). Balaclavas, full gas masks and hooded helmets
+        //   cover the back and stay built. The back's cutoff has little room: at 0.75 two hats built better were lost. Such
+        //   headgear is scored as a mask from then on (SkinnedFigure.WornOverFace), so its stand-in is a mask, not a hat.
+        // - Plain hats named as one of our garments (SkinnedFigure.NamedPlainHat: a beret, beanie, tuque or crown) and
+        //   not over the face (FaceOnlyFace): the garment is cleaner; a "crown" that is a closed helmet stays built.
+        // Tried and dropped: a front sprite dark over the face (a hood's shadowed opening) took 8 helmets built better
+        // with black visors. Not for a hat checked by hand (built_hats.txt), the player's choice of its built hat, the
+        // autotest's BuildTunedHats, or headgear with no stand-in to draw. Worked out once per build (sprite and head),
+        // from the placed sprites as the builder would take them.
+        private const float FaceOnlyFace = 0.4f, FaceOnlyBack = 0.65f, FaceOnlySide = 0.85f;
+        private const string FaceOnlyRule = "face-only headgear";
+        private static readonly HashSet<string> ruledKeys = new HashSet<string>();      // builds (sprite and head) a rule took
+        private static readonly HashSet<string> ruledStandIn = new HashSet<string>();   // their apparel, for the content view
+
+        // Whether the stand-in rules may decide for this apparel now (not checked by hand, not the player's pick).
+        private static bool RulesMayDecide(ThingDef def)
+        {
+            return !BuildTunedHats && !skin.BuiltHatChecked(def) && !PickedBuilt(def);
+        }
+
+        private static string StandInRule(ThingDef def, HairBuilder.Sprites sprites, HairBuilder frame)
+        {
+            if (sprites == null || frame == null || !RulesMayDecide(def)
+                || (skin.StandsFor(def).Length == 0 && skin.AutoStandInsFor(def).Length == 0))
+            {
+                return null;
+            }
+            float face = SkinnedFigure.FaceCoverShare(sprites, frame);
+            if (face >= FaceOnlyFace && HeadCoverShare(sprites.px[2], frame.HeadMask(2)) < FaceOnlyBack
+                && HeadCoverShare(sprites.px[1], frame.HeadMask(1)) < FaceOnlySide)
+            {
+                return FaceOnlyRule;
+            }
+            if (face < FaceOnlyFace && SkinnedFigure.NamedPlainHat(def))
+            {
+                return "named as a plain garment";
+            }
+            return null;
+        }
+
+        private static bool PickedBuilt(ThingDef def)
+        {
+            string choice;
+            return SettingsMod.Settings != null && SettingsMod.Settings.clothingChoices != null
+                && SettingsMod.Settings.clothingChoices.TryGetValue(def.defName, out choice) && choice == BuiltChoice;
+        }
         internal static int BuiltNothingVersion;
 
         // Whether this apparel could be built as a hat at all: headgear on the hat layer with a worn sprite and no
@@ -99,7 +152,7 @@ namespace M3AT
         // known to have built nothing.
         internal static bool DrawnAsBuiltHat(ThingDef def)
         {
-            return BuildsHat(def) && !builtNothing.Contains(def.defName);
+            return BuildsHat(def) && !builtNothing.Contains(def.defName) && !(ruledStandIn.Contains(def.defName) && RulesMayDecide(def));
         }
 
         // Whether a mod's (or race's) apparel was tuned by hand: any of it with no garment of its own named by a
@@ -169,6 +222,7 @@ namespace M3AT
             if (builtFor != skin)
             {
                 builtHats.Clear();
+                ruledKeys.Clear();
                 pending = 0;
                 builtFor = skin;
             }
@@ -180,6 +234,10 @@ namespace M3AT
             }
             string head = pawn?.story?.headType?.graphicPath ?? "";
             string key = path + "|" + head;
+            if (ruledKeys.Contains(key) && RulesMayDecide(a.def))
+            {
+                return null;   // its stand-in, by rule (StandInRule)
+            }
             BuiltHat b;
             if (builtHats.TryGetValue(key, out b))
             {
@@ -202,6 +260,7 @@ namespace M3AT
             pending++;
             HairBuilder frame = null;
             HairBuilder.Sprites sprites = null;
+            string rule = null;
             try
             {
                 frame = skin.PrepareHatBuilds();
@@ -211,6 +270,7 @@ namespace M3AT
                 string headKey;
                 sprites = HairBuilder.HatForHead(sprites, pawn, out headKey);
                 b.hidesHair = sprites != null && frame != null && CoversHead(sprites.px[2], frame.HeadMask(2));
+                rule = StandInRule(a.def, sprites, frame);
             }
             catch (Exception e)
             {
@@ -222,6 +282,25 @@ namespace M3AT
                 b.counted = true;
                 pending = Math.Max(0, pending - 1);
                 Log.Message(Tag + "the hat " + a.def.defName + " (" + path + ") can't be built from its sprites" + (b.error != null ? ": " + b.error : frame == null ? " (no hair builder)" : " (its sprites don't all read)") + ", so it is drawn as the garment standing in for it.");
+                return null;
+            }
+            if (rule != null)
+            {
+                // Drawn as its stand-in by rule (StandInRule): not built, and not kept as a build, so a later pick of its built hat
+                // in the clothing tool builds it.
+                builtHats.Remove(key);
+                ruledKeys.Add(key);
+                if (rule == FaceOnlyRule && SkinnedFigure.WornOverFace.Add(a.def.defName))
+                {
+                    skin.ForgetStandIns(a.def);   // scored as a mask from now on (a face bandana took the tuque)
+                    BuiltHatsVersion++;           // (the worn garments worked out again)
+                }
+                pending = Math.Max(0, pending - 1);
+                if (ruledStandIn.Add(a.def.defName))
+                {
+                    BuiltNothingVersion++;   // (the content view counts it again)
+                }
+                Log.Message(Tag + "the hat " + a.def.defName + " is drawn as the garment standing in for it rather than built from its sprites (" + rule + ").");
                 return null;
             }
             SkinnedFigure figure = skin;
@@ -276,9 +355,15 @@ namespace M3AT
         // Whether a sprite covers at least HatHidesHair of the drawn-over head's outline (both Size square, rows top first).
         private static bool CoversHead(Color32[] px, bool[] head)
         {
+            return HeadCoverShare(px, head) >= HatHidesHair;
+        }
+
+        // The share of the drawn-over head's outline a sprite covers (alpha 128 and up); 0 without either.
+        private static float HeadCoverShare(Color32[] px, bool[] head)
+        {
             if (px == null || head == null)
             {
-                return false;
+                return 0f;
             }
             int all = 0, covered = 0;
             for (int i = 0; i < head.Length && i < px.Length; i++)
@@ -289,7 +374,7 @@ namespace M3AT
                     covered += px[i].a >= 128 ? 1 : 0;
                 }
             }
-            return all > 0 && covered >= HatHidesHair * all;
+            return all > 0 ? (float)covered / all : 0f;
         }
 
         // The built hat this pawn wears, as WornGarments last worked it out (call it first), and its apparel.

@@ -1340,11 +1340,18 @@ namespace M3AT
         // line to two fifths of the way down to its chin.
         private static bool CoversFace(HairBuilder.Sprites sp, HairBuilder hair)
         {
+            return FaceCoverShare(sp, hair) >= FaceCover;
+        }
+
+        // The share of the 2D face below the eyes (CoversFace's rows) the south sprite covers; 0 without a head or sprite.
+        // Also read by BuiltHats' stand-in rules (face-only headgear).
+        internal static float FaceCoverShare(HairBuilder.Sprites sp, HairBuilder hair)
+        {
             const int S = HairBuilder.Size;
             bool[] head = hair.HeadMask(0);
             if (head == null || sp.px[0] == null)
             {
-                return false;
+                return 0f;
             }
             int chin = 0;
             for (int i = 0; i < head.Length; i++)
@@ -1368,7 +1375,7 @@ namespace M3AT
                 }
             }
             HatSay?.Invoke("face covered " + ((float)covered / Math.Max(1, face)).ToString("F2"));
-            return face > 0 && covered >= FaceCover * face;
+            return face > 0 ? (float)covered / face : 0f;
         }
 
         // Only the shell's outside (2026-12-10, Maru: a hood "should just be an outer shell"): the carved shell is two or
