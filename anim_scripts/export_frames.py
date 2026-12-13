@@ -1668,9 +1668,7 @@ def hidden_under(g_rest, tris, bone=None, reach=HIDE_REACH):
     where the skin already pokes through) and the garment also lies straight out from the skin there: a line along the
     skin's normal, from HIDE_REACH inside it to HIDE_LOOK out, meets it. Nearness alone hid the skin in an opening (an
     open coat's chest, a collar, past a hem), which the folded lapel or hem beside it is near but nothing is in front of.
-    A triangle is hidden if its corners, middle, edge middles and the points halfway from its middle to each corner are
-    all under it: with the corners and middle alone, head t2's finer triangles round a cultist mask's mouth hole were
-    hidden though part of each lay behind the hole, and the hole showed a patchwork of skin and gaps (2026-12-11).
+    A triangle is hidden if its corners and middle are all under it.
     A garment riding one bone whole (bone: a hat or a mask on the head) moves apart from skin that moves with other bones,
     so it hides only skin with HIDE_RIDES_WITH of its weights on that bone or below (the game's UnderOf has the same rule
     for a garment under it): a mask reaching down over the neck would otherwise open a hole there when the head turned."""
@@ -1691,12 +1689,7 @@ def hidden_under(g_rest, tris, bone=None, reach=HIDE_REACH):
         if all(under[i] for i in t):
             middle = sum((rest[i] for i in t), Vector()) / 3
             normal = sum((rest_normals[i] for i in t), Vector()).normalized()
-            inner = [(middle, normal)]
-            for a in range(3):
-                i, j = t[a], t[(a + 1) % 3]
-                inner.append(((rest[i] + rest[j]) / 2, (rest_normals[i] + rest_normals[j]).normalized()))
-                inner.append(((middle + rest[i]) / 2, (normal + rest_normals[i]).normalized()))
-            if all(covered(p, n) for p, n in inner):
+            if covered(middle, normal):
                 hide.append(k)
     return hide
 

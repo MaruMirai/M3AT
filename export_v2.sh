@@ -7,7 +7,8 @@
 # Save the .blend in Blender first. Extra arguments go to export_frames.py (--fit, more garment files).
 #   V2_GARMENTS=<folder of .glb>: the garments in place of Models/garments (a new loop-cut set).   OUT=<folder>: where it goes.
 #   BLEND=<.blend>: another rig file in place of Models/v2body.blend (a body style's test file, anim_scripts/curvy/export_blend.py).
-# --no-clips: skin, rig and garments only (half the time; <OUT> needs an anim.txt, e.g. the mod's, for the hide-edge pass).
+# --no-clips: skin, rig and garments only (half the time; <OUT> needs an anim.txt, e.g. the mod's, for the hide-edge pass;
+#   to draw it with M3AT_MODELS, also copy in the mod's clip.txt and frames, cp -n, or the game keeps IsoRim's figures).
 # --resume: after a stopped run into the same <OUT> with the same arguments, keeps the garments it had finished.
 # The whole of Blender's output goes to <OUT>.log. dev_notes/body_v2.md, "In the game".
 set -euo pipefail

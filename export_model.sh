@@ -4,7 +4,7 @@
 # rig.txt, the garments and the parts. Until 2026-12-04 the rig was Models/pawnHumanRig.blend (now
 # Models/unused/pawnHumanRig_v1_body_2026-12-04.blend). Save the .blend in Blender first, then run: ./export_model.sh
 # ./export_model.sh --fit also checks how far each garment sinks into the body in every frame (the FIT lines, a couple of
-# minutes more): run it after changing a garment or the body. About 13 minutes; Blender's whole output goes to
+# minutes more): run it after changing a garment or the body. About 40 minutes (2026-12-11, with the gym clips); Blender's whole output goes to
 # Models/unused/export_model.log. To try a change without touching the mod's folder: ./export_v2.sh (another folder).
 set -euo pipefail
 
