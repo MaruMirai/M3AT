@@ -1054,6 +1054,8 @@ namespace M3AT
                 case "gym": return GymTest();
                 case "gymvideos": return GymVideosTest();
                 case "headshrinkhigh": return HeadShrinkHighTest();
+                case "headratio": return HeadRatioTest();
+                case "stylekids": return StyleKidsTest();
                 case "beautyfaces": return BeautyFacesTest();
                 case "carrypawn": return CarryPawnTest();
                 case "heightconvert": return HeightConvertTest();
@@ -11811,7 +11813,7 @@ namespace M3AT
         // crown stays at the same height in each picture while its head gets smaller and its body bigger.
         private static IEnumerator KeptHeightTest()
         {
-            float was = SettingsMod.Settings.headShrink;
+            float was = WalkFigures.HeadShrinkForTest;
             Rand.PushState(20261201);
             Pawn pawn;
             try
@@ -11837,7 +11839,7 @@ namespace M3AT
             {
                 foreach (float shrink in new[] { 0f, 0.5f, 1f })
                 {
-                    SettingsMod.Settings.headShrink = shrink;
+                    WalkFigures.HeadShrinkForTest = shrink;
                     yield return WaitReal(shrink == 0f ? 4f : 1f);   // its hair built (and rebuilt for the shape)
                     yield return Ticks(5, "keptheight", pawn);
                     Note("shrink " + shrink + ": size " + WalkFigures.SizeForApi(pawn).ToString("0.000"));
@@ -11849,7 +11851,7 @@ namespace M3AT
             }
             finally
             {
-                SettingsMod.Settings.headShrink = was;
+                WalkFigures.HeadShrinkForTest = was;
             }
         }
 
@@ -11886,7 +11888,7 @@ namespace M3AT
             yield return Ticks(5, "heightconvert", pawn);
             float converted = s.pawnHeight;
             float before = WalkFigures.HeightBeforeConvert;
-            Note("Settings: pawnHeight " + converted.ToString("0.000") + ", headShrink " + s.headShrink.ToString("0.00")
+            Note("Settings: pawnHeight " + converted.ToString("0.000") + ", head ratio " + s.HeadRatio(null).ToString("0.00")
                 + ", heightSettings " + s.heightSettings + ", converted from " + before.ToString("0.000") + ".");
             Check("the chosen height was converted", before > 0f, before.ToString("0.000") + " to " + converted.ToString("0.000"));
             float[] sizes = new float[4];
@@ -11919,7 +11921,7 @@ namespace M3AT
         // pawns made smaller. The baby (lying down) also from close above at shrink 1.
         private static IEnumerator ChildHeadsTest()
         {
-            float was = SettingsMod.Settings.headShrink;
+            float was = WalkFigures.HeadShrinkForTest;
             float[] ages = { 1f, 3f, 4f, 5f, 6f, 8f, 10f, 13f, 25f };
             Pawn[] pawns = new Pawn[ages.Length];
             Rand.PushState(20261203);
@@ -11978,7 +11980,7 @@ namespace M3AT
                 {
                     foreach (bool legacy in new[] { true, false })
                     {
-                        SettingsMod.Settings.headShrink = shrink;
+                        WalkFigures.HeadShrinkForTest = shrink;
                         WalkFigures.LegacyYoungHeads = legacy;
                         yield return WaitReal(3f);   // the hair built (and rebuilt for each shape)
                         yield return Ticks(5, "childheads", pawns[ages.Length / 2]);
@@ -12014,7 +12016,7 @@ namespace M3AT
             }
             finally
             {
-                SettingsMod.Settings.headShrink = was;
+                WalkFigures.HeadShrinkForTest = was;
                 WalkFigures.LegacyYoungHeads = false;
                 oneView = false;
             }
@@ -12022,9 +12024,9 @@ namespace M3AT
 
         private static IEnumerator HatsShrunkTest()
         {
-            float was = SettingsMod.Settings.headShrink;
-            SettingsMod.Settings.headShrink = 1f;
-            Note("Head shrink 1 for the run (was " + was + ").");
+            float was = WalkFigures.HeadShrinkForTest;
+            WalkFigures.HeadShrinkForTest = 1f;
+            Note("Head shrink 1 for the run.");
             IEnumerator inner = HatsTest();
             try
             {
@@ -12035,7 +12037,7 @@ namespace M3AT
             }
             finally
             {
-                SettingsMod.Settings.headShrink = was;
+                WalkFigures.HeadShrinkForTest = was;
             }
         }
 

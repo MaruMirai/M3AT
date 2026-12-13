@@ -10,7 +10,7 @@
 
 Each option, by area (the detail is in the notes named):
 
-- Size and shape (`dev_notes/body.md`): `pawnHeight`, `headShrink`, `genderSizes`, `heightSpread`, `variedBodies` and `bodySpread`, `bodyShapeStrength`; Mod compatibility: `marineBulk` with `armourBulk`, `armourDrawScale`, `powerArmourBulk` (hidden, off).
+- Size and shape (`dev_notes/body.md`): `pawnHeight`, `headRatios` (heads tall per body; `Source/HeadRatio.cs`), `genderSizes`, `heightSpread`, `variedBodies` and `bodySpread`, `bodyShapeStrength`; Mod compatibility: `marineBulk` with `armourBulk`, `armourDrawScale`, `powerArmourBulk` (hidden, off).
 - Looks (`dev_notes/body.md`): `agingLooks`, `greyingHair`, `skeletons`, `prosthetics`, `archotechProsthetics`, `prostheticEyes`, `visibleWounds`, `injuryAnims` (limp and hurt holds; flinches and hopping stay), `earHiding`, `armourHidesTail`; Mod compatibility: `otherRaces`, `raceParts` (the `raceModels` switch went in Nov 2026: the content switcher's GeneParts choice). In the same section `armourDrawScale` shows only when a loaded body armour has a drawData scale over 1 (`WalkFigures.ScaledArmourLoaded`), `marineBulk` and its slider only with a GrimWorld mod loaded (`GrimWorldLoaded`, packageId holding "grimworld").
 - The Apparel tab (third, beside Options and Content, only with the M3AT Apparel active; `tab` 2): the pack's items on or off at the next start, `packItems` (`Source/ClothingPackChoices.cs`; `dev_notes/apparel.md`, M3AT Apparel).
 - Clothes (`dev_notes/apparel.md`): `shoes`, `spriteClothes`, `groundGarments`, `helmetStow`, `sleepWear`/`bedClothes` and `bedBlankets` (`dev_notes/motion.md`), `vatClothes`.

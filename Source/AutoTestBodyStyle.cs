@@ -1,4 +1,5 @@
 #if AUTOTEST
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using RimWorld;
@@ -15,6 +16,148 @@ namespace M3AT
         // man, a Fat woman, a Hulk man and a child, who keeps the chibi's body) dressed, then bare, from the front and side;
         // then one walking east and back, and one sitting down to eat at a table. Checks the style goes to the grown pawns
         // only, that each stands about as tall as in the chibi's body (the kept height), and notes the sizes and stride.
+        // M3AT_STYLE_KID=1: the walker and the eater are 9-year-olds.
+        private static readonly bool StyleKid = !string.IsNullOrEmpty(LaunchEnv.Get("M3AT_STYLE_KID"));
+
+        // Children on a body style (2026-12-13): girls of 1, 3, 5, 8, 10, 13, 16 and 25 in a row, bare then dressed, from
+        // the front and side, on the chibi's body and then the style's (M3AT_STYLE, else the export's first). Checks each
+        // takes the style, its heads tall grow with age, and notes its size against the chibi's.
+        private static IEnumerator StyleKidsTest()
+        {
+            string was = SettingsMod.Settings.bodyStyle;
+            float[] ages = { 1f, 3f, 5f, 8f, 10f, 13f, 16f, 25f };
+            List<Pawn> row = new List<Pawn>();
+            ClearPatch();
+            Rand.PushState(20261213);
+            try
+            {
+                for (int k = 0; k < ages.Length; k++)
+                {
+                    DevelopmentalStage stage = ages[k] < 3f ? DevelopmentalStage.Baby : ages[k] < 13f ? DevelopmentalStage.Child : DevelopmentalStage.Adult;
+                    Pawn pawn = PawnGenerator.GeneratePawn(new PawnGenerationRequest(PawnKindDefOf.Colonist, Faction.OfPlayer,
+                        fixedBiologicalAge: ages[k], fixedChronologicalAge: ages[k], developmentalStages: stage, fixedGender: Gender.Female));
+                    pawn.equipment?.DestroyAllEquipment();
+                    if (stage == DevelopmentalStage.Adult)
+                    {
+                        pawn.story.bodyType = BodyTypeDefOf.Female;
+                    }
+                    Spawn(pawn, middle + new IntVec3(k - ages.Length / 2, 0, 0));
+                    pawn.Rotation = Rot4.South;
+                    Hold(pawn);
+                    row.Add(pawn);
+                }
+            }
+            finally
+            {
+                Rand.PopState();
+            }
+            lookAt = middle.ToVector3Shifted();
+            lookDistance = 7.5f;
+            lookHeight = 0.7f;
+            lookPitch = 0f;
+            Look(row[row.Count / 2], 0f);
+            lookAt = middle.ToVector3Shifted();
+            lookDistance = 7.5f;
+            for (int i = 0; i < 60 && WalkFigures.Skin == null; i++)
+            {
+                yield return WaitReal(1f);
+            }
+            SkinnedFigure skin = WalkFigures.Skin;
+            if (skin == null || skin.BodyStyles.Count == 0)
+            {
+                Check("stylekids", false, skin == null ? "the models didn't load" : "this export has no body style");
+                yield break;
+            }
+            string style = WalkFigures.RenamedStyle(LaunchEnv.Get("M3AT_STYLE"));
+            if (string.IsNullOrEmpty(style) || !skin.HasStyle(style))
+            {
+                style = skin.BodyStyles[0];
+            }
+            oneView = true;
+            Dictionary<Pawn, float> chibiSize = new Dictionary<Pawn, float>();
+            try
+            {
+                foreach (bool bare in new[] { true, false })
+                {
+                    if (!bare)
+                    {
+                        foreach (Pawn p in row)
+                        {
+                            if (p.apparel != null && p.apparel.WornApparelCount == 0)
+                            {
+                                foreach (string name in new[] { "Apparel_BasicShirt", "Apparel_Pants" })
+                                {
+                                    ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(name);
+                                    if (def != null && p.DevelopmentalStage != DevelopmentalStage.Baby)
+                                    {
+                                        p.apparel.Wear((Apparel)ThingMaker.MakeThing(def, GenStuff.DefaultStuffFor(def)));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    else
+                    {
+                        foreach (Pawn p in row)
+                        {
+                            p.apparel?.DestroyAll();
+                        }
+                    }
+                    foreach (string s in new[] { "", style })
+                    {
+                        SettingsMod.Settings.bodyStyle = s;
+                        foreach (Pawn p in row)
+                        {
+                            p.Drawer.renderer.SetAllGraphicsDirty();
+                        }
+                        yield return WaitReal(bare && s == "" ? 5f : 3f);
+                        yield return Ticks(5, "stylekids", row[row.Count / 2]);
+                        string tag = (bare ? "bare_" : "dressed_") + (s == "" ? "chibi" : s);
+                        float lastHeads = 0f;
+                        bool growing = true;
+                        for (int k = 0; k < row.Count; k++)
+                        {
+                            Pawn p = row[k];
+                            p.Position = middle + new IntVec3(k - ages.Length / 2, 0, 0);
+                            p.Notify_Teleported();
+                            p.Rotation = Rot4.South;
+                            Hold(p);
+                            float size = WalkFigures.SizeForApi(p);
+                            string heads = WalkFigures.YoungHeadsForTest(p);
+                            float h;
+                            int at = heads.IndexOf(", ", heads.IndexOf("shrink", StringComparison.Ordinal), StringComparison.Ordinal);
+                            if (at > 0 && float.TryParse(heads.Substring(at + 2).Split(' ')[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out h))
+                            {
+                                growing &= h >= lastHeads - 0.01f;
+                                lastHeads = h;
+                            }
+                            if (s == "")
+                            {
+                                chibiSize[p] = size;
+                                Note(tag + " age " + ages[k] + ": " + heads + ", size " + size.ToString("0.000"));
+                            }
+                            else
+                            {
+                                Check("stylekids " + tag + " age " + ages[k], WalkFigures.BodyStyleOf(p) == style, heads + ", size " + size.ToString("0.000")
+                                    + " (x" + (size / chibiSize[p]).ToString("0.000") + " the chibi's)");
+                            }
+                        }
+                        Check("stylekids " + tag + " heads tall grow with age", growing, "");
+                        yield return Ticks(2, "stylekids", row[row.Count / 2]);
+                        lookYaw = 0f;
+                        yield return Shot(tag + "_front");
+                        lookYaw = 90f;
+                        yield return Shot(tag + "_side");
+                    }
+                }
+            }
+            finally
+            {
+                SettingsMod.Settings.bodyStyle = was;
+                oneView = false;
+            }
+        }
+
         private static IEnumerator BodyStyleTest()
         {
             string was = SettingsMod.Settings.bodyStyle;
@@ -118,7 +261,7 @@ namespace M3AT
                             else
                             {
                                 bool grown = p.DevelopmentalStage.Adult();
-                                Check("bodystyle " + tag + " " + p.LabelShort, grown ? got == style : got == null,
+                                Check("bodystyle " + tag + " " + p.LabelShort, got == style,   // (children too, since 2026-12-13)
                                     (got ?? "no style") + (grown ? " (grown)" : " (child)") + ", size " + size.ToString("0.000") + " against " + chibiSize[p].ToString("0.000")
                                     + " in the chibi's body (x" + (size / chibiSize[p]).ToString("0.000") + ")");
                             }
@@ -141,7 +284,7 @@ namespace M3AT
                 {
                     SettingsMod.Settings.bodyStyle = s;
                     ClearPatch();
-                    Pawn walker = NewPawn(middle + new IntVec3(-4, 0, 0), null);
+                    Pawn walker = StyleKid ? NewChild(middle + new IntVec3(-4, 0, 0)) : NewPawn(middle + new IntVec3(-4, 0, 0), null);
                     walker.gender = Gender.Female;
                     if (walker.story != null)
                     {
@@ -181,7 +324,7 @@ namespace M3AT
                     t.SetFaction(Faction.OfPlayer);
                     Spawn(t, middle + new IntVec3(1, 0, 1), Rot4.North);
                     Thing meal = Spawn(ThingMaker.MakeThing(ThingDefOf.MealSimple), middle + new IntVec3(-2, 0, -1));
-                    Pawn eater = NewPawn(middle + new IntVec3(-1, 0, -2), null);
+                    Pawn eater = StyleKid ? NewChild(middle + new IntVec3(-1, 0, -2)) : NewPawn(middle + new IntVec3(-1, 0, -2), null);
                     eater.gender = Gender.Female;
                     if (eater.story != null)
                     {

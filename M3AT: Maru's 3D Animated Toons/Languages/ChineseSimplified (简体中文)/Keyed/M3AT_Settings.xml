@@ -28,8 +28,10 @@
   <M3AT_PawnSize>小人身高</M3AT_PawnSize>
   <M3AT_PawnHeightValue>{0} 格（{1}）</M3AT_PawnHeightValue>
   <M3AT_PawnSizeTip>成年小人绘制的身高，以地图格为单位；百分比相对于本模组的标准身高（100%，默认）。儿童、性别和身高差异在此基础上叠加。只改变外观，不改变小人占据的空间。</M3AT_PawnSizeTip>
-  <M3AT_HeadShrink>头部缩小</M3AT_HeadShrink>
-  <M3AT_HeadShrinkTip>头部比默认的 Q 版头小多少。最左：默认；向右：更小。不影响原版或 CE 的命中计算。</M3AT_HeadShrinkTip>
+  <M3AT_HeadRatio>头身比</M3AT_HeadRatio>
+  <M3AT_HeadRatioValue>{0} 头身</M3AT_HeadRatioValue>
+  <M3AT_HeadRatioChibi>Q版</M3AT_HeadRatioChibi>
+  <M3AT_HeadRatioTip>小人在当前身体（{0}）上的头身比，即全身高度与头部高度之比。向左：头更大；向右：头更小。此身体的默认值：{1}。每种身体各自保存设置；头变小不会让小人变矮。儿童的头部按年龄相对此设置更大。不影响原版或 CE 的命中计算。</M3AT_HeadRatioTip>
   <M3AT_HeightVariety>身高差异</M3AT_HeightVariety>
   <M3AT_HeightVarietyTip>小人身高的差异程度（默认 {0}）。采用正态分布：大多数接近正常尺寸，少数偏离较远。0% 时同性别的人一样高。每个小人的身高由其 ID 推算，因此不需要存档数据。</M3AT_HeightVarietyTip>
   <M3AT_GenderSizes>性别体型差异</M3AT_GenderSizes>
@@ -644,7 +646,7 @@
   <M3AT_BodyChoiceM3ATTip>M3AT 自带的身体，原样。</M3AT_BodyChoiceM3ATTip>
   <M3AT_BodyChibi>M3AT Q版（默认）</M3AT_BodyChibi>
   <M3AT_BodyStyle>M3AT {0}</M3AT_BodyStyle>
-  <M3AT_BodyStyleTip>M3AT自带的身体{0}，用于所有成年小人（儿童和婴儿保持Q版身体）。立即生效，无需重启。</M3AT_BodyStyleTip>
+  <M3AT_BodyStyleTip>M3AT自带的身体{0}，用于所有小人。立即生效，无需重启。</M3AT_BodyStyleTip>
   <M3AT_BodyChoiceStylesNote>成年小人。立即生效。</M3AT_BodyChoiceStylesNote>
   <M3AT_BodyChosenAbove>身体：{0}，在顶部的“身体”中选择。</M3AT_BodyChosenAbove>
   <M3AT_BodyOneOnly>同一时间只能有一个内容包改变 M3AT 的身体，两个会互相叠加：保留 {0} 的，{1} 的已改回 M3AT 的。重启后生效。</M3AT_BodyOneOnly>

@@ -28,8 +28,10 @@
   <M3AT_PawnSize>ポーンの身長</M3AT_PawnSize>
   <M3AT_PawnHeightValue>{0} マス（{1}）</M3AT_PawnHeightValue>
   <M3AT_PawnSizeTip>大人のポーンを描く身長（マップのマス単位）。パーセントはこの MOD の標準の身長（100%、初期値）に対する割合です。子供、性別、身長のばらつきはこの上に加わります。見た目だけが変わり、ポーンが占める空間は変わりません。</M3AT_PawnSizeTip>
-  <M3AT_HeadShrink>頭の縮小</M3AT_HeadShrink>
-  <M3AT_HeadShrinkTip>標準のちびキャラより頭をどれだけ小さく描くか。左：標準、右：小さく。バニラや CE の命中計算には影響しません。</M3AT_HeadShrinkTip>
+  <M3AT_HeadRatio>頭身</M3AT_HeadRatio>
+  <M3AT_HeadRatioValue>{0} 頭身</M3AT_HeadRatioValue>
+  <M3AT_HeadRatioChibi>ちび</M3AT_HeadRatioChibi>
+  <M3AT_HeadRatioTip>使用中の体（{0}）でのポーンの頭身（全身の高さを頭の高さで割った値）。左：頭を大きく、右：小さく。この体の初期値：{1}。設定は体ごとに保存されます。頭を小さくしてもポーンの身長は変わりません。子供の頭は、この設定を基準に年齢に応じて大きくなります。バニラや CE の命中計算には影響しません。</M3AT_HeadRatioTip>
   <M3AT_HeightVariety>身長のばらつき</M3AT_HeightVariety>
   <M3AT_HeightVarietyTip>ポーンの身長がどれだけばらつくか（初期値 {0}）。正規分布を使うので、ほとんどは標準の大きさに近く、少数がそこから離れます。0% では同じ性別の全員が同じ大きさになります。各ポーンの身長はポーンの ID から決まるので、セーブデータは必要ありません。</M3AT_HeightVarietyTip>
   <M3AT_GenderSizes>男女の体格差</M3AT_GenderSizes>
@@ -644,7 +646,7 @@
   <M3AT_BodyChoiceM3ATTip>作られたままの M3AT 自身の体。</M3AT_BodyChoiceM3ATTip>
   <M3AT_BodyChibi>M3AT ちび（デフォルト）</M3AT_BodyChibi>
   <M3AT_BodyStyle>M3AT {0}</M3AT_BodyStyle>
-  <M3AT_BodyStyleTip>M3AT独自の体「{0}」を成人のポーン全員に使います（子供と赤ちゃんはちびキャラの体のまま）。すぐに反映され、再起動は不要です。</M3AT_BodyStyleTip>
+  <M3AT_BodyStyleTip>M3AT独自の体「{0}」をすべてのポーンに使います。すぐに反映され、再起動は不要です。</M3AT_BodyStyleTip>
   <M3AT_BodyChoiceStylesNote>成人のポーン。すぐに反映されます。</M3AT_BodyChoiceStylesNote>
   <M3AT_BodyChosenAbove>体：{0}（上部の「体」で選択）。</M3AT_BodyChosenAbove>
   <M3AT_BodyOneOnly>2 つが重なってしまうため、M3AT の体を変えられるコンテンツパックは一度に 1 つだけです：{0} のものを残し、{1} のものは M3AT のものに戻しました。再起動後に反映されます。</M3AT_BodyOneOnly>

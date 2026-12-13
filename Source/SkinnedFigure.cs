@@ -234,6 +234,7 @@ namespace M3AT
             internal float[] handScale;   // each hand's size against the base body's, R then L (HandSize.cs); null until asked
             internal string style;          // its body style (BodyStyles.cs), null for none
             internal float legScale = 1f;   // the style's hip height over the chibi's: the clips' hip moves are scaled by it (Place)
+            internal Vector3[] chibiBoneHead;   // a styled child's: the chibi's joints with its limbs, for StyleArms (null: the chibi's rest)
         }
 
         private Piece[] pieces;
@@ -2407,7 +2408,11 @@ namespace M3AT
             {
                 AddStyle(mix, style);   // first, whole, with its corrections (BodyStyles.cs)
             }
-            s = new Shape { pieces = new PieceShape[pieces.Length], mix = mix, geneKeys = shownGeneKeys, style = style, legScale = StyleLegScale(style) };
+            s = new Shape { pieces = new PieceShape[pieces.Length], mix = mix, geneKeys = shownGeneKeys, style = style, legScale = StyleLegScale(style, babyLimbs) };
+            if (style != null && babyLimbs > 0f)
+            {
+                s.chibiBoneHead = Mixed(boneHead, boneKeys, new List<KeyValuePair<string, float>> { new KeyValuePair<string, float>(BabyLimbsKey, babyLimbs) });
+            }
             s.pieces[0] = ShapePiece(pieces[0], mix);
             s.boneHead = Mixed(boneHead, boneKeys, mix);
             if (rig != null)

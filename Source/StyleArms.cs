@@ -139,7 +139,7 @@ namespace M3AT
                     }
                 }
             }
-            float chibi = KeptHeightScale(SettingsMod.Settings != null ? SettingsMod.Settings.headShrink : 0f);
+            float chibi = KeptHeightScale(WalkFigures.HeadShrinkFor(null));
             float style = KeptHeightScale(shrink, s.style);
             return style > 1e-4f ? chibi / style : 1f;
         }
@@ -525,7 +525,7 @@ namespace M3AT
                 }
                 return;
             }
-            Vector3[] restC = boneHead, restS = p.shape.boneHead;
+            Vector3[] restC = p.shape.chibiBoneHead ?? boneHead, restS = p.shape.boneHead;   // (a child against a chibi child of its limbs)
             // The chibi in this pose: the same turns down its own joints, from the same root.
             int root = boneOrder[0];
             saChibiPos[root] = p.pos[root];

@@ -8,12 +8,13 @@ namespace M3AT
     // Body styles (dev_notes/body_v2.md, "Body styles"): body keys that are a whole body of their own (a curvy body, a
     // realistic one...), listed in skin.txt by `style name shrink s` lines. One is chosen for every grown pawn in the
     // content window's body choice (Settings.bodyStyle). It goes first in the pawn's mix of keys, whole, with its own head
-    // size (s of the ShrinkHead key, in place of the player's head shrink), its own kept height (the height the game
+    // size (s of the ShrinkHead key, unless the player chose another for it, HeadRatio.cs), its own kept height (the height the game
     // keeps is the chibi's), its own stride (by its hip height) and the clips' hip moves scaled by that hip height, so a
     // seat or a kneel meets the ground at its leg length. A key named "<style>_<key>" is a correction added at the other
     // key's amount wherever the style is mixed with it (Curvy_Fat with Fat), as the pair keys of the body types are.
-    // Children and babies keep the chibi's own body, and with no style lines in the export (the shipped body), nothing here
-    // does anything.
+    // Children and babies take it too (2026-12-13, Maru: they shouldn't be on the chibi's body), with the Babylimbs key on
+    // top as on the chibi, their heads by age against the style's grown head (ChildHeads.cs), and their legs and kept height
+    // measured with their limbs. With no style lines in the export (the shipped body), nothing here does anything.
     public sealed partial class SkinnedFigure
     {
         private readonly Dictionary<string, float> styleShrink = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
@@ -40,12 +41,12 @@ namespace M3AT
             return style != null && styleShrink.TryGetValue(style, out s) ? s : 0f;
         }
 
-        // The most of the Shrinkhead key a shape in this style takes: MostShrink, or the style's own head size where that is
-        // more (the humanoid body's 1.2 against the normal build's 1.1), so the style is drawn at the head it was made with.
+        // The most of the Shrinkhead key a shape in this style takes: MostShrink, or the most the head size option gives
+        // the style where that is more (the humanoid body's 1.2 against the normal build's 1.1; HeadRatio.cs).
         // A chibi shape (no style) is clamped as before.
         public float MostShrinkOf(string style)
         {
-            return HasStyle(style) ? Mathf.Max(MostShrink, StyleShrink(style)) : MostShrink;
+            return HasStyle(style) ? Mathf.Max(MostShrink, OptionMostShrink(true, StyleShrink(style))) : MostShrink;
         }
 
         private void ReadStyle(string[] p)
@@ -80,42 +81,68 @@ namespace M3AT
             return style != null && styleRig.TryGetValue(style, out d) ? d : null;
         }
 
-        // The style's hip height over the base body's, each above its own lowest point: its stride and the clips' hip
-        // moves go by it. 1 for no style.
-        public float StyleLegScale(string style)
+        // The style's hip height over the base body's, each above its own lowest point, both with this much of the Babylimbs
+        // key (a child's against a chibi child's of its age): its stride and the clips' hip moves go by it. 1 for no style.
+        public float StyleLegScale(string style, float limbs = 0f)
         {
             if (!HasStyle(style))
             {
                 return 1f;
             }
+            int step = Mathf.RoundToInt(Mathf.Clamp01(limbs) * 100f);
+            string id = style + "|" + step;
             lock (styleLegs)
             {
                 float k;
-                if (styleLegs.TryGetValue(style, out k))
+                if (styleLegs.TryGetValue(id, out k))
                 {
                     return k;
                 }
                 Piece body = pieces[0];
                 Vector3[] moves = body.keys[style];
-                Vector3[] joints;
+                Vector3[] joints, limbMoves, limbJoints;
+                float l = step / 100f;
+                if (!body.keys.TryGetValue(BabyLimbsKey, out limbMoves) || !boneKeys.TryGetValue(BabyLimbsKey, out limbJoints))
+                {
+                    limbMoves = limbJoints = null;
+                    l = 0f;
+                }
                 int root = boneOrder[0];
                 float low = float.MaxValue, styledLow = float.MaxValue;
                 for (int i = 0; i < body.rest.Length; i++)
                 {
-                    low = Mathf.Min(low, body.rest[i].y);
-                    styledLow = Mathf.Min(styledLow, body.rest[i].y + moves[i].y);
+                    float y = body.rest[i].y + (l > 0f ? limbMoves[i].y * l : 0f);
+                    low = Mathf.Min(low, y);
+                    styledLow = Mathf.Min(styledLow, y + moves[i].y);
                 }
-                float hip = boneHead[root].y - low;
-                float styledHip = boneHead[root].y + (boneKeys.TryGetValue(style, out joints) ? joints[root].y : 0f) - styledLow;
+                float rootY = boneHead[root].y + (l > 0f ? limbJoints[root].y * l : 0f);
+                float hip = rootY - low;
+                float styledHip = rootY + (boneKeys.TryGetValue(style, out joints) ? joints[root].y : 0f) - styledLow;
                 k = hip > 1e-5f ? styledHip / hip : 1f;
-                styleLegs[style] = k;
-                Log.Message(Tag + "the body style " + style + " stands " + k.ToString("0.000") + " times the chibi's hip height.");
+                styleLegs[id] = k;
+                if (step == 0)
+                {
+                    Log.Message(Tag + "the body style " + style + " stands " + k.ToString("0.000") + " times the chibi's hip height.");
+                }
                 return k;
             }
         }
 
         // KeptHeightScale for a pawn in a body style: the chibi's full height (no keys) over the styled body's height at this
         // head shrink.
+        // A child's: as tall as a chibi child of its age with the full head (the chibi's KeptHeight), so the style's adult
+        // scale times how much less its limbs take off the style's height than the chibi's (ChildHeads.cs's heights).
+        public float KeptHeightScale(float shrink, string style, float limbs)
+        {
+            float grown = KeptHeightScale(shrink, style);
+            if (limbs <= 0f || !HasStyle(style))
+            {
+                return grown;
+            }
+            float chibiShare = HeightAt(null, limbs, 0f) / HeightAt(null, 0f, 0f), styleShare = HeightAt(style, limbs, shrink) / HeightAt(style, 0f, shrink);
+            return chibiShare > 0f && styleShare > 0f && !float.IsNaN(chibiShare) && !float.IsNaN(styleShare) ? grown * chibiShare / styleShare : grown;
+        }
+
         public float KeptHeightScale(float shrink, string style)
         {
             if (!HasStyle(style))
@@ -360,11 +387,9 @@ namespace M3AT
 {
     public static partial class WalkFigures
     {
-        // The body style the pawn is drawn in (BodyStyles.cs): the one chosen (Settings.bodyStyle) for a grown pawn, if
-        // the export has it; null for children, babies, no choice, or a body without it. Grown is done growing (the race's
-        // grown age, as head size and height go by), so a teenager keeps the chibi's body with its growing head, and takes
-        // the style at that age. Everything that goes by the
-        // pawn's body (ShapeFor, KeptHeight, the stride) asks this one test, so they agree.
+        // The body style the pawn is drawn in (BodyStyles.cs): the one chosen (Settings.bodyStyle), at any age, if the
+        // export has it; null for no choice or a body without it. Everything that goes by the pawn's body (ShapeFor,
+        // KeptHeight, the stride) asks this one test, so they agree.
         // A body style's name as it is now: the humanoid body was called Stylized until 2026-12-11, and saved options
         // and test runs (M3AT_BODYSTYLE, M3AT_STYLE) may still give that.
         internal static string RenamedStyle(string name)
@@ -379,24 +404,20 @@ namespace M3AT
             {
                 return null;
             }
-            if (!pawn.DevelopmentalStage.Adult() || GrownShareOf(pawn) < 1f)
-            {
-                return null;
-            }
             return style;
         }
 
-        // The pawn's head shrink: its style's own head size, else the options' (by its age).
+        // The pawn's head shrink by its age, against the grown head the options give its body (ChildHeads.cs).
         private static float StyledHeadShrinkOf(Pawn pawn, float limbs, string style)
         {
-            return style != null ? skin.StyleShrink(style) : HeadShrinkOf(pawn, limbs);
+            return HeadShrinkOf(limbs, GrownShareOf(pawn), style);
         }
 
         // The stride's length for the pawn's body style: by its hip height (1 for none).
         private static float StrideScaleOf(Pawn pawn)
         {
             string style = BodyStyleOf(pawn);
-            return style != null ? skin.StyleLegScale(style) : 1f;
+            return style != null ? skin.StyleLegScale(style, BabyLimbsOf(pawn)) : 1f;
         }
     }
 }

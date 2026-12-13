@@ -72,7 +72,6 @@ namespace M3AT
     // The player's choices, saved with the game's mod settings (Options > Mod settings > M3AT).
     public class Settings : ModSettings
     {
-        public const float DefaultShrink = 0f;   // the head shrink the options start at: the full chibi head
         public const float DefaultHeightSpread = 0.02f, DefaultBodySpread = 0.3f;   // the variety sliders' defaults
         public const float DefaultHairDetail = 0.3f;
         // Cells from the camera: past this a figure skips the rig's helper bones (WalkFigures.RigFadeOf), which fade out over
@@ -121,7 +120,33 @@ namespace M3AT
         // height it drew (WalkFigures.ConvertKeptHeight, when the chibi loads, as the scale comes from skin.txt).
         public const int HeightSettingsVersion = 1;
         public int heightSettings = HeightSettingsVersion;   // the HeightSettingsVersion this file's height is in (0 in a file saved by 0.4.3 or before)
-        public float headShrink = DefaultShrink;   // 0 .. 1 of the Shrinkhead key: a smaller, less chibi head (skinned figure only)
+        // How many heads tall grown pawns stand on each body the player chose it for, by the body style's name or ChibiBody
+        // (HeadRatio.cs; skinned figure only). A body not in it stands at its own default.
+        public Dictionary<string, float> headRatios = new Dictionary<string, float>();
+        private const string ChibiBody = "Chibi";
+        public float headShrink;   // what the option was until 2026-12-13, 0 .. 1 of the Shrinkhead key: only from an old file, until WalkFigures.ConvertHeadShrink has carried it over
+
+        // The heads tall chosen for a body (style null: the chibi); -1 for its own default.
+        internal float HeadRatio(string style)
+        {
+            float heads;
+            return headRatios != null && headRatios.TryGetValue(style ?? ChibiBody, out heads) ? heads : -1f;
+        }
+
+        internal void SetHeadRatio(string style, float heads)
+        {
+            // A new dictionary rather than a change to this one, as it is read off the main thread too.
+            Dictionary<string, float> changed = headRatios != null ? new Dictionary<string, float>(headRatios) : new Dictionary<string, float>();
+            if (heads > 0f)
+            {
+                changed[style ?? ChibiBody] = heads;
+            }
+            else
+            {
+                changed.Remove(style ?? ChibiBody);
+            }
+            headRatios = changed;
+        }
         public bool genderSizes = true;   // grown males are drawn bigger than grown females, by WalkFigures.GenderGap (WalkFigures.GenderSize)
         public float heightSpread = DefaultHeightSpread;   // the standard deviation of pawns' own heights about their gender's, of the standard size (WalkFigures.HeightSize)
         public bool skeletons = true;   // a person gone to bones (a dessicated corpse, a shambler raised from one) drawn as the chibi's skeleton (Skeletons.cs, WalkFigures.Skeletons); off: IsoRim's own skeleton
@@ -348,7 +373,12 @@ namespace M3AT
                     pawnHeight = Mathf.Clamp(share * OldStandardHeight, HeightLeast, HeightMost);
                 }
             }
-            Scribe_Values.Look(ref headShrink, "headShrink", DefaultShrink);
+            Scribe_Collections.Look(ref headRatios, "headRatios", LookMode.Value, LookMode.Value);
+            if (headRatios == null)
+            {
+                headRatios = new Dictionary<string, float>();
+            }
+            Scribe_Values.Look(ref headShrink, "headShrink", 0f);   // (0, so no longer written, once converted)
             // Left under the version until WalkFigures.ConvertKeptHeight has lowered the height: a default height (none
             // saved) or a full head has nothing to carry across. Until then, each launch converts the saved height again.
             Scribe_Values.Look(ref heightSettings, "heightSettings", 0);
@@ -645,7 +675,7 @@ namespace M3AT
     public class SettingsMod : Mod
     {
         // The slider moves in these steps, as every amount it passes through makes and keeps another shape per body type.
-        private const float ShrinkStep = 0.05f;
+        private const float HeadRatioStep = 0.1f;   // heads
         private const float BodyShapeStep = 0.05f;   // the body shape strength slider's step, as each amount makes its own shapes
         private const float HeightStep = 0.05f;   // cells, the pawn height slider's steps
         private const float WeaponStep = 0.05f;   // the weapon size sliders' steps
@@ -1044,6 +1074,30 @@ namespace M3AT
                 : mode == BeardMode.ThreeD ? "3D" : "M3AT_BeardsOff".Translate();
         }
 
+        // How many heads tall the body in use stands (HeadRatio.cs): each body has its own range, default and choice.
+        private static void HeadRatioSlider(Listing_Standard list)
+        {
+            string style;
+            HeadTable table = WalkFigures.HeadTableForOptions(out style);
+            if (table == null)
+            {
+                return;
+            }
+            bool old = style == null && Settings.headShrink > 0f;   // an old file's choice, not carried over until the chibi loads
+            float chosen = Settings.HeadRatio(style);
+            float heads = chosen > 0f ? chosen : old ? table.HeadsAt(Settings.headShrink) : table.Own;
+            float moved = Slider(list, "M3AT_HeadRatio".Translate(), "M3AT_HeadRatioValue".Translate(heads.ToString("0.0")), heads, table.Least, table.Most,
+                "M3AT_HeadRatioTip".Translate(style != null ? "M3AT_BodyStyle".Translate(style) : "M3AT_HeadRatioChibi".Translate(), table.Own.ToString("0.0")));
+            if (Mathf.Abs(moved - heads) < 0.001f)
+            {
+                return;   // left alone, so one carried over from the old option isn't rounded to a step
+            }
+            moved = Mathf.Clamp(Mathf.Round(moved / HeadRatioStep) * HeadRatioStep, table.Least, table.Most);
+            // Back at the default it is no choice again, so it follows the body's own head if that changes.
+            bool own = Mathf.Abs(moved - table.Own) < HeadRatioStep * 0.5f;
+            Settings.SetHeadRatio(style, !own ? moved : old ? table.Own : -1f);
+        }
+
         // How pawns are built: size, head, build, hair, beard and eyes.
         private static void PawnsSection(Listing_Standard list)
         {
@@ -1063,10 +1117,7 @@ namespace M3AT
                 Settings.heightSettings = Settings.HeightSettingsVersion;   // chosen now, so not one to convert
             }
             Settings.pawnHeight = chosen;
-            // Shown as how much smaller the head is than the full chibi head's, measured, not the key's amount.
-            float shrink = Slider(list, "M3AT_HeadShrink".Translate(), (1f - HeadSize(Settings.headShrink)).ToStringPercent(), Settings.headShrink, 0f, 1f,
-                "M3AT_HeadShrinkTip".Translate());
-            Settings.headShrink = Mathf.Round(shrink / ShrinkStep) * ShrinkStep;
+            HeadRatioSlider(list);
             float spread = Slider(list, "M3AT_HeightVariety".Translate(), Settings.heightSpread.ToStringPercent("0.#"), Settings.heightSpread, 0f, 0.1f,
                 "M3AT_HeightVarietyTip".Translate(Settings.DefaultHeightSpread.ToStringPercent("0.#")));
             Settings.heightSpread = Mathf.Round(spread * 200f) / 200f;

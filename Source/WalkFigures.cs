@@ -1735,6 +1735,7 @@ namespace M3AT
                             + (garments.Length > 0 ? garments : "none") + ".");
                         ready = true;
                         ConvertKeptHeight();
+                        ConvertHeadShrink();   // (after the height, which goes by the old head shrink)
                         ExpansionApi.Loaded(skin);
                         try
                         {
@@ -1991,7 +1992,8 @@ namespace M3AT
                 return 1f;
             }
             string style = BodyStyleOf(pawn);   // a body style keeps the chibi's height at its own head size
-            return skin.KeptHeightScale(StyledHeadShrinkOf(pawn, BabyLimbsOf(pawn), style), style);
+            float limbs = BabyLimbsOf(pawn);
+            return skin.KeptHeightScale(StyledHeadShrinkOf(pawn, limbs, style), style, limbs);
         }
 
 #if AUTOTEST
@@ -2216,7 +2218,7 @@ namespace M3AT
         // with the Pregnant key as far as its pregnancy has come and the Babylimbs key as young as it is.
         private static float HeadShrink
         {
-            get { return SettingsMod.Settings != null ? SettingsMod.Settings.headShrink : 0f; }   // 0 .. 1 of the Shrinkhead key, from the mod's options
+            get { return HeadShrinkFor(null); }   // 0 .. 1 of the Shrinkhead key on the chibi, from the mod's options (HeadRatio.cs)
         }
 
         // The body keys named for a gene (the same name in the .blend), added whole while the gene is active, and the one that
@@ -2307,7 +2309,7 @@ namespace M3AT
             List<string> genes = GeneKeysOf(pawn);
             if (Baby(pawn))
             {
-                return skin.ShapeOf(BabyBody, null, 0f, shrink, BabyFatOf(pawn), 0f, limbs, null, genes);
+                return skin.ShapeOf(BabyBody, null, 0f, shrink, BabyFatOf(pawn), 0f, limbs, null, genes, style);
             }
             string body = BodyKeyOf(pawn.story.bodyType, pawn.gender);   // a race's own body type by its name (OtherRaces.cs)
             float babyFat = body == "Child" ? BabyFatOf(pawn) : 0f;   // what is left of its baby fat, on top of its build
