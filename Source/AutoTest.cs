@@ -3916,7 +3916,10 @@ namespace M3AT
                 Note("packhats: needs Combat Extended, left out");
                 yield break;
             }
-            foreach (string hat in new[] { "none", "Apparel_HatHood", "Apparel_TribalHeaddress", "Apparel_CowboyHat", "Apparel_SimpleHelmet" })
+            foreach (string hat in new[] { "none", "Apparel_HatHood", "Apparel_TribalHeaddress", "Apparel_CowboyHat", "Apparel_SimpleHelmet",
+                "Apparel_Robe", "Apparel_Burka" })
+        // Then the robe and the burka (Ideology), whose head piece is a loose part on the head left out the same way
+        // (Holsters.ClearTris): the pack should lie on the burka as on the robe, not on its cape.
             {
                 Pawn pawn = NewPawn(middle, null);
                 pawn.apparel.DestroyAll();
@@ -3927,6 +3930,10 @@ namespace M3AT
                     {
                         pawn.apparel.Wear((Apparel)ThingMaker.MakeThing(def, def.MadeFromStuff ? GenStuff.DefaultStuffFor(def) : null), false);
                     }
+                if (hat != "none" && DefDatabase<ThingDef>.GetNamedSilentFail(hat) == null)
+                {
+                    continue;
+                }
                 }
                 Hold(pawn);
                 Look(pawn, 180f);

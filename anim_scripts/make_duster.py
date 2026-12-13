@@ -888,11 +888,39 @@ for key in keys:
     _, k, j, second = key
     side = plus_side(j, second) if k >= vent_rings.get(j, RINGS + 1) else None
     put(index[key], skirt_weights(k, j, side))
+# Below the neck's top, the head piece's weights are graded: the head's share eases out from there to its hem, and the
+# body's under it (the nearest body point the head moves less than half) takes over. Taken from the nearest point alone,
+# the veil hanging in front of the neck copied the chin's: all head down to its last ring, then the chest's, so as the
+# head turned that ring sheared into a crease across the chest and the robe's collar came through (2026-12-12, Maru).
+HOOD_HEAD = 'spine.006'   # walk.HEAD
+if hood_under:
+    from mathutils import kdtree
+    to_body = body.matrix_world.inverted() @ rig.matrix_world
+    neck_top = (to_body @ rig.data.bones[HOOD_HEAD].head_local).z
+    hem_z = min(q.z for q in hood_points)
+    trunk = [i for i in range(len(surf_pts)) if part_weights(*surf_of[i]).get(HOOD_HEAD, 0.0) < 0.5]
+    trunk_tree = kdtree.KDTree(len(trunk))
+    for n, i in enumerate(trunk):
+        trunk_tree.insert(surf_pts[i], n)
+    trunk_tree.balance()
 for h, (tri, bw) in enumerate(hood_under):
     ws = {}
     for i, t in zip(tri, bw):
         for b, w in part_weights(*surf_of[i]).items():
             ws[b] = ws.get(b, 0.0) + w * t
+    q = hood_points[h]
+    if q.z < neck_top:
+        s = max(0.0, min(1.0, (q.z - hem_z) / (neck_top - hem_z)))
+        s = s * s * (3 - 2 * s)
+        under_ws, total = {}, 0.0
+        for co, n, d in trunk_tree.find_n(q, 3):
+            k = 1.0 / max(d, 1e-4)
+            for b, w in part_weights(*surf_of[trunk[n]]).items():
+                under_ws[b] = under_ws.get(b, 0.0) + w * k
+            total += k
+        ws = {b: w * s for b, w in ws.items()}
+        for b, w in under_ws.items():
+            ws[b] = ws.get(b, 0.0) + w / total * (1 - s)
     put(n_coat + h, ws)
 
 # The body's keys, built from the keyed body.

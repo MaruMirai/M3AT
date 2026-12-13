@@ -141,15 +141,22 @@ class Shape:
     def ring(self, points, colour=None):
         self.rings.append(list(points))
         self.ring_colours.append(colour)
-    def part(self, points, faces, colour=None):
-        self.parts.append((points, faces, colour))
+    def part(self, points, faces, colour=None, outward=False):
+        # outward: an open band round the neck (a cowl), whose faces recalc_face_normals can't tell the outside of (on a
+        # tube open at both ends it turned the cowls inward, and the game, drawing only front faces, left them out: the
+        # broadwrap's cowl and cape, 2026-12-12): each face is turned to face away from the head's upright axis.
+        self.parts.append((points, faces, colour, outward))
     def mesh(self, name):
         bm = bmesh.new()
         colour_of = {}   # face: its colour's name
-        for points, faces, colour in self.parts:
+        outward = []   # faces to turn away from the head's upright axis
+        for points, faces, colour, out in self.parts:
             vs = [bm.verts.new(p) for p in points]
             for f in faces:
-                colour_of[bm.faces.new([vs[i] for i in f])] = colour
+                nf = bm.faces.new([vs[i] for i in f])
+                colour_of[nf] = colour
+                if out:
+                    outward.append(nf)
         if self.rings:   # a mask or veil is parts alone
             rows = [[bm.verts.new(p) for p in ring] for ring in self.rings]
             for r in range(len(rows) - 1):
@@ -163,6 +170,14 @@ class Shape:
             for i in range(self.n):
                 colour_of[bm.faces.new((row[i], row[(i + 1) % self.n], tip))] = self.ring_colours[-1]
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        inward = []
+        for f in outward:
+            f.normal_update()
+            c = f.calc_center_median()
+            if f.normal.x * (c.x - CENTRE.x) + f.normal.y * (c.y - CENTRE.y) < 0:
+                inward.append(f)
+        if inward:
+            bmesh.ops.reverse_faces(bm, faces=inward)
         for f, c in colour_of.items():   # glass on the second material, the Visor (made() adds it)
             if c == GLASS:
                 f.material_index = 1
@@ -443,7 +458,8 @@ def hat_hood():
     rings = [neck_ring(high + (low - high) * k, 0.12 + 0.14 * k) for k in (0.0, 0.5, 1.0)]
     n = SEGMENTS
     s.part([p for r in rings for p in r],
-           [[r * n + i, r * n + (i + 1) % n, (r + 1) * n + (i + 1) % n, (r + 1) * n + i] for r in range(2) for i in range(n)])
+           [[r * n + i, r * n + (i + 1) % n, (r + 1) * n + (i + 1) % n, (r + 1) * n + i] for r in range(2) for i in range(n)],
+           outward=True)
     return made(s, 'HatHood')
 
 EAR_AZ, EAR_EL = 58, 46                    # where an ear stands on the head
@@ -1087,7 +1103,7 @@ def shadecone():
         return CENTRE + Vector((d.x, d.y * math.cos(tip) - d.z * math.sin(tip), d.y * math.sin(tip) + d.z * math.cos(tip)))
     s.rings = [[tipped(p) for p in ring] for ring in s.rings]
     s.tip = tipped(s.tip)
-    s.parts = [([tipped(p) for p in points], faces, colour) for points, faces, colour in s.parts]
+    s.parts = [([tipped(p) for p in points], faces, colour, out) for points, faces, colour, out in s.parts]
     return made(s, 'Shadecone')
 
 # The slicecap's outline, on a chart of the head seen from above: (left, forward) in degrees from the crown, so a point's
@@ -1520,7 +1536,7 @@ WRAP_OFF = 0.08         # head radii it stands off the skin
 WRAP_OVER = 10          # degrees round a point the skin is looked at, so it goes over the nose, the ears and facets
 WRAP_LIP = 0.04         # head radii further out round the opening's edge, turned back
 WRAP_HANG = 0.08        # head radii each ring down the sides and back comes in on the one above, hanging from the head
-WRAP_HEM = by_azimuth((0, 1.55), (90, 1.42), (180, 1.55))   # head radii below the head's middle the hem is
+WRAP_HEM = by_azimuth((0, float(os.environ.get('M3AT_WRAP_HEM_FRONT', '1.55'))), (90, 1.42), (180, 1.55))   # head radii below the head's middle the hem is
 WRAP_HEM_OUT = 0.1      # head radii out from the body round the hem, over the shoulders
 WRAP_CLEAR = 0.08       # head radii it is kept off the body between the jaw and the hem
 WRAP_FLARE = 0.14       # head radii the hem spreads out past the jaw's ring, onto the shoulders
@@ -1571,19 +1587,24 @@ BURKA_OVER = by_azimuth((0, 24), (40, 22), (75, WRAP_OVER), (180, WRAP_OVER))
 def burka_hood():
     s = Shape()
     wrap_cloth(s, hem_out=BURKA_HEM_OUT, azs=BURKA_AZS, rings=BURKA_RINGS, hole=BURKA_SLIT, hole_az=BURKA_SLIT_AZ,
-               oval=BURKA_OVAL, clear=BURKA_CLEAR, neck=0.0, hem_at=BURKA_HEM, over=BURKA_OVER)
+               oval=BURKA_OVAL, clear=BURKA_CLEAR, neck=0.0, hem_at=BURKA_HEM, over=BURKA_OVER,
+               cowl=False)   # the shared cowl made it too tight round the neck (2026-12-12, Maru): its own veil and cape
     return made(s, 'BurkaHood')
 
 def wrap_cloth(s, off=WRAP_OFF, flare=WRAP_FLARE, hem_out=WRAP_HEM_OUT, peak=0.0, peak_back=0.0, bell=None, open_down=False,
                colour=None, azs=WRAP_AZS, rings=WRAP_RINGS, hole=WRAP_HOLE, hole_az=WRAP_HOLE_AZ, oval=WRAP_OVAL,
-               clear=WRAP_CLEAR, neck=WRAP_NECK, hem_at=WRAP_HEM, over=lambda az: WRAP_OVER):
+               clear=WRAP_CLEAR, neck=WRAP_NECK, hem_at=WRAP_HEM, over=lambda az: WRAP_OVER, cowl=None):
     """The broadwrap's cloth, as a part of s in colour (if any): off head radii off the skin, flare and hem_out as
     WRAP_FLARE and WRAP_HEM_OUT. With a peak, the crown is drawn up into a point peak head radii over the head and
     peak_back back; with a bell (a power, under 1 bowing it out), the cloth over the head and below it is stood out to a
     cone from that point to the hem, so it falls straight from the peak to the shoulders rather than over the skull.
     Open down, the face's opening runs on down the front to the hem. azs, rings, hole, hole_az and oval stand for
     WRAP_AZS, WRAP_RINGS, WRAP_HOLE, WRAP_HOLE_AZ and WRAP_OVAL (the burka's hood has only a slit over the eyes), clear,
-    neck and hem_at for WRAP_CLEAR, WRAP_NECK and WRAP_HEM, and over(az) for WRAP_OVER."""
+    neck and hem_at for WRAP_CLEAR, WRAP_NECK and WRAP_HEM, and over(az) for WRAP_OVER.
+    cowl (WRAP_COWL by default; False for none): the head's cloth stops at the jaw's ring, a free hem, and below it is the
+    hood's cowl instead (cowl_cape), a part of its own inside that hem."""
+    if cowl is None:
+        cowl = WRAP_COWL
     n = len(azs)
     signed = [a - 360 if a > 180 else a for a in azs]
     in_hole = [abs(a) <= hole_az + 1e-6 for a in signed]
@@ -1648,8 +1669,10 @@ def wrap_cloth(s, off=WRAP_OFF, flare=WRAP_FLARE, hem_out=WRAP_HEM_OUT, peak=0.0
             for c in range(n):
                 if not on_edge(c, r) and not (in_hole[c] and lo <= r <= hi):
                     ring[c] = stood_out(c, *ring[c])
+    if cowl:
+        cowl_cape(s, azs, hem_at, hem_out, flare, clear, colour)
     skirt = []
-    for k in range(WRAP_SKIRT + 1, 0, -1):   # the hem first
+    for k in (range(WRAP_SKIRT + 1, 0, -1) if not cowl else ()):   # the hem first
         t = k / (WRAP_SKIRT + 1)
         ring = []
         for c, az in enumerate(signed):
@@ -1675,6 +1698,74 @@ def wrap_cloth(s, off=WRAP_OFF, flare=WRAP_FLARE, hem_out=WRAP_HEM_OUT, peak=0.0
     last = (len(rows) - 1) * n
     faces += [[last + c, last + (c + 1) % n, tip] for c in range(n)]
     s.part(points, faces, colour)
+
+# The cowl the wrapped pieces share (wrap_cloth's cowl): the hood's (hat_hood), a band close round the neck from behind
+# the chin down to just above the shoulders, then a short cape out over them to the piece's own hem. The cloth on the
+# head stops at the jaw, its hem over the cowl's top. Close round the neck, the part of it that turns with the head is
+# small and turns in place; hung from the head's widest down to the shoulders as one cloth, the broadwrap's, the
+# burka's and the ceremonial hood's capes tilted and folded with the head, the burka's veil crumpling under the chin
+# into a band across the chest as the head turned (2026-12-12, Maru: one shawl for them all, the hood's).
+WRAP_COWL = os.environ.get('M3AT_WRAP_COWL', '1') != '0'   # M3AT_WRAP_COWL=0: the old one-cloth shawls, to compare
+COWL_OFF = (0.12, 0.26)   # head radii the cowl stands off the neck at its top and bottom (the hood's)
+CAPE_RINGS = int(os.environ.get('M3AT_CAPE_RINGS', '2'))            # rings from the cowl's bottom out to the cape's hem
+# Cells the cape is lifted out from the neck's axis at rest, past the shirt under it: built only as far out as the body
+# allows, it lay under the shirt's shoulder at rest (34 of the shirt's vertices there out past it, up to 0.016 cells)
+# and the sleeve came through it as the arm came up to aim. Measured with the exported files posed in the QA's poses
+# (Models/unused/agent_work/shawls_2026-12-12/through.py): 0.035 left one vertex through in a reach, 0.045 none
+# (2026-12-12, Maru: the shoulder through the broadwrap). Weighting it from the body straight below, or its arm
+# weights moved onto the shoulder ring, changed nothing or made it worse. The cowl's bottom ring takes it too (at half,
+# the shirt still came through beside the neck), its middle ring half.
+CAPE_LIFT = float(os.environ.get('M3AT_CAPE_LIFT', '0.045'))
+CELL = 1.256 / 29.66   # cells a rig unit (skin.txt's top over the rig's)
+CAPE_HEM_OUT = float(os.environ.get('M3AT_CAPE_HEM_OUT', '0'))   # head radii the cape's hem stands off the body at least
+CAPE_COLUMNS = int(os.environ.get('M3AT_CAPE_COLUMNS', '0'))   # columns round the cowl and cape; 0: the head cloth's
+CAPE_CLEAR = float(os.environ.get('M3AT_CAPE_CLEAR', '0'))   # head radii the cape stands off the body at least (its clear and hem out, if more)
+
+def neck_reach(azs, z, off):
+    """A ring round the neck at height z, off head radii out from how far the body reaches there (neck_ring's, at
+    these azimuths)."""
+    near = [p for p in verts if abs(p.z - z) < 0.06 * R and math.hypot(p.x - CENTRE.x, p.y - CENTRE.y) < 0.5 * R]
+    wide = max(abs(p.x - CENTRE.x) for p in near)
+    deep = max(abs(p.y - CENTRE.y) for p in near)
+    return [CENTRE + Vector(((wide + off * R) * math.sin(math.radians(az)), -(deep + off * R) * math.cos(math.radians(az)),
+                             z - CENTRE.z)) for az in azs]
+
+def cowl_cape(s, azs, hem_at, hem_out, flare, clear, colour=None):
+    """The shared cowl and cape (WRAP_COWL), a part of s: rings from the cape's hem up to the cowl's top. Its columns are
+    its own (CAPE_COLUMNS round, a part apart from the head's cloth)."""
+    if CAPE_COLUMNS:
+        azs = [360.0 * i / CAPE_COLUMNS for i in range(CAPE_COLUMNS)]
+    n = len(azs)
+    high, low = CENTRE.z - COWL_HIGH * R, CENTRE.z - COWL_LOW * R
+    cowl = [neck_reach(azs, high + (low - high) * k, COWL_OFF[0] + (COWL_OFF[1] - COWL_OFF[0]) * k) for k in (0.0, 0.5, 1.0)]
+    bottom = cowl[-1]
+    cape = []
+    for t in [k / CAPE_RINGS for k in range(CAPE_RINGS, 0, -1)]:   # the hem first
+        ring = []
+        for c, az in enumerate(azs):
+            d = Vector((math.sin(math.radians(az)), -math.cos(math.radians(az)), 0))
+            b = bottom[c]
+            br = Vector((b.x - CENTRE.x, b.y - CENTRE.y, 0)).length
+            hz = min(CENTRE.z - hem_at(az) * R, low - 0.05 * R)
+            hr = max(br + flare * R, body_reach(az, hz) + max(hem_out, CAPE_CLEAR, CAPE_HEM_OUT) * R)
+            z = low + (hz - low) * t
+            reach = max(br + (hr - br) * smoothstep(t), body_reach(az, z) + max(clear, CAPE_CLEAR) * R)
+            ring.append(Vector((CENTRE.x, CENTRE.y, z)) + d * reach)
+        cape.append(ring)
+    def lifted_out(ring, cells):
+        out = []
+        for p in ring:
+            d = Vector((p.x - CENTRE.x, p.y - CENTRE.y, 0)).normalized()
+            out.append(p + d * cells / CELL)
+        return out
+    cape = [lifted_out(r, CAPE_LIFT) for r in cape]
+    cowl[-1] = lifted_out(cowl[-1], CAPE_LIFT)
+    cowl[1] = lifted_out(cowl[1], CAPE_LIFT / 2)
+    rows = cape + list(reversed(cowl))
+    points = [p for row in rows for p in row]
+    faces = [[r * n + c, r * n + (c + 1) % n, (r + 1) * n + (c + 1) % n, (r + 1) * n + c]
+             for r in range(len(rows) - 1) for c in range(n)]
+    s.part(points, faces, colour, outward=True)
 
 COLLAR_COLUMNS = 24          # points round the band (15 degrees apart, one at each side for the plates)
 COLLAR_BOTTOM = band(-0.18, -0.1, -0.08)   # head radii its bottom edge is above the neck's joint, front, sides and back
@@ -2013,7 +2104,9 @@ WHISPER_LONG = 0.62    # head radii they hang below TEETH_FROM, down the hood's 
 def ceremonial_cultist_mask():
     s = Shape()
     s.palette = {'cloth': (0.92, 0.92, 0.9), 'mask': (0.3, 0.27, 0.28)}
-    wrap_cloth(s, HOOD_OFF, HOOD_FLARE, HOOD_HEM_OUT, HOOD_PEAK_UP, HOOD_PEAK_BACK, HOOD_BELL, True, 'cloth')
+    # Its bell falls whole from the point to the shoulders: the shared cowl made its cape a flat plate under a bell cut
+    # short (2026-12-12), so it keeps its own; its mask rides the head whole (export_frames.py's head_parts).
+    wrap_cloth(s, HOOD_OFF, HOOD_FLARE, HOOD_HEM_OUT, HOOD_PEAK_UP, HOOD_PEAK_BACK, HOOD_BELL, True, 'cloth', cowl=False)
     points, faces, places = face_sheet(WHISPER_OUTLINE, cult_holes(), 8, WHISPER_OFF, 12, 24,
                                        lambda az, el: skull_face(az, el, EYE_EL + 15, CULT_BROW, CULT_CHEEK * 0.6))
     hang_teeth(points, places, WHISPER_OFF, WHISPER_HANG, WHISPER_LONG)

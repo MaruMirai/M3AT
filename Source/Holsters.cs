@@ -147,6 +147,98 @@ namespace M3AT
             return any || System.Array.IndexOf(HeadLayers, piece.layer) >= 0;
         }
 
+        // A garment's triangles and vertices that count for clearance: all but its loose parts that go with the head (a
+        // part not joined to the rest, more than HeadPartShare of whose vertices are more than half on the head bone). As
+        // headwear (IsHeadwear), such a part turns and nods over the back, so its rest place says nothing about what lies
+        // under a pack: the burka's head piece, a cloth over the head falling as a cape round the shoulders, stood the
+        // backpack off the back by its drape (2026-12-12). The rest of the garment under it (the burka's robe) still counts.
+        // null keep: every vertex. Worked out once per garment.
+        private const float HeadPartShare = 0.5f;
+        private const string HeadPartBone = "spine.006";
+        private readonly Dictionary<int, (int[], bool[])> clearTris = new Dictionary<int, (int[], bool[])>();
+
+        private int[] ClearTris(int g, out bool[] keep)
+        {
+            (int[], bool[]) got;
+            if (clearTris.TryGetValue(g, out got))
+            {
+                keep = got.Item2;
+                return got.Item1;
+            }
+            Piece piece = pieces[g];
+            int[] tris = piece.tris;
+            keep = null;
+            int head;
+            if (piece.boneName == null && piece.firstWeight != null && boneIndex.TryGetValue(HeadPartBone, out head))
+            {
+                int n = piece.rest.Length;
+                // Loose parts: vertices joined by triangles, and those at one place (texture seams) as one.
+                int[] root = new int[n];
+                Dictionary<Vector3, int> at = new Dictionary<Vector3, int>();
+                for (int i = 0; i < n; i++)
+                {
+                    int first;
+                    root[i] = at.TryGetValue(piece.rest[i], out first) ? first : (at[piece.rest[i]] = i);
+                }
+                System.Func<int, int> find = null;
+                find = x => { while (root[x] != x) { root[x] = root[root[x]]; x = root[x]; } return x; };
+                for (int t = 0; t + 2 < tris.Length; t += 3)
+                {
+                    root[find(tris[t])] = find(tris[t + 1]);
+                    root[find(tris[t + 1])] = find(tris[t + 2]);
+                }
+                Dictionary<int, int> count = new Dictionary<int, int>(), onHead = new Dictionary<int, int>();
+                for (int i = 0; i < n; i++)
+                {
+                    int r = find(i);
+                    float w = 0f;
+                    for (int k = piece.firstWeight[i]; k < piece.firstWeight[i + 1]; k++)
+                    {
+                        if (piece.weightBone[k] == head)
+                        {
+                            w += piece.weight[k];
+                        }
+                    }
+                    int c;
+                    count[r] = count.TryGetValue(r, out c) ? c + 1 : 1;
+                    if (w > 0.5f)
+                    {
+                        onHead[r] = onHead.TryGetValue(r, out c) ? c + 1 : 1;
+                    }
+                }
+                HashSet<int> headParts = new HashSet<int>();
+                foreach (KeyValuePair<int, int> part in onHead)
+                {
+                    if (part.Value > HeadPartShare * count[part.Key])
+                    {
+                        headParts.Add(part.Key);
+                    }
+                }
+                // A garment that is all one part on the head is headwear's business (IsHeadwear), not this.
+                if (headParts.Count > 0 && headParts.Count < count.Count)
+                {
+                    keep = new bool[n];
+                    List<int> kept = new List<int>(tris.Length);
+                    for (int i = 0; i < n; i++)
+                    {
+                        keep[i] = !headParts.Contains(find(i));
+                    }
+                    for (int t = 0; t + 2 < tris.Length; t += 3)
+                    {
+                        if (keep[tris[t]])
+                        {
+                            kept.Add(tris[t]);
+                            kept.Add(tris[t + 1]);
+                            kept.Add(tris[t + 2]);
+                        }
+                    }
+                    tris = kept.ToArray();
+                }
+            }
+            clearTris[g] = (tris, keep);
+            return tris;
+        }
+
         // Whether this apparel is drawn as a pack.
         public bool IsPack(ThingDef def)
         {
@@ -328,7 +420,8 @@ namespace M3AT
                 {
                     if ((mask & (GarmentBit(g))) != 0)
                     {
-                        outer = Mathf.Max(outer, Outer(GarmentShape(s, g, mask).rest, pieces[g].tris, at + moved, h.outward));
+                        bool[] keep;
+                        outer = Mathf.Max(outer, Outer(GarmentShape(s, g, mask).rest, ClearTris(g, out keep), at + moved, h.outward, HolsterDepth, keep));
                     }
                 }
                 // Measured from where it is moved to: a body that has only moved there (its bone with it) is not in the way.
@@ -700,7 +793,8 @@ namespace M3AT
                 {
                     if ((mask & (GarmentBit(g))) != 0)
                     {
-                        best = Mathf.Max(best, Outer(GarmentShape(s, g, mask).rest, pieces[g].tris, at, h.outward, SideFar));
+                        bool[] keep;
+                        best = Mathf.Max(best, Outer(GarmentShape(s, g, mask).rest, ClearTris(g, out keep), at, h.outward, SideFar, keep));
                     }
                 }
             }

@@ -74,6 +74,9 @@ How to keep it:
 - In the mod options, clicking a button or tick just under a slider no longer moves the slider; sliders sit level with their names
 - Sitting no longer pinches a deep, sharp crease across the front of the hips where the thighs meet the body; the groin bends softly
 - The tribal shift no longer folds into an odd crease over the crotch, and its skirt stays over the seat when crouching, kneeling or crawling instead of the legs poking through it
+- The burka no longer folds into a crease with dark marks over the hips, and its skirt follows the legs more closely, so the legs stay inside it when walking, sitting and crouching
+- The broadwrap's shawl sits close round the neck under the head cloth, as the hood's does, so it stays on the shoulders when the head turns or nods instead of tilting and folding with it
+- The ceremonial hood's mask turns with the head as one piece: its teeth no longer stretch down to the chest when the head turns
 - The chibi size on a pawn's info card no longer overstates it when the mod options shrink the head (it counted the growth that keeps such a pawn's height as extra height); pawns were always drawn at the right height
 - A pawn height of 1.30 or 1.55 chosen with a smaller head is now carried across to the new head sizing like any other, if the mod options were opened before a map loaded; until now those pawns came out taller than before
 
@@ -106,7 +109,7 @@ How to keep it:
 
 ### Apparel
 - The parka is remade as a quilted puffer; the loincloth is remade with no skin showing through the back when sitting; the duster and lab coat hang open up to the collar, and long coats and robes lose the spiky lumps at the hips
-- Smaller fixes: tops no longer poke through the broadwrap when aiming, hoods no longer push backpacks off the back, Locust armour's boot booster stays on its leg, and clothing with invisible art is no longer drawn as something else
+- Smaller fixes: tops no longer poke through the broadwrap when aiming, hoods and the burka's head cloth no longer push backpacks off the back, Locust armour's boot booster stays on its leg, and clothing with invisible art is no longer drawn as something else
 - M3AT Apparel: choose which items are in the game, one by one or a group at a time, and how often the game puts them on the people it makes, on its tab of M3AT's options. The game uses them sparingly (gloves and scarves on about 3 in 100). The footwear starts off, as Boots and Stuff has more of it; turned on, it takes the place of M3AT's plain drawn shoes, with most people in shoes or boots and socks, and tribals in sandals. In portraits and the flat view the crop top, leotard and dresses show as a shirt
 
 ### Other races and mods

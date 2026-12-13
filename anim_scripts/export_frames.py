@@ -191,7 +191,7 @@ GARMENT_PROPS['ClothMask']['defs'] = 'Apparel_ClothMask, CE_Apparel_ImprovGasMas
 GARMENT_PROPS['Broadwrap'] = {'hide_hair': True, 'hide_face': False}
 # Anomaly's ceremonial hood (make_hats.py) is the broadwrap's cloth drawn up into a point and open down the front, with a
 # dark mask in the opening whose eye sockets the pawn's eyes look out of: soft, as the broadwrap, the hair left off.
-GARMENT_PROPS['CeremonialCultistMask'] = {'hide_hair': True, 'hide_face': False}
+GARMENT_PROPS['CeremonialCultistMask'] = {'hide_hair': True, 'hide_face': False, 'head_parts': 0.9}   # its mask whole on the head
 # The burka (make_duster.py --burka) has the broadwrap's cloth joined on as its head piece, closed but for a slit over the
 # eyes: the hair left off, the face on, so the eyes look out of the slit (the rest of the face is behind the cloth).
 GARMENT_PROPS['Burka'] = {'hide_hair': True, 'hide_face': False}
@@ -1737,6 +1737,51 @@ def texture_pixels(image, opaque):
 
 class Props:
     """A garment's custom properties: its own, else GARMENT_PROPS'."""
+# Head parts: a soft garment with the custom property "head_parts" has each loose part of it (not joined to the rest by
+# triangles, vertices at one place counted as one) whose vertices are mostly the head's (more than HEAD_PART_SHARE of
+# them more than half on walk.HEAD) put wholly on the head, so it turns with the head as one hard piece while the rest
+# keeps the body's weights: the ceremonial hood's mask, whose teeth hang below the chin over the cloth, took the chest's
+# weights at their tips and the head's at their roots, and stretched as the head turned (2026-12-12, Maru). A number
+# for the property is the share to pass instead: the ceremonial hood's cloth, fitted to the head mesh over the skull,
+# is 0.75 on the head and its mask 0.94, so it takes 0.9.
+HEAD_PART_SHARE = 0.5
+
+def head_part_weights(name, rest, weights, tris, share=HEAD_PART_SHARE):
+    """Puts the loose parts of rest that mostly ride the head wholly on it, in place in weights."""
+    head = bone_index[walk.HEAD]
+    root = list(range(len(rest)))
+    def find(x):
+        while root[x] != x:
+            root[x] = root[root[x]]
+            x = root[x]
+        return x
+    first = {}
+    for i, p in enumerate(rest):
+        k = tuple(round(c, 5) for c in p)
+        if k in first:
+            root[find(i)] = find(first[k])
+        else:
+            first[k] = i
+    for t in tris:
+        root[find(t[0])] = find(t[1])
+        root[find(t[1])] = find(t[2])
+    count, on_head = {}, {}
+    for i in range(len(rest)):
+        r = find(i)
+        count[r] = count.get(r, 0) + 1
+        if sum(w for b, w in weights[i] if b == head) > 0.5:
+            on_head[r] = on_head.get(r, 0) + 1
+    parts = {r for r, k in on_head.items() if k > share * count[r]}
+    if len(parts) == len(count):
+        print('HEAD PARTS %s: all of it rides the head; left as it is' % name)
+        return
+    moved = 0
+    for i in range(len(rest)):
+        if find(i) in parts:
+            weights[i] = [(head, 1.0)]
+            moved += 1
+    print('HEAD PARTS %s: %d of %d loose parts (%d vertices) put wholly on the head' % (name, len(parts), len(count), moved))
+
     def __init__(self, g):
         self.g, self.table = g, GARMENT_PROPS.get(g.name, {})
     def __contains__(self, k):
@@ -2242,6 +2287,9 @@ def write_garment(g, path):
                     if dist < SEAM_NEAR:
                         shared[i] = j
                 print('SEAM %s: %d vertices take %s\'s moves in every key' % (g.name, len(shared), SEAMS[g.name]))
+    if props.get('head_parts', False):
+        hp = props['head_parts']
+        head_part_weights(g.name, g_rest, g_weights, tris, HEAD_PART_SHARE if hp is True else float(hp))
         if g.name in SEAMS.values():
             seam_fits[g.name] = (list(g_rest), {})
         def fit_one(name, deltas):
