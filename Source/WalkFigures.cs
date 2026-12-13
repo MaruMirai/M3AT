@@ -7431,17 +7431,18 @@ namespace M3AT
                 AutoFistArt[pawn.thingIDNumber] = note;
             }
 #endif
-            // Drawn by the left hand and passed to the right (a mirrored take draw, SkinnedFigure.DrawPassOf: a two-handed
-            // weapon over the left shoulder or by the left side of a pack): the weapon as the right hand holds it, mirrored
-            // onto the left hand (each hand's move from rest, the rest pose being the same either side of x = 0), moved
-            // from there to where the right hand holds it over the pass, as the clip brings the hands together in front.
+            // Drawn by one hand and passed to the other that holds it (a take draw, SkinnedFigure.DrawPassOf: a two-handed
+            // weapon or a gun over the left shoulder or by the left side of a pack, drawn by the left hand; a bow by the
+            // right side of a pack, drawn by the right): the weapon as the holding hand holds it, mirrored onto the
+            // drawing hand (each hand's move from rest, the rest pose being the same either side of x = 0), moved from
+            // there to where the holding hand holds it over the pass, as the clip brings the hands together in front.
             float passed = DrawPassShare(drawing);
-            Matrix4x4 rightMove, leftMove;
-            if (passed < 1f && !left && skin.BoneOf(fig, "hand.R", out rightMove) && skin.BoneOf(fig, "hand.L", out leftMove))
+            Matrix4x4 holdMove, drawMove;
+            if (passed < 1f && skin.BoneOf(fig, left ? "hand.L" : "hand.R", out holdMove) && skin.BoneOf(fig, left ? "hand.R" : "hand.L", out drawMove))
             {
-                Matrix4x4 mirror = leftMove * Matrix4x4.Scale(new Vector3(-1f, 1f, 1f)) * rightMove.inverse;
-                Vector3 leftA = mirror.MultiplyVector(a).normalized, leftTop = mirror.MultiplyVector(top).normalized;
-                Quaternion passing = Quaternion.Slerp(Quaternion.LookRotation(leftA, leftTop), Quaternion.LookRotation(a, top), passed);
+                Matrix4x4 mirror = drawMove * Matrix4x4.Scale(new Vector3(-1f, 1f, 1f)) * holdMove.inverse;
+                Vector3 drawA = mirror.MultiplyVector(a).normalized, drawTop = mirror.MultiplyVector(top).normalized;
+                Quaternion passing = Quaternion.Slerp(Quaternion.LookRotation(drawA, drawTop), Quaternion.LookRotation(a, top), passed);
                 hand = Vector3.Lerp(mirror.MultiplyPoint3x4(hand), hand, passed);
                 a = passing * Vector3.forward;
                 top = passing * Vector3.up;

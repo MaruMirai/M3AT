@@ -260,7 +260,7 @@ namespace M3AT
 
         // A draw played from a tracker take (walk.DRAW_TAKE_SLOTS, its draw_take line): x where its hand closes on the
         // handle, y where the stance's own hold (both hands onto the weapon) starts easing in, z and w where the weapon
-        // goes from the left hand that drew it to the right one (less than 0: drawn by the hand that holds it).
+        // goes from the hand that drew it to the one that holds it (less than 0: drawn by the hand that holds it).
         private readonly Dictionary<string, Vector4> drawTakes = new Dictionary<string, Vector4>();
 
         // Where this draw clip's hand closes on the handle, a share of the clip.
@@ -279,7 +279,7 @@ namespace M3AT
             return clip != null && drawTakes.TryGetValue(clip, out take) ? take.y : DrawGrab;
         }
 
-        // Whether this draw clip's weapon is drawn by the left hand and passed to the right one, between from and to
+        // Whether this draw clip's weapon is drawn by one hand and passed to the other, that holds it, between from and to
         // (shares of the clip).
         public bool DrawPassOf(string clip, out float from, out float to)
         {
@@ -1329,8 +1329,8 @@ namespace M3AT
             return Mathf.SmoothStep(0f, 1f, at / DrawIn) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(DrawOut, 1f, at)));
         }
 
-        // While a draw that is passed from the left hand to the right plays (SkinnedFigure.DrawPassOf), how far it has gone
-        // to the right hand (0: in the left); 1 otherwise.
+        // While a draw that is passed from one hand to the other plays (SkinnedFigure.DrawPassOf), how far it has gone
+        // to the holding hand (0: in the drawing one); 1 otherwise.
         private static float DrawPassShare(Ease e)
         {
             float from, to;

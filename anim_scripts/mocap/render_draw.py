@@ -78,10 +78,11 @@ def weapon_line(clip, t):
     t = min(1.0, t * nf / (nf - 1))
     d = walk.smooth(min(1.0, max(0.0, (t - (grab - slide)) / slide))) if slide > 0 else float(t >= grab)
     if pass_from is not None:
-        # Drawn by the left hand: the right hand's hold mirrored onto it (WalkFigures.DrawPass), passed to the right
-        # hand from pass_from to pass_to.
+        # Drawn by the other hand: the holding hand's hold mirrored onto it (WalkFigures.DrawWeapon), passed to the
+        # holding hand from pass_from to pass_to.
         s = walk.smooth(min(1.0, max(0.0, (t - pass_from) / (pass_to - pass_from))))
-        M = posed('hand.L') @ Matrix.Scale(-1.0, 4, Vector((1, 0, 0))) @ posed('hand.R').inverted()
+        other = 'hand.' + ('R' if w['hand'] == 'L' else 'L')
+        M = posed(other) @ Matrix.Scale(-1.0, 4, Vector((1, 0, 0))) @ posed(hn).inverted()
         la_, lt_ = (M.to_3x3() @ ha).normalized(), (M.to_3x3() @ ht).normalized()
         qa = Matrix((la_, lt_, la_.cross(lt_))).transposed().to_quaternion().slerp(
             Matrix((ha, ht, ha.cross(ht))).transposed().to_quaternion(), s).to_matrix()
@@ -92,9 +93,12 @@ def weapon_line(clip, t):
     return sm.lerp(hm, d), q, n
 
 def drawing_side(clip):
-    """The hand that draws: the holding hand's, the left for a mirrored take draw (walk.DRAW_TAKE_SLOTS)."""
+    """The hand that draws: for a take draw (walk.DRAW_TAKE_SLOTS) the left if mirrored, else the right; else the
+    holding hand."""
     take = walk.draw_take(clip) if hasattr(walk, 'draw_take') else None
-    return 'L' if take and take[1] else walk.WEAPONS[walk.HOLSTER_WEAPON[walk.draw_names()[clip][1]]]['hand']
+    if take:
+        return 'L' if take[1] else 'R'
+    return walk.WEAPONS[walk.HOLSTER_WEAPON[walk.draw_names()[clip][1]]]['hand']
 
 ARM_BONES = ('upper_arm', 'forearm', 'hand', 'f_', 'thumb', 'palm', 'arm_', 'elbow_', 'fore_', 'wrist_')
 bones = set(walk.arm.data.bones.keys())

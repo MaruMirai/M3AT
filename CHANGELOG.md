@@ -24,7 +24,7 @@ How to keep it:
 ### Motion
 - Two-handed melee weapons: the second hand stays wrapped on the hilt through the whole swing, its palm along the grip, instead of slipping through the blade mid-blow
 - Running pawns' feet no longer stay flat to the ground while in the air: the foot hangs from the shin, toes down, as the heel kicks up behind, and comes level again to land.
-- Rifles, bows and two-handed weapons drawn from the back or a backpack come round the side of the body instead of passing through the chest or head, and the arms no longer flail or flip the elbow while drawing and putting away
+- Rifles, bows and two-handed weapons drawn from the back or a backpack come round the side of the body instead of passing through the chest or head, and the arms no longer flail or flip the elbow while drawing and putting away. Rifles, bows and two-handed weapons on the back or the sides of a backpack are drawn with motion-captured movements: the gun or sword pulled up and over the shoulder, the bow swung out from under the arm into the bow hand, a weapon drawn with the far hand passed to the other in front. Two-handed swords hang hilt up down the sides of a backpack
 - Arms no longer bend into shoulder positions no real arm can reach (a throw's wind-up, butt strokes, dives and falls), and the other hand lets go of a minigun at the face during its butt stroke instead of going through the head
 - Melee blows wind up and come back to the guard a little more slowly, the hit still landing when the game deals it
 - Melee blows play smoothly after the hit: two-handed weapons no longer jiggle in the hands as the blow follows through and comes back

@@ -987,7 +987,8 @@ namespace M3AT
                 case "rolljoint": return RollJointTest();
                 case "drunk": return DrunkTest();
                 case "handholster": return HandHolsterTest();
-                case "drawholster": return DrawHolsterTest();
+                case "drawholster": return DrawHolsterTest(false);
+                case "drawpacks": return DrawHolsterTest(true);
                 case "weaponpawnheight": return WeaponPawnHeightTest();
                 case "weaponlineup": return WeaponLineupTest();
                 case "socialfight": return SocialFightTest();
@@ -3301,10 +3302,18 @@ namespace M3AT
         // drafted and undrafted at normal speed. Each tick notes where each weapon is drawn (Ease.heldAt) and how far into
         // its draw it is, and the run notes each weapon's path against the straight line from slot to hand, and its biggest
         // jump in a tick, so a weapon swinging about on the way shows as a long path.
-        private static IEnumerator DrawHolsterTest()
+        // packs (drawpacks): a bow on the back, then a bow, a rifle and a longsword down the sides of a pack, worn with Combat
+        // Extended's backpack and a jump pack (WalkFigures.OnPackSides), the take draws of 2026-12-13; wants Combat Extended.
+        private static IEnumerator DrawHolsterTest(bool packs)
         {
             ClearPatch();
-            string[] guns = { "Gun_AssaultRifle", "Gun_Autopistol", "MeleeWeapon_LongSword", "MeleeWeapon_Knife" };
+            string[] guns = packs ? new[] { "Bow_Recurve", "Bow_Recurve", "Gun_AssaultRifle", "MeleeWeapon_LongSword" }
+                : new[] { "Gun_AssaultRifle", "Gun_Autopistol", "MeleeWeapon_LongSword", "MeleeWeapon_Knife" };
+            if (packs && DefDatabase<ThingDef>.GetNamedSilentFail("CE_Apparel_Backpack") == null)
+            {
+                Note("drawpacks: Combat Extended's backpack isn't loaded, so nothing goes on a pack's sides; skipped");
+                yield break;
+            }
             Pawn[] pawns = new Pawn[guns.Length];
             Rand.PushState(20261205);
             try
@@ -3325,12 +3334,20 @@ namespace M3AT
             lookHeight = 0.6f;
             lookPitch = 15f;
             try
+                    for (int w = 0; packs && k > 0 && w < 2; w++)
+                    {
+                        ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(w == 0 ? "CE_Apparel_Backpack" : "Apparel_PackJump");
+                        if (def != null)
+                        {
+                            pawns[k].apparel.Wear((Apparel)ThingMaker.MakeThing(def, def.MadeFromStuff ? GenStuff.DefaultStuffFor(def) : null), false);
+                        }
+                    }
             {
                 // (M3AT_DRAWHOLSTER_MODES: also with the arm corrections off, "noout,noclear,none", to tell which shakes it)
                 string modes = "all," + (LaunchEnv.Get("M3AT_DRAWHOLSTER_MODES") ?? "");
                 foreach (string mode in modes.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
                 {
-                    float yaw = 0f;
+                    float yaw = packs ? 150f : 0f;   // (the pack draws from behind)
                     lookYaw = yaw;
                     WalkFigures.ArmsOutOn = mode != "noout" && mode != "none";
                     WalkFigures.ArmsClearOn = mode != "noclear" && mode != "none";

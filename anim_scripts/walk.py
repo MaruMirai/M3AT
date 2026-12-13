@@ -465,9 +465,14 @@ HOLSTER_PACKS = ('CE_Apparel_Backpack', 'CE_Apparel_TribalBackpack', 'CE_Apparel
 HOLSTERS = {
     'back': dict(size='big', bone='spine.002', at=(0.0, 0.06, 0.17), aim=(0.5, 0.0, 0.656), roll=0.0, behind=0.0, out=(0.0, 1.0, 0.0), pack=False),
     'back_2': dict(size='big', bone='spine.002', at=(-0.0, 0.107, 0.17), aim=(-0.6062, 0.0, 0.7953), roll=-0.0, behind=0.0, out=(-0.0, 1.0, 0.0), pack=False),
-    # Down each side of a worn pack, muzzle down and the upper end leant back, clear of the chibi's big head.
-    'pack_R': dict(size='big', bone='spine.002', at=(-0.147, 0.0777, 0.185), aim=(0.0, -0.2588, -0.9659), roll=0.0, behind=0.0, out=(-1.0, 0.0, 0.0), pack=True),
-    'pack_L': dict(size='big', bone='spine.002', at=(0.147, 0.0777, 0.185), aim=(0.0, -0.2588, -0.9659), roll=0.0, behind=0.0, out=(1.0, 0.0, 0.0), pack=True),
+    # Down each side of a worn pack, muzzle down and the upper end leant back, clear of the chibi's big head. A melee
+    # weapon hangs the same way, hilt up (Maru, 2026-12-13, for the high take draw): its place is the gun's turned by
+    # MELEE_SLOT_OFFSET, so a weapon with that offset lies blade along the aim, as a gun's barrel (without a place the
+    # game turns it end for end, hilt down).
+    'pack_R': dict(size='big', bone='spine.002', at=(-0.147, 0.0777, 0.185), aim=(0.0, -0.2588, -0.9659), roll=0.0, behind=0.0, out=(-1.0, 0.0, 0.0), pack=True,
+                   melee_at=(-0.147, 0.0777, 0.185), melee_aim=(0.0, 0.7661, -0.6428), melee_roll=-180.0),
+    'pack_L': dict(size='big', bone='spine.002', at=(0.147, 0.0777, 0.185), aim=(0.0, -0.2588, -0.9659), roll=0.0, behind=0.0, out=(1.0, 0.0, 0.0), pack=True,
+                   melee_at=(0.147, 0.0777, 0.185), melee_aim=(0.0, 0.7661, -0.6428), melee_roll=-180.0),
     'hip_R': dict(size='small', bone='spine', at=(-0.1576, -0.0463, -0.0766), aim=(0.0452, 0.4054, -0.913), roll=-173.284, behind=0.0, out=(-1.0, 0.0, 0.0), melee_aim=(0.034, -0.6426, -0.7655), melee_roll=175.748, melee_at=(-0.1562, -0.0717, -0.0843)),
     'hip_L': dict(size='small', bone='spine', at=(0.1576, -0.0463, -0.0766), aim=(-0.0452, 0.4054, -0.913), roll=-6.716, behind=0.0, out=(1.0, 0.0, 0.0), melee_aim=(-0.034, -0.6426, -0.7655), melee_roll=-175.748, melee_at=(0.1562, -0.0717, -0.0843)),
     # Grenades hang on the front of the belt, either side of the buckle.
@@ -10044,8 +10049,11 @@ def draw_at(t, clip):
 # handle low by the small of the back and its barrel up to a shoulder (Maru, 2026-12-09: the low take "will also be used
 # for most guns which are barrel upwards"): 'back' leans it up to the left, the low take's way, 'back_2' to the right.
 DRAW_TAKE_SLOTS = {('melee_2h', 'back_2'): ('draw2h_upright', False), ('melee_2h', 'back'): ('draw2h_upright', True),
-                   ('melee_2h', 'pack_R'): ('draw2h_lowright', False), ('melee_2h', 'pack_L'): ('draw2h_lowright', True),
-                   ('rifle', 'back'): ('draw2h_lowright', False), ('rifle', 'back_2'): ('draw2h_lowright', True)}
+                   ('melee_2h', 'pack_R'): ('draw2h_upright', False), ('melee_2h', 'pack_L'): ('draw2h_upright', True),
+                   ('rifle', 'back'): ('draw2h_lowright', False), ('rifle', 'back_2'): ('draw2h_lowright', True),
+                   ('rifle', 'pack_R'): ('draw2h_upright', False), ('rifle', 'pack_L'): ('draw2h_upright', True),
+                   ('bow', 'back'): ('draw2h_lowright', True), ('bow', 'back_2'): ('draw2h_lowright', True),
+                   ('bow', 'pack_R'): ('draw2h_lowright', False), ('bow', 'pack_L'): ('draw2h_lowright', True)}
 DRAW_TAKE_TIMES = {
     'draw2h_upright': dict(start=0.2, grab=1.8, join=3.0, end=3.8, seconds=1.4),
     'draw2h_lowright': dict(start=0.6, grab=1.25, join=2.3, end=3.0, seconds=1.1),
@@ -10087,7 +10095,33 @@ def draw_shares(clip):
     tm = DRAW_TAKE_TIMES[take[0]]
     span = tm['end'] - tm['start']
     grab, join = (tm['grab'] - tm['start']) / span, (tm['join'] - tm['start']) / span
-    return grab, join, (join if take[1] else None), (1.0 if take[1] else None)
+    passed = take_passed(clip)
+    return grab, join, (join if passed else None), (1.0 if passed else None)
+
+def take_passed(clip):
+    """Whether a take draw's weapon is drawn by one hand and passed to the other that holds it (the left drawing for a
+    mirrored take, the right otherwise; WalkFigures.DrawWeapon mirrors the holding hand's hold onto the drawing hand)."""
+    take = draw_take(clip)
+    return bool(take) and ('L' if take[1] else 'R') != WEAPONS[HOLSTER_WEAPON[draw_names()[clip][1]]]['hand']
+
+@contextlib.contextmanager
+def take_right_hold(name):
+    """WEAPONS[name] as a right hand's hold while the block runs: a left-handed hold (the bow's) mirrored across x = 0,
+    as a take draw is laid out right-handed (and mirrored after for the left hand). Mirroring a frame turns its roll
+    about the line the other way (weapon_top's up and FWD lie in x = 0)."""
+    w = WEAPONS[name]
+    if w['hand'] != 'L':
+        yield
+        return
+    m = dict(w, hand='R', roll=-w['roll'])
+    for k in ('at', 'aim'):
+        if k in w:
+            m[k] = (-w[k][0],) + tuple(w[k][1:])
+    WEAPONS[name] = m
+    try:
+        yield
+    finally:
+        WEAPONS[name] = w
 
 def draw_hands(clip):
     """The arms a draw clip takes ('R', 'L' or 'LR', as upper_mask's hands)."""
@@ -10102,6 +10136,11 @@ def take_file(take):
 
 def take_pose(C, sec, base):
     """A tracker take at sec seconds into it, from the waist up on base's hips and legs."""
+# A gun down a pack's side (muzzle down, handle high by the shoulder) plays the high take (Maru, 2026-12-13: "the
+# overhead one for the pack"), pack_R as taken, pack_L mirrored. A bow (held in the left hand, its grip in its middle)
+# plays the low take ("underarm for bows") drawn by the left hand on the back, either slot, so it stays in the hand
+# that holds it; down a pack's side too (Maru: its grip sits too low for the high take), by the hand on that side,
+# pack_R's passed to the left hand in front (draw_shares). The take is always laid out right-handed (take_right_hold): a left-handed hold is mirrored for it.
     n = C['frames']
     f = min(max(sec * C['fps'], 0.0), n - 1 - 1e-6)
     return upper_from(dict(base), mocap_at(C, f / n, Quaternion()))
@@ -10133,7 +10172,8 @@ def take_draw_keys(clip):
         at, a, top = S @ at, S.to_3x3() @ a, S.to_3x3() @ top
     else:
         at, a, top = holster_frame(slot, Xg, is_melee(name))
-    wrist, R = handle_in(slot, name, at, a, top)
+    with take_right_hold(name):
+        wrist, R = handle_in(slot, name, at, a, top)
     chest = Xg[CHEST_BONE].to_3x3().normalized().inverted()
     pull = chest @ (wrist - Xg[hn] @ head[hn]) / LEG
     def short(q):   # the least way round
@@ -10187,7 +10227,8 @@ def take_clears(clip):
         chest = X[CHEST_BONE].to_3x3().normalized()
         knuckle = R @ (tail[hn] - head[hn])
         def depth(w, Rt):
-            pts = frame_line(held_frame(name, 'R', w, Rt)) + [w, w + Rt @ R.inverted() @ knuckle]
+            with take_right_hold(name):
+                pts = frame_line(held_frame(name, 'R', w, Rt)) + [w, w + Rt @ R.inverted() @ knuckle]
             return max(body_depth(X, q) for q in pts) / LEG
         if depth(wrist, R) <= 0.0:
             raw.append(zero)
@@ -10197,7 +10238,8 @@ def take_clears(clip):
         out.z = 0.0
         out = out.normalized() + Vector((0.0, 0.0, DRAW_CLEAR_UP))
         out.normalize()
-        blade = (R @ (blade_rest(name)[0] if is_melee(name) else hold_rest(WEAPONS[name])[0])).normalized()
+        with take_right_hold(name):
+            blade = (R @ (blade_rest(name)[0] if is_melee(name) else hold_rest(WEAPONS[name])[0])).normalized()
         across = blade.orthogonal().normalized()
         turns = [(0.0, Matrix.Identity(3), Vector((0.0, 0.0, 0.0)))]
         for k in range(8):

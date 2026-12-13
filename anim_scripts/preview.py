@@ -1048,12 +1048,13 @@ def draw_weapon(p, kind, drawn=None):
     bpy.context.view_layer.update()   # the bones' new places
     hand, a, top = weapon_frame(w)
     hand, behind = hand + weapon_shift(w['hand']), w['behind']
-    if drawn is not None and len(drawn) > 3 and drawn[3] < 1.0 and w['hand'] == 'R':
-        # Drawn by the left hand, passed to the right (WalkFigures.DrawWeapon): the right hand's hold mirrored onto it.
+    if drawn is not None and len(drawn) > 3 and drawn[3] < 1.0:
+        # Drawn by the other hand, passed to the holding one (WalkFigures.DrawWeapon): its hold mirrored onto the other.
         mw, pose = walk.arm.matrix_world, walk.arm.pose.bones
         def move(n):
             return mw @ pose[n].matrix @ walk.arm.data.bones[n].matrix_local.inverted() @ mw.inverted()
-        M = move('hand.L') @ mw @ Matrix.Scale(-1.0, 4, Vector((1, 0, 0))) @ mw.inverted() @ move('hand.R').inverted()
+        holds, other = ('hand.L', 'hand.R') if w['hand'] == 'L' else ('hand.R', 'hand.L')
+        M = move(other) @ mw @ Matrix.Scale(-1.0, 4, Vector((1, 0, 0))) @ mw.inverted() @ move(holds).inverted()
         la, lt = (M.to_3x3() @ a).normalized(), (M.to_3x3() @ top).normalized()
         q = Matrix((la, lt, la.cross(lt))).transposed().to_quaternion().slerp(Matrix((a, top, a.cross(top))).transposed().to_quaternion(), drawn[3])
         hand = (M @ hand).lerp(hand, drawn[3])
