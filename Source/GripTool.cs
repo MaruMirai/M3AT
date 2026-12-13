@@ -187,14 +187,22 @@ namespace M3AT
         {
             ThingWithComps weapon;
             Vector2 off;
-            float w = HeldWeight(pawn, ease, size, out weapon);
-            if (w <= 0.001f)
+            float unstruck;
+            float w = HeldWeight(pawn, ease, size, out weapon, out unstruck);
+            // A two-handed melee weapon's other hand kept on it through a blow (HandContact.OffLockedInBlow): held as far as
+            // it would be without the blow, though the blow lets the holding hand go.
+            float offLock = unstruck > w && OffLockedInBlow(weapon) ? unstruck : 0f;
+            if (w <= 0.001f && offLock <= 0.001f)
             {
                 return;
             }
-            if (ContactGrip(pawn, ease, fig, whole, size, w))
+            if (ContactGrip(pawn, ease, fig, whole, size, w, offLock))
             {
                 return;   // both hands onto the 3D model (HandContact.cs), the player's other-hand point among the spots
+            }
+            if (w <= 0.001f)
+            {
+                return;
             }
             if (OneHanded(weapon.def))
             {
@@ -214,7 +222,15 @@ namespace M3AT
         // anything else (a load, a reload, a shield, the hip gear, a cast, a blow, a stagger or daze, the dive); 0 without one.
         private static float HeldWeight(Pawn pawn, Ease ease, float size, out ThingWithComps weapon)
         {
+            float unstruck;
+            return HeldWeight(pawn, ease, size, out weapon, out unstruck);
+        }
+
+        // unstruck: the same but for a blow letting go (what it comes back to through the recovery).
+        private static float HeldWeight(Pawn pawn, Ease ease, float size, out ThingWithComps weapon, out float unstruck)
+        {
             weapon = null;
+            unstruck = 0f;
             if (ease.stance == null || size <= 0f || (weapon = HeldWeapon(pawn)) == null
                 || (pawn.carryTracker != null && pawn.carryTracker.CarriedThing != null) || Reloaded(pawn) != null)
             {
@@ -227,6 +243,7 @@ namespace M3AT
             }
             float w = Mathf.Clamp01(ease.drafted) * DrawnShare(ease) * (1f - Mathf.Clamp01(ease.shield)) * (1f - Mathf.Clamp01(ease.hipOut))
                 * (1f - Mathf.Clamp01(ease.cast)) * (1f - Mathf.Clamp01(ease.reel)) * (1f - Mathf.Clamp01(ease.daze)) * (1f - Mathf.Clamp01(ease.duck));
+            unstruck = w;
             if (ease.strikeClip != null)
             {
                 // Let go as far as the blow is laid on (DrawSkinned's struck), so it takes hold again through the recovery.

@@ -42,6 +42,34 @@ namespace M3AT
         // against which a weapon's size now is measured.
         private const float AnchorPosedSize = 1.118f;
 
+        // The way a handle runs through the closed fist toward the thumb's end, in the hand's rest frame (the right; the left
+        // mirrored): walk.tool_fist's way (TOOL_FIST_TILT, TOOL_FIST_CANT), what the tools' handles were fitted to on the v2
+        // hand, the armature's (x, y, z) as (-x, z, -y). Keep in step with walk.py.
+        private static readonly Vector3 HandleLineR = new Vector3(0.5965f, 0.1784f, 0.7826f);
+
+        internal static Vector3 HandleLine(string side)
+        {
+            return side == "L" ? new Vector3(-HandleLineR.x, HandleLineR.y, HandleLineR.z) : HandleLineR;
+        }
+
+        // A two-handed melee weapon's other hand (2026-12-13, Maru: "the offhand palm sets at the wrong angle relative to the
+        // blade and clips even further through it during the swing, should keep the palm locked holding the hilt the whole
+        // time"): turned with its handle line along the grip (ContactGrip's otherAt), and kept on its spot through a blow
+        // (OffLockedInBlow), where the blow had let both hands go and the other followed the clip's own hand, posed against
+        // walk.py's weapon rather than the one the game draws. M3AT_MELEE_OFF=old (AUTOTEST) for the old hold, to compare.
+#if AUTOTEST
+        private static readonly bool MeleeOffOld = LaunchEnv.Get("M3AT_MELEE_OFF") == "old";
+        private static bool MeleeOffAlong => !MeleeOffOld;
+#else
+        private const bool MeleeOffAlong = true;
+#endif
+
+        // Whether a weapon's other hand stays on it through a blow (above): two-handed melee weapons.
+        internal static bool OffLockedInBlow(ThingWithComps weapon)
+        {
+            return MeleeOffAlong && weapon != null && !GunHeld(weapon.def) && !OneHanded(weapon.def) && TypeOf(weapon.def) == "melee_2h";
+        }
+
         internal static Vector3 NookPoint(string side)
         {
             return side == "L" ? new Vector3(-NookPointR.x, NookPointR.y, NookPointR.z) : NookPointR;
@@ -272,7 +300,9 @@ namespace M3AT
         // Both hands to a held model (above), between Chain and Finish, w of the way; false where it doesn't apply (drawn
         // as its slab, no model, no spot for the holding hand, a hold not on the hand), to be held the old way. With
         // Automatic holds on (AutoHolds.cs), the spots found on the model, the learnt place and the Automatic hold.
-        private static bool ContactGrip(Pawn pawn, Ease ease, SkinnedFigure.Posed fig, Matrix4x4 whole, float size, float w)
+        // offLock: the other hand held at least this far (OffLockedInBlow, through a blow that lets the hands go by w), on
+        // its spot of the weapon as DrawWeapon will draw it (w of the way from the plain hold to this one, BlendPlaced).
+        private static bool ContactGrip(Pawn pawn, Ease ease, SkinnedFigure.Posed fig, Matrix4x4 whole, float size, float w, float offLock = 0f)
         {
             if (!ContactOn || ease.stance == null)
             {
@@ -457,7 +487,21 @@ namespace M3AT
                         Vector2 bar;
                         bool upright = how == OffUpright && !exactOff && ModelSolids.BarAxis(parts, f.ToSlab(pin), out bar) && Mathf.Abs(bar.y) > Mathf.Abs(bar.x);
                         Quaternion t = turn0;
-                        if (gun && how != OffStance)
+                        if (!gun && MeleeOffAlong)
+                        {
+                            // A two-handed melee weapon: the hand turned the least from the stance's so its fist's handle
+                            // line (HandleLine, walk.tool_fist's) runs along the grip, the thumb toward the blade, as the
+                            // holding hand's does (Maru, 2026-12-13: the stance's own turn set the palm at an angle to the
+                            // blade, the grip passing through it). The blade's way on the weapon: from this spot to the
+                            // holding hand's.
+                            Vector3 blade = PinOf(placed, f, main, size) - PinOf(placed, f, spot, size);
+                            if (blade.sqrMagnitude > 1e-10f)
+                            {
+                                Vector3 want = Quaternion.Inverse(whole.rotation) * blade.normalized;
+                                t = Quaternion.FromToRotation(turn0 * HandleLine(other), want) * turn0;
+                            }
+                        }
+                        else if (gun && how != OffStance)
                         {
                             if (upright && (!aiming || handgun))
                             {
@@ -651,6 +695,20 @@ namespace M3AT
             }
 
             skin.ReachKeepingSwivel(fig, whole, side, mainWrist, w, StraightLiftMain);
+            float otherW = Mathf.Max(w, offLock);
+            if (otherOn && otherW > w + 1e-4f)
+            {
+                // Held on through a blow: the other hand's place on the weapon carried to where the weapon will be drawn,
+                // w of the way from its plain hold (the holding hand as the blow has it now) to this one.
+                WeaponPlaced plainNow = PlaceWeapon(pawn, ease.stance, fig, size, ease);
+                if (plainNow != null && plainNow.weapon == placed.weapon)
+                {
+                    WeaponPlaced drawn = BlendPlaced(plainNow, placed, w);
+                    Quaternion by = Quaternion.LookRotation(drawn.a, drawn.top) * Quaternion.Inverse(Quaternion.LookRotation(placed.a, placed.top));
+                    otherWrist = drawn.hand + by * (otherWrist - placed.hand);
+                    otherTurn = Quaternion.Inverse(whole.rotation) * by * whole.rotation * otherTurn;
+                }
+            }
             if (otherOn)
             {
                 // (the weapon moved with the holding hand where the other arm fell short and HoldSupport brought that hand
@@ -659,7 +717,7 @@ namespace M3AT
 #if AUTOTEST
                 float stretchSeen = skin.ArmStretch(fig, whole, other, otherWrist);
 #endif
-                Vector3 pulled = skin.HoldSupport(fig, whole, other, otherWrist, otherTurn, w, new Vector2(StraightLiftMain, StraightLiftOther),
+                Vector3 pulled = skin.HoldSupport(fig, whole, other, otherWrist, otherTurn, otherW, new Vector2(StraightLiftMain, StraightLiftOther),
                                  gun && aiming && TypeOf(weapon.def) != "handgun" ? whole.inverse.MultiplyVector(f.sx) : (Vector3?)null,   // (aiming a gun with a stock only: preview.py)
                                  keepOut.sqrMagnitude > 1e-8f ? whole.inverse.MultiplyVector(keepOut) : (Vector3?)null);
                 placed.hand += pulled;
@@ -672,7 +730,7 @@ namespace M3AT
             skin.CurlFingers(fig, whole, side, PalmFacing(side), FingerHalf * hs, FingerTip, inside, w);
             if (otherOn)
             {
-                skin.CurlFingers(fig, whole, other, PalmFacing(other), FingerHalf * skin.HandScaleOf(fig, other), FingerTip, inside, w);
+                skin.CurlFingers(fig, whole, other, PalmFacing(other), FingerHalf * skin.HandScaleOf(fig, other), FingerTip, inside, otherW);
             }
             skin.Reached(fig, whole);
             contactHeld[pawn.thingIDNumber] = new ContactHold { frame = Time.frameCount, placed = placed, w = w };
