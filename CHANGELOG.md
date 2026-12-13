@@ -65,6 +65,7 @@ How to keep it:
 - A slightly shorter neck, with the line from it to the shoulders lower and gentler; collars, necklines, straps, scarves, hoods and capes follow it down
 
 ### Fixes
+- The parka's cuffs sit a little looser round the wrists and its sleeves follow the arm as the skin does, the cuff staying on the forearm as the hand bends, so the wrist and forearm no longer show through the sleeve as dark jagged notches; its collar turns a little with the head, so it cuts into the jaw less when the head turns
 - Skin no longer shows through a shirt in slivers beside the collar under a duster or other coat
 - Power armour now fills its wearer out with a broader, heavier frame under it, scaled to suit the new body's broader shoulders (cataphract armour the most, marine and plate armour half as much, recon armour a little).
 - The chest, and the shirts, vests and jackets cut from it, shade smoothly instead of showing a star-shaped crease pattern over the chest and bust; the seat holds a rounder curve

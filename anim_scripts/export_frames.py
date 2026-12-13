@@ -259,6 +259,10 @@ GARMENT_PROPS['Sandals'] = {'hides': False}
 # (cells) is how near the garment must be for hidden_under, the line out from the skin still keeping the cuffs and
 # collar's openings.
 GARMENT_PROPS['Parka'] = {'hide_reach': 0.1}
+# Its sleeves (pieces of their own) take the body's weights, the barrel keeping its own: body_weight_pieces().
+GARMENT_PROPS['Parka']['body_weight_pieces'] = True
+# Its collar takes a share of the head: collar_head().
+GARMENT_PROPS['Parka']['collar_head'] = 0.5
 GARMENT_PROPS['Pauldrons'] = {'hard': True, 'part_weights': True}
 GARMENT_PROPS['PauldronsBig'] = {'hard': True, 'part_weights': True, 'marine_of': 'Pauldrons'}
 # The Furskin gene's tufts (anim_scripts/make_fur_edges.py): drawn for the gene, not for apparel (its def is no apparel's, and
@@ -1864,6 +1868,95 @@ def body_cut_weights(name, own, over, gap, neighbours):
           sum(1 for c in changed if c > 0.05), max(changed, default=0.0)))
     return out
 
+# body_weight_pieces (a KEEP_WEIGHTS garment's property): every piece but the largest (a parka's sleeves beside its
+# barrel) takes the body's weights, by how much of them is the arm's (BODY_PIECE_ARM: all from BODY_PIECE_FULL, its own
+# below BODY_PIECE_FROM, eased between: a sleeve's root starts inside the barrel on the skin by the armpit, whose weights
+# are the trunk's, and on them it would stay with the chest as the arm lifts), the hand's and thumb's share moved to
+# wrist_half so a cuff rides the forearm (following the hand, it closed onto the wrist on the inside of a bend). The
+# barrel keeps its own, which keep its hem from tearing between the legs. Measured over 1200 poses with the rig's
+# helpers (anim_scripts/parka_cuff/posed_rig.py): arm skin through the parka's sleeves in 233 poses on its own weights,
+# 118 on these (2026-12-12; anim_scripts/parka_cuff/sleeve_weights.py does the same to a shipped garment file).
+BODY_PIECE_ARM = ('upper_arm', 'forearm', 'hand', 'thumb', 'fore_', 'wrist_half', 'arm_', 'elbow_')
+BODY_PIECE_FROM, BODY_PIECE_FULL = 0.5, 0.95
+
+def body_weight_pieces(name, own, over, neighbours):
+    """own (a KEEP_WEIGHTS garment's weights) with every piece but the largest on the body's weights, as above."""
+    names = {i: n for n, i in bone_index.items()}
+    piece = list(range(len(own)))
+    def find(a):
+        while piece[a] != a:
+            piece[a] = piece[piece[a]]
+            a = piece[a]
+        return a
+    for v, near in enumerate(neighbours):
+        for u in near:
+            piece[find(v)] = find(u)
+    roots = [find(v) for v in range(len(own))]
+    largest = max(set(roots), key=roots.count)
+    out, moved, blended = [], 0, 0
+    for v, ws in enumerate(own):
+        if roots[v] == largest:
+            out.append(ws)
+            continue
+        tri, bws = over[v]
+        body_ws = {}
+        for i, t in zip(tri, bws):
+            for b, w in weights[i]:
+                body_ws[b] = body_ws.get(b, 0.0) + w * t
+        total = sum(body_ws.values())
+        body_ws = {b: w / total for b, w in body_ws.items() if w > 1e-4}
+        share = sum(w for b, w in body_ws.items() if names.get(b, '').startswith(BODY_PIECE_ARM))
+        a = min(1.0, max(0.0, (share - BODY_PIECE_FROM) / (BODY_PIECE_FULL - BODY_PIECE_FROM)))
+        a = a * a * (3 - 2 * a)
+        mix = {b: (1 - a) * w for b, w in ws}
+        for b, w in body_ws.items():
+            mix[b] = mix.get(b, 0.0) + a * w
+        cuffed = {}
+        for b, w in mix.items():
+            n = names.get(b, '')
+            if n.startswith(('hand.', 'thumb.')):
+                b = bone_index['wrist_half.' + n.split('.')[1]]
+            cuffed[b] = cuffed.get(b, 0.0) + w
+        cuffed = [(b, w) for b, w in cuffed.items() if w > 1e-4]
+        total = sum(w for _, w in cuffed)
+        out.append(sorted((b, w / total) for b, w in cuffed))
+        moved += 1
+        blended += a < 1
+    print('BODY_WEIGHT_PIECES %s: %d of %d vertices off its largest piece take the body\'s weights (%d blended with '
+          'their own by the arm\'s share)' % (name, moved, len(own), blended))
+    return out
+
+# collar_head (a share, 0 to 1; with a 'quilt' property's collar_z, make_parka.py's): a collar's vertices (above
+# collar_z, within COLLAR_HEAD_HALF of the middle; the parka's sleeves stay below it) take that share of the head bone at its top edge, eased
+# from none at collar_z. On the chest's weights alone the parka's collar stayed put as the head turned or tipped, and cut
+# into the jaw's underside: over 1200 poses with the rig's helpers (anim_scripts/parka_cuff/collar_posed.py), jaw skin
+# outside the collar in 388 poses, 310 with 0.5 (most of the head turns; the lying poses, the head pressed onto the
+# chest, barely change), 304 with 0.7, which squashes a collar edge to 2% of its length (2026-12-12; the shipped file
+# by anim_scripts/parka_cuff/collar_weights.py's way, the same numbers). The body's weights under it (the neck's) did
+# nothing: they are the chest's and neck's, as its own were.
+COLLAR_HEAD_HALF = 4.72   # Blender units across from the middle (0.2 cells), to leave the shoulders out
+
+def collar_head(name, own, g_rest, share, quilt):
+    try:
+        low = float(json.loads(quilt)['collar_z']) if isinstance(quilt, str) else float(quilt['collar_z'])
+    except Exception:
+        print('WARNING: %s has collar_head but no quilt collar_z; left as it is' % name)
+        return own
+    head = bone_index[walk.HEAD]
+    near = [k for k, p in enumerate(g_rest) if p.z > low and abs(p.x) < COLLAR_HEAD_HALF]
+    if not near:
+        return own
+    top = max(g_rest[k].z for k in near)
+    out = list(own)
+    for k in near:
+        t = min(1.0, max(0.0, (g_rest[k].z - low) / (top - low)))
+        t = t * t * (3 - 2 * t) * share
+        mix = {b: (1 - t) * w for b, w in own[k]}
+        mix[head] = mix.get(head, 0.0) + t
+        out[k] = sorted(mix.items())
+    print('COLLAR_HEAD %s: %d collar vertices take up to %.2f of the head' % (name, len(near), share))
+    return out
+
 def write_garment(g, path):
     """A garment: its base shape, its bone weights, its triangles, and a move per vertex for every body key."""
     props = Props(g)
@@ -1982,6 +2075,10 @@ def write_garment(g, path):
             g_weights.append([(b, w / total) for b, w in ws] if total > 0 else [(bone_index[walk.HIPS], 1.0)])
         if g.name in BODY_CUT or props.get('body_cut', False):
             g_weights = body_cut_weights(g.name, g_weights, over, cut_gap, neighbours)
+        if props.get('body_weight_pieces', False):
+            g_weights = body_weight_pieces(g.name, g_weights, over, neighbours)
+        if props.get('collar_head', 0):
+            g_weights = collar_head(g.name, g_weights, g_rest, float(props['collar_head']), props.get('quilt'))
     else:
         # A garment with the custom property "part_weights" keeps the weights on the vertices that have any (the
         # locust armour's boosters, whole on their shins, so they stay straight as the knee and ankle bend); the rest

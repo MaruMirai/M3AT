@@ -3112,6 +3112,22 @@ namespace M3AT
         {
             ClearPatch();
             Pawn pawn = NewPawn(middle, null);
+            // M3AT_CLIP_WEAR: apparel defNames put on over what the pawn came with (a garment's sleeves through the clips).
+            string wear = LaunchEnv.Get("M3AT_CLIP_WEAR");
+            if (!string.IsNullOrEmpty(wear) && pawn.apparel != null)
+            {
+                foreach (string name in wear.Split(new[] { ' ', ',' }, System.StringSplitOptions.RemoveEmptyEntries))
+                {
+                    ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(name);
+                    if (def == null || !def.IsApparel)
+                    {
+                        Note("M3AT_CLIP_WEAR: no apparel " + name);
+                        continue;
+                    }
+                    pawn.apparel.Wear((Apparel)ThingMaker.MakeThing(def, GenStuff.DefaultStuffFor(def)), false);
+                }
+                pawn.Drawer.renderer.SetAllGraphicsDirty();
+            }
             Hold(pawn);
             HoldOthersAway(pawn);
             pawn.Rotation = Rot4.South;
