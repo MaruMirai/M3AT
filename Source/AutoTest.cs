@@ -1113,6 +1113,7 @@ namespace M3AT
                 case "contentnotice": return ContentNoticeTest();
                 case "racesui": return RacesUiTest();
                 case "itemsui": return ItemsUiTest();
+                case "contenttabs": return ContentTabsTest();
                 case "partsoff": return PartsOffTest();
                 case "addoncost_moving": return AddOnCostTest(true);
                 case "plainclothes": return PlainClothesTest();
@@ -5888,6 +5889,14 @@ namespace M3AT
                 Rand.PopState();
             }
             pawn.genes.AddGene(gene, true);
+            // M3AT_FUR_SKIN=r,g,b (0 to 1): the coat's colour, to see the painting (a dark fur hides it).
+            string furSkin = LaunchEnv.Get("M3AT_FUR_SKIN");
+            if (!string.IsNullOrEmpty(furSkin))
+            {
+                string[] c = furSkin.Split(',');
+                pawn.story.skinColorOverride = new Color(float.Parse(c[0], System.Globalization.CultureInfo.InvariantCulture),
+                    float.Parse(c[1], System.Globalization.CultureInfo.InvariantCulture), float.Parse(c[2], System.Globalization.CultureInfo.InvariantCulture));
+            }
             pawn.apparel.DestroyAll();
             Hold(pawn);
             Look(pawn, 0f);
@@ -8883,6 +8892,56 @@ namespace M3AT
         // clothing and gene parts and the Other mods table's rows (the first race and mod rows with gene parts, the first
         // with clothing), each pictured from the game window (SnapWindow, taken by autotest.sh, so the interface shows; the
         // game must be on screen). Checks each row's Items counts match what the window lists. Changes no choice.
+        // contenttabs (2026-12-13): the bottom-bar M3AT window has the mod options' tabs (SettingsMod.DrawTabs). Opens it,
+        // checks it starts on Options and opens again on the tab last shown, pictures each tab, closes it, then pictures the mod options for comparison.
+        private static IEnumerator ContentTabsTest()
+        {
+            Check("figure loads", WalkFigures.AutoReady(), "");
+            MainButtonDef button = DefDatabase<MainButtonDef>.AllDefs.FirstOrDefault(d => d.tabWindowClass == typeof(ContentTabWindow));
+            if (button == null)
+            {
+                Check("content button def", false, "no MainButtonDef for ContentTabWindow");
+                yield break;
+            }
+            Find.MainTabsRoot.SetCurrentTab(button, false);
+            yield return WaitReal(2f);
+            ContentTabWindow window = Find.WindowStack.WindowOfType<ContentTabWindow>();
+            Check("window opens", window != null, "");
+            if (window == null)
+            {
+                yield break;
+            }
+            Check("opens on Options", window.Tab == 0, "tab " + window.Tab);
+            Note("options tab width " + window.windowRect.width.ToString("0") + " px");
+            yield return SnapWindow("contenttabs_options");
+            window.Tab = 1;
+            yield return WaitReal(1.5f);
+            yield return SnapWindow("contenttabs_content");
+            if (ClothingPackChoices.Active)
+            {
+                window.Tab = 2;
+                yield return WaitReal(1.5f);
+                yield return SnapWindow("contenttabs_apparel");
+            }
+            window.Tab = 1;
+            yield return WaitReal(1f);
+            Note("content tab width " + window.windowRect.width.ToString("0") + " px");
+            Find.MainTabsRoot.EscapeCurrentTab(false);
+            yield return WaitReal(1f);
+            Check("window closes", Find.WindowStack.WindowOfType<ContentTabWindow>() == null, "");
+            // Opened again, it remembers the tab last shown.
+            Find.MainTabsRoot.SetCurrentTab(button, false);
+            yield return WaitReal(1f);
+            ContentTabWindow again = Find.WindowStack.WindowOfType<ContentTabWindow>();
+            Check("opens again on the tab last shown", again != null && again.Tab == 1, "tab " + (again != null ? again.Tab.ToString() : "none"));
+            Find.MainTabsRoot.EscapeCurrentTab(false);
+            yield return WaitReal(1f);
+            SettingsMod.OpenOptions(0);
+            yield return WaitReal(2f);
+            yield return SnapWindow("contenttabs_modoptions");
+            Find.WindowStack.TryRemove(typeof(RimWorld.Dialog_ModSettings), false);
+        }
+
         private static IEnumerator ItemsUiTest()
         {
             Check("figure loads", WalkFigures.AutoReady(), "");
@@ -9433,7 +9492,7 @@ namespace M3AT
             {
                 figure.PackStats(a.packageId, out int count, out int mean, out int cut, out int over, out int shrunk);
                 Note(a.name + " costs: " + count + " pieces, mean " + mean + " triangles as made, " + cut + " cut, " + over + " over kept, " + shrunk
-                    + " images shrunk (detail " + SkinnedFigure.Detail + ", images at most " + SkinnedFigure.TextureMost + " px)");
+                    + " images shrunk (optimizing " + SkinnedFigure.Optimizing + ", images at most " + SkinnedFigure.TextureMost + " px)");
                 foreach (int g in figure.PackPieces(a.packageId).OrderByDescending(g => figure.MadeTrianglesOf(g)).Take(3))
                 {
                     Note("  fit checksum " + figure.PieceName(g) + ": " + figure.FitChecksum(g).ToString("0.000"));

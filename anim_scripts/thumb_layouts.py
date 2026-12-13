@@ -46,7 +46,7 @@ def background(name):
     return img
 
 
-def title(img, where, subtitle=True, size=150, at=None):
+def title(img, where, subtitle=True, size=150, at=None, offset=None):
     """The title over the picture: "left" (M3AT with the subtitle in two lines beside it), "centre", or "none".
     subtitle False: M3AT alone. size: the letters' height in pixels; at: (x, y) of its top left, else the default place."""
     if where == "none":
@@ -69,6 +69,8 @@ def title(img, where, subtitle=True, size=150, at=None):
         at = ((W - box[2] - box[0]) // 2 if at[1] == "m" else W - box[2] - 28 if at[1] == "r" else 28 - box[0],
               H - box[3] - 22 if at[0] == "b" else 22 - box[1])
         lines = []
+    if offset:   # ("title_offset" [dx, dy] px: moved from where it would be, e.g. a corner's place nudged down)
+        at = (at[0] + offset[0], at[1] + offset[1]) if at is not None else (tx + offset[0], ty + offset[1])
     if at is not None:
         dx, dy = at[0] - tx, at[1] - ty
         tx, ty = at
@@ -88,12 +90,13 @@ def title(img, where, subtitle=True, size=150, at=None):
 
 def title_of(img, spec):
     """The title as a spec asks: "title", "subtitle" (default true), "title_size", "title_at" [x, y] or a corner
-    ("tl", "tr", "bl", "br") or an edge's middle ("tm", "bm"); "title_alpha" below 1 for a see-through title; "title_behind" true draws it under the pawns."""
+    ("tl", "tr", "bl", "br") or an edge's middle ("tm", "bm"); "title_alpha" below 1 for a see-through title; "title_behind" true draws it under the pawns;
+    "title_offset" [dx, dy] px nudges it from that place."""
     alpha = spec.get("title_alpha", 1.0)   # (below 1: the title see-through, letters and their shadow alike)
     if alpha >= 1:
-        return title(img, spec.get("title", "left"), spec.get("subtitle", True), spec.get("title_size", 150), spec.get("title_at"))
+        return title(img, spec.get("title", "left"), spec.get("subtitle", True), spec.get("title_size", 150), spec.get("title_at"), spec.get("title_offset"))
     layer = title(Image.new("RGBA", img.size, (0, 0, 0, 0)), spec.get("title", "left"), spec.get("subtitle", True),
-                  spec.get("title_size", 150), spec.get("title_at"))
+                  spec.get("title_size", 150), spec.get("title_at"), spec.get("title_offset"))
     layer.putalpha(layer.getchannel("A").point(lambda v: round(v * alpha)))
     return Image.alpha_composite(img.convert("RGBA"), layer)
 
@@ -106,7 +109,13 @@ def main():
     if spec.get("title_behind"):   # (the title drawn on the background, the pawns standing in front of it)
         img = title_of(img, spec)
     floor = spec.get("floor", 0.97) * H
-    for p in sorted(spec["pawns"], key=lambda p: p.get("z", 0)):
+    # (a pawn with "over_title" true is drawn over the title, the rest under it: one letter tucked behind one figure while
+    # the title lies over the others, 2026-12-13)
+    titled = bool(spec.get("title_behind"))
+    for p in sorted(spec["pawns"], key=lambda p: (1 if p.get("over_title") else 0, p.get("z", 0))):
+        if p.get("over_title") and not titled:
+            img = title_of(img, spec)
+            titled = True
         im = Image.open(os.path.join(base, p["file"])).convert("RGBA")
         im = im.crop(im.getchannel("A").getbbox())
         if p.get("flip"):
@@ -124,7 +133,7 @@ def main():
         ImageDraw.Draw(sh).ellipse([fx0, y + h - H * 0.03, fx1, y + h + H * 0.012], fill=(0, 0, 0, p.get("shade", 70)))
         img.alpha_composite(sh.filter(ImageFilter.GaussianBlur(9)))
         img.alpha_composite(im, (x, y)) if x >= 0 and y >= 0 else img.paste(im, (x, y), im)
-    if not spec.get("title_behind"):
+    if not titled:
         img = title_of(img, spec)
     img.convert("RGB").save(out, optimize=True)
     print(out, os.path.getsize(out) // 1024, "KB")

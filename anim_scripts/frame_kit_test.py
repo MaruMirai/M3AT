@@ -6,7 +6,7 @@ import sys, os, json, math
 import bpy
 from mathutils import Vector, Matrix
 
-KIT = "/home/t/Programs/rimworld/M3AT/M3AT: Maru's 3D Animated Toons/Docs/Tools/m3at_garment_kit.py"
+KIT = "/home/t/Programs/rimworld/M3AT/modding/m3at_garment_kit.py"
 CHIBI = "/home/t/Programs/rimworld/M3AT/M3AT: Maru's 3D Animated Toons/Models/chibi"
 OUT = sys.argv[sys.argv.index('--') + 1]
 ns = {'__name__': 'm3at_kit'}

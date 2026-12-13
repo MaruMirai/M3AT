@@ -177,8 +177,14 @@ namespace M3AT
                 NoseMarkOn ? celFrame.w : -celFrame.w, (noseV - celFrame.y) / celFrame.w) : Vector4.zero);
         }
 
-        // Draws the face's cel-shaded skin on the patch (mode 9), over the head's own shading, under the face layers.
-        public void DrawFaceShade(Posed p, Vector3 position, float yaw, float size, Color skin, bool male)
+        // The cel-shaded skin of a furred face (CoatFace: the coat laid out on the patch), one material per coat image.
+        private static Material celCoat;
+        private static Color32[] celCoatOf;
+
+        // Draws the face's cel-shaded skin on the patch (mode 9), over the head's own shading, under the face layers. coat:
+        // a Furskin pawn's coat as it lies under the patch (CoatFace), so the face keeps the painting (the nose's dark tip,
+        // the pale muzzle), which the flat skin colour covered (2026-12-13, Maru: the nose dot gone); null: the skin alone.
+        public void DrawFaceShade(Posed p, Vector3 position, float yaw, float size, Color skin, bool male, Color32[] coat = null)
         {
             SetCelGlobals();
             if (p.face == null || celFrame.z == 0f)
@@ -196,9 +202,31 @@ namespace M3AT
                     celSkin.SetFloat("_FaceMode", 9f);
                 }
             }
-            if (CelFaceOn && celSkin != null)
+            Material mat = celSkin;
+            if (CelFaceOn && coat != null && coat.Length >= CoatFaceSize * CoatFaceSize)
             {
-                FaceLayers.DrawFlat(p.face, celSkin, Shade(Rounded(skin), 1f), position, yaw, size);
+                if (celCoatOf != coat)
+                {
+                    Texture2D t = new Texture2D(CoatFaceSize, CoatFaceSize, TextureFormat.RGBA32, false);
+                    t.name = "Marus_coat_face";
+                    t.wrapMode = TextureWrapMode.Clamp;
+                    t.filterMode = FilterMode.Bilinear;
+                    t.SetPixels32(coat);   // (rows bottom first, as the face's art)
+                    t.Apply(false, true);
+                    celCoat = FaceLayers.FlatMaterial(t);
+                    if (celCoat != null)
+                    {
+                        celCoat.name = "MarusFace_cel_coat";
+                        celCoat.renderQueue = CelSkinQueue;
+                        celCoat.SetFloat("_FaceMode", 9f);
+                    }
+                    celCoatOf = coat;
+                }
+                mat = celCoat ?? celSkin;
+            }
+            if (CelFaceOn && mat != null)
+            {
+                FaceLayers.DrawFlat(p.face, mat, Shade(Rounded(skin), 1f), position, yaw, size);
             }
             float blush = BlushOn ? (male ? BlushStrengthMale : BlushStrength) : 0f;
             if (blush > 0f)

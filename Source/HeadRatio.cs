@@ -99,8 +99,9 @@ namespace M3AT
     public sealed partial class SkinnedFigure
     {
         // The most of the Shrinkhead key the option gives: all of it on the chibi; on a style a fifth past its own head, so
-        // it can go smaller than its default too (the neck's top stays in the head to about 1.2: the headratio autotest).
-        private const float StyleShrinkRoom = 1.2f;
+        // it can go smaller than its default too. Raised from 1.2 to 1.45 (Maru, 2026-12-13); the headratio autotest saw no neck
+        // showing at 1.2, and 1.45 is not yet checked.
+        private const float StyleShrinkRoom = 1.45f;
 
         internal static float OptionMostShrink(bool style, float ownShrink)
         {

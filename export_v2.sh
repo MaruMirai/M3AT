@@ -26,3 +26,6 @@ mkdir -p "$OUT"
 M3AT_GARMENTS="$V2_GARMENTS" "$BLENDER" -b "$BLEND" --python-exit-code 1 \
     --python anim_scripts/export_frames.py -- "$OUT" "$@" 2>&1 \
     | tee "$OUT.log" | grep -E "^(CLIP|SKIN|RIG|BURIED|GARMENT|SEAM|BODY_CUT|FIT|SOLID|SOLE|HEM|SHIELD|HIDE_EDGES|EXPORT|RESUME|WARNING)|Error|rror:"
+
+# The body's texture places beside its skin.txt, for the modders' loop tool (anim_scripts/loop_garments/write_body_uv.py).
+"$BLENDER" -b "$BLEND" --python-exit-code 1 --python anim_scripts/loop_garments/write_body_uv.py -- "$OUT" 2>&1 | grep -E "^BODY_UV|write_body_uv|Error|rror:" || true

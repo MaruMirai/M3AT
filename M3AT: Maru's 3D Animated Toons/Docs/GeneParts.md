@@ -2,7 +2,7 @@
 
 A **gene part** is a mesh M3AT draws on the chibi while the pawn has a certain gene: spikes down the back, scales on the arms, a bony crest, tusks, a tail of armour plates. It is made exactly like a garment ([Apparel.md](Apparel.md)) and goes in the same `M3ATgarments` folder. The only difference is that it names genes instead of apparel.
 
-Read [Apparel.md](Apparel.md) first, especially **Keep it low poly** and **The garment kit for Blender**. M3AT's body is liable to change between updates, but gene parts are not sensitive to changes in the body's faces, so they are likely to be fine when the body is redone. One that sits very close to the skin may still need exporting again: see [When M3AT's body changes](Apparel.md#when-m3ats-body-changes). Gene parts are made with the same early-stage system as player-made clothing, which we're looking to make easier and more robust soon.
+Read [Apparel.md](Apparel.md) first, especially **Keep it low poly** and **The garment kit for Blender**. Gene parts made on M3AT's first body usually still fit its new body (V2), as most don't depend on the body's faces; one that sits very close to the skin, or was made from its faces, may need exporting again or remaking: see [When M3AT's body changes](Apparel.md#when-m3ats-body-changes).
 
 ## What M3AT already draws
 
@@ -37,7 +37,7 @@ Every other gene draws nothing on the chibi, so it is free for a gene part. That
 
 ### Lying on the skin: scales, plating, stripes of armour, warts
 
-Use Approach 2 of [Apparel.md](Apparel.md): select the body's faces and press **Garment from selected faces**.
+Cut it from the body's faces (Approach 2 of [Apparel.md](Apparel.md)). With loops ([Loops.md](Loops.md)), a patch between two loops: scales on the forearms are loops at the elbow and the wrist with the forearms as seeds, and the entry's `genes` and `colour_from` lines (below) make it a gene part; it is cut again if the body changes. By hand, select the body's faces and press **Garment from selected faces**.
 
 - Layer **Underwear** (0.003 cells) or **OnSkin** keeps it tight to the skin, under anything worn.
 - Add an **extra offset** for a raised plate.
@@ -49,7 +49,7 @@ Use Approach 2 of [Apparel.md](Apparel.md): select the body's faces and press **
 Use Approach 3: model it as its own object around the imported body.
 
 - On the head (horns, crests, tusks, antennae): tick **Rides the head**, so it moves whole with the head and keeps its shape. Make what should show stand well out past the hair: M3AT builds each hairstyle from its sprites, and the hair can stand up to about 0.05 cells off the skin. A hat or helmet worn over it hides what is under it.
-- On the back or the arms (spikes, fins): leave **Rides the head** off. Each vertex then takes the weights of the skin nearest it. For a long spike that should stay straight, give it **Own weights** with all of it on one bone (e.g. `spine.002`) and tick **Hard**.
+- On the back or the arms (spikes, fins): leave **Rides the head** off. Each vertex then takes the weights of the skin nearest it. For a long spike that should stay straight, give it **Own weights** with all of it on one main bone (e.g. `spine.002`; not one of the helper bones: Apparel.md's Settings reference) and tick **Hard**.
 - Root it a little into the skin, so no gap shows when the body is a Thin type.
 
 ## The file

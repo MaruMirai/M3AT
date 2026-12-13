@@ -74,7 +74,7 @@
   <M3AT_TalkingMouthsTip>使用 Facial Animation 时，小人说话时嘴巴会一张一合：聊天、参加派对、探望病人、发表演讲时。使用每张脸自带的张嘴贴图。关闭：嘴巴只按 Facial Animation 的方式活动。</M3AT_TalkingMouthsTip>
   <M3AT_HairShadow>脸上的头发阴影</M3AT_HairShadow>
   <M3AT_HairShadowTip>刘海和发丝在脸上投下柔和的阴影：无论从哪个角度看，阴影总是出现在你所见的头发边缘下方。关闭：头发下的脸部均匀受光。</M3AT_HairShadowTip>
-  <M3AT_CelFace>改进的脸部阴影</M3AT_CelFace>
+  <M3AT_CelFace>双色调脸部阴影</M3AT_CelFace>
   <M3AT_CelFaceTip>脸部以两种干净的色调上色：亮部和柔和的粉色阴影，沿脸颊呈弧形，而不是3D头部的平面。关闭：按头部形状上色。</M3AT_CelFaceTip>
   <M3AT_Blush>红润的脸颊</M3AT_Blush>
   <M3AT_BlushTip>在脸颊上画上柔和的粉色腮红；男性较淡。</M3AT_BlushTip>
@@ -213,6 +213,7 @@
   <M3AT_SlabScale>按贴图绘制的武器</M3AT_SlabScale>
   <M3AT_SlabScaleTip>没有 3D 模型的武器（多数其他模组的武器，或关闭 IsoRim 武器模型时的所有武器）会以从贴图切出的扁平板绘制，比 3D 模型显得更长。此项将其缩小以与模型相称，在上方各武器类型尺寸的基础上再相乘（默认 {0}）。</M3AT_SlabScaleTip>
   <M3AT_ResetWeaponSizes>重置武器尺寸</M3AT_ResetWeaponSizes>
+  <M3AT_ResetSlider>重置</M3AT_ResetSlider>
   <M3AT_Performance>性能</M3AT_Performance>
   <M3AT_GpuSkinning>在显卡上计算动画</M3AT_GpuSkinning>
   <M3AT_GpuSkinningTip>在显卡上把每个小人的身体、衣服和头发摆成当前姿势，画面中小人多时快得多。如果小人看起来破碎或被拉伸，请关闭此项，改用旧方式计算动画。</M3AT_GpuSkinningTip>
@@ -496,14 +497,12 @@
   <M3AT_PolyAboutTip>这里显示的面数为什么重要，以及多少算轻、多少算重。</M3AT_PolyAboutTip>
   <M3AT_PolyAboutTitle>关于多边形面数</M3AT_PolyAboutTitle>
   <M3AT_PolyAboutText>面数更高的模型会给 M3AT 的动画系统带来很大的性能负担，而画面几乎没有提升。\n\n&lt;b&gt;M3AT 自带模型的面数，供参考&lt;/b&gt;\n  小人身体：{0} 个面\n  衬衫：{1}\n  风衣：{2}\n  动力装甲：{3}\n  猫耳（一对）：{4}{5}\n\nM3AT 会自动把过高的面数降到更合理的水平（可在“自动优化”中设置），但从一开始就做好优化的内容，性能和画面都是最好的。\n\n正在为 M3AT 制作内容？M3AT 附带的服装指南（在模组的 Docs 文件夹中）可以帮助你或 AI 以最佳方式完成。</M3AT_PolyAboutText>
-  <M3AT_OpenOptions>M3AT 选项</M3AT_OpenOptions>
-  <M3AT_OpenOptionsTip>打开 M3AT 的模组选项。</M3AT_OpenOptionsTip>
   <M3AT_PolyAboutGuides>打开指南文件夹</M3AT_PolyAboutGuides>
   <M3AT_PolyAboutBodyChanged>当前使用的身体已被 {0} 修改：{1} 个面。</M3AT_PolyAboutBodyChanged>
   <M3AT_BodyCopy>M3AT 正从 {0} 自带的 M3AT 副本运行，因此绘制的身体和服装来自该模组，可能与 M3AT 原版不同。</M3AT_BodyCopy>
   <M3AT_BodyCopyChanged>M3AT 正从 {0} 自带的 M3AT 副本运行，其身体已被修改：{1} 个面（M3AT 原版：{2}）。</M3AT_BodyCopyChanged>
-  <M3AT_ContentButton>底栏上的 M3AT 按钮</M3AT_ContentButton>
-  <M3AT_ContentButtonTip>有内容包启用时，在游戏底栏显示 M3AT 按钮，可在地图上打开“内容”标签页中的内容包列表。</M3AT_ContentButtonTip>
+  <M3AT_ContentButton>显示 M3AT 主标签页</M3AT_ContentButton>
+  <M3AT_ContentButtonTip>在游戏底栏显示 M3AT 按钮。它在地图上打开 M3AT 的主标签页，标签与这些选项相同（选项、内容等），更改会即时显示在小人身上。</M3AT_ContentButtonTip>
   <M3AT_ContentNotLoaded>M3AT 小人加载后才能找到内容包：请先在 3D 视图中打开一个存档。</M3AT_ContentNotLoaded>
   <M3AT_ContentNone>没有启用的内容包。内容包是为 M3AT 小人提供自己的部件或服装的模组；模组作者请参阅 M3AT 文件夹中的 Docs/RacePacks.md。</M3AT_ContentNone>
   <M3AT_ContentSummary>{0} · {1} 件服装 · 种族：{2}</M3AT_ContentSummary>
@@ -602,29 +601,27 @@
   <M3AT_PackPaintTip>用这件服装自己的贴图（按游戏的上色方式）为内容包的模型上色，保留模型形状。适用于颜色不对的模型。</M3AT_PackPaintTip>
   <M3AT_LookTitle>M3AT 外观</M3AT_LookTitle>
   <M3AT_GarmentDetail>自动优化</M3AT_GarmentDetail>
-  <M3AT_GarmentDetail_0>较低面数</M3AT_GarmentDetail_0>
-  <M3AT_GarmentDetail_1>默认</M3AT_GarmentDetail_1>
-  <M3AT_GarmentDetail_2>无</M3AT_GarmentDetail_2>
-  <M3AT_GarmentDetail_3>较高面数</M3AT_GarmentDetail_3>
-  <M3AT_GarmentDetailRange>{0}（M3AT 的 {1} 倍，{2}-{3} 个面）</M3AT_GarmentDetailRange>
+  <M3AT_GarmentDetail_1>开</M3AT_GarmentDetail_1>
+  <M3AT_GarmentDetail_2>关</M3AT_GarmentDetail_2>
+  <M3AT_GarmentDetailOn>{0}（最多 {1} / {2} / {3} 个面）</M3AT_GarmentDetailOn>
   <M3AT_GarmentDetailUpTo>{0}（最多 {1} 个面）</M3AT_GarmentDetailUpTo>
-  <M3AT_GarmentDetailTip>将其他模组中面数较高的模型重建为较低面数，以 M3AT 类似服装的面数为准；边长超过 {4} 像素的贴图会被缩小。\n\n较低面数：最多为 M3AT 的 {1} 倍，削减最多，适合较慢的电脑。\n默认：最多为 M3AT 的 {0} 倍。\n较高面数：最多为 M3AT 的 {2} 倍，保留更多作者的细节。\n无：按作者原样保留，最多 {5} 个面，贴图上限加倍。\n\n本次已优化：{6} 件；内容切换器和错误报告中会列出。重启游戏后生效。</M3AT_GarmentDetailTip>
+  <M3AT_GarmentDetailTip>将其他模组中超出预算的服装重建为较少的面，边长超过 {3} 像素的贴图会被缩小。预算按大小而定：小件服饰（帽子、面具、手套、鞋、腰带）{0} 个面，全身服饰（护甲套装、长袍、连衣裙） {2}，其他一律 {1}。M3AT 自己的服装都远低于这些数。\n\n关：按作者原样保留，最多 {4} 个面，贴图上限加倍。\n\n本次已优化：{5} 件；内容切换器和错误报告中会列出。重启游戏后生效。</M3AT_GarmentDetailTip>
   <M3AT_ContentPatches>修改了 M3AT 自己的 {0} 个方法，其中一些每帧都会运行。使用 M3AT API 的内容包无需这样做。</M3AT_ContentPatches>
   <M3AT_ContentHairStyles>{0} 种头发和胡须的 3D 模型，平均每个 {1} 个多边形，完整绘制（“头发细节”不会简化它们）。</M3AT_ContentHairStyles>
   <M3AT_HintOther>以 M3AT 无法识别的方式修改了 M3AT 的代码；切换为 M3AT 的会移除这些修改。</M3AT_HintOther>
   <M3AT_CostTris>{0} 个面</M3AT_CostTris>
-  <M3AT_GarmentDetailBody>&lt;color=#ffcc59&gt;{0} 修改了 M3AT 的身体：身体 {1} 个面，现在 {2}；M3AT 自己的服装 {3}，现在 {4}。M3AT 在任何等级下都无法自动优化这些：此选项只减轻其他模组自己的服装。在内容切换器中选择 M3AT 的身体即可撤销。&lt;/color&gt;</M3AT_GarmentDetailBody>
+  <M3AT_GarmentDetailBody>&lt;color=#ffcc59&gt;{0} 修改了 M3AT 的身体：身体 {1} 个面，现在 {2}；M3AT 自己的服装 {3}，现在 {4}。M3AT 无法自动优化这些：此选项只减轻其他模组自己的服装。在内容切换器中选择 M3AT 的身体即可撤销。&lt;/color&gt;</M3AT_GarmentDetailBody>
   <M3AT_CostTrisCut>{0} 个面（M3AT 已从 {1} 自动优化）</M3AT_CostTrisCut>
   <M3AT_CostItem>{0} · M3AT 的：{1}</M3AT_CostItem>
-  <M3AT_CostTrisTip>服装的每个面都会在每一帧为每个穿着它的人绘制，所以服装越轻，殖民者多时游戏越流畅。\n\n作为参照，M3AT 自己的：整个身体 {0} 个面，一件衬衫 {1}，动力装甲 {2}。其他模组的服装最多可为 M3AT 同类服装的 {3} 倍：这件为 {4}。超过时 M3AT 会在加载时将其优化。\n\n绿色：轻。黄色：在预算内。红色：超出预算。</M3AT_CostTrisTip>
+  <M3AT_CostTrisTip>服装的每个面都会在每一帧为每个穿着它的人绘制，所以服装越轻，殖民者多时游戏越流畅。\n\n作为参照，M3AT 自己的：整个身体 {0} 个面，一件衬衫 {1}，动力装甲 {2}。其他模组的服装最多：小件服饰（帽子、面具、手套、鞋、腰带）{3} 个面，全身服饰（护甲套装、长袍、连衣裙） {5}，其他 {4}：这件为 {6}。这些是上限，不是目标。超过时 M3AT 会在加载时将其优化。\n\n绿色：轻。黄色：在预算内。红色：超出预算。</M3AT_CostTrisTip>
   <M3AT_CostVsOurs>约为 M3AT 对应服装的 {0} 倍（{1} 个面）。</M3AT_CostVsOurs>
   <M3AT_CostTextureCut>其贴图边长原为 {0} 像素，已缩小到 {1}（预算为 {2}）。</M3AT_CostTextureCut>
   <M3AT_CostColony>当前着装下的殖民者：{1} 人共 {0} 个面，每人 {2}。</M3AT_CostColony>
   <M3AT_CostColonyTip>按绘制计算的身体和服装。M3AT 的身体加一整套 M3AT 自己的服装约为 {0}；每人超过 {1} 时，画面中人多就会明显影响性能。</M3AT_CostColonyTip>
   <M3AT_CostPawn>绘制为 {0} 个面（身体和服装）。</M3AT_CostPawn>
   <M3AT_CostPack>{0} 件服装，原始面数平均 {1}；{2} 件已优化，{3} 张贴图已缩小</M3AT_CostPack>
-  <M3AT_CostPackOver>；{0} 件超出预算（“优化模组内容”为“无”时保留原样）</M3AT_CostPackOver>
-  <M3AT_CostPackTip>每件服装按各自的预算：M3AT 同类服装的 {0} 倍（至少 {1} 个面），贴图边长 {2} 像素。红色表示内容包有服装超出预算。</M3AT_CostPackTip>
+  <M3AT_CostPackOver>；{0} 件超出预算（自动优化关闭时保留原样）</M3AT_CostPackOver>
+  <M3AT_CostPackTip>每件服装按各自的预算：小件服饰 {0} 个面，全身服饰（护甲套装、长袍、连衣裙） {2}，其他 {1}；贴图边长 {3} 像素。红色表示内容包有服装超出预算。</M3AT_CostPackTip>
   <M3AT_CostMeasured>实测：每帧 {0} 毫秒（±{1}），绘制 {2} 人，{3}。</M3AT_CostMeasured>
   <M3AT_CostMeasuredSmall>实测：小到无法分辨（±{0} 毫秒），绘制 {1} 人，{2}。</M3AT_CostMeasuredSmall>
   <M3AT_CostNotMeasured>尚未测量。</M3AT_CostNotMeasured>
@@ -647,6 +644,7 @@
   <M3AT_BodyChoiceM3ATTip>M3AT 自带的身体，原样。</M3AT_BodyChoiceM3ATTip>
   <M3AT_BodyChibi>M3AT Q版（默认）</M3AT_BodyChibi>
   <M3AT_BodyStyle>M3AT {0}</M3AT_BodyStyle>
+  <M3AT_BodyStyleExperimental>M3AT {0}（实验性）</M3AT_BodyStyleExperimental>
   <M3AT_BodyStyleTip>M3AT自带的身体{0}，用于所有小人。立即生效，无需重启。</M3AT_BodyStyleTip>
   <M3AT_BodyChoiceStylesNote>成年小人。立即生效。</M3AT_BodyChoiceStylesNote>
   <M3AT_BodyChosenAbove>身体：{0}，在顶部的“身体”中选择。</M3AT_BodyChosenAbove>

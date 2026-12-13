@@ -204,7 +204,8 @@ def save(dry):
         print('(--dry: nothing written)')
         return
     stamp = time.strftime('%Y-%m-%d_%H%M%S')
-    keep = os.path.join(ROOT, 'Models', 'unused', 'loop_editor_backups', stamp + '_tool')
+    # (LOOP_BACKUPS: another folder for them; the modders' copy of this tool keeps them beside their library)
+    keep = os.path.join(os.environ.get('LOOP_BACKUPS') or os.path.join(ROOT, 'Models', 'unused', 'loop_editor_backups'), stamp + '_tool')
     os.makedirs(keep, exist_ok=True)
     shutil.copy2(common.LOOPS_JSON, keep)
     shutil.copy2(common.GARMENTS_JSON, keep)

@@ -74,7 +74,7 @@
   <M3AT_TalkingMouthsTip>With Facial Animation, a pawn's mouth opens and shuts as it talks: chatting with someone, at a party, visiting a patient, giving a speech. Uses each face's own open mouth. Off: mouths only move as Facial Animation moves them.</M3AT_TalkingMouthsTip>
   <M3AT_HairShadow>Hair shadow on the face</M3AT_HairShadow>
   <M3AT_HairShadowTip>A soft shadow of the fringe and locks on the face: it always shows just under the hair's edge as you see it, from any angle. Off: the face is lit evenly under the hair.</M3AT_HairShadowTip>
-  <M3AT_CelFace>Improved face shading</M3AT_CelFace>
+  <M3AT_CelFace>Two-tone face shading</M3AT_CelFace>
   <M3AT_CelFaceTip>The face is shaded in two clean tones, lit and a soft rosy shadow, curving round the cheeks, instead of the 3D head's flat planes. Off: the face is shaded by the head's shape.</M3AT_CelFaceTip>
   <M3AT_Blush>Rosy cheeks</M3AT_Blush>
   <M3AT_BlushTip>A soft pink blush on the cheeks; lighter on men.</M3AT_BlushTip>
@@ -213,6 +213,7 @@
   <M3AT_SlabScale>Sprite-Slab Weapons</M3AT_SlabScale>
   <M3AT_SlabScaleTip>Weapons with no 3D model (most other mods' weapons, or every weapon with IsoRim's weapon models off) are drawn as a flat slab cut from their picture, which comes out longer than the 3D models. This shrinks them to match, on top of each weapon type's size above (default {0}).</M3AT_SlabScaleTip>
   <M3AT_ResetWeaponSizes>Reset weapon sizes</M3AT_ResetWeaponSizes>
+  <M3AT_ResetSlider>Reset</M3AT_ResetSlider>
   <M3AT_Performance>Performance</M3AT_Performance>
   <M3AT_GpuSkinning>Animate on the graphics card</M3AT_GpuSkinning>
   <M3AT_GpuSkinningTip>Moves each pawn's body, clothes and hair into its pose on the graphics card, which is much faster with many pawns in view. Turn it off if pawns look broken or stretched, to animate them the old way.</M3AT_GpuSkinningTip>
@@ -496,14 +497,12 @@ Before you start, point the camera at your colonists the way you usually play an
   <M3AT_PolyAboutTip>Why the poly counts shown here matter, and what is light or heavy.</M3AT_PolyAboutTip>
   <M3AT_PolyAboutTitle>About poly counts</M3AT_PolyAboutTitle>
   <M3AT_PolyAboutText>Models with higher poly counts are performance heavy on M3AT's animation system with little visual benefit.\n\n&lt;b&gt;M3AT's counts, for reference&lt;/b&gt;\n  Pawn body: {0} polys\n  Shirt: {1}\n  Duster: {2}\n  Power armour: {3}\n  Cat ears pair: {4}{5}\n\nM3AT automatically reduces extreme poly counts to more reasonable levels (set in Auto Optimization), but content created as optimized will provide the best performance and looks.\n\nMaking something for M3AT? M3AT's apparel guides (in the mod's Docs folder) can help you or an AI do it in the best way.</M3AT_PolyAboutText>
-  <M3AT_OpenOptions>M3AT options</M3AT_OpenOptions>
-  <M3AT_OpenOptionsTip>Opens M3AT's mod options.</M3AT_OpenOptionsTip>
   <M3AT_PolyAboutGuides>Open the guides folder</M3AT_PolyAboutGuides>
   <M3AT_PolyAboutBodyChanged>The body in use has been changed by {0}: {1} polys.</M3AT_PolyAboutBodyChanged>
   <M3AT_BodyCopy>M3AT is running from {0}'s own copy of it, so the body and garments drawn are that mod's and may differ from M3AT's.</M3AT_BodyCopy>
   <M3AT_BodyCopyChanged>M3AT is running from {0}'s own copy of it, whose body has been changed: {1} polys (M3AT's: {2}).</M3AT_BodyCopyChanged>
-  <M3AT_ContentButton>M3AT button on the bottom bar</M3AT_ContentButton>
-  <M3AT_ContentButtonTip>Shows an M3AT button on the bottom bar in game while content packs are active, which opens the Content tab's list of packs over the map.</M3AT_ContentButtonTip>
+  <M3AT_ContentButton>Show M3AT Main Tab</M3AT_ContentButton>
+  <M3AT_ContentButtonTip>Shows an M3AT button on the bottom bar in game. It opens M3AT's main tab over the map, with the same tabs as these options (Options, Content and more), so changes show on your pawns as you make them.</M3AT_ContentButtonTip>
   <M3AT_ContentNotLoaded>Content packs are found once M3AT's figures have loaded: open a game in the 3D view first.</M3AT_ContentNotLoaded>
   <M3AT_ContentNone>No content packs are active. A content pack is a mod that gives M3AT's figures their own parts or clothes; modders can see Docs/RacePacks.md in M3AT's folder.</M3AT_ContentNone>
   <M3AT_ContentSummary>{0} · {1} garments · races: {2}</M3AT_ContentSummary>
@@ -602,29 +601,27 @@ Before you start, point the camera at your colonists the way you usually play an
   <M3AT_PackPaintTip>Paint the pack's garment with this clothing's own sprites, as the game colours them, keeping the garment's shape. For a garment whose colours come out wrong.</M3AT_PackPaintTip>
   <M3AT_LookTitle>M3AT look</M3AT_LookTitle>
   <M3AT_GarmentDetail>Auto Optimization</M3AT_GarmentDetail>
-  <M3AT_GarmentDetail_0>Lower poly</M3AT_GarmentDetail_0>
-  <M3AT_GarmentDetail_1>Default</M3AT_GarmentDetail_1>
-  <M3AT_GarmentDetail_2>None</M3AT_GarmentDetail_2>
-  <M3AT_GarmentDetail_3>Higher poly</M3AT_GarmentDetail_3>
-  <M3AT_GarmentDetailRange>{0} ({1}× M3AT's, {2}-{3} polys)</M3AT_GarmentDetailRange>
+  <M3AT_GarmentDetail_1>On</M3AT_GarmentDetail_1>
+  <M3AT_GarmentDetail_2>Off</M3AT_GarmentDetail_2>
+  <M3AT_GarmentDetailOn>{0} (up to {1} / {2} / {3} polys)</M3AT_GarmentDetailOn>
   <M3AT_GarmentDetailUpTo>{0} (up to {1} polys)</M3AT_GarmentDetailUpTo>
-  <M3AT_GarmentDetailTip>Rebuilds higher poly modded models with lower polys based on M3AT's counts for similar garments, and images larger than {4} pixels a side are shrunk.\n\nLower poly: up to {1} times M3AT's, cutting the most, for slower computers.\nDefault: up to {0} times M3AT's.\nHigher poly: up to {2} times M3AT's, keeping more of their makers' detail.\nNone: kept as their makers made them, up to {5} polys and twice the image size.\n\nOptimized this session: {6}; the content switcher and the bug report list them. Takes effect after a restart.</M3AT_GarmentDetailTip>
+  <M3AT_GarmentDetailTip>Rebuilds other mods' garments that are over their budget with fewer polys, and shrinks their images larger than {3} pixels a side. The budget goes by size: {0} polys for small apparel (hats, masks, gloves, footwear, belts), {2} for full-body apparel (armour suits, robes, dresses), {1} for everything else. M3AT's own garments are well under these.\n\nOff: kept as their makers made them, up to {4} polys and twice the image size.\n\nOptimized this session: {5}; the content switcher and the bug report list them. Takes effect after a restart.</M3AT_GarmentDetailTip>
   <M3AT_ContentPatches>Changes {0} of M3AT's own methods, some of which run every frame. A pack using M3AT's API needs none.</M3AT_ContentPatches>
   <M3AT_ContentHairStyles>3D models for {0} hair and beard styles, {1} polys each on average, drawn whole (Hair detail doesn't simplify them).</M3AT_ContentHairStyles>
   <M3AT_HintOther>Changes M3AT's code in ways M3AT can't name; switching to M3AT's takes those changes off.</M3AT_HintOther>
   <M3AT_CostTris>{0} polys</M3AT_CostTris>
-  <M3AT_GarmentDetailBody>&lt;color=#ffcc59&gt;{0} changes M3AT's body: the body {1} polys, now {2}; M3AT's own garments {3}, now {4}. M3AT can't auto-optimize those at any level: this option lightens only other mods' own garments. Choose M3AT's body in the content switcher to undo it.&lt;/color&gt;</M3AT_GarmentDetailBody>
+  <M3AT_GarmentDetailBody>&lt;color=#ffcc59&gt;{0} changes M3AT's body: the body {1} polys, now {2}; M3AT's own garments {3}, now {4}. M3AT can't auto-optimize those: this option lightens only other mods' own garments. Choose M3AT's body in the content switcher to undo it.&lt;/color&gt;</M3AT_GarmentDetailBody>
   <M3AT_CostTrisCut>{0} polys (M3AT auto-optimized from {1})</M3AT_CostTrisCut>
   <M3AT_CostItem>{0} · M3AT's: {1}</M3AT_CostItem>
-  <M3AT_CostTrisTip>Every poly of a garment is drawn for every person wearing it, every frame, so lighter garments mean a smoother game with more colonists.\n\nFor scale, M3AT's own: its whole body {0} polys, a shirt {1}, power armour {2}. A garment from another mod may have {3} times as many as M3AT's own garment for the same thing: {4} for this one. Over it, M3AT optimizes the garment as it loads.\n\nGreen: light. Amber: within the budget. Red: over it.</M3AT_CostTrisTip>
+  <M3AT_CostTrisTip>Every poly of a garment is drawn for every person wearing it, every frame, so lighter garments mean a smoother game with more colonists.\n\nFor scale, M3AT's own: its whole body {0} polys, a shirt {1}, power armour {2}. A garment from another mod may have up to {3} polys if small (hats, masks, gloves, footwear, belts), {5} if full body (torso and legs), {4} otherwise: {6} for this one. These are upper limits, not targets. Over it, M3AT optimizes the garment as it loads.\n\nGreen: light. Amber: within the budget. Red: over it.</M3AT_CostTrisTip>
   <M3AT_CostVsOurs>About {0} times M3AT's equivalent ({1} polys).</M3AT_CostVsOurs>
   <M3AT_CostTextureCut>Its image was {0} pixels a side, shrunk to {1} (the budget is {2}).</M3AT_CostTextureCut>
   <M3AT_CostColony>Colony poly count: {0} polys for {1} people, {2} each.</M3AT_CostColony>
   <M3AT_CostColonyTip>Body and clothes, as drawn. M3AT's body with a full outfit of its own garments comes to about {0}; over {1} a person starts to cost noticeably with many people on screen.</M3AT_CostColonyTip>
   <M3AT_CostPawn>Drawn as {0} polys (body and clothes).</M3AT_CostPawn>
   <M3AT_CostPack>{0} garments, {1} polys on average as made; {2} optimized, {3} images shrunk</M3AT_CostPack>
-  <M3AT_CostPackOver>; {0} over budget kept as made (Auto Optimization: None)</M3AT_CostPackOver>
-  <M3AT_CostPackTip>Each garment against its budget: {0} times M3AT's own garment for the same thing (at least {1} polys), images of {2} pixels a side. Red means some of the pack's garments were over it.</M3AT_CostPackTip>
+  <M3AT_CostPackOver>; {0} over budget kept as made (Auto Optimization off)</M3AT_CostPackOver>
+  <M3AT_CostPackTip>Each garment against its budget: {0} polys for small apparel, {2} for full-body apparel (armour suits, robes, dresses), {1} for everything else; images of {3} pixels a side. Red means some of the pack's garments were over it.</M3AT_CostPackTip>
   <M3AT_CostMeasured>Measured: {0} ms a frame (±{1}) with {2} people drawn, {3}.</M3AT_CostMeasured>
   <M3AT_CostMeasuredSmall>Measured: too small to tell (±{0} ms) with {1} people drawn, {2}.</M3AT_CostMeasuredSmall>
   <M3AT_CostNotMeasured>Not measured yet.</M3AT_CostNotMeasured>
@@ -647,6 +644,7 @@ Before you start, point the camera at your colonists the way you usually play an
   <M3AT_BodyChoiceM3ATTip>M3AT's own body, as made.</M3AT_BodyChoiceM3ATTip>
   <M3AT_BodyChibi>M3AT Chibi (default)</M3AT_BodyChibi>
   <M3AT_BodyStyle>M3AT {0}</M3AT_BodyStyle>
+  <M3AT_BodyStyleExperimental>M3AT {0} (experimental)</M3AT_BodyStyleExperimental>
   <M3AT_BodyStyleTip>A body of M3AT's own, {0}, for every pawn. Takes effect at once; no restart.</M3AT_BodyStyleTip>
   <M3AT_BodyChoiceStylesNote>Grown pawns. Takes effect at once.</M3AT_BodyChoiceStylesNote>
   <M3AT_BodyChosenAbove>Body: {0}, chosen under Body at the top.</M3AT_BodyChosenAbove>

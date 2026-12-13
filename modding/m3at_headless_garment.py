@@ -1,4 +1,4 @@
-# A garment made from M3AT's own body with no clicking: the recommended way for scripts and AI assistants (Docs/AGENTS.md).
+# A quick garment made from M3AT's own body by bone, with no clicking (loops, m3at_loops.py beside this file, are the recommended way: Docs/Loops.md).
 #
 # It runs the garment kit (m3at_garment_kit.py, beside this file) in Blender without a window: imports M3AT's body,
 # selects the body's faces weighted to the bones you name, pushes them out off the skin as a garment (the kit's

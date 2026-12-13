@@ -7982,7 +7982,8 @@ namespace M3AT
             skin.DrawHair(fig, hair, mask, at, yaw, size, hairColour, skinColour);
             if (!headless && !skin.HidesFace(mask, wornBuffer))
             {
-                skin.DrawFaceShade(fig, at, yaw, size, skinColour, pawn.gender == Gender.Male);   // the face's cel-shaded skin (FaceShading.cs)
+                skin.DrawFaceShade(fig, at, yaw, size, skinColour, pawn.gender == Gender.Male,
+                    fur > 0 ? skin.CoatFace() : null);   // the face's cel-shaded skin (FaceShading.cs), a Furskin pawn's coat in it
                 skin.DrawHairShadow(fig, at, yaw, size, skinColour);   // the hair's shadow on the face (HairShadow.cs)
             }
             string ridgeDesign = headless ? null : RidgesOf(pawn);

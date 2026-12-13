@@ -102,6 +102,7 @@ def main():
     ap.add_argument("--name")
     ap.add_argument("--loop", type=int, nargs=2, metavar=("FIRST", "FRAMES"), help="this loop, not the one found (e.g. one strike, for a short loop)")
     ap.add_argument("--specks", type=int, default=-1, help="px: keep only the figure's piece and what is within this of it (a detached muzzle flash off; -1 keeps all)")
+    ap.add_argument("--glow", type=float, default=0, help="keep light added apart from the figure (a muzzle flash) as a see-through glow, its opacity the light added times this (1: as in the game)")
     ap.add_argument("--blend", type=int, default=0, help="frames of crossfade: that many frames after the loop's end are cut too and faded into its first ones, for a gesture whose two ends never quite match (a mouth mid-word)")
     ap.add_argument("--keep-pops", action="store_true", help="leave single-frame pops (a pose there for one frame) in")
     ap.add_argument("--oneshot", type=int, default=0, help="no loop: the first this many frames (from --from) as they come")
@@ -165,6 +166,27 @@ def main():
             keep = cf.largest_and_near(px[..., 3] > 0, a.specks)
             px[..., 3] = np.where(keep, px[..., 3], 0)
             im = Image.fromarray(px, "RGBA")
+        if a.glow > 0:
+            # (--glow G, 2026-12-13: what lies apart from the figure and only adds light, M3AT's muzzle flash, kept as a
+            # see-through glow: its colour the light it added (with minus without), its opacity that amount times G. Unmixed
+            # from the carpet as a solid it came out a greenish blob.)
+            t = tags[first + int(os.path.basename(p)[:4])]
+            A = np.asarray(Image.open(os.path.join(folder, t + "_with.png")).convert("RGB").crop((x0, y0, x1, y1))).astype(np.float32)
+            B = np.asarray(Image.open(os.path.join(folder, t + "_wo0.png")).convert("RGB").crop((x0, y0, x1, y1))).astype(np.float32)
+            changed = np.abs(A - B).max(axis=2) > 9
+            body = cf.largest_and_near(changed, 2)
+            apart = changed & ~body
+            if apart.any():
+                added = np.clip(A - B, 0, None)
+                most = added.max(axis=2)
+                glow = cf.grow(apart, 10) & ~cf.grow(body, 1) & (most > 2)
+                px = np.asarray(im).copy()
+                rgb = added / np.maximum(most, 1)[..., None] * 255
+                alpha = np.clip(most * a.glow, 0, 255)
+                px[glow, :3] = rgb[glow].round().astype(np.uint8)
+                px[glow, 3] = np.maximum(px[glow, 3], alpha[glow].round().astype(np.uint8))
+                im = Image.fromarray(px, "RGBA")
+                print("  glow kept in frame", k, int(glow.sum()), "px", flush=True)
         if k < n:
             im.save(os.path.join(out, "loop", "f%04d.png" % k))
         images.append(im)

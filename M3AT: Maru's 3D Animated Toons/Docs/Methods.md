@@ -1,6 +1,6 @@
 # Methods for scripts and AI assistants
 
-This page is for AI assistants and anyone writing scripts that make or change M3AT garments. It gives the methods step by step, with the numbers that worked and the checks to run, so that a script can repeat results M3AT's own garments were made with. People cutting garments by hand in Blender want [Apparel.md](Apparel.md) instead; this page builds on it and doesn't repeat it (offsets per layer, settings, the file format and bone names are there).
+This page is for AI assistants and anyone writing scripts that make or change M3AT garments. **First, use the loop tool** ([Loops.md](Loops.md)): it does the cutting this page describes (hem paths from a curve or from a hand-drawn example, snapping, trimming, lifting a hem over trousers, meeting another garment's hem), and its garments are cut again if the body changes. This page is for what it doesn't do: garments cut by hand or by your own script, their textures, and the checks every cut should pass, with the methods step by step and the numbers that worked. People cutting garments by hand in Blender want [Apparel.md](Apparel.md); this page builds on it and doesn't repeat it (offsets per layer, settings, the file format and bone names are there).
 
 Units: cells (1 Blender unit in the garment kit), in Blender's axes with the figure facing -Y, on the kit's `M3AT_Body` at rest. Every distance below is in cells unless it says otherwise.
 
@@ -8,19 +8,21 @@ Units: cells (1 Blender unit in the garment kit), in Blender's axes with the fig
 
 1. [Terms](#terms)
 2. [The rule for cuts](#the-rule-for-cuts)
-3. [A hem path from a curve](#a-hem-path-from-a-curve)
-4. [A hem path learnt from a hand-drawn example](#a-hem-path-learnt-from-a-hand-drawn-example)
-5. [Cutting a garment along a path](#cutting-a-garment-along-a-path)
-6. [Trimming the rim](#trimming-the-rim)
-7. [Lifting the hem over the garment beneath](#lifting-the-hem-over-the-garment-beneath)
-8. [Moving the hem band's texture](#moving-the-hem-bands-texture)
-9. [Re-cutting a garment that was cut from another](#re-cutting-a-garment-that-was-cut-from-another)
-10. [Checks after every cut](#checks-after-every-cut)
-11. [Mistakes we made](#mistakes-we-made)
+3. [What the loop tool does for you](#what-the-loop-tool-does-for-you)
+4. [Your own script: the methods the tool uses](#your-own-script-the-methods-the-tool-uses)
+5. [A hem path from a curve](#a-hem-path-from-a-curve)
+6. [A hem path learnt from a hand-drawn example](#a-hem-path-learnt-from-a-hand-drawn-example)
+7. [Cutting a garment along a path](#cutting-a-garment-along-a-path)
+8. [Trimming the rim](#trimming-the-rim)
+9. [Lifting the hem over the garment beneath](#lifting-the-hem-over-the-garment-beneath)
+10. [Moving the hem band's texture](#moving-the-hem-bands-texture)
+11. [Re-cutting a garment that was cut from another](#re-cutting-a-garment-that-was-cut-from-another)
+12. [Checks after every cut](#checks-after-every-cut)
+13. [Mistakes we made](#mistakes-we-made)
 
 ## Terms
 
-- **Body-faced garment**: one made from the body's faces pushed out (Apparel.md, Approach 2). Each of its vertices stands straight out from one body vertex, at the garment's own distance off the skin: its layer's offset (Apparel.md's table), plus any extra.
+- **Body-faced garment**: one cut from the body's faces and pushed out (Apparel.md, Approach 2: by loops or by selecting faces). Each of its vertices stands straight out from one body vertex, at the garment's own distance off the skin: its layer's offset (Apparel.md's table), plus any extra.
 - **A garment vertex's body vertex**: the body vertex nearest it, when its distance from it is within about 0.0025 of the garment's usual distance off the skin (the commonest distance among its vertices). Vertices further off (a pocket, a ruffle, a collar standing out) stand for no body vertex.
 - **Garment place of a body vertex**: where the garment's vertex over it is. For a body vertex the garment doesn't cover, use the body vertex moved out along its normal by the garment's usual distance. Work everything below out at garment places, so the result lands on the garment's own surface.
 - **Body triangles**: the body's triangles as Blender triangulates them (`mesh.loop_triangles`), which is how they are exported.
@@ -32,9 +34,27 @@ Every triangle of a body-faced garment should be a body triangle, or a piece of 
 
 - every hem point is a body vertex, or lies on a body edge;
 - inside each body triangle, the hem is one straight piece from edge to edge, or from a corner to an edge;
-- a crossed triangle keeps a triangle (one corner kept), or a four-sided piece split into two triangles along its shorter diagonal.
+- a crossed triangle keeps a triangle (one corner kept), or a four-sided piece split into two triangles, the way whose smallest angle is larger.
 
-Why: the garment's triangles then match the skin's and those of every other garment made from the same faces, so they bend with the same weights and never cross in a pose. M3AT hides a triangle under another garment only when that garment covers all of it, and it can do that cleanly only where triangles line up. A cut on a plane or a free line breaks all of this, and adds triangles: M3AT's shirt came to 290 triangles with a plane cut and 258 with the same hem on the body's edges.
+Why: the garment's triangles then match the skin's and those of every other garment made from the same faces, so they bend with the same weights and never cross in a pose. M3AT hides a triangle under another garment only when that garment covers all of it, and it can do that cleanly only where triangles line up. A cut on a plane or a free line breaks all of this, and adds triangles. M3AT pins every hem point that lies on a body edge to that edge as the body bends (Apparel.md, Cutting clean hems), so a hem across long triangles doesn't sink into a bent joint.
+
+## What the loop tool does for you
+
+So you don't write it again:
+
+- **A hem from a curve:** a loop is a curve of control points on the bones; the tool lays it on the skin and finds the cheapest closed path near it on the body's edges and across its triangles, with `snap` setting how far it may stray onto the body's own rings ([Loops.md](Loops.md#how-a-hem-is-found-and-snapping)). It reports where the hem landed against the curve, per side.
+- **A hem from a hand-drawn example:** `learn <garment file> <name>=top|bottom|...` lays a garment's open edge loops on the body as new loops, so a person's hand-cut hem becomes a loop that cuts every garment ([Loops.md](Loops.md)).
+- **Symmetry:** a loop round the middle is solved on one side and mirrored; a limb's loop is drawn on the left and mirrored.
+- **Clipping, keeping and splitting:** every body triangle a hem touches is clipped once per loop, crossings shared by both triangles of an edge, kept pieces flooded from the garment's seeds, four-sided pieces split for their angles.
+- **The offset**, eased where a thick layer would turn a small face over (the wrist).
+- **`lift`** (below) and **`meet`** (two garments cut on one loop meet edge to edge at a given offset).
+- **Checks:** hem rings against loops, edges over two faces, thin triangles and where they are, and pictures with skin showing through in poses.
+
+What it can't do yet: a hem that isn't a closed loop round the trunk or a limb (a one-sided sash, a side opening, a wrap's overlap), and anything standing off the skin of its own (a collar, a pocket, a ruffle). Cut those by hand, or build on a loop-cut garment and keep your edit separate (the next build replaces the loop-cut file).
+
+## Your own script: the methods the tool uses
+
+For a hem the loop tool can't make, here is how it is done, step by step, as M3AT's own garments were cut before the tool and as the tool still cuts them.
 
 ## A hem path from a curve
 
@@ -83,6 +103,8 @@ These thin triangles come from a hem traced just past a fold of the garment, usu
 
 Shirts and trousers are both OnSkin, so they stand at the same distance off the skin. Before a cut, every trouser triangle was either all under the shirt (and hidden) or all outside it. After a cut through triangles, the trouser triangles the hem crosses are only partly covered, so they stay drawn at the shirt's own depth and flicker.
 
+(The loop tool's `"lift": true`.)
+
 1. Find the new hem's places: its open edges' vertices, at the path's height.
 2. Push each of them out about 0.002 along its normal. Push the places one edge above them out half that. Use one direction per place (the mean of its copies' normals), so every copy moves the same.
 3. Do this only for garments within about 0.008 of the skin. A Shell garment (0.0127, a jacket) already clears the trousers.
@@ -106,7 +128,7 @@ When the hem moves, re-lay the image's hem band (stitching, ribbing, trim) so it
 
 ## Re-cutting a garment that was cut from another
 
-A crop top, tank top or bra cut by hand from a shirt is the shirt's surface inside the top's own hems. When the shirt is remade, cut the top again from the new shirt rather than editing the old top.
+With loops, cut the top from the body instead: give it its own loops (or `like` the shirt with other loops), and nothing needs re-cutting when the shirt changes. For a top cut by hand from a shirt (the shirt's surface inside the top's own hems), when the shirt is remade, cut the top again from the new shirt rather than editing the old top.
 
 1. **The top's hems** are its open edge loops (join copies at one place first). Check the top is one manifold surface whose only open edges are its hems, with no triangles facing inward. If it has its own pieces off the shirt's surface (a turned hem, a pad), this method drops them: handle those separately.
 2. **Lay each hem vertex on the new shirt**: its nearest point among shirt triangles whose normal is at least −0.2 along the vertex's own. Don't ask for more: a hem vertex's normal can be wrong where its triangles fold, and −0.2 still keeps it off the far side of an armpit. Snap onto a shirt vertex within about 0.0017, or onto a shirt edge within the same.
@@ -130,7 +152,7 @@ The kept triangles take the shirt's attributes blended at each point, so the top
 - **Open edges**: the hem loops you meant to have and no others. No edge held by more than two triangles.
 - **Area**: against the garment before, or the example.
 - **Copies at one place**: still at exactly one place each.
-- **Renders**: at rest, with smooth normals worked out from the triangles (as the game does), and textured. Look from the front, side, back and a three-quarter view, with the garment beneath it (trousers) on, and again with the Fat and Hulk shapes. In M3AT's own exporter, its fit check gives how far a garment sinks into the body in every animation frame.
+- **Renders**: at rest, with smooth normals worked out from the triangles (as the game does), and textured. Look from the front, side, back and a three-quarter view, with the garment beneath it (trousers) on, and again with the Fat and Hulk shapes. The loop tool's `try` draws any garment folder's garments posed, with skin showing through in red; use it on yours.
 
 ## Mistakes we made
 
@@ -141,3 +163,7 @@ The kept triangles take the shirt's attributes blended at each point, so the top
 - **Painting filled faces from the nearest old texel.** It smeared the old edge into streaks.
 - **Comparing points by rounding their places.** Blender's mesh places are single precision, so round to about 0.0004 in double precision, not by their raw float values.
 - **Trusting a hem vertex's own normal.** Folded triangles at a hem gave one a normal straight up, and it was laid 0.06 off on the wrong surface. Filter only the opposite-facing side.
+- **Hunting rings to keep hems from sinking.** Before M3AT pinned hems, a hem across a long triangle sank into a bent elbow or knee, so hems were moved onto the body's rings, often far from where they were meant to be. Pinned, a hem can sit where it belongs.
+- **A hem exactly on a ring of edges.** The skin under the garment is hidden right up to its edge, so from a low angle you can see under the cloth. A hem just off the ring, crossing the triangles beside it, showed no gap.
+- **Seeding a band from a bone's middle.** A skirt band between two loops round the hips, seeded from the hips bone's middle, kept both legs: the bone's middle was outside the band. Seed from the skin between the loops.
+- **Judging hems by blended weights.** A check that poses hem points by their blended weights, not pinned as the game does, shows every hem across a long triangle sinking, and pushes you back onto the rings.

@@ -146,8 +146,9 @@ namespace M3AT
             public string modName;      // and the mod's name, for messages
             public int madeTris;        // its triangles in its file, as its maker made it, before another mod changed it as it was read or the budget cut it (GarmentBudget.cs); 0 unknown
             public int madeTexture;     // and its image's longer side as made, pixels (0: none, or this mod's)
-            public int ours;            // another mod's: the triangles of this mod's garment(s) it is matched to, as made (OursOf), that its budget is a share of; 0 not yet matched
+            public int ours;            // another mod's: the triangles of this mod's garment(s) it is matched to, as made (OursOf), for comparison (the content switcher, the log); 0 not yet matched
             public string oursName;     // and their names ("none": no match, a fallback by head or body)
+            public int budget;          // another mod's: the triangles its size is held to (GarmentBudget.BudgetOf); 0 not yet worked out
             public string owner;        // the packageId of the mod it came from (any way: its M3ATgarments folder, or a file
                                         // another mod put on skin.txt's list); null: this mod's own (GarmentBudget.cs, Benchmark.cs)
             public string baseName;     // its base line: this mod's garment whose mesh it takes (a retexture)

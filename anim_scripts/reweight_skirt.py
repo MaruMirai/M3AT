@@ -252,9 +252,8 @@ if dress_out:
         a1, z1 = by_angle[0][0] + 2 * math.pi, by_angle[0][1]
         return z0 + (z1 - z0) * (a - a0) / (a1 - a0)
 
-    group = next(vg.index for vg in body.vertex_groups if DRESS_GROUP in vg.name.split())
-    if dress_top:
-        group = -1   # (the top comes from the file: nothing cut here)
+    # (the top from the file: nothing cut here, and the body needs no -BasicShirt group: the modders' loop tool's has none)
+    group = -1 if dress_top else next(vg.index for vg in body.vertex_groups if DRESS_GROUP in vg.name.split())
     inside = {v.index for v in me.vertices if any(g.group == group and g.weight > 0 for g in v.groups)}
     def kept(i):
         return off[i].z >= cut_at(off[i]) + SNAP

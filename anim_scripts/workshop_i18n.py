@@ -365,7 +365,7 @@ def publish_check(folder):
             rel = os.path.relpath(path, folder)
             if os.path.islink(path):
                 dev.append(rel + ' (a symlink)')
-            elif DEV_ONLY.search(rel.replace(os.sep, '/')) and not rel.startswith('Docs' + os.sep):   # (Docs/Tools' scripts ship)
+            elif DEV_ONLY.search(rel.replace(os.sep, '/')) and not rel.startswith('Docs' + os.sep):   # (the guides ship; the modding tools are in modding/, not the mod)
                 dev.append(rel)
             else:
                 size = os.path.getsize(path)

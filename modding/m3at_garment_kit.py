@@ -1,12 +1,15 @@
-"""M3AT garment kit: make apparel and gene parts for M3AT in Blender, without M3AT's own rig.
+"""M3AT garment kit: make apparel and gene parts for M3AT in Blender, on the installed M3AT's own body and rig. Part of M3AT's
+repository (https://github.com/MaruMirai/M3AT, modding/).
 
 Load it in Blender (4.2 or newer) with the Text Editor's Run Script, or install it as an add-on (Edit > Preferences >
 Add-ons > Install from Disk). It adds an "M3AT" tab to the 3D view's sidebar (N) with:
 
-  Import body       the chibi's body from the installed M3AT (Models/chibi/skin.txt and anim.txt): one mesh in its rest
+  Import body       the chibi's body from the installed M3AT (Models/chibi/skin.txt, and rig.txt): one mesh in its rest
                     pose with every body shape as a shape key (Male, Female, Thin, Fat, Hulk, ...), a vertex group per
-                    bone, and an armature you can pose to see a garment bend. 1 Blender unit is 1 map cell, the figure
-                    facing -Y, as Blender's front view shows it.
+                    bone, and M3AT's own armature to pose and see a garment bend as it does in the game: its helper bones
+                    (the elbow and knee creases, the arm's rolls, the shoulder lift) follow by their constraints and
+                    drivers. Pose an arm by arm_aim.L/.R, which upper_arm copies. 1 Blender unit is 1 map cell, the
+                    figure facing -Y, as Blender's front view shows it (the armature is in M3AT's rig units, scaled).
   Import garment    one of M3AT's own garments (garment_<Name>.txt and its .png), with its texture places and image, to
                     retexture it or model from it.
   Garment from selected faces
@@ -24,7 +27,7 @@ Add-ons > Install from Disk). It adds an "M3AT" tab to the 3D view's sidebar (N)
   Export            the selected garments to your mod's M3ATgarments folder as garment_<Name>.txt (and its image),
                     with the settings in the panel. M3AT fits the rest (weights, body shapes, hidden skin) in the game.
 
-Nothing here writes into M3AT's own folder. See Docs/Apparel.md and Docs/GeneParts.md beside this file.
+Nothing here writes into M3AT's own folder. See Docs/Apparel.md and Docs/GeneParts.md in M3AT's mod folder.
 
 Game space (the files): x, y up, z, the figure facing -z; Blender's (x, y, z) is written as (-x, z, -y), so a triangle's
 corners go the other way round in the file.
@@ -33,7 +36,7 @@ corners go the other way round in the file.
 bl_info = {
     "name": "M3AT garment kit",
     "author": "Maru (M3AT)",
-    "version": (1, 3, 0),
+    "version": (1, 4, 0),
     "blender": (4, 2, 0),
     "location": "3D View > Sidebar > M3AT",
     "description": "Make apparel and gene parts for M3AT: Maru's 3D Animated Toons",
@@ -56,8 +59,12 @@ KIT_VERSION = 6   # 4: writes the body line (the body it was made on); 5: the vi
 LAYER_OFFSET = {'Underwear': 0.0030, 'OnSkin': 0.0042, 'Middle': 0.0085, 'Shell': 0.0127, 'Webbing': 0.0170}
 TEXTURE_SIZE = 1024   # the most pixels across a written image (M3AT's own are this or less)
 TRIANGLES_LOW = 800      # a garment over this many triangles is told it is heavy
-TRIANGLES_MOST = 2500     # M3AT's budget for a garment worn on the body (Source/GarmentBudget.cs): past it the game optimizes it
-TRIANGLES_HEAD = 1500     # and for one worn on the head
+# M3AT's budget by the apparel's size (Source/GarmentBudget.cs): past it the game optimizes the garment. Upper limits,
+# not targets: M3AT's own garments are well under them.
+BUDGETS = {'small': 1000,    # on neither the torso, the legs nor the whole head: hats, masks, gloves, footwear, belts
+           'most': 2000,     # everything else: clothes, helmets, gene parts
+           'armour': 3000}   # over both the torso and the legs, on any layer: armour suits, robes, dresses, jumpsuits
+TRIANGLES_MOST = BUDGETS['most']
 TEXTURE_MOST = 1024       # and its image's longer side, pixels: past it the game shrinks it
 BODY = 'M3AT_Body'
 RIG = 'M3AT_Rig'
@@ -112,6 +119,21 @@ def read_styles(chibi):
                 if line.startswith('style '):
                     p = line.split()
                     out[p[1]] = float(p[p.index('shrink') + 1]) if 'shrink' in p else 0.0
+    return out
+
+
+def style_rig_props(chibi, style):
+    """A body style's own settings for the rig's helper bones (its style line's rig.<prop> values: the Humanoid's
+    shallower elbow and knee creases), {prop: value}."""
+    skin = os.path.join(chibi, 'skin.txt')
+    out = {}
+    if style and os.path.isfile(skin):
+        with open(skin) as f:
+            for line in f:
+                p = line.split()
+                if len(p) > 1 and p[0] == 'style' and p[1] == style:
+                    out = {p[i][4:]: float(p[i + 1]) for i in range(2, len(p) - 1) if p[i].startswith('rig.')}
+                    break
     return out
 
 
@@ -210,6 +232,139 @@ def read_piece(path):
     return piece
 
 
+def read_rig(chibi):
+    """rig.txt (M3AT's rig as Blender has it: every bone's rest frame, the helper bones' constraints and drivers, and each
+    body key's move of the bones' heads), or None for an M3AT without one. In Blender's units, scale cells to the unit."""
+    path = os.path.join(chibi, 'rig.txt')
+    if not os.path.isfile(path):
+        return None
+    rig = {'scale': 1.0, 'props': {}, 'bones': [], 'cons': [], 'drivers': [], 'keys': {}}
+    key = None
+    with open(path) as f:
+        for raw in f:
+            p = raw.split()
+            if not p or p[0].startswith('#'):
+                continue
+            k = p[0]
+            if k == 'scale':
+                rig['scale'] = float(p[1])
+            elif k == 'prop':
+                rig['props'][p[1]] = float(p[2])
+            elif k == 'bone':
+                n = [float(x) for x in p[7:]]
+                rig['bones'].append({'name': p[1], 'parent': int(p[2]), 'deform': int(p[3]), 'connected': p[5] == '1',
+                                     'rotation': p[6], 'head': Vector(n[0:3]), 'length': n[3],
+                                     'turn': Matrix((n[4:7], n[7:10], n[10:13]))})
+            elif k == 'con':
+                rig['cons'].append(p[1:])
+            elif k == 'driver':
+                rig['drivers'].append({'bone': p[1], 'what': p[2], 'index': int(p[3]), 'expr': '', 'vars': []})
+            elif k == 'expr':
+                rig['drivers'][-1]['expr'] = raw.strip()[len('expr'):].strip()
+            elif k == 'var':
+                rig['drivers'][-1]['vars'].append(p[1:])
+            elif k == 'key':
+                key = rig['keys'].setdefault(p[1], {})
+            elif k == 'kh' and key is not None:
+                key[p[1]] = Vector([float(x) for x in p[2:5]])
+    return rig
+
+
+# rig.txt's spaces as Blender names them.
+CON_SPACES = {'world': 'WORLD', 'pose': 'POSE', 'local': 'LOCAL'}
+VAR_SPACES = {'world': 'WORLD_SPACE', 'transform': 'TRANSFORM_SPACE', 'local': 'LOCAL_SPACE'}
+TRACK_AXES = ('TRACK_X', 'TRACK_Y', 'TRACK_Z', 'TRACK_NEGATIVE_X', 'TRACK_NEGATIVE_Y', 'TRACK_NEGATIVE_Z')
+
+
+def build_rig(context, name, data, mix=None, world_scale=1.0):
+    """M3AT's rig as an armature object from read_rig's data: the bones' exact rest frames, their constraints and drivers,
+    so posing it bends the body as the game does, helper bones and all (the elbow and knee creases, the arm's rolls, the
+    shoulder lift). mix: body keys at their amounts, whose moves of the bones' heads it takes (a body style). The bones
+    stay in rig.txt's units, as the drivers' numbers are; world_scale scales the object (the kit's: cells to a unit),
+    and the drivers that measure a distance in the world are divided by it to match."""
+    arm = bpy.data.armatures.new(name)
+    rig = bpy.data.objects.new(name, arm)
+    context.collection.objects.link(rig)
+    for k, v in data['props'].items():
+        rig[k] = v
+    context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode='EDIT')
+    edit = []
+    for b in data['bones']:
+        e = arm.edit_bones.new(b['name'])
+        e.head = (0.0, 0.0, 0.0)
+        e.tail = (0.0, b['length'], 0.0)
+        m = b['turn'].to_4x4()
+        m.translation = b['head']
+        e.matrix = m
+        if mix:
+            # (the game moves only each bone's head for the body keys, keeping its turn and length: RigProgram.Heads)
+            e.translate(sum((data['keys'].get(key, {}).get(b['name'], Vector()) * a for key, a in mix.items()), Vector()))
+        e.use_deform = b['deform'] >= 0
+        edit.append(e)
+    for b, e in zip(data['bones'], edit):
+        if b['parent'] >= 0:
+            e.parent = edit[b['parent']]
+            e.use_connect = b['connected'] and not mix and (e.head - e.parent.tail).length < 1e-4
+    bpy.ops.object.mode_set(mode='OBJECT')
+    rig.scale = (world_scale,) * 3
+    pose = rig.pose.bones
+    for b in data['bones']:
+        pose[b['name']].rotation_mode = 'QUATERNION' if b['rotation'] == 'q' else b['rotation'].upper()
+    for c in data['cons']:
+        pb = pose[c[0]]
+        kind = {'copy_rotation': 'COPY_ROTATION', 'copy_location': 'COPY_LOCATION', 'damped_track': 'DAMPED_TRACK'}.get(c[1])
+        if kind is None:
+            continue
+        x = pb.constraints.new(kind)
+        x.target, x.subtarget = rig, c[2]   # (first: a bone target is what makes the pose space a choice)
+        if kind == 'COPY_ROTATION':
+            x.owner_space, x.target_space, x.influence = CON_SPACES[c[3]], CON_SPACES[c[4]], float(c[5])
+        elif kind == 'COPY_LOCATION':
+            x.influence, x.head_tail = float(c[3]), float(c[4])
+        else:
+            x.influence, x.head_tail, x.track_axis = float(c[3]), float(c[4]), TRACK_AXES[int(c[5])]
+    for d in data['drivers']:
+        pb = pose[d['bone']]
+        if d['what'] == 'influence':
+            fc = pb.constraints[d['index']].driver_add('influence')
+        else:
+            fc = pb.driver_add({'loc': 'location', 'euler': 'rotation_euler', 'quat': 'rotation_quaternion'}[d['what']], d['index'])
+        for m in list(fc.modifiers):
+            fc.modifiers.remove(m)
+        dr = fc.driver
+        dr.type = 'SCRIPTED'
+        expr = d['expr']
+        for v in d['vars']:
+            var = dr.variables.new()
+            var.name = v[0]
+            t = var.targets[0]
+            if v[1] == 'prop':
+                var.type = 'SINGLE_PROP'
+                t.id_type, t.id, t.data_path = 'OBJECT', rig, '["%s"]' % v[2]
+            elif v[1] == 'chan':
+                var.type = 'SINGLE_PROP'
+                t.id_type, t.id = 'OBJECT', rig
+                t.data_path = 'pose.bones["%s"].%s[%s]' % (v[2], {'loc': 'location', 'euler': 'rotation_euler', 'quat': 'rotation_quaternion'}[v[3]], v[4])
+            elif v[1] == 'dist':
+                var.type = 'LOC_DIFF'
+                for t, bone in zip(var.targets, v[2:4]):
+                    t.id, t.bone_target, t.transform_space = rig, bone, 'WORLD_SPACE'
+                if world_scale != 1.0:
+                    expr = re.sub(r'\b%s\b' % re.escape(v[0]), '(%s/%r)' % (v[0], world_scale), expr)
+            else:
+                var.type = 'TRANSFORMS'
+                t.id, t.bone_target, t.transform_space = rig, v[2], VAR_SPACES[v[1]]
+                t.transform_type = v[3].upper()
+                if len(v) > 4:
+                    t.rotation_mode = v[4].upper()
+                if v[1] == 'world' and v[3].startswith('loc') and world_scale != 1.0:
+                    expr = re.sub(r'\b%s\b' % re.escape(v[0]), '(%s/%r)' % (v[0], world_scale), expr)
+        dr.expression = expr
+    context.view_layer.update()
+    return rig
+
+
 def chibi_folder(context):
     folder = bpy.path.abspath(context.scene.m3at_kit.chibi)
     if not os.path.isfile(os.path.join(folder, 'skin.txt')):
@@ -254,6 +409,11 @@ class M3ATGarment(bpy.types.PropertyGroup):
     hide_face: bpy.props.EnumProperty(name='Face', items=[('auto', 'Automatic', 'Left off if it covers most of the face'),
                                                           ('no', 'Kept', 'The face is always drawn'),
                                                           ('yes', 'Left off', 'The face is left off while worn')])
+    size: bpy.props.EnumProperty(name='Budget', default='most',
+                                 items=[('small', 'Small (%d)' % BUDGETS['small'], 'Covers neither the torso, the legs nor the whole head: hats, masks, gloves, footwear, belts'),
+                                        ('most', 'Most things (%d)' % BUDGETS['most'], 'Clothes, helmets covering the whole head, gene parts'),
+                                        ('armour', 'Full body (%d)' % BUDGETS['armour'], 'Covers both the torso and the legs: armour suits, robes, dresses, jumpsuits')],
+                                 description="The apparel's size, which sets M3AT's triangle budget for it (an upper limit, not a target)")
     on_head: bpy.props.BoolProperty(name='Rides the head', description='Moves whole with the head bone (spine.006), not bent by the skin: hats, helmets, masks')
     hard: bpy.props.BoolProperty(name='Hard', description='Keeps its shape on every body type, moved by its bones (plate armour). On by itself for one riding the head')
     hides_skin: bpy.props.BoolProperty(name='Hides the skin under it', default=True, description='Off: the body is drawn under it (see-through veils)')
@@ -327,7 +487,20 @@ class M3AT_OT_import_body(bpy.types.Operator):
             k.value = mix.get(name, 0.0)   # (each came in at 1, every shape at once, and the body swelled over the garments)
             for i, d in moves.items():
                 k.data[i].co = to_blender(*(body['v'][i][c] + d[c] for c in range(3)))
-        # The armature: each bone from its joint to its first child's (or on along its parent's way), to pose.
+        rig_data = read_rig(chibi)
+        if rig_data is not None:
+            # M3AT's own rig, helper bones and all, from rig.txt: in rig.txt's units, scaled to cells as an object.
+            if mix:
+                rig_data['props'].update(style_rig_props(chibi, style))
+            rig = build_rig(context, RIG, rig_data, mix, rig_data['scale'])
+            rig.show_in_front = True
+            o.parent = rig
+            o.matrix_parent_inverse = rig.matrix_world.inverted()
+            o.modifiers.new('Armature', 'ARMATURE').object = rig
+            self.report({'INFO'}, 'Body%s: %d vertices, %d triangles, %d shapes, %d bones (%d drivers). Pose the arms by arm_aim.L/.R'
+                        % (' (%s)' % style if mix else '', len(body['v']), len(body['f']), len(body['keys']), len(rig_data['bones']), len(rig_data['drivers'])))
+            return {'FINISHED'}
+        # (an M3AT without rig.txt) The armature: each bone from its joint to its first child's (or on along its parent's way).
         arm = bpy.data.armatures.new(RIG)
         rig = bpy.data.objects.new(RIG, arm)
         context.collection.objects.link(rig)
@@ -872,11 +1045,14 @@ def frame_of(o):
 
 
 def pose_deforms(rig):
-    """Each bone's deform in armature space as the rig is posed (what the Armature modifier applies), the moved ones."""
+    """Each deforming bone's deform in armature space as the rig is posed (what the Armature modifier applies), the moved
+    ones. (M3AT's rig keeps numbers in bones that deform nothing, which stand away from rest even at rest.)"""
     out = {}
     for pb in rig.pose.bones:
+        if not pb.bone.use_deform:
+            continue
         m = pb.matrix @ pb.bone.matrix_local.inverted()
-        if any(abs(m[r][c] - (1.0 if r == c else 0.0)) > 1e-5 for r in range(3) for c in range(4)):
+        if any(abs(m[r][c] - (1.0 if r == c else 0.0)) > 1e-4 for r in range(3) for c in range(4)):   # (helpers' float noise under it)
             out[pb.name] = m
     return out
 
@@ -1083,7 +1259,7 @@ def export_garment(context, o, out, report):
     """Writes o as out/garment_<Name>.txt (and its image). Returns the triangle count, or None."""
     s = o.m3at
     name = garment_name(o)
-    lines = ['# M3AT: the garment %s, written by the M3AT garment kit %d (Docs/Tools/m3at_garment_kit.py).' % (name, KIT_VERSION),
+    lines = ['# M3AT: the garment %s, written by the M3AT garment kit %d (M3AT repository, modding/m3at_garment_kit.py).' % (name, KIT_VERSION),
              '# M3AT fits its weights, body shapes and the skin it hides in the game (Source/ModGarments.cs).']
     made_on = body_line(context)
     if made_on:
@@ -1165,8 +1341,9 @@ def export_garment(context, o, out, report):
             rest, frame_ws = framed_rest(o, me, rig, body, mats, modelled_framed, report)
             for v, p in zip(me.vertices, rest):
                 v.co = p
+            W = rig.matrix_world   # (armature space to the world's cells: the rig from rig.txt is scaled as an object)
             for b, m in sorted(mats.items()):
-                g = TO_GAME @ m @ TO_GAME.transposed()
+                g = TO_GAME @ (W @ m @ W.inverted()) @ TO_GAME.transposed()
                 lines.append('frame %s %s' % (b, ' '.join('%.6f' % g[r][c] for r in range(3) for c in range(4))))
             report({'INFO'}, '%s: written at rest from its frame (%d bones; modelled %s)'
                    % (name, len(mats), 'around the posed body' if modelled_framed else 'at rest, skinned to the rig'))
@@ -1222,7 +1399,7 @@ def export_garment(context, o, out, report):
     with open(os.path.join(out, 'garment_%s.txt' % name), 'w') as f:
         f.write('\n'.join(lines) + '\n')
     count = len(tris)
-    budget = TRIANGLES_HEAD if s.on_head else TRIANGLES_MOST
+    budget = BUDGETS[s.size]
     if count > budget:
         report({'WARNING'}, '%s: %d triangles, over M3AT\'s budget of %d: the game will optimize it as it loads, which can spoil its shape. '
                'Decimate it yourself (Docs/Apparel.md, Keep it low poly)' % (name, count, budget))
@@ -1329,6 +1506,7 @@ class M3AT_PT_kit(bpy.types.Panel):
                 if s.use_glass:
                     row.prop(s, 'glass_colour', text='')
                     row.prop(s, 'glass_edge', text='Edges')
+            box.prop(s, 'size')
             box.prop(s, 'on_head')
             box.prop(s, 'hard')
             box.prop(s, 'own_weights')
@@ -1340,7 +1518,7 @@ class M3AT_PT_kit(bpy.types.Panel):
             # The live triangle count against M3AT's budget: under 40% of it light (as M3AT's own are), within it fair,
             # over it the game optimizes the garment as it loads (Source/GarmentBudget.cs).
             tris = sum(len(p.vertices) - 2 for p in o.data.polygons)
-            budget = TRIANGLES_HEAD if s.on_head else TRIANGLES_MOST
+            budget = BUDGETS[s.size]
             share = tris / budget
             verdict = 'light' if share <= 0.4 else 'within budget' if share <= 1.0 else 'OVER budget: the game will optimize it'
             text = '%d / %d triangles: %s' % (tris, budget, verdict)

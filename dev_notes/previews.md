@@ -346,3 +346,15 @@ What worked, and the traps:
   so every moment its eases started afresh and the aim snapped to the moment's target, lower between shots. They all read
   `WalkFigures.SeenGap` now (2 in play; the cut-outs set 15 while taking main-view pictures, `CutEnd` puts it back). The
   five main-view takes were filmed again after the fix; the first versions are in `<library>/_old/`.
+- **Muzzle flash (2026-12-13):** in the main view M3AT's muzzle flash is drawn with the pawn, so it is in the cut-out; a
+  faint warm glow (about +14 a channel at its middle) one frame a shot, apart from the gun. Unmixed from the carpet as a
+  solid it came out a greenish blob. `cutout_library.py --specks R` drops what lies apart from the figure;
+  `--glow G` keeps it instead as see-through light (colour the light added, opacity that times G). Cut as
+  `pistol_sanguophage/mainview_flash` (G 1, as in the game) and `mainview_flash4` (G 4); the plain `mainview` has
+  `--specks 2`. A few greenish pixels remain at the muzzle tip, where the flash's middle overlaps the gun.
+- **Thumbnail picks so far (2026-12-13, Maru):** chibi only; the main-view takes (in-game outlines) of carry, mine,
+  `pistol_sanguophage` and `wave_twina`; no logo; the Sanguophage as `mainview_flash` (the game's muzzle flash) in the
+  final animated one. Comparisons in `library/layouts/`: `compare_nologo.html` (sized by position against one scale) and
+  `compare_orders.html` (eight orders `o_<order>`, M miner, W waver, C carrier, S Sanguophage, all at scale 1.08, facing
+  the middle: the left two face right, the right two left, flipped as needed; the carrier moved in on an end slot so his
+  leg stays in frame). Specs in `layouts_specs/` (`o_*.json`, `orders.txt`).

@@ -6,11 +6,11 @@ You need **no C# and no XML**. A garment is a plain text file in a folder in you
 
 Gene parts (spikes, scales, crests and so on drawn for a gene) are made the same way. See [GeneParts.md](GeneParts.md) after this guide.
 
-> **M3AT is in early development, and its body is liable to change between updates.** We're still finding the body's best shape, and we're prioritising settling on a more final shape soon to make things more robust for content creators. **Currently apparel is likely to break when the body is redone**. Keep your `.blend` files and the script or steps that made each garment as they may help remake it on the new body. See [When M3AT's body changes](#when-m3ats-body-changes).
+> **This guide is for M3AT's second body (V2).** M3AT's body was remade with more faces round the joints, rings of edges where hems go, and helper bones that keep elbows, knees and shoulders in shape. Garments made on the first body are flagged in the log and most need remaking: see [When M3AT's body changes](#when-m3ats-body-changes).
 >
-> **The systems for player-made clothing are at a very early stage.** The kit, the file format's options, the ways of making a garment and this guide are first versions, and we're focusing on making garments easier and more robust soon.
+> **The systems for player-made clothing are still young.** The tools, the file format's options and this guide will keep improving.
 
-> **We recommend starting with Approach 2 or Approach 1.** A garment made from the body's own faces (Approach 2), a retexture of one of M3AT's garments (Approach 1) or one of them cut down fits every body type and pose and costs a fraction of anything else. Meshes generated from sprites, image-to-3D services or sculpts tend to come out many times heavier and clip, and M3AT optimizes anything over its budget. Approach 2 is the one most likely to need remaking when the body is redone, but it is the best practice and future approaches will likely remain similar to it, so it's worth learning now: keep the steps that made each garment and they can be run again on the new body. M3AT is MIT licensed, so its meshes are yours to start from. Using an AI assistant? Point it at [AGENTS.md](AGENTS.md).
+> **We recommend Approach 2 with loops ([Loops.md](Loops.md)), or Approach 1.** A garment cut from the body's own faces along loops fits every body type and pose, costs no more than the skin it covers, and is cut again by running the build if the body changes. A retexture of one of M3AT's garments (Approach 1) or one cut down is as light. Meshes generated from sprites, image-to-3D services or sculpts tend to come out many times heavier and clip, and M3AT optimizes anything over its budget. M3AT is MIT licensed, so its meshes and its own loops are yours to start from. Using an AI assistant? Point it at [AGENTS.md](AGENTS.md).
 
 ## Contents
 
@@ -20,7 +20,9 @@ Gene parts (spikes, scales, crests and so on drawn for a gene) are made the same
 4. [The garment kit for Blender](#the-garment-kit-for-blender)
 5. [Approach 1: Retexture a M3AT garment](#approach-1-retexture-a-m3at-garment)
    - [Cut down a similar garment](#cut-down-a-similar-garment)
-6. [Approach 2: Push out the body's own faces](#approach-2-push-out-the-bodys-own-faces)
+6. [Approach 2: Garments cut from the body](#approach-2-garments-cut-from-the-body)
+   - [With loops](#with-loops)
+   - [By selecting faces](#by-selecting-faces)
    - [Cutting clean hems and necklines](#cutting-clean-hems-and-necklines)
 7. [Approach 3: A separate mesh](#approach-3-a-separate-mesh)
    - [A frame of its own (power armour with its own proportions)](#a-frame-of-its-own-power-armour-with-its-own-proportions)
@@ -71,26 +73,36 @@ Every garment is skinned again for every pawn whenever it is posed, and it is dr
 
 | | Triangles |
 | --- | --- |
-| The whole chibi body | 1,200 |
-| M3AT's shirt, trousers, simple helmet | 190, 220, 118 |
-| M3AT's parka, long dress | 344, 398 |
+| The whole chibi body | 1,540 (the body 1,138, the head 402) |
+| M3AT's shirt, trousers, simple helmet | 366, 328, 118 |
+| M3AT's duster, long dress | 622, 524 |
 | M3AT's power armour | 1,044 |
 | A small accessory (a collar, a strap, a badge) | under 150 |
 
-Aim for these. **M3AT's budget for a garment (what its auto-optimizer allows at its default setting) is twice its own garment for the same thing (or the one it would draw for it: a one-piece suit is its shirt and trousers together), at least 400 triangles, and 1,024 pixels on an image's longer side.** A shirt's budget is 400, a parka's 688, power armour's 2,088. The player's other settings change it (below). Over it, M3AT optimizes the garment or shrinks the image as the game loads. That keeps the game smooth, but it can spoil the garment's shape.
+Aim for these. **M3AT's budget goes by the apparel's size, from its def:**
+
+| Size | What counts | Budget |
+| --- | --- | --- |
+| Small | covers neither the torso, the legs nor the whole head (`FullHead`): hats, masks, glasses, gloves, footwear, belts | 1,000 triangles |
+| Full body | covers both the torso (`Torso`) and the legs (`Legs`), on any layer: armour suits, robes, dresses, jumpsuits | 3,000 triangles |
+| Everything else | clothes, helmets covering the whole head, gene parts | 2,000 triangles |
+
+**Images:** 1,024 pixels on the longer side, for every size.
+
+**These are upper limits, not targets.** Each is about twice M3AT's heaviest garment of that size, so that rougher work has room. Lighter is always better: the figures above are what to aim for. Over the budget, M3AT optimizes the garment or shrinks the image as the game loads. That keeps the game smooth, but it can spoil the garment's shape.
 
 **Players see it.** M3AT's content switcher shows each garment's triangles against the budget:
 - green when light, amber within the budget, red over it;
 - "M3AT auto-optimized from N" when M3AT had to cut it;
 - each pack's measured cost from the benchmark.
 
-Players can change the auto-optimizer's setting (M3AT's options, Auto Optimization): High (up to 1.2 times M3AT's own, cutting the most, for slower computers), Default (twice), Low (three times, keeping more of their makers' detail), or None (kept as made, up to 30,000 triangles).
+Players can turn the auto-optimizer off (M3AT's options, Auto Optimization), which keeps every garment as made, up to 30,000 triangles. The budgets above don't change with any setting.
 
 **Check before you publish.** The kit shows a live bar of triangles against the budget and warns about large images. In game, with development mode on, the content switcher's **Pack report** button writes a report of every garment against the budget, with what to do about each, and a line to put on your Workshop page.
 
 The figure is small on screen and outlined, so detail you'd model on a normal character turns to noise here. Put fine detail in the texture instead.
 
-**Approach 2 is the cheapest way to get a garment that fits.** The pushed-out copy of the body's faces has exactly as many triangles as the patch of skin it covers. Each of its vertices also sits straight out from a vertex of the skin, so it bends with exactly the same weights and can't clip into the body at a bent knee or elbow. A sculpted or shrink-wrapped mesh needs many more triangles to follow the body as closely, and it still clips where its vertices don't line up with the skin's.
+**Approach 2 is the cheapest way to get a garment that fits.** A garment cut from the body's faces has about as many triangles as the patch of skin it covers. Each of its vertices sits straight out from the skin, so it bends with exactly the skin's weights and can't clip into the body at a bent knee or elbow. A sculpted or shrink-wrapped mesh needs many more triangles to follow the body as closely, and it still clips where its vertices don't line up with the skin's.
 
 **Cutting down a similar garment is nearly as cheap.** If one of M3AT's garments already covers more than yours, import it and delete the parts yours doesn't have ([Cut down a similar garment](#cut-down-a-similar-garment)). The result can only be lighter than what you started from, and it keeps that garment's fit.
 
@@ -101,11 +113,11 @@ The figure is small on screen and outlined, so detail you'd model on a normal ch
 - **Tick 'Hard'**, so the plates don't swell on Fat and Hulk bodies. Use **Also hide bones** where it stands well off a limb. Give a helmet's glass its own `Visor` material, and smooth it, as generated glass comes out lumpy.
 - Pose `M3AT_Rig` (a stride, a sit, raised arms) before exporting, and check the kit's triangle bar.
 
-For close-fitting clothes, Approach 2 is still far better: a generated shirt has to be many times heavier to follow the body as closely, and still clips.
+For close-fitting clothes, and for coats and skirts, Approach 2 is still far better: a generated shirt has to be many times heavier to follow the body as closely, and still clips.
 
 ## The garment kit for Blender
 
-`Docs/Tools/m3at_garment_kit.py` in M3AT's folder is a small Blender add-on (Blender 4.2 or newer). It does the work of the approaches below without M3AT's own rig.
+`modding/m3at_garment_kit.py` in M3AT's repository (https://github.com/MaruMirai/M3AT) is a small Blender add-on (Blender 4.2 or newer). It does the work of the approaches below by hand, on M3AT's body and rig as the installed M3AT has them. (Approach 2 with loops is done from the command line instead, by `modding/m3at_loops.py` beside it: [Loops.md](Loops.md).)
 
 To install it: **Edit > Preferences > Add-ons > Install from Disk** and pick the file. Or open it in Blender's Text Editor and press **Run Script**, which lasts until you close Blender. It adds an **M3AT** tab to the 3D view's sidebar (press **N**).
 
@@ -115,9 +127,9 @@ To install it: **Edit > Preferences > Add-ons > Install from Disk** and pick the
 
 Its buttons:
 
-- **Import body**: the body chosen in **Body** (`M3AT_Body`) in its rest pose, with every body shape as a shape key and a vertex group per bone. It also brings in an armature (`M3AT_Rig`) you can pose in Pose Mode to see how a garment bends. **1 Blender unit is 1 map cell**, and the figure faces -Y (Blender's front view). The rest pose is an A-pose: arms angled down and out, legs a little apart.
+- **Import body**: the body chosen in **Body** (`M3AT_Body`) in its rest pose, with every body shape as a shape key and a vertex group per bone. It also brings in M3AT's own armature (`M3AT_Rig`), built from the mod's `rig.txt`, to pose in Pose Mode and see how a garment bends. Its helper bones (the elbow and knee creases, the arm's rolls, the shoulder lift) follow the main bones as they do in the game, so pose the main bones only; pose an arm by `arm_aim.L`/`.R`, which `upper_arm` copies. **1 Blender unit is 1 map cell**, and the figure faces -Y (Blender's front view). The rest pose is an A-pose: arms angled down and out, legs a little apart.
 - **Import garment**: one of M3AT's own garments (`Models/chibi/garment_<Name>.txt`), with its texture places and image.
-- **Garment from selected faces**: Approach 2.
+- **Garment from selected faces**: Approach 2 by hand.
 - **Open limbs** and **Close limbs**: for wrapping a generated mesh in one skin without fusing its legs or arms ([Keep it low poly](#keep-it-low-poly), on generated meshes).
 - **Capture frame**, **Show frame**, **Rest pose**, **Clear frame** (under *Own frame*): a suit that changes the body inside it, posed on the rig ([A frame of its own](#a-frame-of-its-own-power-armour-with-its-own-proportions)).
 - **Export selected**: writes each selected mesh as `garment_<ObjectName>.txt`, plus its image if its material has one on Base Color, using the settings in the panel.
@@ -150,12 +162,12 @@ tint no
 Notes:
 
 - The image must use the base garment's UV layout. Start from its own image (`Models/chibi/garment_<Name>.png`) to see where things go.
-- A few of M3AT's garments (mostly armour) are untextured: drawn in one colour. Those have no texture places, so they can't take an image. Use Approach 2 or 3 instead, or **Import garment**, unwrap it, untick **Retexture only** and export it as a mesh of its own.
+- A garment that is untextured (drawn in one colour) has no texture places, so it can't take an image. Use Approach 2 or 3 instead (or `like` the garment with loops and give it your own image: [Loops.md](Loops.md)), or **Import garment**, unwrap it, untick **Retexture only** and export it as a mesh of its own.
 - If a later M3AT update remakes the base garment's mesh, its UV layout may change and your painting would no longer line up. A garment exported as a mesh of its own (untick **Retexture only**) doesn't depend on M3AT's, but it doesn't get M3AT's fixes to that garment either.
 
 ### Cut down a similar garment
 
-Often the easiest way to a new garment that's well optimized is to start from a M3AT garment that already covers more than you need, and cut away what yours doesn't have. A vest from a jacket (cut off the sleeves), shorts from trousers, a crop top from a shirt, a short skirt from a long dress, an open-faced helmet from a full one. Deleting faces only ever makes a garment lighter. What's left keeps the original's fit, its distance off the skin and its texture places, so it still bends cleanly at every joint and on every body type.
+With loops, cutting down is a garment of your own `like` M3AT's with a loop swapped ([Loops.md](Loops.md), Recipes), and it stays a body cut that follows later changes. By hand, the easiest way to a new garment that's well optimized is to start from a M3AT garment that already covers more than you need, and cut away what yours doesn't have. A vest from a jacket (cut off the sleeves), shorts from trousers, a crop top from a shirt, a short skirt from a long dress, an open-faced helmet from a full one. Deleting faces only ever makes a garment lighter. What's left keeps the original's fit, its distance off the skin and its texture places, so it still bends cleanly at every joint and on every body type.
 
 1. **Import garment**, and pick the one closest to what you want.
 2. Rename the object, and **untick Retexture only**: the mesh is now your own.
@@ -167,46 +179,58 @@ M3AT works out the skin it hides from the mesh you export, so skin shows again w
 
 **Adding to one works the same way.** M3AT's grenadier armour is its power armour with a launcher tube modelled on, and the prestige helmets are the plain ones with a crest or wings. Model the extra part onto the imported garment and join it (Ctrl+J). On a hat or helmet that rides the head, that's all: the whole thing moves with the head. On a body garment, the imported one comes with a vertex group for each bone it bends with. Give the new part's vertices a weight of 1 in the group of the bone it should move with (for a tube on the back, `spine.003`) and tick **Own weights**, so it moves as one solid piece rather than bending with the skin under it.
 
-## Approach 2: Push out the body's own faces
+## Approach 2: Garments cut from the body
 
-This is the best way to make anything that lies on the skin: shirts, trousers, leggings, gloves, vests, bodysuits, a sleeve or a sock. M3AT's own shirts, trousers, jackets, vests and vacsuit are made this way.
+This is the best way to make anything that lies on the skin: shirts, trousers, leggings, gloves, vests, underwear, bodysuits, socks; and, with a skirt hung from it, coats, robes and dresses. M3AT's own clothes are made this way.
+
+The garment is a patch of the body's own surface, pushed straight out along the skin's normal by its layer's offset:
+
+| Layer | Off the skin (cells) | For |
+| --- | --- | --- |
+| Underwear | 0.0030 | UnderWhere's layers |
+| OnSkin | 0.0042 | shirts, trousers |
+| Middle | 0.0085 | vests, armour under a coat |
+| Shell | 0.0127 | jackets, coats |
+| Webbing | 0.0170 | Combat Extended's webbing |
+
+These keep each layer just over the one under it, so the outer garment covers it and the game's hiding leaves the inner one out under it. Its hems run along the body's edges or straight across its triangles, so every triangle of the garment is a body face or a piece of one.
+
+There are two ways to make one.
+
+### With loops
+
+**Recommended.** You name the garment's hems as loops round the body (a neckline, the cuffs, a waistband) in a line of text, and the loop tool (`modding/m3at_loops.py` in M3AT's repository) cuts it, from the command line. You can start from M3AT's own loops and garments, look at the result at rest and in hard poses as pictures, change a hem's height or shape in seconds, and hang a coat's or a dress's skirt from it with a few settings. If M3AT's body changes, the same lines cut it again. See [Loops.md](Loops.md).
+
+### By selecting faces
+
+For a one-off, or a shape loops can't describe (one-sided, like a sash; an opening down the side), select the faces in Blender:
 
 1. **Import body.**
 2. Select `M3AT_Body`, go to Edit Mode and switch to face select (press **3**).
 3. Select the faces the garment covers. Some tips:
    - Turn on **X-ray** (Alt+Z) to select the back as well.
    - With **Mesh Symmetry X** on, or **Select > Select Mirror** afterwards, both sides match.
-   - **Select > Select All by Trait** and **Select Linked** (L) help on the limbs.
+   - **Select Loop** (Alt+click an edge) picks a whole ring of faces. The body has rings of edges at many of the places hems usually go (round the joints, the waist and the hips; the loop tool's `loop rings` lists those near a loop), so a whole-face selection often gives a good hem with no cutting.
    - To start from a part of the body, use the vertex groups (Object Data properties > Vertex Groups > **Select**): `upper_arm.L`, `forearm.L`, `thigh.R`, `spine.002` and so on.
-   - The body is low poly, so a hem or neckline follows its edges. That is part of the look. If you want a different line, cut the *garment* afterwards (step 6), never the body.
+   - If you want a line between the body's edges, cut the *garment* afterwards (step 6), never the body.
 4. In the M3AT panel press **Garment from selected faces**. Give it a name, pick its apparel **layer**, and optionally an **extra offset** for a bulkier garment.
-
-   It copies the faces and pushes each vertex straight out along the skin's normal:
-
-   | Layer | Off the skin (cells) | For |
-   | --- | --- | --- |
-   | Underwear | 0.0030 | UnderWhere's layers |
-   | OnSkin | 0.0042 | shirts, trousers |
-   | Middle | 0.0085 | vests, armour under a coat |
-   | Shell | 0.0127 | jackets, coats |
-   | Webbing | 0.0170 | Combat Extended's webbing |
-
-   These keep each layer just over the one under it, so the outer garment covers it and the game's hiding leaves the inner one out under it.
 5. Set **Defs** to the apparel.
 6. Optional edits. These are all fine, because M3AT fits every vertex to the skin under it in the game:
-   - Knife-cut a nicer hem and delete what's past it. Cut along the body's edges so every triangle stays a body face or a piece of one ([Cutting clean hems and necklines](#cutting-clean-hems-and-necklines)).
+   - Knife-cut a nicer hem and delete what's past it, along the body's edges ([Cutting clean hems and necklines](#cutting-clean-hems-and-necklines)).
    - Move a vertex *outward* to loosen a cuff, or flare a hem out a little.
-   - Add a few loops for a collar or a pocket that stands off.
+   - Add a few edge loops for a collar or a pocket that stands off.
 
    Don't pull vertices inward toward the skin. Keep the triangle count near the patch's own.
-7. Unwrap it (UV > Smart UV Project is fine, or mark seams and Unwrap) and paint it. Or leave it untextured and let the apparel's colour do the work. Many of M3AT's garments are drawn that way.
+7. Unwrap it (UV > Smart UV Project is fine, or mark seams and Unwrap) and paint it. Or leave it untextured and let the apparel's colour do the work.
 8. **Export selected.**
 
 Pose `M3AT_Rig` in Pose Mode to check it. The garment bends with the body there because it has the body's vertex groups. (The game fits its own weights the same way, but doesn't read these.)
 
+A garment made this way has to be made again by hand if the body changes; keep your `.blend` and the steps.
+
 ## Cutting clean hems and necklines
 
-A garment made from the body's faces (Approach 2), or cut down from one of M3AT's, often needs a line of its own: a hem lower at the back, a crop top's bottom edge, a neckline, an armhole. Cut it well and the garment stays light and its edge looks clean; cut it carelessly and you get many tiny triangles that cost frame time and shade badly.
+A garment cut from the body, or cut down from one of M3AT's, often needs a line of its own: a hem lower at the back, a crop top's bottom edge, a neckline, an armhole. Loops do this for you ([Loops.md](Loops.md)); this section is for cutting by hand, and for knowing what a good cut is.
 
 **The rule: cut along the body's edges.** Every triangle of the garment should be one of the body's triangles, or a piece of one:
 
@@ -214,25 +238,24 @@ A garment made from the body's faces (Approach 2), or cut down from one of M3AT'
 - Inside each body triangle, make the hem one straight line across it.
 - A triangle the hem crosses then keeps a triangle or a four-sided piece, and every other triangle stays whole.
 
-Why it matters: the garment's triangles then match the skin's, and those of every other garment made from the same faces (trousers, long johns, jackets). They bend together and never cross each other in a pose, and M3AT can hide what's under them cleanly. A cut that ignores the body's edges leaves new corners at random spots, with slivers wherever the line passes near a corner: on M3AT's shirt, 290 triangles against 258 for the same hem cut along the body's edges.
+Why it matters: the garment's triangles then match the skin's, and those of every other garment cut from the same faces (trousers, long johns, jackets). They bend together and never cross each other in a pose, and M3AT can hide what's under them cleanly. A cut that ignores the body's edges leaves new corners at random spots, with slivers wherever the line passes near a corner.
 
-**Hem points on a body edge are pinned for you.** A point part way along a long body edge, posed as other vertices are (its weights blended), would drift off that edge as the joint bends, and the hem would sink into the skin or stand off it. When M3AT loads, it finds every such point on any garment cut from the body's faces, yours included, and keeps it on its edge in every pose and body shape. You don't need to do or ship anything. It leaves a point alone if it isn't on a body edge, stands much further off the skin than the rest of the garment, or has weights of its own (**Own weights**). Pulling a hem's bottom row out by the 0.002 cells suggested below is still fine.
+**Hem points on a body edge are pinned for you.** A point part way along a long body edge, posed as other vertices are (its weights blended), would drift off that edge as the joint bends, and the hem would sink into the skin or stand off it. When M3AT loads, it finds every such point on any garment cut from the body's faces, yours included, and keeps it on its edge in every pose and body shape. You don't need to do or ship anything. So a hem may cross the middle of a long triangle; it doesn't need to sit on a ring of edges. It leaves a point alone if it isn't on a body edge, stands much further off the skin than the rest of the garment, or has weights of its own (**Own weights**).
+
+**A hem exactly on a ring of edges can show a gap.** The skin under the garment is hidden right up to its edge, and the cloth stands off the skin, so from a low angle you can look under the edge. A hem a little off the ring, across the triangles beside it, keeps them drawn.
 
 **By hand in Blender:**
 
-1. Decide the line first: a smooth curve round the body. A shirt hem reads best nearly level, a little higher at the front than the back, and a little higher again at the sides.
+1. Decide the line first: a smooth curve round the body. A shirt hem reads best nearly level, a little higher at the front than the back.
 2. With the Knife tool (**K**), cut along it, clicking where the line crosses the body's edges. The knife snaps to edges and vertices. Where the line passes close to an existing vertex, go through that vertex instead of putting a new point just beside it.
 3. Delete what's past the line, and turn on Mesh Symmetry X (or mirror afterwards) so both sides match.
-4. **Tidy the rim.** Delete any very thin triangles left along the edge, usually at the back of the armpit, where the line ran just past a fold.
-5. **Fill gaps from the body.** If the old edge has a notch you want closed, copy the body's faces under it, push them out by the garment's offset, and join them to the garment before cutting.
+4. **Tidy the rim.** Delete any very thin triangles left along the edge.
 
-**Where the new hem crosses the garment beneath.** A shirt and trousers stand at the same distance off the skin. Once a shirt's hem cuts across the body's triangles, the trouser triangles under the edge are only partly covered, so they stay drawn at exactly the shirt's depth and flicker against it. Pull the shirt's bottom row of vertices out a little (about 0.002 cells), and the row above it half as much. A jacket, a layer further out, already clears the trousers.
+**Where the new hem crosses the garment beneath.** A shirt and trousers stand at the same distance off the skin. Once a shirt's hem cuts across the body's triangles, the trouser triangles under the edge are only partly covered, so they stay drawn at exactly the shirt's depth and flicker against it. Pull the shirt's bottom row of vertices out a little (about 0.002 cells), and the row above it half as much. (Loops: `"lift": true`.) A jacket, a layer further out, already clears the trousers.
 
 **The texture.** If the hem moves, move the image's stitching or trim with it, so it follows the new edge, and paint the faces you added as cloth rather than stretching the old edge over them.
 
-**A garment cut from another** (a crop top from a shirt): if the one it was cut from is remade, cut it again from the new one along the same outline, rather than editing the old cut-down copy.
-
-If someone draws an example of the line they want, it's the best guide for every garment made from the same faces, as they all share those body edges. Scripts and AI assistants: the step-by-step methods, the numbers that worked and the checks to run are in [Methods.md](Methods.md).
+Scripts and AI assistants: use the loop tool; for what it can't do, the methods are in [Methods.md](Methods.md).
 
 ## Approach 3: A separate mesh
 
@@ -277,11 +300,15 @@ What to keep in mind:
 
 ### Part body faces, part separate mesh
 
-Many garments are both: a top that lies on the skin with a part that hangs or stands away from it. M3AT's duster, robes, dresses and tribal wear are made this way: the body's faces for the top, and a skirt hung from its bottom edge. A hooded cloak or a coat with a stand collar works the same.
+Many garments are both: a top that lies on the skin with a part that hangs or stands away from it. M3AT's duster, robes, dresses and skirts are made this way: the body's faces for the top, and a skirt hung from its bottom edge.
 
-1. Make the top with Approach 2 (**Garment from selected faces**). It comes with the body's vertex groups, so it already bends exactly as the skin does.
+**With loops** this is a `skirt` block on the garment: its length, opening, vents, flare and how it follows the legs, with heights that follow the body ([Loops.md](Loops.md), Coats, robes and skirts that hang). M3AT's own skirt tubes make dresses the same way.
+
+**By hand:**
+
+1. Make the top by selecting faces (**Garment from selected faces**). It comes with the body's vertex groups, so it already bends exactly as the skin does.
 2. In Edit Mode, select its bottom edge loop and extrude it down (**E**, then **Z**) in a few rings to the hem. Scale each ring out a little so the skirt flares clear of the legs and stays at least its layer's offset off the skin. A ring about every 0.1 cells down is plenty: M3AT's duster has 5 to mid shin, its robe 6 to the ankle.
-3. Weight the new rings (Weight Paint, or select the vertices and use **Assign** in Vertex Groups). The extruded rings take the weights of the edge they came from, which usually means one thigh for each side. Blend them instead: toward `spine` (the hips) at the waist, front and back shared evenly between `thigh.L` and `thigh.R` lower down, and toward the `shin`s below the knee for a long one. Leave the top's own weights as they are. **Weights > Normalize All** at the end.
+3. Weight the new rings (Weight Paint, or select the vertices and use **Assign** in Vertex Groups). The extruded rings take the weights of the edge they came from, which usually means one thigh for each side. Blend them instead: toward `spine` (the hips) at the waist, front and back shared evenly between `thigh.L` and `thigh.R` lower down, and toward the `shin`s below the knee for a long one. Weight only the main bones (not the helper bones). Leave the top's own weights as they are. **Weights > Normalize All** at the end.
 4. Tick **Own weights**, so the skirt keeps your blend rather than taking the nearest skin's (which tears it between the legs).
 5. Pose `M3AT_Rig` in a stride and a sit to check it, then unwrap, paint and export as usual.
 
@@ -342,7 +369,9 @@ The kit's panel writes these as lines in the garment's file. You can also write 
 | Only on | `only_on Humanoid chibi ...` | Drawn only on these bodies: body styles, `chibi` for M3AT's own, or a content pack's packageId while its body is in use. On any other the apparel is drawn as if this garment weren't there. |
 | (gene parts) | `genes ...`, `colour_from ...` | See [GeneParts.md](GeneParts.md). |
 
-The body's bones, from the hips up: `spine` (hips), `spine.001`, `spine.002`, `spine.003` (chest), `spine.004` (neck), `spine.005`, `spine.006` (head). For each side (`.L` is the figure's left): `shoulder`, `upper_arm`, `forearm`, `hand`, `hand.L.001`, `hand.L.002` (fingers), `thumb`, `pelvis`, `thigh`, `shin`, `foot`, `toe`. These are the bones the animations pose. Since body generation 2 (the new body of December 2026) the thumb has one bone (`thumb.L.001` is gone), and the rig adds helper bones of its own (elbow and knee creases, the shoulder's lift and blade, the arm's roll), which M3AT moves from the bones above: weight to the posed bones and leave the helpers to the body's weights, which M3AT fits your garment to anyway.
+The body's bones, from the hips up: `spine` (hips), `spine.001`, `spine.002`, `spine.003` (chest), `spine.004` (neck), `spine.005`, `spine.006` (head). For each side (`.L` is the figure's left): `shoulder`, `upper_arm`, `forearm`, `hand`, `hand.L.001`, `hand.L.002` (fingers), `thumb`, `pelvis`, `thigh`, `shin`, `foot`, `toe`. These are the bones to weight a garment's own weights to.
+
+V2 also has **helper bones** that the rig turns itself, following the main bones: `elbow_crease`, `elbow_half`, `arm_mid`, `arm_roll`, `fore_roll`, `fore_twist`, `wrist_half`, the `arm_ring_*` bones and `blade` (arm and shoulder), `knee_crease`, `knee_half`, `hip_half` (legs), and `half_spine.001`, `half_spine.002`, `push_belly`, `push_back` (trunk). They keep the joints in shape as they bend. A garment taking the body's weights (any garment without **Own weights**) gets them by itself. Don't weight your own weights to them by hand, and don't animate them. The first body's `thumb.L.001` and `thumb.R.001` are gone: the thumb is one bone.
 
 ## The file format
 
@@ -359,27 +388,32 @@ Any line M3AT doesn't know is ignored.
 
 ## When M3AT's body changes
 
-M3AT is in early development, and its body is still being improved. The belly has been reshaped and the mesh cut finer there, and more changes to its shape are on the way. This is because the mod is at an early stage: we're still finding the body's best shape, and **we aim to settle on a body soon**, after which it should change rarely, if at all. Until then, **a garment you make today may well need exporting again, or remaking, after a M3AT update.**
+**M3AT's body was remade for V2.** It has different faces and edges, more of them round the joints, helper bones, and a slightly different surface. It may still be reshaped in updates.
 
-**Garments made from the body's faces ([Approach 2](#approach-2-push-out-the-bodys-own-faces)) are the most likely to break.** They are the body's own triangles pushed outward, so they match its faces one for one. When we redo the body, its faces will change and those garments will no longer line up with it: expect to remake them (or re-cut them) on the new body rather than just export them again. Retextures of M3AT's garments and separate meshes ([Approach 3](#approach-3-a-separate-mesh)) depend less on the faces, but may still clip or float where the skin has moved.
+**Garments made on the first body.** Every garment the kit exports has a `body` line naming the body it was made on and its **generation**, a number M3AT raises when the body changes enough to move garments. V2 is generation 2. A garment made on generation 1 is still read and drawn, and its log line says so ("Made on body generation 1 (this M3AT's is 2)…"). What to expect:
+- **Garments made from the first body's faces (Approach 2) need remaking.** They match the old faces one for one, which no longer line up. Make them again with loops ([Loops.md](Loops.md)); that also makes them safe from later changes.
+- **Separate meshes (Approach 3) and gene parts** usually still fit. Check them in the game (or with the kit over the new body) for skin poking through where it moved, and export them again.
+- **Retextures (`base` lines)** follow M3AT's remade garments, but their images were painted for the old garments' texture layout. Check them; many need repainting.
+- **Own weights** naming `thumb.L.001` or `thumb.R.001` need those weights moved to `thumb`.
 
-**What may change in any update:**
-- The body's vertices, triangles and edges: how many there are, their numbers, and where the edges run. Don't rely on a body vertex or triangle number in your files or code.
-- Exactly where the skin's surface is. Where an update moves the skin outward past a garment's push-out, the skin can poke through that garment.
-- How the skin is weighted to the bones.
-- The figure's scale.
-- The body shapes (Fat, Hulk, Thin and so on): which there are, their names and their shapes.
+**What may still change in an update:**
+- The body's vertices, triangles and edges: their numbers and where the edges run. Don't rely on a body vertex or triangle number in your files or code.
+- Exactly where the skin's surface is, and how it is weighted to the bones.
+- The helper bones (which there are and how they move).
+- The body shapes' shapes (their names are likely to stay).
 
 **What is likely to stay the same:**
-- The bone names and the way they connect (listed at the end of the [Settings reference](#settings-reference)).
+- The main bone names and the way they connect (listed at the end of the [Settings reference](#settings-reference)).
 - The rest pose (the A-pose), with 1 unit being 1 map cell and the figure facing -Z.
 - The garment file format. New lines may be added; old ones should keep working.
+- Loops: the same `loops.json` and `garments.json` cut a changed body again.
 
-**Why many garments survive a small change:** M3AT fits each garment's weights, body shapes and the skin it hides to the installed body as it loads. After a small reshape, a garment made from the old body's faces is still a close fit, and its hems sit a little off the new body's edges, which doesn't show. A redone body with different faces is not a small reshape, and we can't promise this will hold for it.
+**Why many garments survive a small change:** M3AT fits each garment's weights, body shapes and the skin it hides to the installed body as it loads, and pins hems to the body's edges.
 
-**How you'll know.** Every garment the kit exports has a `body` line naming the body it was made on, with its **generation**, a number M3AT raises when the body changes enough to move garments. If yours was made on an older generation, M3AT's log says so as it loads it ("Made on body generation 1 (this M3AT's is 2)…"). A garment without a `body` line (exported before the kit wrote one) gets no such note. Look at it in the game after an update.
-
-**Exporting it again:** open your `.blend` with the new M3AT installed, **Import body**, check the garment over the new body (and pose `M3AT_Rig`), move any vertex the skin now pokes through, and **Export selected**. A garment from [Tools/m3at_headless_garment.py](Tools/m3at_headless_garment.py) is quicker still: run the same command again. Keep the command beside your files.
+**Making it again:**
+- **With loops:** run `m3at_loops.py build` again, and look with `try`.
+- **From the kit:** open your `.blend` with the new M3AT installed, **Import body**, check the garment over the new body (and pose `M3AT_Rig`), move any vertex the skin now pokes through, and **Export selected**.
+- **From `m3at_headless_garment.py`:** run the same command again.
 
 ## Testing and troubleshooting
 
@@ -388,9 +422,9 @@ M3AT is in early development, and its body is still being improved. The belly ha
 - M3AT's **clothing tool** (the M3AT tools toggle in the bottom-right play settings, then **Adjust clothing** on a pawn) lets you pick any garment, yours included, for apparel that has no garment of its own. Use it to try one on.
 - **Nothing drawn:** check the defName, the folder name and place (`YourMod/M3ATgarments/`), and the log. A garment named like one already loaded is skipped.
 - **Skin shows through after a M3AT update** (but not before): the body changed under it. See [When M3AT's body changes](#when-m3ats-body-changes).
-- **Skin shows through at a bend:** the garment is too close to the skin there, or it doesn't cover the skin under it at rest. Push it out a little.
+- **Skin shows through at a bend:** the garment is too close to the skin there, or it doesn't cover the skin under it at rest. Push it out a little. With loops, `try` shows where (red in posed.png).
 - **A gap or hole at a hem:** the skin was hidden under the edge, but the edge lifts off it in a pose. Stop the garment a little short of where it ends, or set `hides no` for something open and loose.
-- **A skirt tears between the legs or folds into a thigh:** give it own weights (Approach 3).
+- **A skirt tears between the legs or folds into a thigh:** make it with a loop `skirt` block, or give it own weights (Approach 3).
 - **A hat floats or sinks on some pawns:** tick Rides the head (it is fitted to the head bone, and shrinks with the head option).
 - **The hair shows through a hat, or vanishes:** set Hair (`hide_hair`) to what you want.
 - **It shows the wrong colour:** paint the image light grey and let the apparel tint it, or set `tint no` for an image that is already coloured.

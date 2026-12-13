@@ -66,7 +66,7 @@ TAKES = {
     "maru": ("moving", "Maru", "Maru walking in a hunting coat"),
     "wardog": ("guns", "War Dog", "War Dog (Cane Bellum) soldier, rifle"),
 }
-BODIES = ["chibi", "mainview", "stylized"]   # (mainview: chibi takes from the main view, with the in-game screen-space outline, 2026-12-13)
+BODIES = ["chibi", "mainview", "mainview_flash", "mainview_flash4", "stylized"]   # (mainview: chibi takes from the main view, with the in-game screen-space outline, 2026-12-13)
 
 # Families of takes named by a pattern (2026-12-11): one Wolfein felling a tree in many hairstyles, many pistol shooters.
 PISTOL_WHO = {"genie": ("Genie", "Genie in a red jacket"), "cowgirl": ("human", "cowgirl in a duster and cowboy hat"),

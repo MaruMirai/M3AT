@@ -9,8 +9,8 @@ namespace M3AT
 {
     // The content switcher (ContentSources.cs): for each content pack, a row per part it changes with the pack's or M3AT's
     // own to choose. One view, reached three ways so players find it (more matters as more content is made for M3AT): the
-    // Content tab of M3AT's options, the M3AT button on the bottom bar in game (ContentTabWindow, shown while packs are
-    // active, so a switch shows on the pawns at once), and M3AT look on a pawn (ClothingToolWindow), scoped to that pawn.
+    // Content tab of M3AT's options, the same tab in the M3AT window on the bottom bar in game (ContentTabWindow, which has
+    // the options' tabs, so a switch shows on the pawns at once), and M3AT look on a pawn (ClothingToolWindow), scoped to that pawn.
     internal sealed class ContentView
     {
         private const float RowHeight = 28f;
@@ -28,20 +28,16 @@ namespace M3AT
             }
             if (!scrolled)
             {
-                return Body(rect, packs, pawn, optionsButton);
+                return Body(rect, packs, pawn);
             }
             Rect view = new Rect(0f, 0f, rect.width - 16f, Mathf.Max(viewHeight, rect.height));
             Widgets.BeginScrollView(rect, ref scroll, view);
-            viewHeight = Body(view, packs, pawn, optionsButton);
+            viewHeight = Body(view, packs, pawn);
             Widgets.EndScrollView();
             return rect.height;
         }
 
-        // Shows a button at the title's right that opens M3AT's options. Set by the window over the map; the options'
-        // own Content tab leaves it off, as the options are already open there.
-        internal bool optionsButton;
-
-        private static float Body(Rect rect, List<AddOns.AddOn> packs, Pawn pawn, bool optionsButton)
+        private static float Body(Rect rect, List<AddOns.AddOn> packs, Pawn pawn)
         {
             Listing_Standard list = new Listing_Standard();
             list.Begin(new Rect(rect.x, rect.y, rect.width, 100000f));
@@ -52,16 +48,7 @@ namespace M3AT
                 string heading = "M3AT_ContentTitle".Translate();
                 Widgets.Label(title, heading);
                 Text.Font = GameFont.Small;
-                if (optionsButton)
-                {
-                    Rect options = new Rect(title.xMax - 160f, title.y + (title.height - 30f) / 2f, 160f, 30f);
-                    if (Widgets.ButtonText(options, "M3AT_OpenOptions".Translate()))
-                    {
-                        SettingsMod.OpenOptions();
-                    }
-                    TooltipHandler.TipRegion(options, "M3AT_OpenOptionsTip".Translate());
-                }
-                // The bottom-bar button's own toggle is in the options' Advanced section (Settings.AdvancedSection).
+                // The bottom-bar button's own toggle heads the options' Pawns section (SettingsMod.PawnsSection).
                 Costs.ColonyLine(list);
                 // A copy of the option in the mod options' Mod compatibility section, beside what it changes.
                 SettingsMod.GarmentDetailOption(list, besideLabel: true);
@@ -258,7 +245,8 @@ namespace M3AT
         }
 
         // The body every pawn is drawn with: M3AT's, or one pack's that changes it as it is read (ContentSources.OneBody:
-        // only one at a time, as they would stack). One radio list over the packs, shown while any pack changes the body.
+        // only one at a time, as they would stack), or one of M3AT's body styles. One drop-down box, shown while there is
+        // more than the chibi to choose.
         private static void BodyChoice(Listing_Standard list, List<AddOns.AddOn> packs)
         {
             List<AddOns.AddOn> bodies = packs.Where(a => MeshBody(a, ContentPart.BodyShape)).ToList();
@@ -271,23 +259,6 @@ namespace M3AT
                 return;
             }
             AddOns.AddOn on = bodies.FirstOrDefault(a => ContentSources.UsesPack(a.packageId, ContentPart.BodyShape));
-            // The note sits to the right of the heading in grey, as the window's own subtitle does (Body).
-            Text.Font = GameFont.Medium;
-            string heading = "M3AT_BodyChoice".Translate();
-            Rect title = list.GetRect(Text.LineHeight);
-            Widgets.Label(title, heading);
-            TooltipHandler.TipRegion(title, "M3AT_BodyChoiceTip".Translate());
-            float noteX = title.x + Text.CalcSize(heading).x + 12f;
-            Text.Font = GameFont.Small;
-            Rect note = new Rect(noteX, title.y, Mathf.Max(0f, title.xMax - noteX), title.height);
-            GUI.color = Color.gray;
-            TextAnchor oldAnchor = Text.Anchor;
-            Text.Anchor = TextAnchor.LowerLeft;
-            Text.WordWrap = false;
-            Widgets.Label(note, bodies.Count > 0 ? "M3AT_BodyChoiceNote".Translate() : "M3AT_BodyChoiceStylesNote".Translate());
-            Text.WordWrap = true;
-            Text.Anchor = oldAnchor;
-            GUI.color = Color.white;
             if (copy != null)
             {
                 // Another mod bundles M3AT's code and files: nothing patches us, so no pack is listed, but the body drawn is
@@ -301,38 +272,8 @@ namespace M3AT
                 list.GapLine(10f);
                 return;
             }
-            Settings settings = SettingsMod.Settings;
-            string chosen = settings != null && on == null && skin != null && skin.HasStyle(settings.bodyStyle) ? settings.bodyStyle : null;
-            Rect ours = list.GetRect(RowHeight);
-            if (RadioCell(ours, on == null && chosen == null, "M3AT_BodyChibi".Translate(), !bodies.Any(b => ContentSources.Default(b.packageId, ContentPart.BodyShape)), "M3AT_BodyChoiceM3ATTip".Translate())
-                && (on != null || chosen != null))
-            {
-                SetStyle(null);
-                if (on != null)
-                {
-                    ContentSources.SetBody(null);
-                }
-            }
-            foreach (string style in styles)
-            {
-                Rect row = list.GetRect(RowHeight);
-                if (RadioCell(row, on == null && chosen == style, "M3AT_BodyStyle".Translate(style), false, "M3AT_BodyStyleTip".Translate(style)) && chosen != style)
-                {
-                    SetStyle(style);
-                    if (on != null)
-                    {
-                        ContentSources.SetBody(null);   // a style is a shape of M3AT's own body, not a pack's
-                    }
-                }
-            }
-            foreach (AddOns.AddOn a in bodies)
-            {
-                Rect row = list.GetRect(RowHeight);
-                if (RadioCell(row, a == on, "M3AT_BodyChoicePack".Translate(a.name), ContentSources.Default(a.packageId, ContentPart.BodyShape), "M3AT_HintBodyMeshPack".Translate()) && a != on)
-                {
-                    ContentSources.SetBody(a.packageId);
-                }
-            }
+            // The same drop-down box as the options' (BodyDropdown), set just after its label as Garment detail is above it.
+            BodyDropdown(list, 0f, packs, besideLabel: true);
             if (on != null)
             {
                 BodyCost(list);
@@ -347,57 +288,88 @@ namespace M3AT
             list.GapLine(10f);
         }
 
-        // The same choice as BodyChoice, as a drop-down box at the top of the options' Pawns section: the chibi, each body
-        // style and each pack that changes the body. Nothing is drawn while there is only the chibi to choose.
-        internal static void BodyDropdown(Listing_Standard list, float labelShare)
+        // The body choice as a drop-down box: the chibi, each body style and each pack that changes the body. Nothing is
+        // drawn while there is only the chibi to choose. In the options it sits at the top of the Pawns section, lined up
+        // with the other options' buttons (labelShare of the column); in the content window (besideLabel, given that
+        // window's packs) the button is sized to its text just after the label, with the note in grey after it.
+        internal static void BodyDropdown(Listing_Standard list, float labelShare, List<AddOns.AddOn> packs = null, bool besideLabel = false)
         {
             SkinnedFigure skin = WalkFigures.SkinForAddOns;
-            if (skin == null)
-            {
-                return;
-            }
-            List<AddOns.AddOn> bodies = ContentSources.Packs().Where(a => MeshBody(a, ContentPart.BodyShape)).ToList();
-            IList<string> styles = skin.BodyStyles;
+            List<AddOns.AddOn> bodies = (packs ?? ContentSources.Packs()).Where(a => MeshBody(a, ContentPart.BodyShape)).ToList();
+            IList<string> styles = skin != null ? skin.BodyStyles : (IList<string>)new string[0];
             if (bodies.Count == 0 && styles.Count == 0)
             {
                 return;
             }
             AddOns.AddOn on = bodies.FirstOrDefault(a => ContentSources.UsesPack(a.packageId, ContentPart.BodyShape));
             Settings settings = SettingsMod.Settings;
-            string chosen = settings != null && on == null && skin.HasStyle(settings.bodyStyle) ? settings.bodyStyle : null;
+            string chosen = settings != null && on == null && skin != null && skin.HasStyle(settings.bodyStyle) ? settings.bodyStyle : null;
             string shown = on != null ? "M3AT_BodyChoicePack".Translate(on.name).ToString()
-                : chosen != null ? "M3AT_BodyStyle".Translate(chosen).ToString() : "M3AT_BodyChibi".Translate().ToString();
-            string tip = bodies.Count > 0 ? "M3AT_BodyChoiceTip".Translate() + "\n\n" + "M3AT_BodyChoiceNote".Translate() : "M3AT_BodyChoiceStylesNote".Translate().ToString();
-            if (!list.ButtonTextLabeledPct("M3AT_BodyChoice".Translate(), shown, labelShare, TextAnchor.MiddleLeft, null, tip))
+                : chosen != null ? WalkFigures.StyleLabel(chosen) : "M3AT_BodyChibi".Translate().ToString();
+            string label = "M3AT_BodyChoice".Translate();
+            string noteText = bodies.Count > 0 ? "M3AT_BodyChoiceNote".Translate() : "M3AT_BodyChoiceStylesNote".Translate();
+            string tip = bodies.Count > 0 ? "M3AT_BodyChoiceTip".Translate() + "\n\n" + noteText : noteText;
+            bool clicked;
+            if (besideLabel)
+            {
+                Rect row = list.GetRect(28f);
+                float labelWidth = Text.CalcSize(label).x;
+                Text.Anchor = TextAnchor.MiddleLeft;
+                Widgets.Label(new Rect(row.x, row.y, labelWidth + 4f, row.height), label);
+                Rect button = new Rect(row.x + labelWidth + 12f, row.y + 1f, Mathf.Min(Text.CalcSize(shown).x + 28f, row.width - labelWidth - 12f), 26f);
+                clicked = Widgets.ButtonText(button, shown);
+                Rect note = new Rect(button.xMax + 10f, row.y, Mathf.Max(0f, row.xMax - button.xMax - 10f), row.height);
+                GUI.color = Color.gray;
+                Text.WordWrap = false;
+                Widgets.Label(note, noteText);
+                Text.WordWrap = true;
+                GUI.color = Color.white;
+                Text.Anchor = TextAnchor.UpperLeft;
+                Rect whole = new Rect(row.x, row.y, button.xMax - row.x, row.height);
+                Widgets.DrawHighlightIfMouseover(whole);
+                TooltipHandler.TipRegion(whole, tip);
+            }
+            else
+            {
+                clicked = list.ButtonTextLabeledPct(label, shown, labelShare, TextAnchor.MiddleLeft, null, tip);
+            }
+            if (!clicked)
             {
                 return;
             }
+            // Each choice keeps the tooltip its radio row had in the content window.
             List<FloatMenuOption> options = new List<FloatMenuOption>();
-            options.Add(new FloatMenuOption("M3AT_BodyChibi".Translate(), () =>
+            FloatMenuOption ours = new FloatMenuOption("M3AT_BodyChibi".Translate(), () =>
             {
                 SetStyle(null);
                 if (on != null)
                 {
                     ContentSources.SetBody(null);
                 }
-            }));
+            });
+            ours.tooltip = new TipSignal("M3AT_BodyChoiceM3ATTip".Translate());
+            options.Add(ours);
             foreach (string style in styles)
             {
                 string picked = style;
-                options.Add(new FloatMenuOption("M3AT_BodyStyle".Translate(style), () =>
+                FloatMenuOption option = new FloatMenuOption(WalkFigures.StyleLabel(style), () =>
                 {
                     SetStyle(picked);
                     if (on != null)
                     {
                         ContentSources.SetBody(null);   // a style is a shape of M3AT's own body, not a pack's
                     }
-                }));
+                });
+                option.tooltip = new TipSignal("M3AT_BodyStyleTip".Translate(style));
+                options.Add(option);
             }
             foreach (AddOns.AddOn a in bodies)
             {
                 string id = a.packageId;
-                options.Add(new FloatMenuOption("M3AT_BodyChoicePack".Translate(a.name) + " (" + "M3AT_BodyChoiceNote".Translate() + ")",
-                    () => ContentSources.SetBody(id)));
+                FloatMenuOption option = new FloatMenuOption("M3AT_BodyChoicePack".Translate(a.name) + " (" + "M3AT_BodyChoiceNote".Translate() + ")",
+                    () => ContentSources.SetBody(id));
+                option.tooltip = new TipSignal("M3AT_HintBodyMeshPack".Translate());
+                options.Add(option);
             }
             Find.WindowStack.Add(new FloatMenu(options));
         }
@@ -1294,7 +1266,7 @@ namespace M3AT
                     // the Wolfein pack's ears_wolfein*.txt) has no pieces of them: counted from its files instead.
                     PackRacePartFiles(a.packageId, out count, out mean);
                     made = mean;
-                    budget = Mathf.RoundToInt(Mathf.Max(OursStats(a, part, out string _), SkinnedFigure.OursLeast) * SkinnedFigure.DefaultShare);
+                    budget = SkinnedFigure.MostBudget;
                 }
                 stats = new[] { count, mean, made, budget };
                 partStats[key] = stats;
@@ -1447,7 +1419,7 @@ namespace M3AT
         internal static string TrisTip(SkinnedFigure f, int g, int[] equivalent)
         {
             int shirt = f.MadeTrianglesOf(f.GarmentNamed("BasicShirt")), armour = f.MadeTrianglesOf(f.GarmentNamed("PowerArmor"));
-            string tip = "M3AT_CostTrisTip".Translate(N(f.BodyFileTriangles), N(shirt), N(armour), SkinnedFigure.DefaultShare.ToString("0.0#"), N(f.BudgetOf(g)));
+            string tip = "M3AT_CostTrisTip".Translate(N(f.BodyFileTriangles), N(shirt), N(armour), N(SkinnedFigure.SmallBudget), N(SkinnedFigure.MostBudget), N(SkinnedFigure.ArmourBudget), N(f.BudgetOf(g)));
             int theirs = f.MadeTrianglesOf(g), ours = 0;
             if (equivalent != null)
             {
@@ -1672,7 +1644,7 @@ namespace M3AT
 
         private static string PackTip()
         {
-            return "M3AT_CostPackTip".Translate(SkinnedFigure.DefaultShare.ToString("0.0#"), N(Mathf.RoundToInt(SkinnedFigure.OursLeast * SkinnedFigure.DefaultShare)), SkinnedFigure.TextureMost);
+            return "M3AT_CostPackTip".Translate(N(SkinnedFigure.SmallBudget), N(SkinnedFigure.MostBudget), N(SkinnedFigure.ArmourBudget), SkinnedFigure.TextureMost);
         }
 
         internal static void PackLines(Listing_Standard list, AddOns.AddOn a, bool full)
@@ -1707,8 +1679,7 @@ namespace M3AT
                 Rect now = new Rect(measured.xMax - buttons, measured.y, 126f, 24f);
                 if (Widgets.ButtonText(now, "M3AT_CostMeasureNow".Translate(), active: BenchmarkWindow.CanRun))
                 {
-                    Find.WindowStack.TryRemove(typeof(Dialog_ModSettings), false);
-                    Find.WindowStack.TryRemove(typeof(Dialog_Options), false);
+                    SettingsMod.CloseOptionsWindows();
                     BenchmarkWindow.Open();
                 }
                 TooltipHandler.TipRegion(now, BenchmarkWindow.CanRun ? "M3AT_CostMeasureNowTip".Translate() : "M3AT_BenchmarkNeedsGame".Translate());
@@ -1720,7 +1691,9 @@ namespace M3AT
         }
     }
 
-    // The M3AT button on the bottom bar: shown while content packs are active and the contentButton option is on.
+    // The M3AT button on the bottom bar: always shown unless the contentButton option is off (2026-12-13, Maru; until then
+    // only while content packs were active or other races or tuned mods were found). With none, and before the models
+    // have loaded, the window says so, and its Options tab is a quick way into M3AT's options.
     public class ContentButtonWorker : MainButtonWorker_ToggleTab
     {
         public override bool Visible
@@ -1728,33 +1701,59 @@ namespace M3AT
             get
             {
                 Settings s = SettingsMod.Settings;
-                return base.Visible && (s == null || s.contentButton) && WalkFigures.SkinForAddOns != null
-                    && (ContentSources.Packs().Count > 0 || RaceSupport.Rows().Count > 0);   // the races and mods M3AT tunes are worth a look too
+                return base.Visible && (s == null || s.contentButton);
             }
         }
     }
 
-    // Its window, over the map, which isn't paused, so a switch shows on the pawns at once.
+    // Its window, over the map, which isn't paused, so a switch shows on the pawns at once. It has the mod options' own
+    // tabs (SettingsMod.DrawTabs), opening on Options; the options changed on its Options tab are saved as it closes,
+    // as the mod options' are.
     public class ContentTabWindow : MainTabWindow
     {
-        private readonly ContentView view = new ContentView { optionsButton = true };
+        private readonly ContentView view = new ContentView();
+        // Opens on Options the first time (2026-12-13, Maru), then on whichever tab was last shown: the window is made
+        // once per game session and kept, so this holds the player's last choice.
+        private int tab = 0;
+
+        // Which tab shows (SettingsMod.DrawTabs' numbers), for the autotest.
+        internal int Tab
+        {
+            get => tab;
+            set => tab = value;
+        }
 
         // As wide as the table with the scroll bar and margins: the columns start straight after the parts' names, so
         // anything wider was empty space at the right. The width is set again each frame, as the races' rows change.
         // Some room over that (Extra), as the Items buttons in the Other mods table made it cramped (2026-12-03).
+        // The Options tab's two columns want the mod options window's width (OptionsWidth) at least.
         private const float Extra = 60f;
-        private float Wanted => Mathf.Min(ContentView.WideViewWidth + Extra + 16f + Margin * 2f + 2f, UI.screenWidth - 80f);
+        private const float OptionsWidth = 900f;
+        private float Wanted
+        {
+            get
+            {
+                float table = ContentView.WideViewWidth + Extra + 16f + Margin * 2f + 2f;
+                return Mathf.Min(tab == 1 ? table : Mathf.Max(table, OptionsWidth), UI.screenWidth - 80f);
+            }
+        }
 
         public override Vector2 RequestedTabSize => new Vector2(Wanted, Mathf.Min(720f, UI.screenHeight - 120f));
 
         public override void DoWindowContents(Rect inRect)
         {
-            view.Draw(inRect, null, true);
+            SettingsMod.DrawTabs(inRect, ref tab, view);
             float wanted = Wanted;
             if (Mathf.Abs(windowRect.width - wanted) > 1f)
             {
                 windowRect.width = wanted;
             }
+        }
+
+        public override void PostClose()
+        {
+            base.PostClose();
+            SettingsMod.SaveAsClosed();
         }
     }
 }

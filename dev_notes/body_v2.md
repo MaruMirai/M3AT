@@ -1046,6 +1046,29 @@ Not built.
 Round 3: `lie` now pins (the style's hips follow the chibi's hip path exactly, moved by one offset for the clip: across, the gap
 fit's mean, three passes; up, the style's mean extra hip height), as the frame-by-frame gap slid it about; `meet_up` (the
 deadlift 0.02 cells more, eased by the bar's height off its lowest: the style's bigger hand closes further from the wrist).
+**Clip-by-clip look against the chibi (2026-12-13, Maru: "check each Humanoid clip against the chibi for unnatural or
+awkward poses, e.g. the oddly stiff bent elbow in the shield-pistol pose"; looked at only, nothing changed).** Every clip kind
+rendered with `STYLE_IK=1 STYLE_IK_HEAD=1 STYLE_IK_CONTACT=1 python3 anim_scripts/stylized/clip_renders.py
+Models/unused/v2body_humanoid_posable_2026-12-12.blend previews/humanoid_vs_chibi_2026-12-13` (30 sheets, 3 frames a clip;
+`closeups/` the flagged frames), the worst checked against the Dec 11 in-game reel (`previews/style_anim_2026-12-11/clips/`).
+The game was in use, so no fresh chibi/Humanoid filming. Two faults account for most of it:
+- **Free arms keep the chibi's joint angles** (StyleArms leaves an arm that doesn't touch the body on the clip's turns). A 90
+  degree elbow held in front of the body, with the upper arm hanging a little out, reads as natural on the chibi's short arms
+  under wide shoulders. On the Humanoid's 1.3x arms the same angles push the elbow out from the side and stick the forearm
+  out stiffly: `drafted_shield_*` and `shield` (the shield arm), `draw_grenade_*` (end), `drafted_launcher`, `drafted_heavy`,
+  `pill` (end, forearm level across the chest at shoulder height), `work_piano(_sit)`/`work_drum(_sit)` (forearms level,
+  elbows winged). A likely fix: for these holds draw the upper arm in to the side and open the elbow a little, keeping the
+  hand's place against the chest (as contact IK does), rather than the turns.
+- **Hands that met the chibi's big head end up on the Humanoid's crown or past it**: `work_play` (the hand on top of the
+  head; seen in the game too), `gym_chunk_press` (the overhead press ends with the hands on the head, not above it),
+  `downed_side`, `lovin_L/R`, `spoon_*`, `knockdown` (end) (the arm laid along the chibi's head as a pillow goes straight
+  up past the Humanoid's; seen in the game), `reload` (start: a hand at the forehead), `work_harp` (the right hand pressed
+  to the neck, elbow high), `hurt_head_L` (the palm over the eye, elbow high). These want the head-relative placing (as
+  `HEAD_CLIPS`) or a pillow-arm bend for the lying ones.
+The Blender IK and the game disagree on some clips (`cast`, `hip_hold`: Blender has the forearm across the body, the game
+a raised fist), so judge those in the game. Fine on both: walks, runs, idles, sitting, crouching, kneeling work, carrying,
+melee and strikes at these frames, falls, gym lifts but the chunk press.
+
 ## A curvy body key from a player's character (2026-12-09; not judged by Maru, nothing in the game)
 
 A player gave Maru "Character Export.blend" to have in the game: a curvy anime woman (541-vertex nude body, a 156-vertex

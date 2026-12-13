@@ -74,7 +74,7 @@
   <M3AT_TalkingMouthsTip>Facial Animation があると、ポーンが話すとき（誰かとの会話、パーティー、患者の見舞い、演説）に口が開いたり閉じたりします。それぞれの顔の開いた口を使います。オフ：口は Facial Animation が動かすとおりにだけ動きます。</M3AT_TalkingMouthsTip>
   <M3AT_HairShadow>顔に落ちる髪の影</M3AT_HairShadow>
   <M3AT_HairShadowTip>前髪や髪の房が顔に柔らかい影を落とします。どの角度から見ても、見えている髪の縁のすぐ下に影が出ます。オフ：髪の下の顔は均一に照らされます。</M3AT_HairShadowTip>
-  <M3AT_CelFace>改良された顔の陰影</M3AT_CelFace>
+  <M3AT_CelFace>ツートーンの顔の陰影</M3AT_CelFace>
   <M3AT_CelFaceTip>顔をくっきりした2色で塗ります。明るい部分とやわらかい赤みのある影が頬に沿って曲線を描きます。3D の頭の平らな面の陰影の代わりです。オフ：頭の形どおりに陰影がつきます。</M3AT_CelFaceTip>
   <M3AT_Blush>ほんのり赤い頬</M3AT_Blush>
   <M3AT_BlushTip>頬にやわらかいピンクのチークを入れます。男性は控えめです。</M3AT_BlushTip>
@@ -213,6 +213,7 @@
   <M3AT_SlabScale>スプライト板の武器</M3AT_SlabScale>
   <M3AT_SlabScaleTip>3D モデルのない武器（他の MOD の武器のほとんど、または IsoRim の武器モデルがオフのときはすべての武器）は、絵から切り出した平らな板として描かれ、3D モデルより長くなります。これはそれを縮めて合わせるもので、上の武器の種類ごとの大きさに加えてかかります（初期値 {0}）。</M3AT_SlabScaleTip>
   <M3AT_ResetWeaponSizes>武器の大きさをリセット</M3AT_ResetWeaponSizes>
+  <M3AT_ResetSlider>リセット</M3AT_ResetSlider>
   <M3AT_Performance>パフォーマンス</M3AT_Performance>
   <M3AT_GpuSkinning>グラフィックカードでアニメーション</M3AT_GpuSkinning>
   <M3AT_GpuSkinningTip>各ポーンの体、服、髪をグラフィックカード上でポーズに動かすので、画面に多くのポーンがいるときにずっと速くなります。ポーンが崩れたり引き伸ばされたりして見える場合はオフにして、従来の方法でアニメーションさせてください。</M3AT_GpuSkinningTip>
@@ -496,14 +497,12 @@
   <M3AT_PolyAboutTip>ここに表示されるポリゴン数がなぜ重要か、何が軽く何が重いか。</M3AT_PolyAboutTip>
   <M3AT_PolyAboutTitle>ポリゴン数について</M3AT_PolyAboutTitle>
   <M3AT_PolyAboutText>ポリゴン数の多いモデルは、見た目の利点が少ないわりに M3AT のアニメーションシステムに大きな負荷をかけます。\n\n&lt;b&gt;参考：M3AT のポリゴン数&lt;/b&gt;\n  ポーンの体：{0} ポリゴン\n  シャツ：{1}\n  ダスター：{2}\n  パワーアーマー：{3}\n  猫耳 1 組：{4}{5}\n\nM3AT は極端なポリゴン数を自動でより妥当な水準まで減らします（「自動最適化」で設定）が、最初から最適化して作られたコンテンツが最も良いパフォーマンスと見た目になります。\n\nM3AT 用に何か作りますか？M3AT の衣服ガイド（MOD の Docs フォルダー内）が、あなたや AI が最善の方法で作る助けになります。</M3AT_PolyAboutText>
-  <M3AT_OpenOptions>M3AT の設定</M3AT_OpenOptions>
-  <M3AT_OpenOptionsTip>M3AT の MOD 設定を開きます。</M3AT_OpenOptionsTip>
   <M3AT_PolyAboutGuides>ガイドフォルダーを開く</M3AT_PolyAboutGuides>
   <M3AT_PolyAboutBodyChanged>使用中の体は {0} によって変更されています：{1} ポリゴン。</M3AT_PolyAboutBodyChanged>
   <M3AT_BodyCopy>M3AT は {0} 自身が持つ M3AT のコピーから動いているので、描かれる体と衣服はその MOD のもので、M3AT のものとは異なる場合があります。</M3AT_BodyCopy>
   <M3AT_BodyCopyChanged>M3AT は {0} 自身が持つ M3AT のコピーから動いており、その体は変更されています：{1} ポリゴン（M3AT のもの：{2}）。</M3AT_BodyCopyChanged>
-  <M3AT_ContentButton>下部バーの M3AT ボタン</M3AT_ContentButton>
-  <M3AT_ContentButtonTip>コンテンツパックが有効なとき、ゲーム中の下部バーに M3AT ボタンを表示します。押すと「コンテンツ」タブのパック一覧がマップの上に開きます。</M3AT_ContentButtonTip>
+  <M3AT_ContentButton>M3AT メインタブを表示</M3AT_ContentButton>
+  <M3AT_ContentButtonTip>ゲーム中の下部バーに M3AT ボタンを表示します。押すとマップの上に M3AT のメインタブが開き、この設定と同じタブ（オプション、コンテンツなど）があり、変更はすぐにポーンに反映されます。</M3AT_ContentButtonTip>
   <M3AT_ContentNotLoaded>コンテンツパックは M3AT のフィギュアが読み込まれてから見つかります：まず 3D ビューでゲームを開いてください。</M3AT_ContentNotLoaded>
   <M3AT_ContentNone>有効なコンテンツパックはありません。コンテンツパックとは、M3AT のフィギュアに独自のパーツや服を与える MOD のことです。MOD 制作者は M3AT のフォルダーにある Docs/RacePacks.md を参照してください。</M3AT_ContentNone>
   <M3AT_ContentSummary>{0} · 衣服 {1} 着 · 種族：{2}</M3AT_ContentSummary>
@@ -602,29 +601,27 @@
   <M3AT_PackPaintTip>パックの衣服を、ゲームが色付けするとおりにこの服自身のスプライトで塗り、衣服の形は保ちます。色がおかしくなる衣服に使います。</M3AT_PackPaintTip>
   <M3AT_LookTitle>M3AT の見た目</M3AT_LookTitle>
   <M3AT_GarmentDetail>自動最適化</M3AT_GarmentDetail>
-  <M3AT_GarmentDetail_0>低ポリゴン</M3AT_GarmentDetail_0>
-  <M3AT_GarmentDetail_1>初期値</M3AT_GarmentDetail_1>
-  <M3AT_GarmentDetail_2>なし</M3AT_GarmentDetail_2>
-  <M3AT_GarmentDetail_3>高ポリゴン</M3AT_GarmentDetail_3>
-  <M3AT_GarmentDetailRange>{0}（M3AT の {1} 倍、{2}～{3} ポリゴン）</M3AT_GarmentDetailRange>
+  <M3AT_GarmentDetail_1>オン</M3AT_GarmentDetail_1>
+  <M3AT_GarmentDetail_2>オフ</M3AT_GarmentDetail_2>
+  <M3AT_GarmentDetailOn>{0}（最大 {1} / {2} / {3} ポリゴン）</M3AT_GarmentDetailOn>
   <M3AT_GarmentDetailUpTo>{0}（最大 {1} ポリゴン）</M3AT_GarmentDetailUpTo>
-  <M3AT_GarmentDetailTip>ポリゴン数の多い MOD のモデルを、似た衣服の M3AT のポリゴン数を基に、より少ないポリゴンで作り直します。また、一辺が {4} ピクセルを超える画像は縮小します。\n\n低ポリゴン：M3AT の最大 {1} 倍。最も多く削り、遅いコンピューター向けです。\n初期値：M3AT の最大 {0} 倍。\n高ポリゴン：M3AT の最大 {2} 倍。作者の細部をより多く残します。\nなし：作者が作ったまま、最大 {5} ポリゴン、画像サイズは 2 倍まで。\n\nこのセッションで最適化したもの：{6}。コンテンツ切り替えとバグ報告に一覧があります。再起動後に反映されます。</M3AT_GarmentDetailTip>
+  <M3AT_GarmentDetailTip>予算を超える他の MOD の衣服を、より少ないポリゴンで作り直します。また、一辺が {3} ピクセルを超える画像は縮小します。予算は大きさで決まります：小物（帽子、マスク、手袋、履物、ベルト）は {0} ポリゴン、全身の衣服（アーマースーツ、ローブ、ドレス）は {2}、それ以外はすべて {1}。M3AT 自身の衣服はこれを大きく下回ります。\n\nオフ：作者が作ったまま、最大 {4} ポリゴン、画像サイズは 2 倍まで。\n\nこのセッションで最適化したもの：{5}。コンテンツ切り替えとバグ報告に一覧があります。再起動後に反映されます。</M3AT_GarmentDetailTip>
   <M3AT_ContentPatches>M3AT 自身のメソッドを {0} 個変更します。その一部は毎フレーム実行されます。M3AT の API を使うパックには必要ありません。</M3AT_ContentPatches>
   <M3AT_ContentHairStyles>髪型とひげ {0} 種の 3D モデル、平均 {1} ポリゴン、そのまま描画（「髪の細かさ」では簡略化されません）。</M3AT_ContentHairStyles>
   <M3AT_HintOther>M3AT が特定できない方法で M3AT のコードを変更します。M3AT のものに切り替えるとそれらの変更が外れます。</M3AT_HintOther>
   <M3AT_CostTris>{0} ポリゴン</M3AT_CostTris>
-  <M3AT_GarmentDetailBody>&lt;color=#ffcc59&gt;{0} は M3AT の体を変更します：体は {1} ポリゴンから現在 {2}、M3AT 自身の衣服は {3} から現在 {4}。M3AT はどのレベルでもこれらを自動最適化できません：この設定が軽くするのは他の MOD 自身の衣服だけです。元に戻すにはコンテンツ切り替えで M3AT の体を選んでください。&lt;/color&gt;</M3AT_GarmentDetailBody>
+  <M3AT_GarmentDetailBody>&lt;color=#ffcc59&gt;{0} は M3AT の体を変更します：体は {1} ポリゴンから現在 {2}、M3AT 自身の衣服は {3} から現在 {4}。M3AT はこれらを自動最適化できません：この設定が軽くするのは他の MOD 自身の衣服だけです。元に戻すにはコンテンツ切り替えで M3AT の体を選んでください。&lt;/color&gt;</M3AT_GarmentDetailBody>
   <M3AT_CostTrisCut>{0} ポリゴン（M3AT が {1} から自動最適化）</M3AT_CostTrisCut>
   <M3AT_CostItem>{0} · M3AT のもの：{1}</M3AT_CostItem>
-  <M3AT_CostTrisTip>衣服のポリゴンはすべて、それを着ている人ごとに毎フレーム描かれるので、軽い衣服ほど入植者が多くてもゲームが滑らかになります。\n\n目安として M3AT 自身のもの：体全体 {0} ポリゴン、シャツ {1}、パワーアーマー {2}。他の MOD の衣服は、同じものに対する M3AT 自身の衣服の {3} 倍まで持てます：この衣服では {4}。それを超えると、M3AT は読み込み時に衣服を最適化します。\n\n緑：軽い。黄色：予算内。赤：予算超過。</M3AT_CostTrisTip>
+  <M3AT_CostTrisTip>衣服のポリゴンはすべて、それを着ている人ごとに毎フレーム描かれるので、軽い衣服ほど入植者が多くてもゲームが滑らかになります。\n\n目安として M3AT 自身のもの：体全体 {0} ポリゴン、シャツ {1}、パワーアーマー {2}。他の MOD の衣服の上限は、小物（帽子、マスク、手袋、履物、ベルト）{3} ポリゴン、全身の衣服（アーマースーツ、ローブ、ドレス） {5}、それ以外 {4}：この衣服では {6}。これは上限で、目標ではありません。それを超えると、M3AT は読み込み時に衣服を最適化します。\n\n緑：軽い。黄色：予算内。赤：予算超過。</M3AT_CostTrisTip>
   <M3AT_CostVsOurs>M3AT の同等品（{1} ポリゴン）の約 {0} 倍。</M3AT_CostVsOurs>
   <M3AT_CostTextureCut>画像は一辺 {0} ピクセルでしたが、{1} に縮小しました（予算は {2}）。</M3AT_CostTextureCut>
   <M3AT_CostColony>コロニーのポリゴン数：{1} 人で {0} ポリゴン、1 人あたり {2}。</M3AT_CostColony>
   <M3AT_CostColonyTip>描画時の体と服。M3AT の体に M3AT 自身の衣服を一揃い着せると約 {0} です。1 人あたり {1} を超えると、画面に多くの人がいるときに目に見えて負荷がかかり始めます。</M3AT_CostColonyTip>
   <M3AT_CostPawn>{0} ポリゴンで描画（体と服）。</M3AT_CostPawn>
   <M3AT_CostPack>衣服 {0} 着、作成時の平均 {1} ポリゴン。{2} 着を最適化、{3} 枚の画像を縮小</M3AT_CostPack>
-  <M3AT_CostPackOver>。予算超過の {0} 着は作成時のまま（自動最適化：なし）</M3AT_CostPackOver>
-  <M3AT_CostPackTip>各衣服を予算と比べます：同じものに対する M3AT 自身の衣服の {0} 倍（最低 {1} ポリゴン）、画像は一辺 {2} ピクセル。赤は、パックの衣服の一部が予算を超えていたことを示します。</M3AT_CostPackTip>
+  <M3AT_CostPackOver>。予算超過の {0} 着は作成時のまま（自動最適化：オフ）</M3AT_CostPackOver>
+  <M3AT_CostPackTip>各衣服を予算と比べます：小物 {0} ポリゴン、全身の衣服（アーマースーツ、ローブ、ドレス） {2}、それ以外 {1}、画像は一辺 {3} ピクセル。赤は、パックの衣服の一部が予算を超えていたことを示します。</M3AT_CostPackTip>
   <M3AT_CostMeasured>計測結果：{2} 人を描画して 1 フレームあたり {0} ms（±{1}）、{3}。</M3AT_CostMeasured>
   <M3AT_CostMeasuredSmall>計測結果：{1} 人を描画して、小さすぎて判別不能（±{0} ms）、{2}。</M3AT_CostMeasuredSmall>
   <M3AT_CostNotMeasured>まだ計測していません。</M3AT_CostNotMeasured>
@@ -647,6 +644,7 @@
   <M3AT_BodyChoiceM3ATTip>作られたままの M3AT 自身の体。</M3AT_BodyChoiceM3ATTip>
   <M3AT_BodyChibi>M3AT ちび（デフォルト）</M3AT_BodyChibi>
   <M3AT_BodyStyle>M3AT {0}</M3AT_BodyStyle>
+  <M3AT_BodyStyleExperimental>M3AT {0}（実験的）</M3AT_BodyStyleExperimental>
   <M3AT_BodyStyleTip>M3AT独自の体「{0}」をすべてのポーンに使います。すぐに反映され、再起動は不要です。</M3AT_BodyStyleTip>
   <M3AT_BodyChoiceStylesNote>成人のポーン。すぐに反映されます。</M3AT_BodyChoiceStylesNote>
   <M3AT_BodyChosenAbove>体：{0}（上部の「体」で選択）。</M3AT_BodyChosenAbove>

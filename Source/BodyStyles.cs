@@ -397,6 +397,16 @@ namespace M3AT
             return name == "Stylized" ? "Humanoid" : name;
         }
 
+        // Body styles still being worked on, labelled "experimental" where a player picks a body (Maru, 2026-12-13).
+        static readonly HashSet<string> ExperimentalStyles = new HashSet<string> { "Humanoid" };
+
+        // A body style's name as the body pickers show it (the Content tab's list and the Body box in the options).
+        internal static string StyleLabel(string style)
+        {
+            return ExperimentalStyles.Contains(style) ? "M3AT_BodyStyleExperimental".Translate(style).ToString()
+                : "M3AT_BodyStyle".Translate(style).ToString();
+        }
+
         internal static string BodyStyleOf(Pawn pawn)
         {
             string style = SettingsMod.Settings != null ? SettingsMod.Settings.bodyStyle : null;

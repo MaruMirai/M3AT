@@ -42,6 +42,16 @@ def load_pawn(p, base):
     return frames
 
 
+def blend_frames(a, b, f):
+    """Two RGBA frames of one take mixed, f of the second, premultiplied so see-through edges mix as edges."""
+    import numpy as np
+    pa = np.asarray(a).astype(np.float32); pb = np.asarray(b).astype(np.float32)
+    aa, ab = pa[..., 3:] / 255, pb[..., 3:] / 255
+    alpha = aa * (1 - f) + ab * f
+    col = (pa[..., :3] * aa * (1 - f) + pb[..., :3] * ab * f) / np.maximum(alpha, 1e-4)
+    return Image.fromarray(np.dstack([np.clip(col, 0, 255), alpha * 255]).round().astype(np.uint8), "RGBA")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("spec")
@@ -83,7 +93,15 @@ def main():
         img = bg.copy()
         for frames, x, y, start, step, loop in pawns:
             if loop and spec.get("loop_frames"):
-                im = frames[(loop[0] + int(i * loop[1] / n)) % len(frames)]
+                # Between the take's frames when it plays a little faster or slower than filmed: the two nearest blended
+                # (premultiplied), so the motion stays even. Taking the nearest frame skipped or repeated one now and then,
+                # a visible jerk in a walk (2026-12-13). Off by default: Maru found the blend too much like motion blur; "blend": true turns it on.
+                at = loop[0] + i * loop[1] / n
+                k0 = int(at)
+                f = at - k0
+                im = frames[k0 % len(frames)]
+                if spec.get("blend", False) and f > 0.02:
+                    im = blend_frames(im, frames[(k0 + 1) % len(frames)], f)
             else:
                 im = frames[(start + int(i * step)) % len(frames)]
             img.paste(im, (x, y), im) if x < 0 or y < 0 else img.alpha_composite(im, (x, y))

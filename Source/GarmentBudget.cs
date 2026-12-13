@@ -13,7 +13,7 @@ namespace M3AT
     // own garments are 230 triangles at the median and 1,494 at most (the body is 1,194); the first race packs made for it
     // came in at a median of 1,334 (Wolfein) and 2,367 (Miho), with helmets of 17,000 to 20,000, fifteen bodies' worth, and
     // cost 11 ms a frame for 24 pawns as made against 1.1 ms cut down (Nov 2026, addoncost). So a garment from another mod
-    // over its budget (a share of this mod's like garment, OursOf, by the garmentDetail option) is cut
+    // over its budget (by its size, BudgetOf, while the garmentDetail option is on) is cut
     // down to it as it loads (Decimate, as built hair is: each vertex kept keeps its own weights, keys and texture place),
     // and its image over TextureBudget is shrunk; the log, the bug report and the content switcher (ContentWindow.cs) name
     // it, with what it was made with (Piece.madeTris, madeTexture), so the cost is seen as the garment's and its maker's.
@@ -21,18 +21,21 @@ namespace M3AT
     // file's hash and the target (garment_cache), as cutting the Miho pack's 130 took 2 s at the first draw.
     public sealed partial class SkinnedFigure
     {
-        // A garment's budget is a share of this mod's own garment for the same apparel, or the one the stand-in scoring
-        // would draw for it (OursOf; a one-piece suit is the shirt and trousers together), as M3AT's are 28 to 1,494
-        // triangles: one budget for all let a shirt be twelve of ours and kept a hairband no lighter than a helmet.
-        internal const float DefaultShare = 2f;    // Default: twice as many as ours (1.5 before 2026-11-25)
-        internal const float FastShare = 1.2f;     // Fast: a little over ours
-        internal const float LightShare = 3f;      // Light: three times ours, for more of the makers' detail
+        // A garment's budget goes by its size alone, three numbers a modder can look up before modelling (Docs/Apparel.md),
+        // each about twice this mod's heaviest garment of that size (Dec 2026: a tail cap 396, a Mechlord helmet 968, a
+        // parka 672, Locust armour 1,494). Until Dec 13 2026 it was a share of this mod's garment the stand-in scoring
+        // matched it to, so the same helmet could be held to 400 or 1,900 by what it happened to match, and nobody could
+        // know theirs without the game; and three levels of the option moved it again.
+        internal const int SmallBudget = 1000;     // triangles: apparel on neither the torso, the legs nor the whole head (hats, masks, gloves, footwear, belts)
+        internal const int MostBudget = 2000;      // everything else: clothes, helmets, gene parts, and apparel not in the game
+        internal const int ArmourBudget = 3000;    // apparel over both the torso and the legs, on any layer (armour suits, robes, dresses, jumpsuits;
+                                                   // not the Shell layer alone, as the Wolfein pack's power armour is on Middle)
         internal const int OursLeast = 200;        // triangles: ours taken as at least this, so a mod's hairband matched to our
-                                                   // 32-triangle ribbon isn't cut to nothing (400 at Default, 240 at High)
+                                                   // 32-triangle ribbon isn't said to be 20 times ours (OursOf: for comparison only)
         internal const int OursHead = 650;         // triangles: taken as ours for a piece with no match worn on the head (a full helmet's, the vacsuit's)
         internal const int OursBody = 1050;        // and for one on the body or a gene part (power armour's)
         internal const int Ceiling = 30000;        // triangles, kept even at None at most
-        internal const int TextureBudget = 1024;   // pixels, an image's longer side at Default (half at High, twice at None)
+        internal const int TextureBudget = 1024;   // pixels, an image's longer side with Auto Optimization on (twice that off)
         private const float NeckHeight = 0.857f;   // cells: spine.005's head, the neck's root at rest
         private const float OnHeadShare = 0.8f;    // of a garment's vertices above the neck, for it to count as head wear
         private const int CacheVersion = 1;        // raised when Cut changes, so cuts kept on disk are made again
@@ -84,9 +87,10 @@ namespace M3AT
         // And those over budget kept as made (None).
         internal static readonly List<string> OverBudget = new List<string>();
 
-        // The garmentDetail option, "Auto Optimization": 0 High (FastShare of ours), 1 Default (DefaultShare), 2 None
-        // (kept as made, to Ceiling), 3 Low (LightShare; after None, as it came later). Read as the chibi loads.
-        internal static int Detail
+        // The garmentDetail option, "Auto Optimization": on (garments over their budget cut to it) or off (kept as made, to
+        // Ceiling). Stored as before it was on and off, so saves keep their choice: 2 (None) is off, anything else on
+        // (it had 0 High, 1 Default and 3 Low, which moved the budget a modder aimed for). Read as the chibi loads.
+        internal static bool Optimizing
         {
             get
             {
@@ -94,11 +98,41 @@ namespace M3AT
                 // (addoncost's second run: <config>/M3AT/full_detail_garments, as the game is started through Steam)
                 if (File.Exists(Path.Combine(GenFilePaths.ConfigFolderPath, "M3AT", "full_detail_garments")))
                 {
-                    return 2;
+                    return false;
                 }
 #endif
-                return SettingsMod.Settings != null ? Mathf.Clamp(SettingsMod.Settings.garmentDetail, 0, 3) : 1;
+                return SettingsMod.Settings == null || SettingsMod.Settings.garmentDetail != 2;
             }
+        }
+
+        // A garment's size for its budget, by the first of its apparel the game has: over both the torso and the legs is
+        // full body; anything else on the torso, the legs or the whole head is most things; the rest (part of the head,
+        // the hands, the feet, a belt) is small. Gene parts, and apparel the game doesn't have, are held to most things'.
+        internal static int BudgetOf(Piece g)
+        {
+            if (g.budget > 0)
+            {
+                return g.budget;
+            }
+            int budget = MostBudget;
+            for (int i = 0; g.genes == null && g.defs != null && i < g.defs.Length; i++)
+            {
+                ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(g.defs[i]);
+                if (def == null || def.apparel == null)
+                {
+                    continue;
+                }
+                bool torso = false, legs = false, head = false;
+                foreach (BodyPartGroupDef group in def.apparel.bodyPartGroups ?? new List<BodyPartGroupDef>())
+                {
+                    torso |= group.defName == "Torso";
+                    legs |= group.defName == "Legs";
+                    head |= group.defName == "FullHead";
+                }
+                budget = torso && legs ? ArmourBudget : torso || legs || head ? MostBudget : SmallBudget;
+                break;
+            }
+            return g.budget = budget;
         }
 
         // Head wear: most of its vertices above the neck at rest (hats, helmets, masks, glasses, hairbands).
@@ -166,43 +200,15 @@ namespace M3AT
             return g.ours;
         }
 
-        // The budget a garment is held to at Default (as the content switcher shows it); at Fast it is FastShare of ours.
-        internal static int BudgetOf(Piece g)
-        {
-            int ours = g.ours > 0 ? g.ours : OnHead(g) ? OursHead : OursBody;
-            return Mathf.RoundToInt(ours * DefaultShare);
-        }
-
-        // The share of ours a level holds a garment to (None: no share, Ceiling).
-        internal static float ShareAt(int level)
-        {
-            return level == 0 ? FastShare : level == 3 ? LightShare : DefaultShare;
-        }
-
-        // What it is cut to at the current level.
+        // What it is cut to: its budget, or with the option off, Ceiling.
         private static int TargetOf(Piece g)
         {
-            int ours = g.ours > 0 ? g.ours : OnHead(g) ? OursHead : OursBody;
-            return Detail == 2 ? Ceiling : Mathf.RoundToInt(ours * ShareAt(Detail));
-        }
-
-        // This mod's heaviest garment as made, triangles, for the option's label (the top of what its shares come to).
-        internal int HeaviestOwnGarment()
-        {
-            int most = 0;
-            for (int g = 1; g < pieces.Length; g++)
-            {
-                if (pieces[g].owner == null && !pieces[g].held)
-                {
-                    most = Mathf.Max(most, pieces[g].madeTris > 0 ? pieces[g].madeTris : pieces[g].tris.Length / 3);
-                }
-            }
-            return most;
+            return Optimizing ? BudgetOf(g) : Ceiling;
         }
 
         internal int BudgetOf(int g)
         {
-            return g > 0 && g < pieces.Length ? BudgetOf(pieces[g]) : Mathf.RoundToInt(OursBody * DefaultShare);
+            return g > 0 && g < pieces.Length ? BudgetOf(pieces[g]) : MostBudget;
         }
 
         internal int TrianglesOf(int g)
@@ -288,8 +294,8 @@ namespace M3AT
             }
             OwnGarmentTriangles(out int made, out int now);
             Log.Message(Tag + BodyChangerName() + " changes M3AT's body as it is read: the body " + BodyFileTriangles + " -> " + TrianglesOf(0)
-                + " triangles, M3AT's own garments " + made + " -> " + now + " in all, for every pawn. M3AT can't auto-optimize those, at any"
-                + " level of Auto Optimization; only other mods' own garments are optimized. Choose M3AT's body in the content switcher to undo it.");
+                + " triangles, M3AT's own garments " + made + " -> " + now + " in all, for every pawn. M3AT can't auto-optimize those, whether"
+                + " Auto Optimization is on or off; only other mods' own garments are optimized. Choose M3AT's body in the content switcher to undo it.");
         }
 
         // The body's triangles as exported, and now (another mod may have changed it as it was read).
@@ -348,7 +354,7 @@ namespace M3AT
         }
 
         // A content pack's pieces summed up for the content switcher: how many, their mean triangles as made, how many
-        // were cut to the budget, kept over it (None), and had their image shrunk.
+        // were cut to the budget, kept over it (the option off), and had their image shrunk.
         internal void PackStats(string packageId, out int count, out int mean, out int cut, out int over, out int shrunk)
         {
             List<int> all = PackPieces(packageId);
@@ -394,7 +400,7 @@ namespace M3AT
             }
             mean = count > 0 ? (int)(now / count) : 0;
             madeMean = count > 0 ? (int)(made / count) : 0;
-            budget = count > 0 ? (int)(held / count) : Mathf.RoundToInt(OursBody * DefaultShare);
+            budget = count > 0 ? (int)(held / count) : MostBudget;
         }
 
         // What M3AT draws in place of a pack's apparel of one row (Clothing or Armour), for the M3AT column of the content
@@ -429,7 +435,7 @@ namespace M3AT
             return file != null ? FileTriangles(Path.Combine(folder, file)) : 0;
         }
 
-        // Another mod's garment, cut down to its budget if it is over (a share of this mod's like garment, OursOf; at None,
+        // Another mod's garment, cut down to its budget if it is over (BudgetOf; with the option off,
         // to Ceiling): the same piece changed in place. path: its file, whose hash keys the cut kept on disk (null: not kept).
         internal void KeepWithinBudget(Piece g, string mod, string path = null)
         {
@@ -450,7 +456,7 @@ namespace M3AT
                 {
                     OverBudget.Add(what + ": " + count + " triangles");
                     Log.Message(Tag + "the garment " + what + " has " + count + " triangles, over the budget of " + budget
-                        + " (" + against + "); kept as made (Auto Optimization: " + (Detail == 2 ? "None" : "Low") + ").");
+                        + " (" + against + "); kept as made (Auto Optimization off).");
                 }
                 return;
             }
@@ -466,7 +472,7 @@ namespace M3AT
             int now = g.tris.Length / 3;
             Optimized.Add(what + ": " + count + " -> " + now + " triangles");
             Log.Message(Tag + "the garment " + what + " has " + count + " triangles, over the budget of " + target
-                + (Detail == 2 ? " (the most kept even at None)" : " (" + against + ")")
+                + (Optimizing ? " (" + against + ")" : " (the most kept even with Auto Optimization off)")
                 + ", so it is drawn optimized to " + now + " (" + ((Time.realtimeSinceStartup - started) * 1000f).ToString("0") + " ms"
                 + (cached ? ", cut kept from before" : "") + "). Its maker can see Docs/Apparel.md's triangle budget (and Docs/AGENTS.md, for an AI assistant making it).");
         }
@@ -474,7 +480,7 @@ namespace M3AT
         // The longest side an image of another mod's is kept at.
         internal static int TextureMost
         {
-            get { return Detail == 0 ? TextureBudget / 2 : Detail == 2 ? TextureBudget * 2 : TextureBudget; }
+            get { return Optimizing ? TextureBudget : TextureBudget * 2; }
         }
 
         // Another mod's garment image over TextureMost, shrunk by whole halvings (each pixel the mean of the four it

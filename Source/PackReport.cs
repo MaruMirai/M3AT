@@ -40,12 +40,13 @@ namespace M3AT
             s.AppendLine("# M3AT pack report: " + a.name);
             s.AppendLine();
             s.AppendLine("`" + a.packageId + "`, written " + DateTime.Now.ToString("yyyy-MM-dd HH:mm") + " by M3AT's content switcher. Auto Optimization: "
-                + ("M3AT_GarmentDetail_" + SkinnedFigure.Detail).Translate() + ". Races: " + (a.races.Count > 0 ? string.Join(", ", a.races) : "none found") + ".");
+                + (SkinnedFigure.Optimizing ? "on" : "off") + ". Races: " + (a.races.Count > 0 ? string.Join(", ", a.races) : "none found") + ".");
             s.AppendLine();
             s.AppendLine("M3AT draws every garment for every pawn wearing it, every frame. Its own garments are " + f.MadeTrianglesOf(f.GarmentNamed("BasicShirt"))
                 + " triangles for a shirt and " + f.MadeTrianglesOf(f.GarmentNamed("PowerArmor")) + " for power armour; its body is " + f.BodyFileTriangles
-                + ". A mod's garment's budget is " + SkinnedFigure.DefaultShare.ToString("0.0#") + " times M3AT's own garment for the same apparel, or the one M3AT would draw for it (at least "
-                + Mathf.RoundToInt(SkinnedFigure.OursLeast * SkinnedFigure.DefaultShare) + " triangles; " + SkinnedFigure.FastShare.ToString("0.0#") + " times at Fast), and images of " + SkinnedFigure.TextureBudget + " pixels a side. Over it, M3AT optimizes the garment as it loads, which can spoil its shape.");
+                + ". A mod's garment's budget goes by its size: " + SkinnedFigure.SmallBudget + " triangles for small apparel (on neither the torso, the legs nor the whole head: hats, masks, gloves, footwear, belts), "
+                + SkinnedFigure.ArmourBudget + " for full-body apparel (over both the torso and the legs: armour suits, robes, dresses), " + SkinnedFigure.MostBudget + " for everything else (gene parts too), and images of " + SkinnedFigure.TextureBudget
+                + " pixels a side. Over it, M3AT optimizes the garment as it loads, which can spoil its shape. These are upper limits, not targets: M3AT's own garments are well under them, and lighter is better.");
             s.AppendLine();
 
             if (f.TrianglesOf(0) > f.BodyFileTriangles && Costs.ChangesBody(a))
@@ -71,12 +72,12 @@ namespace M3AT
                 if (now < m)
                 {
                     cut++;
-                    todo.Add("over budget (drawn optimized to " + now + "): rebuild it from the body's own faces (Docs/Apparel.md, Approach 2), or retexture an M3AT garment (Approach 1); a separate mesh must be decimated under " + budget);
+                    todo.Add("over budget (drawn optimized to " + now + "): cut it from the body with loops (Docs/Loops.md) or from the body's own faces (Docs/Apparel.md, Approach 2), or retexture an M3AT garment (Approach 1); a separate mesh must be decimated under " + budget);
                 }
                 else if (m > budget)
                 {
                     over++;
-                    todo.Add("over budget (kept as made at High detail): rebuild or decimate under " + budget);
+                    todo.Add("over budget (kept as made, Auto Optimization off): rebuild or decimate under " + budget);
                 }
                 else
                 {
@@ -94,7 +95,7 @@ namespace M3AT
             s.AppendLine("## Summary");
             s.AppendLine();
             s.AppendLine("- Garments and gene parts: " + pieces.Count + (made.Count > 0 ? ", median " + made[made.Count / 2] + " triangles as made" : "") + ".");
-            s.AppendLine("- Within budget: " + within + "; optimized by M3AT: " + cut + "; over budget kept at High detail: " + over + "; images over budget: " + shrunk + ".");
+            s.AppendLine("- Within budget: " + within + "; optimized by M3AT: " + cut + "; over budget kept as made (Auto Optimization off): " + over + "; images over budget: " + shrunk + ".");
             double loadSeconds = SkinnedFigure.LoadSecondsOf(a.packageId);
             s.AppendLine("- Loading: your garments added " + loadSeconds.ToString("0.0") + " s to loading M3AT's figures (of " + SkinnedFigure.LoadTotal.ToString("0.0")
                 + " s in all), read, optimized and fitted to the body. Garments within the budget, and garments made from the body's own faces (which need little fitting), load fastest.");

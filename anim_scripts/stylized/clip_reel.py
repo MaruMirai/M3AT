@@ -32,6 +32,9 @@ THRESHOLD = 0.45  # weight for a frame to count
 # Clips under every figure most of the time: never what a stretch is "of" unless it is the clip asked for.
 BASE = {"idle", "idle_m", "walk", "walk_m", "run1", "run2", "run3", "run4", "run5", "run6"}
 
+# Exported but never played by the game (dev_notes/clips.md): left off the page.
+UNPLAYED = {"cover", "carry_tail_shiver"}
+
 
 def base_name(clip):
     return clip.split("~")[0]
@@ -177,6 +180,8 @@ def main():
             names.update(f[3].keys())
         stem = os.path.splitext(os.path.basename(v))[0]
         for clip in names:
+            if base_name(clip) in UNPLAYED:
+                continue
             # (the quick test's map has corpses lying off camera, posed every frame: their poses only from the corpses run)
             if base_name(clip) == "dead" and "corpse" not in stem:
                 continue
@@ -218,7 +223,7 @@ def main():
                     grades[p[0]] = (p[1], p[2])
 
     order = clip_order(a.clips)
-    wanted = list(dict.fromkeys(list(grades.keys()) + sorted({base_name(c) for c in picks})))
+    wanted = [c for c in dict.fromkeys(list(grades.keys()) + sorted({base_name(c) for c in picks})) if c not in UNPLAYED]
     if order:
         rank = {c: i for i, c in enumerate(order)}
         wanted.sort(key=lambda c: rank.get(c, 10 ** 6))

@@ -159,7 +159,7 @@ namespace M3AT
         public bool sharpFaceArt = true;   // face art read a sharper mip and its edges re-sharpened when magnified (MarusFace.frag.glsl's FaceArt)
         public bool raceMouthInk = true;   // soft mouths (races', Experimentals') redrawn with the retexture's hard lines (FaceRestyle.cs)
         public bool mouthSizeFit = true;   // races' mouths sized to a human's and very wide mouth shapes narrowed (FaceRestyle.cs, FaceLayers.MouthSizeFit)
-        public int garmentDetail = 1;   // Auto Optimization: 0 High, 1 Default, 2 None (kept as made, to the ceiling), 3 Low (GarmentBudget.cs; read as the chibi loads)
+        public int garmentDetail = 1;   // Auto Optimization: 1 on, 2 off (kept as made, to the ceiling); saves' 0 High and 3 Low read as on (GarmentBudget.cs; read as the chibi loads)
         public bool raceParts = true;   // a race's ears, tails, horns and wings built in 3D from their sprites on the chibi (AddonParts.cs)
         public bool geneMatching = true;   // other mods' gene ears, tails, horns and feathered wings drawn as M3AT's models, matched by name (GeneMatcher.cs)
         // Parts built from their pictures the player turned off one by one, by key (BuiltPartsOff.cs): "gene:<defName>" or
@@ -403,6 +403,10 @@ namespace M3AT
             if (Scribe.mode == LoadSaveMode.LoadingVars && oldFullDetail)
             {
                 garmentDetail = 2;
+            }
+            if (Scribe.mode == LoadSaveMode.LoadingVars && garmentDetail != 2)
+            {
+                garmentDetail = 1;   // (High and Low, before it was on and off: on)
             }
             Scribe_Values.Look(ref raceMouthInk, "raceMouthInk", true);
             Scribe_Values.Look(ref mouthSizeFit, "mouthSizeFit", true);
@@ -824,23 +828,18 @@ namespace M3AT
         // Every option back to what a new install has (a fresh Settings' field values), but whether the freecam is on,
         // which is where the player left it rather than an option. The hair's detail and the items baked on the ground
         // follow as the window closes, as when they are changed by hand.
-        // The garmentDetail option ("Auto Optimization"), here and in the content switcher (ContentView). Listed
-        // High, Default, Low, None, though stored 0 High, 1 Default, 2 None (kept as made, to the ceiling), 3 Low, as saves have it so;
-        // each label gives the share of M3AT's like garment it holds a mod's to, and the polys that comes to across ours.
-        private static readonly int[] DetailOrder = { 0, 1, 3, 2 };
+        // The garmentDetail option ("Auto Optimization"), here and in the content switcher (ContentView): on (1) or off (2,
+        // stored as None was, so saves keep it); each label gives the polys it holds other mods' garments to.
+        private static readonly int[] DetailOrder = { 1, 2 };
 
         internal static string GarmentDetailLabel(int level)
         {
-            level = Mathf.Clamp(level, 0, 3);
             if (level == 2)
             {
                 return "M3AT_GarmentDetailUpTo".Translate(("M3AT_GarmentDetail_2").Translate(), SkinnedFigure.Ceiling.ToString("N0"));
             }
-            float share = SkinnedFigure.ShareAt(level);
-            int least = Mathf.RoundToInt(SkinnedFigure.OursLeast * share);
-            SkinnedFigure f = WalkFigures.SkinForAddOns;
-            int most = Mathf.RoundToInt((f != null ? f.HeaviestOwnGarment() : 1494) * share);
-            return "M3AT_GarmentDetailRange".Translate(("M3AT_GarmentDetail_" + level).Translate(), share.ToString("0.0#"), least.ToString("N0"), most.ToString("N0"));
+            return "M3AT_GarmentDetailOn".Translate(("M3AT_GarmentDetail_1").Translate(), SkinnedFigure.SmallBudget.ToString("N0"),
+                SkinnedFigure.MostBudget.ToString("N0"), SkinnedFigure.ArmourBudget.ToString("N0"));
         }
 
         // besideLabel (the content window): the button sized to its text and set just after the label, so the two read as
@@ -848,9 +847,10 @@ namespace M3AT
         internal static void GarmentDetailOption(Listing_Standard list, bool besideLabel = false)
         {
             string label = "M3AT_GarmentDetail".Translate();
-            string value = GarmentDetailLabel(Settings.garmentDetail);
-            string tip = (string)"M3AT_GarmentDetailTip".Translate(SkinnedFigure.DefaultShare.ToString("0.0#"), SkinnedFigure.FastShare.ToString("0.0#"), SkinnedFigure.LightShare.ToString("0.#"),
-                Mathf.RoundToInt(SkinnedFigure.OursLeast * SkinnedFigure.DefaultShare), SkinnedFigure.TextureBudget, SkinnedFigure.Ceiling, SkinnedFigure.Optimized.Count) + BodyNotOptimized();
+            // The button says only on or off; the menu it opens gives each choice's poly limits.
+            string value = (Settings.garmentDetail == 2 ? "M3AT_GarmentDetail_2" : "M3AT_GarmentDetail_1").Translate();
+            string tip = (string)"M3AT_GarmentDetailTip".Translate(SkinnedFigure.SmallBudget.ToString("N0"), SkinnedFigure.MostBudget.ToString("N0"), SkinnedFigure.ArmourBudget.ToString("N0"),
+                SkinnedFigure.TextureBudget, SkinnedFigure.Ceiling.ToString("N0"), SkinnedFigure.Optimized.Count) + BodyNotOptimized();
             bool clicked;
             if (besideLabel)
             {
@@ -985,6 +985,17 @@ namespace M3AT
         // long name ("M3AT_WeaponType_rifle".Translate()) wrapped the value onto a second line the row's height left out of sight.
         private static float Slider(Listing_Standard list, string name, string shownValue, float value, float least, float most, string tooltip)
         {
+            bool reset;
+            return Slider(list, name, shownValue, value, least, most, tooltip, false, out reset, false);
+        }
+
+        // A slider with a small reset button at the row's right end, live only while the value is off its default
+        // (changed); reset is true on the frame it is clicked. The button is always drawn, so the slider doesn't
+        // jump in length as the value reaches its default.
+        private static float Slider(Listing_Standard list, string name, string shownValue, float value, float least, float most, string tooltip,
+            bool changed, out bool reset, bool withReset = true)
+        {
+            reset = false;
             Rect rect = list.GetRect(24f);
             if (Mouse.IsOver(rect))
             {
@@ -999,7 +1010,19 @@ namespace M3AT
             Rect nameRect = new Rect(label.x, label.y, Mathf.Max(0f, label.width - valueWidth - 12f), label.height);
             Widgets.Label(nameRect, name.Truncate(nameRect.width));
             Text.Anchor = TextAnchor.UpperLeft;
-            float result = RowSlider(rect.RightPart(1f - SliderLabelShare), value, least, most);
+            Rect sliderRect = rect.RightPart(1f - SliderLabelShare);
+            if (withReset)
+            {
+                string resetName = "M3AT_ResetSlider".Translate();
+                float buttonWidth = Text.CalcSize(resetName).x + 16f;
+                Rect button = new Rect(sliderRect.xMax - buttonWidth, sliderRect.y, buttonWidth, sliderRect.height);
+                sliderRect.xMax = button.x - 8f;
+                if (Widgets.ButtonText(button, resetName, active: changed) && changed)
+                {
+                    reset = true;
+                }
+            }
+            float result = RowSlider(sliderRect, value, least, most);
             list.Gap(list.verticalSpacing);
             return result;
         }
@@ -1092,9 +1115,15 @@ namespace M3AT
             bool old = style == null && Settings.headShrink > 0f;   // an old file's choice, not carried over until the chibi loads
             float chosen = Settings.HeadRatio(style);
             float heads = chosen > 0f ? chosen : old ? table.HeadsAt(Settings.headShrink) : table.Own;
+            bool reset;
             float moved = Slider(list, "M3AT_HeadRatio".Translate(), "M3AT_HeadRatioValue".Translate(heads.ToString("0.0")), heads, table.Least, table.Most,
-                "M3AT_HeadRatioTip".Translate(style != null ? "M3AT_BodyStyle".Translate(style) : "M3AT_HeadRatioChibi".Translate(), table.Own.ToString("0.0")));
-            if (Mathf.Abs(moved - heads) < 0.001f)
+                "M3AT_HeadRatioTip".Translate(style != null ? "M3AT_BodyStyle".Translate(style) : "M3AT_HeadRatioChibi".Translate(), table.Own.ToString("0.0")),
+                Mathf.Abs(heads - table.Own) >= HeadRatioStep * 0.5f, out reset);
+            if (reset)
+            {
+                moved = table.Own;   // set below as the body's own, as a slide back to it would be
+            }
+            else if (Mathf.Abs(moved - heads) < 0.001f)
             {
                 return;   // left alone, so one carried over from the old option isn't rounded to a step
             }
@@ -1107,14 +1136,24 @@ namespace M3AT
         // How pawns are built: size, head, build, hair, beard and eyes.
         private static void PawnsSection(Listing_Standard list)
         {
+            // The bottom-bar button, first of all (2026-12-13, Maru): it is always shown now, so whoever wants it gone
+            // should find its switch at once (until then at the foot of Advanced).
+            list.CheckboxLabeled("M3AT_ContentButton".Translate(), ref Settings.contentButton,
+                "M3AT_ContentButtonTip".Translate());
+            list.Gap(6f);
             Header(list, "M3AT_Pawns".Translate());
             ContentView.BodyDropdown(list, SliderLabelShare);   // the content window's body choice, again here
             // An absolute height, shown with its share of the export's standard; back at the standard it is the default
             // again, so it follows the standard if that changes.
             float standard = WalkFigures.StandardHeight;
             float height = Settings.pawnHeight > 0f ? Settings.pawnHeight : standard;
+            bool heightReset;
             height = Mathf.Round(Slider(list, "M3AT_PawnSize".Translate(), "M3AT_PawnHeightValue".Translate(height.ToString("0.00"), (height / standard).ToStringPercent()),
-                height, Settings.HeightLeast, Settings.HeightMost, "M3AT_PawnSizeTip".Translate()) / HeightStep) * HeightStep;
+                height, Settings.HeightLeast, Settings.HeightMost, "M3AT_PawnSizeTip".Translate(), Settings.pawnHeight > 0f, out heightReset) / HeightStep) * HeightStep;
+            if (heightReset)
+            {
+                height = standard;
+            }
             float chosen = Mathf.Abs(height - standard) < HeightStep * 0.5f ? -1f : height;
             // Compared within a step's share: rounded to the step, 1.3 and 1.55 come out a float's last bit off the saved
             // height, which marked a height never touched as chosen whenever the window was open before the chibi loaded,
@@ -1555,13 +1594,7 @@ namespace M3AT
                 TooltipHandler.TipRegion(button, "M3AT_BenchmarkTip".Translate());
                 if (Widgets.ButtonText(button, "M3AT_BenchmarkButton".Translate()))
                 {
-                    foreach (Window w in Find.WindowStack.Windows.ToList())
-                    {
-                        if (w.GetType().Name == "Dialog_ModSettings" || w.GetType().Name == "Dialog_Options")
-                        {
-                            w.Close(false);
-                        }
-                    }
+                    CloseOptionsWindows();
                     BenchmarkWindow.Open();
                 }
             }
@@ -1678,9 +1711,6 @@ namespace M3AT
                 "M3AT_FreecamClickOffLooksTip".Translate());
             list.CheckboxLabeled("M3AT_GripToolButton".Translate(), ref Settings.gripToolButton,
                 "M3AT_GripToolButtonTip".Translate());
-            // Moved here from the Content tab, where it took room from the packs: few will want the button gone.
-            list.CheckboxLabeled("M3AT_ContentButton".Translate(), ref Settings.contentButton,
-                "M3AT_ContentButtonTip".Translate());
             // The face tuning (FaceTuning.cs), opened over the map with the options closed so the face can be seen.
             list.Gap(6f);
             list.Label("M3AT_FaceTuningHeader".Translate());
@@ -1689,13 +1719,7 @@ namespace M3AT
             {
                 if (list.ButtonText("M3AT_FaceTuningOpen".Translate()))
                 {
-                    foreach (Window w in Find.WindowStack.Windows.ToList())
-                    {
-                        if (w.GetType().Name == "Dialog_ModSettings" || w.GetType().Name == "Dialog_Options")
-                        {
-                            w.Close(false);
-                        }
-                    }
+                    CloseOptionsWindows();
                     FaceTuning.Open();
                 }
             }
@@ -1809,37 +1833,47 @@ namespace M3AT
                 "M3AT_FieldOfViewTip".Translate(Settings.DefaultFreecamFov.ToString("0") + "°")));
         }
 
-        private const float TabHeight = 34f;
-        private static int tab;   // 0 the options, 1 content packs (ContentWindow.cs); not saved
+        internal const float TabHeight = 34f;
+        private static int tab;   // the options window's tab (Tabs below); not saved
         private static readonly ContentView contentView = new ContentView();
         private static readonly ClothingPackTab packTab = new ClothingPackTab();   // the M3AT Apparel tab
 
-        // Two tabs: the options, and the content packs' switcher, where players find it (ContentWindow.cs).
         public override void DoSettingsWindowContents(Rect inRect)
+        {
+            DrawTabs(inRect, ref tab, contentView);
+        }
+
+        // The tabs, shared by the mod options and the M3AT window on the bottom bar (ContentTabWindow), so the two read as
+        // one place (2026-12-13, Maru; the bottom-bar window had an options button before): 0 the options, 1 the content
+        // packs' switcher (ContentWindow.cs), 2 M3AT Apparel's items (ClothingPackChoices.cs), only with that pack active.
+        // Each window keeps its own tab and content view, so each opens where its player would look first.
+        internal static void DrawTabs(Rect inRect, ref int onTab, ContentView view)
         {
             Rect body = new Rect(inRect.x, inRect.y + TabHeight, inRect.width, inRect.height - TabHeight);
             int packs = WalkFigures.SkinForAddOns != null ? ContentSources.Packs().Count : 0;
+            int shown = onTab;
+            int picked = onTab;
             List<TabRecord> tabs = new List<TabRecord>
             {
-                new TabRecord("M3AT_TabOptions".Translate(), () => tab = 0, tab == 0),
-                new TabRecord(packs > 0 ? "M3AT_TabContentCount".Translate(packs) : "M3AT_TabContent".Translate(), () => tab = 1, tab == 1),
+                new TabRecord("M3AT_TabOptions".Translate(), () => picked = 0, shown == 0),
+                new TabRecord(packs > 0 ? "M3AT_TabContentCount".Translate(packs) : "M3AT_TabContent".Translate(), () => picked = 1, shown == 1),
             };
-            // M3AT Apparel's items (ClothingPackChoices.cs), only with the pack active.
             if (ClothingPackChoices.Active)
             {
-                tabs.Add(new TabRecord("M3AT_TabClothingPack".Translate(), () => tab = 2, tab == 2));
+                tabs.Add(new TabRecord("M3AT_TabClothingPack".Translate(), () => picked = 2, shown == 2));
             }
-            else if (tab == 2)
+            else if (shown == 2)
             {
-                tab = 0;
+                shown = picked = 0;
             }
             TabDrawer.DrawTabs(body, tabs);
-            if (tab == 1)
+            onTab = picked;
+            if (shown == 1)
             {
-                contentView.Draw(body.ContractedBy(8f), null, true);
+                view.Draw(body.ContractedBy(8f), null, true);
                 return;
             }
-            if (tab == 2)
+            if (shown == 2)
             {
                 packTab.Draw(body.ContractedBy(8f));
                 return;
@@ -1847,7 +1881,27 @@ namespace M3AT
             DrawOptions(body);
         }
 
-        private void DrawOptions(Rect inRect)
+        // What closing the mod options does (WriteSettings: saving, and the hair, ground clothes and ground weapons
+        // following), for the bottom-bar window as it closes, as its Options tab changes the same settings.
+        internal static void SaveAsClosed()
+        {
+            instance?.WriteSettings();
+        }
+
+        // Closes every window the options are in (the mod options, the game's options under them, the bottom-bar window),
+        // for a tool that wants the map's view clear (the benchmark, face tuning).
+        internal static void CloseOptionsWindows()
+        {
+            foreach (Window w in Find.WindowStack.Windows.ToList())
+            {
+                if (w is RimWorld.Dialog_ModSettings || w is RimWorld.Dialog_Options || w is ContentTabWindow)
+                {
+                    w.Close(false);
+                }
+            }
+        }
+
+        private static void DrawOptions(Rect inRect)
         {
             Rect view = new Rect(0f, 0f, inRect.width - 16f, Mathf.Max(shownHeight, inRect.height - 4f));   // 16 px for the scroll bar
             if (view.width != laidOutWidth)

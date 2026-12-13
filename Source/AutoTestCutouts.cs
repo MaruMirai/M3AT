@@ -64,6 +64,7 @@ namespace M3AT
             public string weapon;         // (a|b: the first of these that is loaded; also in wear names)
             public string race;           // a race's ThingDef (Kiiro_Race...): made by a kind of that race, null: a human
             public int seed;              // not 0: the generator's seed, so one person can be filmed in several hairstyles
+            public string mouth;          // Facial Animation's mouth type (a|b: the first loaded), set once the face is drawn
         }
 
         private sealed class CutScene
@@ -440,7 +441,10 @@ namespace M3AT
         }
 
         // A thin young miner in a helmet picking at granite to its west.
-        private static CutScene CutSceneMine()
+        private static CutScene CutSceneMine() => CutSceneMine(true);
+
+        // hat false (2026-12-13, Maru): bare-headed, his hair showing.
+        private static CutScene CutSceneMine(bool hat)
         {
             ThingDef granite = DefDatabase<ThingDef>.GetNamedSilentFail("Granite");
             if (granite == null)
@@ -459,13 +463,14 @@ namespace M3AT
             Pawn p = CutPawn(middle, new CutLook
             {
                 gender = Gender.Male, body = "Thin", age = 22, hair = "Mop", hairColour = "#d8b060", skin = "#8a5e40",
-                wear = new[] { ("Apparel_BasicShirt", "#d8c690"), ("Apparel_Pants", "#5a4632"), ("Apparel_SimpleHelmet", null) },
+                wear = hat ? new[] { ("Apparel_BasicShirt", "#d8c690"), ("Apparel_Pants", "#5a4632"), ("Apparel_SimpleHelmet", null) }
+                    : new[] { ("Apparel_BasicShirt", "#d8c690"), ("Apparel_Pants", "#5a4632") },
             });
             p.skills.GetSkill(SkillDefOf.Mining).Level = 12;
             Job job = JobMaker.MakeJob(JobDefOf.Mine, rock, 20000, true);
             job.playerForced = true;
             p.jobs.StartJob(job, JobCondition.InterruptForced);
-            return new CutScene { name = "mine", subjects = new[] { p }, focus = () => p.DrawPos + new Vector3(-0.25f, 0f, 0f), yaws = new[] { 30f, 0f } };
+            return new CutScene { name = hat ? "mine" : "mine_nohat", subjects = new[] { p }, focus = () => p.DrawPos + new Vector3(-0.25f, 0f, 0f), yaws = new[] { 30f, 0f } };
         }
 
         // A woman in a parka and tuque, drafted with a sniper rifle held at the ready, standing (the idle).
@@ -484,7 +489,10 @@ namespace M3AT
 
         // A rescuer carrying a downed (anaesthetised) Genie to a bed nine cells east, the camera keeping up (the old
         // preview's carry). Leaving the carrier out of a photo leaves out who it carries too (drawn by the carrier).
-        private static CutScene CutSceneCarry()
+        private static CutScene CutSceneCarry() => CutSceneCarry(null);
+
+        // carriedMouth: the carried pawn's mouth type (2026-12-13, Maru: a different mouth).
+        private static CutScene CutSceneCarry(string carriedMouth)
         {
             CutGround(12, 4);
             Building_Bed bed = Build("Bed", ThingDefOf.Cloth, new IntVec3(10, 0, 0), Rot4.South) as Building_Bed;
@@ -495,7 +503,7 @@ namespace M3AT
             });
             Pawn downed = CutPawn(middle + new IntVec3(-6, 0, 0), new CutLook
             {
-                gender = Gender.Female, age = 22, xenotype = "Genie", hair = "Fringe", hairColour = "#e0a060",
+                gender = Gender.Female, age = 22, xenotype = "Genie", hair = "Fringe", hairColour = "#e0a060", mouth = carriedMouth,
                 wear = new[] { ("Apparel_BasicShirt", "#7fa8d8"), ("Apparel_Pants", "#40404a") },
             });
             downed.health.AddHediff(HediffDefOf.Anesthetic);
@@ -507,7 +515,7 @@ namespace M3AT
             bool started = false;
             return new CutScene
             {
-                name = "carry",
+                name = carriedMouth != null ? "carry_mouth" : "carry",
                 subjects = new[] { carrier },
                 focus = () => DrawnAt(carrier),
                 each = t =>
@@ -770,12 +778,14 @@ namespace M3AT
 
         // hair: the same woman (a fixed seed) bare-headed in that hairstyle (2026-12-11, Maru: a few hairstyles instead of
         // the hood); null: the first take's look, curly hair under a yellow hood.
-        private static CutScene CutSceneWave(string hair)
+        private static CutScene CutSceneWave(string hair) => CutSceneWave(hair, null);
+
+        private static CutScene CutSceneWave(string hair, string mouth)
         {
             CutGround(10, 6);
             Pawn a = CutPawn(middle, new CutLook
             {
-                gender = Gender.Female, age = 19, hair = hair ?? "Curly", hairColour = "#e86a8a", skin = "#f4d6c0", seed = hair != null ? 1919 : 0,
+                gender = Gender.Female, age = 19, hair = hair ?? "Curly", hairColour = "#e86a8a", skin = "#f4d6c0", seed = hair != null ? 1919 : 0, mouth = mouth,
                 wear = hair != null ? new[] { ("Apparel_ShirtRuffle|Apparel_BasicShirt", "#fff4e0"), ("Apparel_Skirt|Apparel_Pants", "#2f5fa8") }
                     : new[] { ("Apparel_ShirtRuffle|Apparel_BasicShirt", "#fff4e0"), ("Apparel_Skirt|Apparel_Pants", "#2f5fa8"), ("Apparel_HatHood|Apparel_Tuque", "#f0d040") },
             });
@@ -785,7 +795,7 @@ namespace M3AT
             int nextTry = 0;
             return new CutScene
             {
-                name = hair != null ? "wave_" + hair.ToLowerInvariant() : "wave", subjects = new[] { a }, focus = () => a.DrawPos,
+                name = (hair != null ? "wave_" + hair.ToLowerInvariant() : "wave") + (mouth != null ? "_mouth" : ""), subjects = new[] { a }, focus = () => a.DrawPos,
                 each = t =>
                 {
                     a.Rotation = Rot4.South;
@@ -1153,6 +1163,11 @@ namespace M3AT
             {
                 yield return ("wave_" + hair.ToLowerInvariant(), () => CutSceneWave(hair), 300);
             }
+            // (2026-12-13, Maru: the miner bare-headed; the waver and the carried pawn with other mouths: the face retexture
+            // mod's, barb.facetexture, else Facial Animation Experimentals' or the normal one)
+            yield return ("mine_nohat", () => CutSceneMine(false), 240);
+            yield return ("wave_twina_mouth", () => CutSceneWave("twinA", "MouthSmiling|MouthLips|MouthFang"), 300);
+            yield return ("carry_mouth", () => CutSceneCarry("MouthDot|MouthLips|MouthFang"), 220);
             yield return ("eat", CutSceneEat, 300);
             yield return ("fall", CutSceneFall, 180);
             yield return ("smith", () => CutBench("smith", "FueledSmithy", "Make_MeleeWeapon_Mace", "Steel", 75, new CutLook
@@ -1494,6 +1509,7 @@ namespace M3AT
             {
                 yield return WaitReal(0.25f);
             }
+            CutSetMouths();
             yield return WaitReal(1f);
         }
 
@@ -1765,7 +1781,54 @@ namespace M3AT
             pawn.Rotation = Rot4.South;
             pawn.Drawer.renderer.SetAllGraphicsDirty();
             Hold(pawn);
+            if (look.mouth != null)
+            {
+                cutMouths[pawn.thingIDNumber] = look.mouth;
+            }
             return pawn;
+        }
+
+        private static readonly Dictionary<int, string> cutMouths = new Dictionary<int, string>();
+
+        // The mouths asked for (CutLook.mouth) set on Facial Animation's mouth controller, once the faces have been drawn
+        // (its controllers are set up on the first draws), as the stubble scenario sets a skin type.
+        private static void CutSetMouths()
+        {
+            foreach (Pawn pawn in map.mapPawns.AllPawns.ToList())
+            {
+                if (!cutMouths.TryGetValue(pawn.thingIDNumber, out string names))
+                {
+                    continue;
+                }
+                cutMouths.Remove(pawn.thingIDNumber);
+                ThingComp mouth = pawn.AllComps.FirstOrDefault(c => c.GetType().Name == "MouthControllerComp");
+                if (mouth == null)
+                {
+                    Note("cut: no Facial Animation mouth controller on " + pawn.LabelShort);
+                    continue;
+                }
+                Type t = mouth.GetType();
+                PropertyInfoOf(t, "FaceTypeDefName", out System.Reflection.PropertyInfo byName);
+                string had = (string)byName.GetValue(mouth);
+                string set = null;
+                foreach (string name in names.Split('|'))
+                {
+                    byName.SetValue(mouth, name);
+                    if ((string)byName.GetValue(mouth) == name)
+                    {
+                        set = name;
+                        break;
+                    }
+                }
+                t.GetMethod("SetDirty")?.Invoke(mouth, null);
+                t.GetMethod("ReloadIfNeed")?.Invoke(mouth, null);
+                Note("cut: " + pawn.LabelShort + "'s mouth " + had + " -> " + (set ?? had + " (none of " + names + " loaded)"));
+            }
+        }
+
+        private static void PropertyInfoOf(Type t, string name, out System.Reflection.PropertyInfo p)
+        {
+            p = t.GetProperty(name);
         }
 
         // The first loaded ThingDef of "a|b|c".
