@@ -1196,6 +1196,44 @@ def style_soft(keys, g_rest, over, outward, place, near, pieces):
 # duster still on the old ones. A garment whose GARMENT_PROPS (or custom property) "own_keys" names keys keeps its own of
 # those (comma separated, any case).
 ALWAYS_FITTED = ('thin', 'fat', 'hulk')   # lower case
+# A garment's own key that is a copy of the body's (the make scripts and loop_cut.py write one of each) goes stale when
+# the body's key changes after the garment was built, and wins over the body's all the same (2026-12-14: the hip ring's
+# keys held an old Basis, and 29 garments' copies with them). For body-faced garments a fresh copy follows the body
+# more closely than the fit, so they are kept, and checked for the mark a Basis moved under them leaves: a vertex within
+# STALE_NEAR cells of the skin whose own move is off the body's move under it (the place the fit reads) by the same
+# amount, over STALE_OFF, in STALE_BODY_KEYS or more different keys (within STALE_SAME of each other), named in one STALE line a
+# garment. A copy only off the body's by small amounts that differ key to key (an edge, a collar, a hand tweak; 0.004
+# to 0.019 cells in the installed set) isn't a stale Basis and isn't named. Refresh with fix_stale_garment_keys.py or a
+# rebuild.
+STALE_BODY_KEYS = 4  # keys (the body's check, below, too)
+STALE_NEAR = 0.02    # cells
+STALE_OFF = 0.002    # cells
+STALE_SAME = 0.0005  # cells
+stale_devs = {}      # vertex: [(key, its own move less the body's under it, cells)] for the garment being written
+
+def stale_copy(name, mine, deltas, over, gap):
+    # (keys identical to each other count once: the trousers' six Humanoid corrections are one style fit, so its
+    # difference from the body's corrections came out "alike in six keys")
+    same = hash(tuple(round(c, 6) for d in mine for c in d))
+    for v, d in enumerate(gap):
+        if d * scale < STALE_NEAR:
+            off = (mine[v] - sum((deltas[i] * w for i, w in zip(*over[v])), Vector())) * scale
+            if off.length > STALE_OFF:
+                stale_devs.setdefault(v, []).append((same, off))
+
+def stale_report(garment):
+    found = []
+    for v, offs in stale_devs.items():
+        best = max((len({k for k, o in offs if (o - a).length < STALE_SAME}), a.length) for _, a in offs)
+        if best[0] >= STALE_BODY_KEYS:
+            found.append((v, best[0], best[1]))
+    stale_devs.clear()
+    if found:
+        found.sort(key=lambda f: -f[2])
+        print('STALE %s: %d vertices off the body alike in %d or more of its own keys, as copies made on a Basis since '
+              'moved (up to %.4f cells; vertex %s)' % (garment, len(found), STALE_BODY_KEYS, found[0][2],
+                                                     ' '.join('%d' % f[0] for f in found[:12])))
+
 # A fitted key on what hangs clear of the body (a skirt, a coat's tail, a parka's puff) is smoothed over the garment, as
 # each vertex following the patch of body nearest it pulled a skirt's neighbours over the two thighs apart or folded them
 # together (edges a tenth or three times their length in Fat). Only over the legs (by the body's weights on HANG_BONES
@@ -2143,6 +2181,7 @@ def collar_head(name, own, g_rest, share, quilt):
 
 def write_garment(g, path):
     """A garment: its base shape, its bone weights, its triangles, and a move per vertex for every body key."""
+    stale_devs.clear()
     props = Props(g)
     g_rest = base_shape(g)
     own = key_deltas(g)
@@ -2440,6 +2479,7 @@ def write_garment(g, path):
             if mine and any(d.length > 1e-6 for d in mine):
                 fitted = mine
                 hand.append(name)
+                stale_copy(name, mine, deltas, over, gap)
             elif hard and (props.get('held', False) or (name.lower() not in HARD_FITTED and name.lower() not in fit)):
                 # (a held one, a shield, takes no key from the body at all: at rest the hand hangs by the hip and the
                 # head, whose skin under it would tear it)
@@ -2520,6 +2560,7 @@ def write_garment(g, path):
                 a, b = e.vertices
                 before = (g_rest[a] - g_rest[b]).length
                 stretch = max(stretch, abs(((g_rest[a] + fitted[a]) - (g_rest[b] + fitted[b])).length - before) * scale)
+    stale_report(g.name)
     print('GARMENT %s: %d vertices (%d written), for %s%s%s, %s weights%s, hides %d of %d body triangles, keys fitted from the body%s; edge lengths change by at most %.4f cells'
           % (g.name, len(g_rest), len(order), '+'.join(defs), (' and in for %s %s' % (layer, '+'.join(groups))) if layer else '',
              ((', textured %s' % texture) if image else '') + ((', %d glass' % len(visor)) if visor else ''), props['bone'] if props.get('bone') else 'own' if own_weights else 'body',
@@ -2932,6 +2973,27 @@ for v in body.data.vertices:
     total = sum(w for _, w in ws)
     weights.append([(b, w / total) for b, w in ws] if total > 0 else [(bone_index[walk.HIPS], 1.0)])
 body_keys = key_deltas(body)
+# A Basis moved without its keys (2026-12-14: the hip ring 557-570, moved on the Basis after the keys were made, so every
+# key took it back to its old place, a notch at the top of the buttocks' cleft in every body type, and the garments'
+# copies with it): a vertex that STALE_BODY_KEYS or more keys move by the same amount, as no shape would, is named in a
+# STALE body line. Mend with anim_scripts/fix_stale_key_ring.py, then fix_stale_garment_keys.py.
+def stale_body():
+    found = []
+    for v in range(len(rest)):
+        moves = {}
+        for name, ds in body_keys.items():
+            d = ds[v]
+            if d.length * scale > 1e-5:
+                k = tuple(round(c * scale, 5) for c in d)
+                moves.setdefault(k, []).append(name)
+        same = max(moves.values(), key=len, default=[])
+        if len(same) >= STALE_BODY_KEYS:
+            found.append((v, len(same), Vector(next(k for k, n in moves.items() if n is same)).length))
+    if found:
+        print('STALE body: %d vertices moved alike by %d or more keys, as by a Basis moved without them (up to %.4f '
+              'cells; %s)' % (len(found), STALE_BODY_KEYS, max(f[2] for f in found),
+                              ' '.join('%d' % f[0] for f in found[:30])))
+stale_body()
 # Body styles (dev_notes/body_v2.md, "Body styles"): keys that are a whole body of their own, listed in the text block
 # STYLE_TEXT as {"Name": {"shrink": s, "moves": {bone: [x, y, z]}}} (each bone's head's move at the whole key, Blender
 # units, world; anim_scripts/curvy/export_blend.py writes it). Their joints are those moves, not anchor()'s guess from the

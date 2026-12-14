@@ -29,6 +29,11 @@ SA = float(argv[argv.index('--sa') + 1]) if '--sa' in argv else None
 SB = float(argv[argv.index('--sb') + 1]) if '--sb' in argv else None
 SEARCH = '--search' in argv
 SB_KEYS = float(argv[argv.index('--sb-keys') + 1]) if '--sb-keys' in argv else None   # the new ring's s in the other keys, if not SB
+# (Careful, 2026-12-14: keys add up as moves off the Basis, so an s for the keys apart from the Basis's is a fixed shift
+# of the new ring in every key, the hand-only keys too, doubled where two keys are full: the 2026-12-10 hip split's
+# --sb-keys 1.6 left a 0.19 notch at the top of the buttocks' cleft in every body type (dev_notes/body_v2.md, "The hip
+# ring's keys left behind"; the export now names it, a STALE body line). Give a key-only spacing to the keys that
+# want it, by hand, instead.)
 CF = float(argv[argv.index('--cf') + 1]) if '--cf' in argv else 0.0   # how far the crotch-side ring points slide, as a share of the rest's
 CROTCH = (14, 15)   # the crotch's middle points, front and back
 SCULPT = 'Models/unused/v2body_fullpolyhead_reshape2_2026-12-05.blend'

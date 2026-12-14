@@ -17,7 +17,7 @@ MOD="M3AT: Maru's 3D Animated Toons"   # the mod as the game loads it; the rest 
 
 "$BLENDER" -b Models/v2body.blend --python-exit-code 1 --python anim_scripts/export_frames.py -- "$MOD/Models/chibi" "$@" 2>&1 \
     | tee Models/unused/export_model.log \
-    | grep -E "^(CLIP|SKIN|RIG|BURIED|GARMENT|SEAM|BODY_CUT|FIT|SOLID|SOLE|HEM|SHIELD|HIDE_EDGES|EXPORT|RESUME|WARNING)|Error|rror:"
+    | grep -E "^(CLIP|SKIN|RIG|BURIED|GARMENT|STALE|SEAM|BODY_CUT|FIT|SOLID|SOLE|HEM|SHIELD|HIDE_EDGES|EXPORT|RESUME|WARNING)|Error|rror:"
 
 # The body's texture places beside skin.txt, for the modders' loop tool (modding/m3at_loops.py), which builds the body from
 # these files (anim_scripts/loop_garments/write_body_uv.py).
