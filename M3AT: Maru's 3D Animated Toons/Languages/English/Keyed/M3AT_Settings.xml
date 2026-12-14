@@ -78,8 +78,8 @@
   <M3AT_CelFaceTip>The face is shaded in two clean tones, lit and a soft rosy shadow, curving round the cheeks, instead of the 3D head's flat planes. Off: the face is shaded by the head's shape.</M3AT_CelFaceTip>
   <M3AT_Blush>Rosy cheeks</M3AT_Blush>
   <M3AT_BlushTip>A soft pink blush on the cheeks; lighter on men.</M3AT_BlushTip>
-  <M3AT_BeautyFaces>Faces show beauty</M3AT_BeautyFaces>
-  <M3AT_BeautyFacesTip>Ugly pawns have their eyes, brows or mouth set a little off, a different way on each pawn and more so the uglier they are. Goes by the pawn's beauty (the trait and genes).</M3AT_BeautyFacesTip>
+  <M3AT_BeautyFaces>Visible ugliness</M3AT_BeautyFaces>
+  <M3AT_BeautyFacesTip>Ugly pawns have their eyes, brows or mouth offset or missized, a different way on each pawn and more so the uglier they are. Based on the pawn's negative beauty value.</M3AT_BeautyFacesTip>
   <M3AT_Faces>Faces</M3AT_Faces>
   <M3AT_FacesTip>Click to show or hide how faces are drawn: face shading, the hair's shadow, blush, iris shadow and line weight.</M3AT_FacesTip>
   <M3AT_NoseMark>Nose mark</M3AT_NoseMark>

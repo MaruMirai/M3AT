@@ -78,8 +78,8 @@
   <M3AT_CelFaceTip>脸部以两种干净的色调上色：亮部和柔和的粉色阴影，沿脸颊呈弧形，而不是3D头部的平面。关闭：按头部形状上色。</M3AT_CelFaceTip>
   <M3AT_Blush>红润的脸颊</M3AT_Blush>
   <M3AT_BlushTip>在脸颊上画上柔和的粉色腮红；男性较淡。</M3AT_BlushTip>
-  <M3AT_BeautyFaces>面容体现美丑</M3AT_BeautyFaces>
-  <M3AT_BeautyFacesTip>丑陋的小人的眼睛、眉毛或嘴巴会略微错位，每个小人各不相同，越丑越明显。依据小人的美貌（特性与基因）。</M3AT_BeautyFacesTip>
+  <M3AT_BeautyFaces>显现丑陋</M3AT_BeautyFaces>
+  <M3AT_BeautyFacesTip>丑陋的小人的眼睛、眉毛或嘴巴会错位或大小失调，每个小人各不相同，越丑越明显。依据小人的负美貌值。</M3AT_BeautyFacesTip>
   <M3AT_Faces>脸部</M3AT_Faces>
   <M3AT_FacesTip>点击显示或隐藏脸部的绘制选项：脸部阴影、头发阴影、腮红、虹膜阴影和线条粗细。</M3AT_FacesTip>
   <M3AT_NoseMark>鼻子阴影</M3AT_NoseMark>

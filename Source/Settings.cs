@@ -274,7 +274,7 @@ namespace M3AT
         public float faceShadowWarmth = DefaultFaceShadowWarmth;   // how rosy the face's shadow (and the hair's on it) is: the shadow colour's saturation, how much less green it lets through than red, 0 a plain grey darkening to 0.25 (SkinnedFigure.FaceShadowWarmth)
         public const float DefaultFaceShadowWarmth = 0.10f;   // Maru's pick, Dec 12 2026, from day and night comparisons; the tint as first drawn (FaceLayers.ShadowShade) is 0.12
         public bool blush = true;   // soft rosy cheeks on the face (FaceShading.cs)
-        public bool beautyFaces = true;   // an ugly pawn's eyes, brows or mouth set a little off (FaceQuirks.cs)
+        public bool beautyFaces = false;   // an ugly pawn's eyes, brows or mouth set a little off (FaceQuirks.cs)
         public bool noseMark = true;   // a small shadow under the nose's tip, with Anime face shading (FaceShading.cs)
         public bool irisShadow = true;   // the top of the iris darkened in the lid's shade (FaceInk.cs)   // the face shaded as a rounded head in two tones, with a nose shadow (FaceShading.cs)   // the hair's shadow on the face, under the fringe as the camera sees it (HairShadow.cs)
         public bool prostheticEyes = true;   // and a bionic or archotech eye's iris; off: the pawn's own eye (WalkFigures.ProstheticEyesShow)
@@ -483,7 +483,7 @@ namespace M3AT
             Scribe_Values.Look(ref faceShadowDepth, "faceShadowDepth", DefaultFaceShadowDepth);
             Scribe_Values.Look(ref faceShadowWarmth, "faceShadowTint", DefaultFaceShadowWarmth);
             Scribe_Values.Look(ref blush, "blush", true);
-            Scribe_Values.Look(ref beautyFaces, "beautyFaces", true);
+            Scribe_Values.Look(ref beautyFaces, "beautyFaces", false);
             Scribe_Values.Look(ref noseMark, "noseMark", true);
             Scribe_Values.Look(ref irisShadow, "irisShadow", true);
             Scribe_Values.Look(ref outlines, "outlines", true);
@@ -1171,6 +1171,8 @@ namespace M3AT
                 "M3AT_GenderSizesTip".Translate());
             list.CheckboxLabeled("M3AT_AgingLooks".Translate(), ref Settings.agingLooks,
                 "M3AT_AgingLooksTip".Translate());
+            // Here among the looks rather than in the folded Faces section, which is mostly fine tuning (Maru, 2026-12-14).
+            list.CheckboxLabeled("M3AT_BeautyFaces".Translate(), ref Settings.beautyFaces, "M3AT_BeautyFacesTip".Translate());
             list.CheckboxLabeled("M3AT_GreyingHair".Translate(), ref Settings.greyingHair,
                 "M3AT_GreyingHairTip".Translate());
             list.CheckboxLabeled("M3AT_Skeletons".Translate(), ref Settings.skeletons,
@@ -1382,7 +1384,6 @@ namespace M3AT
             }
             list.CheckboxLabeled("M3AT_HairShadow".Translate(), ref Settings.hairShadow, "M3AT_HairShadowTip".Translate());
             list.CheckboxLabeled("M3AT_Blush".Translate(), ref Settings.blush, "M3AT_BlushTip".Translate());
-            list.CheckboxLabeled("M3AT_BeautyFaces".Translate(), ref Settings.beautyFaces, "M3AT_BeautyFacesTip".Translate());
             list.CheckboxLabeled("M3AT_IrisShadow".Translate(), ref Settings.irisShadow, "M3AT_IrisShadowTip".Translate());
             list.CheckboxLabeled("M3AT_BoldFaceLines".Translate(), ref Settings.boldFaceLines, "M3AT_BoldFaceLinesTip".Translate());
             list.CheckboxLabeled("M3AT_SharpFaceArt".Translate(), ref Settings.sharpFaceArt, "M3AT_SharpFaceArtTip".Translate());

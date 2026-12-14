@@ -43,6 +43,9 @@ How to keep it:
 - Grip tool: the other hand can be set separately for aiming (Drafted and Aiming tabs; with Aiming chosen the colonist aims so you can see it), and the weapon is shown as its 3D model when that's how it's drawn. A point you set for the other hand is now where it starts: if the arm can't reach it (a Hulk, a long gun) the hand slides back along the gun instead of dragging the gun over, unless you tick "Pin the other hand exactly". "Flat under" and "On a foregrip" now only turn the hand, and "As the stance" is gone (saved choices of it become Automatic). Points set before are kept as the drafted ones
 
 ### Hair
+### Faces
+- Ugly pawns can have uneven faces: their eyes, brows or mouth set a little off (eyes set high, to one side, wide- or close-set or small, brows low, the mouth to one side or big), a different way on each pawn and more for staggeringly ugly ones. Goes by the pawn's beauty, the trait and Biotech's genes. Off by default: option "Visible ugliness", under "Visible aging"
+
 - Hair looks drawn rather than pasted on: the hairstyle art's black outline no longer smears across the 3D hair (the band along fringes, the black curves over the back of ponytails and the crown), strands run out from the crown, there is a soft highlight round the top of the head, and the tips are a little darker. Lines a hairstyle draws between its locks are kept. Hair already built is made again the first time it is worn
 - Flat beards (the default "Beards" setting) are painted in the toon style rather than being the beard's sprite pasted onto the face: no black band under the jaw, no smearing towards the sides, tufted ends, a band of light strands near the top that shows even on black hair and darker ends, a gap for the mouth with the moustache hanging over it, they come up to just under the eyes rather than over the lower eyelids, with a softened top edge, and they wrap round the jaw, with sideburns running up past the ear to the hair instead of stopping short of it. Stubble shows as a light shadow of specks instead of a solid black shape. The old flat look, the beard's sprite laid on the face, stays as "2D sprite" under Beards ("2D painted" is the default)
 - Helmets with a glass visor no longer show a bald head through the glass: the hair is drawn squashed down inside the helmet, and long hair hangs out under an open one. Beards show behind the glass too
@@ -129,7 +132,6 @@ How to keep it:
 - Cat ears remodelled and Kiiro's ears reshaped
 
 ### Faces and hair
-- Ugly pawns' faces show it: their eyes, brows or mouth are set a little off (eyes set high, to one side, wide- or close-set or small, brows low, the mouth to one side or big), a different way on each pawn and more for staggeringly ugly ones. Goes by the pawn's beauty, the trait and Biotech's genes (option "Faces show beauty", Faces section)
 - Pigtails, ponytails and twin tails at the sides of the head are separate tails instead of one wide mushroom of hair
 - Flat beards fade out under the chin instead of smearing across it
 - Furskin pawns no longer have fur tufts across the corners of their eyes
