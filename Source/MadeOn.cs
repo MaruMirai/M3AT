@@ -12,6 +12,8 @@ namespace M3AT
     //
     //   made_on Humanoid          modelled on a body style (its key whole, with its own head size, as the game draws it)
     //   made_on Hulk 1 Female 0.5 modelled on body keys at those amounts (a body style's name with no amount: the style)
+    //   own_bodies Humanoid chibi its key lines of these names are its own places on those bodies (OwnPlaces), set by hand
+    //                             in place of the fit's (on the chibi, a made_on garment's in place of BackToRest's)
     //   only_on Humanoid chibi    drawn only on these bodies: a body style, "chibi" for M3AT's own (no style), or a
     //                             content pack's packageId while its body mesh is in use; on any other, whatever would have
     //                             been drawn without the file (another garment, M3AT's own, a stand-in or a built hat)
@@ -138,13 +140,106 @@ namespace M3AT
                 {
                     throw new InvalidDataException("its made_on line names " + name + ", which this M3AT's body has not (no body style or body key of that name)");
                 }
-                mix.Add(new KeyValuePair<string, float>(name, amount));
-                if (!given && styleShrink.ContainsKey(name) && body.keys.ContainsKey(ShrinkKey) && StyleShrink(name) > 0f)
+                if (given)
                 {
-                    mix.Add(new KeyValuePair<string, float>(ShrinkKey, StyleShrink(name)));
+                    mix.Add(new KeyValuePair<string, float>(name, amount));
+                }
+                else
+                {
+                    mix.AddRange(StyleMixOf(name, body));
                 }
             }
             return mix;
+        }
+
+        // A body style as the game draws it, as body keys at amounts: its key whole, with ShrinkHead at its own head size
+        // (a body key that is no style: that key whole).
+        private List<KeyValuePair<string, float>> StyleMixOf(string style, Piece body)
+        {
+            List<KeyValuePair<string, float>> mix = new List<KeyValuePair<string, float>>();
+            mix.Add(new KeyValuePair<string, float>(style, 1f));
+            if (styleShrink.ContainsKey(style) && body.keys.ContainsKey(ShrinkKey) && StyleShrink(style) > 0f)
+            {
+                mix.Add(new KeyValuePair<string, float>(ShrinkKey, StyleShrink(style)));
+            }
+            return mix;
+        }
+
+        // A garment's own places on other bodies (own_bodies), by body ("chibi" for M3AT's own, else a body style's name
+        // as the body has it): each of its v lines moved by its key line of that body's name. Made in the kit as a shape
+        // key named for the body, so a maker can set by hand how it sits on the body it wasn't modelled on, where the fit
+        // (or a made_on garment's work back to the chibi) doesn't suit it: armour round the Humanoid's narrower shoulders.
+        // A body it names that this M3AT hasn't, or with no key line, is skipped with a note, and fitted as before.
+        private Dictionary<string, Vector3[]> OwnPlaces(Piece g, Piece body)
+        {
+            Dictionary<string, Vector3[]> places = new Dictionary<string, Vector3[]>();
+            if (g.ownBodies == null || g.baseName != null)
+            {
+                return places;
+            }
+            string madeOnStyle = g.madeOn != null && g.madeOn.Length == 1 ? g.madeOn[0] : null;
+            foreach (string asked in g.ownBodies)
+            {
+                string name = asked;
+                if (string.Equals(asked, ChibiBody, StringComparison.OrdinalIgnoreCase))
+                {
+                    name = ChibiBody;
+                    if (g.madeOn == null)
+                    {
+                        continue;   // (made on the chibi: its v lines are its places there already)
+                    }
+                }
+                else
+                {
+                    name = null;
+                    foreach (string key in body.keys.Keys)
+                    {
+                        if (string.Equals(key, asked, StringComparison.OrdinalIgnoreCase) && styleShrink.ContainsKey(key))
+                        {
+                            name = key;
+                        }
+                    }
+                    if (name == null)
+                    {
+                        Log.Message(Tag + "garment " + g.name + ": its own_bodies line names " + asked + ", which is no body style of this M3AT's; fitted there as any garment.");
+                        continue;
+                    }
+                    if (madeOnStyle != null && string.Equals(name, madeOnStyle, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;   // (made on it: drawn there as modelled anyway)
+                    }
+                }
+                Vector3[] moves = null;
+                foreach (KeyValuePair<string, Vector3[]> k in g.keys)
+                {
+                    if (string.Equals(k.Key, asked, StringComparison.OrdinalIgnoreCase))
+                    {
+                        moves = k.Value;
+                    }
+                }
+                if (moves == null || moves.Length != g.rest.Length)
+                {
+                    Log.Message(Tag + "garment " + g.name + ": its own_bodies line names " + asked + ", but it has no key line of that name; fitted there as any garment.");
+                    continue;
+                }
+                Vector3[] at = new Vector3[g.rest.Length];
+                for (int i = 0; i < at.Length; i++)
+                {
+                    at[i] = g.rest[i] + moves[i];
+                }
+                places[name] = at;
+            }
+            return places;
+        }
+
+        // A made_on garment's rest from its own place on the chibi (own_bodies chibi), in place of BackToRest's: g.rest
+        // becomes that place, its places as made are returned.
+        private static Vector3[] OwnRest(Piece g, Vector3[] onChibi)
+        {
+            Vector3[] madeAs = g.rest;
+            g.rest = onChibi;
+            g.madeOnFitted = true;
+            return madeAs;
         }
 
         // Works a made_on garment's mesh back from the body it was made on to the chibi's rest body: g.rest becomes its

@@ -79,7 +79,7 @@ blender -b --python "<repository>/modding/m3at_headless_garment.py" -- \
 - `--layer` sets how far off the skin it sits.
 - `--extra` pushes it further out, for a bulkier garment.
 - `--image` is projected from the front as a start. Paint or bake a better image onto the garment's texture places in Blender if you can, or have the tailor paint one (next).
-- `--body Humanoid` models on M3AT Humanoid body style instead of the chibi (a `made_on` line), and `--only-on Humanoid` (or `chibi`) draws it on those bodies only. Made on either, a garment fits every body; see [Apparel.md](Apparel.md#other-bodies-made-on-only-on).
+- `--body Humanoid` models on M3AT Humanoid body style instead of the chibi (a `made_on` line), and `--only-on Humanoid` (or `chibi`) draws it on those bodies only. Made on either, a garment fits every body; see [Apparel.md](Apparel.md#other-bodies-made-on-only-on). To set its shape on the other body by hand (armour), give the garment a shape key named for that body (`Humanoid`, or `chibi` when made on Humanoid; the kit's **Add key for another body** starts one): Export writes it as `own_bodies`, and the game draws it there exactly so.
 
 A skirt, a hood or a collar is best as a separate mesh when the body has no faces where it goes. Keep it within the budget, and see [Apparel.md](Apparel.md#approach-3-a-separate-mesh).
 

@@ -164,6 +164,8 @@ namespace M3AT
             public string[] madeOn;     // its made_on line as given: modelled on a body style, or on body keys at amounts, not on
                                         // the chibi's rest body (ModGarments.cs, MadeOnMix); null: on the chibi's
             public bool madeOnFitted;   // and its rest worked back from that body to the chibi's (BackToRest), kept in the fit cache
+            public string[] ownBodies;  // its own_bodies line: its key lines named for these bodies (body styles, "chibi") are its
+                                        // moves from its v lines to its places on that body as drawn (MadeOn.cs, OwnBodies)
             public string[] onlyOn;     // its only_on line: drawn only on these bodies (body styles, "chibi" for M3AT's own, or a
                                         // pack's packageId for its body mesh), else whatever would have been drawn without it
             public int hidesWanted = -1;   // its hides line: 0 it hides no skin, 1 worked out; -1 not said (worked out unless it hides already)
@@ -1639,6 +1641,10 @@ namespace M3AT
                     case "own_keys":
                         piece.ownKeys = new string[p.Length - 1];
                         Array.Copy(p, 1, piece.ownKeys, 0, p.Length - 1);
+                        break;
+                    case "own_bodies":
+                        piece.ownBodies = new string[p.Length - 1];
+                        Array.Copy(p, 1, piece.ownBodies, 0, p.Length - 1);
                         break;
                     case "made_on":
                         piece.madeOn = new string[p.Length - 1];

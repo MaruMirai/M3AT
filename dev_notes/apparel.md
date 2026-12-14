@@ -115,6 +115,21 @@ A garment drawn for apparel with no garment of its own (`PaintsArt`: has UVs and
   small one, and the chibi pawns keep M3AT's own flak vest while the humanoid ones wear the red piece. With the hair left
   on, the cap was buried in the humanoid's hair (hair stands well off that small head): `hide_hair tuck` fixed it, and
   Docs/Apparel.md now tells modders so.
+- **`own_bodies <names>`** (2026-12-14, Maru: armour built for either body, shape-keyed to the other): the file's `key`
+  lines named for these bodies (`chibi`, or a style as `styleShrink` has it) are moves from its v lines to its place on
+  that body as drawn (the style's key whole + ShrinkHead at `StyleShrink`, `StyleMixOf`). `OwnPlaces` reads them before
+  the fit clears the key lines; after `KeepMadeShape`, `KeepMadeShape` again for each style with its place and mix, so it
+  is drawn there exactly. `chibi` with `made_on`: that place is the rest (`OwnRest`) in place of `BackToRest`. Skipped
+  with a load-log note: an unknown body, no key line, `chibi` without made_on, the made_on style itself. No `FitVersion`
+  raise (the fit cache goes by the file's hash). Checked in the garmentfit harness (scratch scripts, not kept): BasicShirt,
+  ArmorRecon, AdvancedHelmet both ways, drawn on the other body within 0.00001 cells of the own key (the auto work-back
+  had ArmorRecon up to 0.085 off its real chibi shape). Kit (version 7, add-on 1.5): **Add key for another body**
+  (`M3AT_OT_add_body_key`: a key named for the body, started from the skin's move under each vertex from the imported mix
+  to that body's, smoothed `HARD_SMOOTH` 30 passes for hard/on-head pieces; then `show_body`), **Show body** (body keys
+  to that body's mix, every garment's body-named key on for it), Export writes each body-named key (`own_body_keys`, not
+  the imported body's) evaluated alone through the modifiers, armature off, as `key`/`d` lines + `own_bodies`; not with an
+  own frame. Through the kit (ArmorRecon, Blender headless) exact both ways; its start is mean 0.004-0.009, max 0.06-0.09
+  cells from the game's own fit (bones for hard pieces), which is the point.
 - **`only_on <names>`**: body styles, `chibi` (no style), or a body-mesh pack's packageId while its body is in use
   (`AddOns.ChangesBodyMesh`, `ContentSources.UsesPack(.., BodyShape)`). Such garments stay out of `garmentOf` (so other
   bodies go on as if absent) and go on `onlyOnOf`; `GarmentOn(def, style)` gives the first whose body fits and whose pack is

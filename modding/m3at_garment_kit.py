@@ -24,6 +24,11 @@ Add-ons > Install from Disk). It adds an "M3AT" tab to the 3D view's sidebar (N)
                     legs, a broader chest, bigger hands. Model the garment around the posed body; Export writes it
                     at rest with the frame, and M3AT draws its wearer in that frame, animated. Show frame puts the
                     rig back in a garment's frame, Rest pose takes it out.
+  Add key for another body / Show body
+                    (armour and the like) a shape key on the garment named for another body (Humanoid, or chibi when
+                    modelling on a body style), started from how the skin moves under it, to set by hand how it sits on
+                    the body it wasn't modelled on; Export writes it (own_bodies), and M3AT draws it so there, in place
+                    of its own fit. Show body puts the body and every garment's such key in one body, to look.
   Export            the selected garments to your mod's M3ATgarments folder as garment_<Name>.txt (and its image),
                     with the settings in the panel. M3AT fits the rest (weights, body shapes, hidden skin) in the game.
 
@@ -36,7 +41,7 @@ corners go the other way round in the file.
 bl_info = {
     "name": "M3AT garment kit",
     "author": "Maru (M3AT)",
-    "version": (1, 4, 0),
+    "version": (1, 5, 0),
     "blender": (4, 2, 0),
     "location": "3D View > Sidebar > M3AT",
     "description": "Make apparel and gene parts for M3AT: Maru's 3D Animated Toons",
@@ -52,8 +57,8 @@ import bmesh
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
-KIT_VERSION = 6   # 4: writes the body line (the body it was made on); 5: the visor_glass line (a visor's own glass);
-                  # 6: a body style to model on (made_on) and only_on
+KIT_VERSION = 7   # 4: writes the body line (the body it was made on); 5: the visor_glass line (a visor's own glass);
+                  # 6: a body style to model on (made_on) and only_on; 7: own places on other bodies (own_bodies)
 # Off the skin by apparel layer, cells (M3AT's make_from_groups.py LAYER_OFFSET, 0.1 of its Blender units a layer):
 # far enough apart that each layer's garment covers the one under it, close enough that nothing shows a gap.
 LAYER_OFFSET = {'Underwear': 0.0030, 'OnSkin': 0.0042, 'Middle': 0.0085, 'Shell': 0.0127, 'Webbing': 0.0170}
@@ -67,6 +72,7 @@ BUDGETS = {'small': 1000,    # on neither the torso, the legs nor the whole head
 TRIANGLES_MOST = BUDGETS['most']
 TEXTURE_MOST = 1024       # and its image's longer side, pixels: past it the game shrinks it
 BODY = 'M3AT_Body'
+HARD_SMOOTH = 30   # passes smoothing a hard garment's start for another body (M3AT's export_frames.py STYLE_FIT's)
 RIG = 'M3AT_Rig'
 
 
@@ -169,6 +175,53 @@ def mixed_rest(body):
             for i, k in enumerate(kb.data):
                 rest[i] += (Vector(k.co) - Vector(ref[i].co)) * amount
     return rest
+
+
+def body_places(body, mix):
+    """The body's places, world space, with its keys at these amounts ({key: amount}; empty for the chibi's own)."""
+    me = body.data
+    W = body.matrix_world
+    if not me.shape_keys:
+        return [W @ v.co for v in me.vertices]
+    ref = me.shape_keys.reference_key.data
+    out = [Vector(k.co) for k in ref]
+    for name, amount in mix.items():
+        kb = me.shape_keys.key_blocks.get(name)
+        if kb is not None:
+            for i, k in enumerate(kb.data):
+                out[i] += (Vector(k.co) - Vector(ref[i].co)) * amount
+    return [W @ p for p in out]
+
+
+def body_names(context):
+    """Every body a garment may have its own places on: 'chibi' and the body styles, {lower case: name}."""
+    names = {'chibi': 'chibi'}
+    try:
+        for name in read_styles(chibi_folder(context)):
+            names[name.lower()] = name
+    except Exception:
+        pass
+    return names
+
+
+def mix_of(context, body, name):
+    """A body by name ('chibi' or a style) as the imported body's keys at their amounts."""
+    if name == 'chibi':
+        return {}
+    styles = read_styles(chibi_folder(context))
+    keys = [k.name for k in body.data.shape_keys.key_blocks] if body.data.shape_keys else []
+    return style_mix(name, styles.get(name, 0.0), keys)
+
+
+def own_body_keys(context, o):
+    """The garment's shape keys named for another body than the one imported to model on, [(key block, body name)]."""
+    keys = o.data.shape_keys
+    if not keys:
+        return []
+    names = body_names(context)
+    here = (made_on_of(bpy.data.objects.get(BODY)) or 'chibi').lower()
+    return [(k, names[k.name.lower()]) for k in keys.key_blocks
+            if k != keys.reference_key and k.name.lower() in names and k.name.lower() != here]
 
 
 _BODY_CHOICES = []   # (Blender drops the strings of a dynamic enum's items unless they are kept)
@@ -1389,7 +1442,38 @@ def export_garment(context, o, out, report):
                 lines.append('t %.6f %.6f' % (u, v))
         for a, b, c in tris:
             lines.append('f %d %d %d' % (a, c, b))
+        at_rest = [me.vertices[vi].co.copy() for vi in verts]   # (world space: me was moved by the object's matrix)
+        count_before = len(me.vertices)
         ev.to_mesh_clear()
+        # Its own places on other bodies: each shape key named for one, the mesh evaluated with that key alone, written
+        # as moves from its v lines (own_bodies; M3AT draws it there as given, in place of its own fit).
+        owns = own_body_keys(context, o) if keys else []
+        if owns and mats:
+            report({'WARNING'}, '%s: its keys for other bodies are left out, as it has its own frame' % name)
+            owns = []
+        written = []
+        for kb, body_name in owns:
+            for k, _ in was:
+                k.value = 1.0 if k == kb else 0.0
+            context.view_layer.update()
+            ev = o.evaluated_get(context.evaluated_depsgraph_get())
+            m2 = ev.to_mesh()
+            try:
+                if len(m2.vertices) != count_before:
+                    report({'WARNING'}, '%s: key %s changes its vertex count through a modifier: left out' % (name, kb.name))
+                    continue
+                W = o.matrix_world
+                moves = [to_game(W @ m2.vertices[vi].co - p) for vi, p in zip(verts, at_rest)]
+            finally:
+                ev.to_mesh_clear()
+            written.append(body_name)
+            lines.append('key %s' % body_name)
+            for i, d in enumerate(moves):
+                if abs(d[0]) > 1e-6 or abs(d[1]) > 1e-6 or abs(d[2]) > 1e-6:
+                    lines.append('d %d %.5f %.5f %.5f' % ((i,) + d))
+        if written:
+            lines.append('own_bodies %s' % ' '.join(written))
+            report({'INFO'}, '%s: its own places on %s written' % (name, ', '.join(written)))
     finally:
         for m in arms:
             m.show_viewport = True
@@ -1435,6 +1519,130 @@ class M3AT_OT_export(bpy.types.Operator):
         if not done:
             self.report({'ERROR'}, 'Select the garments to export (not the body)')
             return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+# ---------------------------------------------------------------------------------------------------------- other bodies
+
+def other_body_choices(self, context):
+    here = (made_on_of(bpy.data.objects.get(BODY)) or 'chibi').lower()
+    _OTHER_CHOICES[:] = [(n, 'M3AT %s' % n.capitalize() if n == 'chibi' else 'M3AT %s' % n, 'A key for the %s body' % n)
+                         for k, n in body_names(context).items() if k != here]
+    return _OTHER_CHOICES
+
+
+_OTHER_CHOICES = []
+
+
+def show_choices(self, context):
+    _SHOW_CHOICES[:] = [(n, 'M3AT %s' % n, 'The body and every garment as on %s' % n) for n in body_names(context).values()]
+    return _SHOW_CHOICES
+
+
+_SHOW_CHOICES = []
+
+
+def show_body(context, name):
+    """The imported body in another body (its keys at that body's amounts), and every garment's key for that body on, its
+    others off; garments on the body imported to model on show at their Basis."""
+    body = bpy.data.objects.get(BODY)
+    if body is None or not body.data.shape_keys:
+        return
+    mix = mix_of(context, body, name)
+    for kb in body.data.shape_keys.key_blocks:
+        if kb != body.data.shape_keys.reference_key:
+            kb.value = mix.get(kb.name, 0.0)
+    for o in bpy.data.objects:
+        if o.type == 'MESH' and o != body:
+            for kb, body_name in own_body_keys(context, o):
+                kb.value = 1.0 if body_name == name else 0.0
+
+
+class M3AT_OT_add_body_key(bpy.types.Operator):
+    """A shape key on the selected garment for how it sits on another body, started from how the skin under it moves
+there; sculpt or edit it, and Export writes it: M3AT draws the garment there as you leave it, not by its own fit"""
+    bl_idname = 'm3at.add_body_key'
+    bl_label = 'Add key for another body'
+    bl_options = {'REGISTER', 'UNDO'}
+    target: bpy.props.EnumProperty(name='Body', items=other_body_choices)
+
+    def invoke(self, context, event):
+        return context.window_manager.invoke_props_dialog(self)
+
+    def execute(self, context):
+        body = bpy.data.objects.get(BODY)
+        o = context.active_object
+        if body is None:
+            self.report({'ERROR'}, 'Import the body first')
+            return {'CANCELLED'}
+        if o is None or o.type != 'MESH' or o == body:
+            self.report({'ERROR'}, 'Select a garment')
+            return {'CANCELLED'}
+        if o.mode == 'EDIT':
+            bpy.ops.object.mode_set(mode='OBJECT')
+        name = self.target
+        here = body_places(body, body_mix(body))
+        there = body_places(body, mix_of(context, body, name))
+        body.data.calc_loop_triangles()
+        tris = [tuple(t.vertices) for t in body.data.loop_triangles]
+        tree = BVHTree.FromPolygons(here, tris)
+        if not o.data.shape_keys:
+            o.shape_key_add(name='Basis', from_mix=False)
+        old = o.data.shape_keys.key_blocks.get(name)
+        if old is not None:
+            o.shape_key_remove(old)
+        kb = o.shape_key_add(name=name, from_mix=False)
+        ref = o.data.shape_keys.reference_key.data
+        W = o.matrix_world
+        Wi = W.inverted().to_3x3()
+        moves = []
+        for v in ref:
+            p = W @ Vector(v.co)
+            at, _, t, _ = tree.find_nearest(p)
+            if t is None:
+                moves.append(Vector())
+                continue
+            a, b, c = (here[j] for j in tris[t])
+            # The skin's move at the nearest point on it, shared out over the triangle's corners.
+            v0, v1, v2 = b - a, c - a, at - a
+            d00, d01, d11, d20, d21 = v0.dot(v0), v0.dot(v1), v1.dot(v1), v2.dot(v0), v2.dot(v1)
+            den = d00 * d11 - d01 * d01
+            y = (d11 * d20 - d01 * d21) / den if den else 0.0
+            z = (d00 * d21 - d01 * d20) / den if den else 0.0
+            x = 1.0 - y - z
+            i, j, k = tris[t]
+            moves.append((there[i] - here[i]) * x + (there[j] - here[j]) * y + (there[k] - here[k]) * z)
+        if o.m3at.on_head or o.m3at.hard:
+            # (a hard piece shouldn't take the skin's every dent: its move smoothed over its edges, as M3AT's own armour's
+            # Humanoid keys were made)
+            nbr = [[] for _ in moves]
+            for e in o.data.edges:
+                a, b = e.vertices
+                nbr[a].append(b)
+                nbr[b].append(a)
+            for _ in range(HARD_SMOOTH):
+                moves = [(m + sum((moves[j] for j in n), Vector())) / (1 + len(n)) for m, n in zip(moves, nbr)]
+        for v, m in zip(kb.data, moves):
+            v.co = Vector(v.co) + Wi @ m
+        o.active_shape_key_index = list(o.data.shape_keys.key_blocks).index(kb)
+        show_body(context, name)
+        self.report({'INFO'}, '%s: key %s made from the skin\'s move under it; the body is shown as %s. Edit the key (Edit Mode with it '
+                    'active), then Show body to go back. Look at it at rest: the rig keeps the modelling body\'s joints' % (o.name, name, name))
+        return {'FINISHED'}
+
+
+class M3AT_OT_show_body(bpy.types.Operator):
+    """The body, and every garment's key for that body, as on one body: to see a garment's own places on another body"""
+    bl_idname = 'm3at.show_body'
+    bl_label = 'Show body'
+    bl_options = {'REGISTER', 'UNDO'}
+    target: bpy.props.EnumProperty(name='Body', items=show_choices)
+
+    def execute(self, context):
+        if bpy.data.objects.get(BODY) is None:
+            self.report({'ERROR'}, 'Import the body first')
+            return {'CANCELLED'}
+        show_body(context, self.target)
         return {'FINISHED'}
 
 
@@ -1511,6 +1719,12 @@ class M3AT_PT_kit(bpy.types.Panel):
             box.prop(s, 'hard')
             box.prop(s, 'own_weights')
             box.prop(s, 'only_on')
+            ob = box.box()
+            owns = own_body_keys(context, o)
+            ob.label(text=('Own places on: %s' % ', '.join(n for _, n in owns)) if owns else 'Own places on other bodies: none (fitted by M3AT)', icon='MOD_CLOTH')
+            row = ob.row(align=True)
+            row.operator('m3at.add_body_key')
+            row.operator_menu_enum('m3at.show_body', 'target', text='Show body')
             box.prop(s, 'hides_skin')
             box.prop(s, 'hide_bones')
             if s.base:
@@ -1541,7 +1755,8 @@ class M3AT_PT_kit(bpy.types.Panel):
 
 
 CLASSES = (M3ATGarment, M3ATKit, M3AT_OT_import_body, M3AT_OT_import_garment, M3AT_OT_from_faces, M3AT_OT_open_limbs, M3AT_OT_close_limbs,
-           M3AT_OT_capture_frame, M3AT_OT_show_frame, M3AT_OT_rest_pose, M3AT_OT_clear_frame, M3AT_OT_export, M3AT_PT_kit)
+           M3AT_OT_capture_frame, M3AT_OT_show_frame, M3AT_OT_rest_pose, M3AT_OT_clear_frame, M3AT_OT_add_body_key, M3AT_OT_show_body,
+           M3AT_OT_export, M3AT_PT_kit)
 
 
 def register():

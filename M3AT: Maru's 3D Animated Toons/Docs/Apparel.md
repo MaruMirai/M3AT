@@ -134,7 +134,7 @@ Its buttons:
 - **Capture frame**, **Show frame**, **Rest pose**, **Clear frame** (under *Own frame*): a suit that changes the body inside it, posed on the rig ([A frame of its own](#a-frame-of-its-own-power-armour-with-its-own-proportions)).
 - **Export selected**: writes each selected mesh as `garment_<ObjectName>.txt`, plus its image if its material has one on Base Color, using the settings in the panel.
 
-Body shape keys on your garment are ignored. M3AT fits every body shape itself, so you only model the base shape (the `Basis`). If you want to check a shape, set the body's shape key in Blender: it shows what the body does, not what your garment will do.
+Body shape keys on your garment are ignored. M3AT fits every body shape itself, so you only model the base shape (the `Basis`). The one exception is a key named for another body (`Humanoid`, `chibi`): see [Other bodies](#other-bodies-made-on-only-on). If you want to check a shape, set the body's shape key in Blender: it shows what the body does, not what your garment will do.
 
 ## Approach 1: Retexture a M3AT garment
 
@@ -332,6 +332,16 @@ Besides its chibi, M3AT has **body styles**: whole other bodies a player can cho
 
 To give one piece of apparel a version for each body, make two garments with the same `defs`, one with `only_on chibi` and one with `only_on Humanoid` (and `made_on Humanoid`), each with its own file name.
 
+**Your own shape on the other body (armour).** M3AT's own fitting to the other body is fine for most clothes, but hard pieces can come out wrong. Armour fitted to the Humanoid body by its bones can pinch in at the neck, and armour made on the Humanoid can sit loose on the chibi when it is worked back. Instead of making a second garment, give the one you have a shape key for the other body, and set its shape by hand:
+
+1. Model the garment on the body you imported (chibi or Humanoid), as above.
+2. With the garment selected, press **Add key for another body** and pick the other body (**Humanoid** when you modelled on the chibi, **chibi** when you modelled on the Humanoid). This adds a shape key with that body's name to the garment, starting from how the skin under it moves between the two bodies. The kit then shows the body and the garment as on that body.
+3. Edit that key (in Edit Mode with the key active, or with sculpting) until the garment sits right on that body. Look at it at rest: the rig's joints stay where the body you imported has them.
+4. **Show body** switches the body, and every garment's key for that body, between the bodies, so you can compare.
+5. **Export selected** writes the key with an `own_bodies` line. In the game the garment is drawn on that body exactly as your key has it, in place of M3AT's own fitting. It is still fitted for every other shape (Fat, Hulk, Female...).
+
+A shape key only counts if its name is a body: `chibi` or a body style's name (`Humanoid`). The garment's other shape keys are ignored, as before. A key for the body you imported is ignored too, because the garment is drawn there as modelled anyway.
+
 ## Settings reference
 
 The kit's panel writes these as lines in the garment's file. You can also write them by hand.
@@ -366,6 +376,7 @@ The kit's panel writes these as lines in the garment's file. You can also write 
 | (the material) | `visor k ...` | Its triangles numbered k are glass (a material named `Visor` in the kit). |
 | Own glass | `visor_glass r g b opacity [edges]` | How its glass looks: colour 0-1, opacity where it faces the camera 0-1, and how much more opaque toward its edges 0-1 (M3AT's own, IsoRim's glass: `0.72 0.90 0.94 0.4 0`). A retexture (`base`) may give its own, or keeps the base garment's. |
 | Body (the kit's, at the top) | `made_on Humanoid` | Modelled on that body style, not the chibi: worked back to the chibi as it loads, and drawn on that body exactly as modelled. Also `made_on <shape> <amount> ...` for any of the body's shapes at amounts (`made_on Hulk 1`). Means nothing on a `base` retexture. See [Other bodies](#other-bodies-made-on-only-on). |
+| Own places on other bodies | `own_bodies Humanoid` (or `chibi`) + `key Humanoid` and `d` lines | Its `key` lines named for these bodies are its moves from its `v` lines to where it is on that body, as the game draws it (with that body's head size). It is drawn there exactly so, in place of M3AT's fit. With `made_on`, `own_bodies chibi` gives its place on the chibi, in place of working it back. The kit writes it from a shape key named for the body. See [Other bodies](#other-bodies-made-on-only-on). |
 | Only on | `only_on Humanoid chibi ...` | Drawn only on these bodies: body styles, `chibi` for M3AT's own, or a content pack's packageId while its body is in use. On any other the apparel is drawn as if this garment weren't there. |
 | (gene parts) | `genes ...`, `colour_from ...` | See [GeneParts.md](GeneParts.md). |
 

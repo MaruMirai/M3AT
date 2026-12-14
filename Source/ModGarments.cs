@@ -26,6 +26,8 @@ namespace M3AT
     //   hard yes|no        moved by its bones as a key moves the joints, not reshaped (plate armour, and by default
     //                      anything with a bone line); rigid yes: moved whole.
     //   own_keys <names>   its key lines kept for these keys; every other body key fitted.
+    //   own_bodies <names> its key lines named for these bodies (body styles, "chibi") are its own places on them, as
+    //                      drawn, in place of the fit's (MadeOn.cs, OwnPlaces); "chibi" with made_on in place of BackToRest.
     //   wearer_key <key> <amount>   its wearer takes at least that much of a body key while it is worn (armour's frame:
     //                      Armoured 0.25 light .. 1 the heaviest); one line a key (WalkFigures.WornKeysOf).
     //   frame <bone> <12>  its own frame: that bone's deform (a 3x4 matrix, row by row, game space) from the skeleton to
@@ -391,7 +393,15 @@ namespace M3AT
             bool thisBody = g.bodyStamp != null && stamp.StartsWith(g.bodyStamp, StringComparison.OrdinalIgnoreCase);
             // Made on another body (made_on, MadeOn.cs): worked back to the rest body first, then fitted as any garment.
             List<KeyValuePair<string, float>> madeMix = g.madeOn != null ? MadeOnMix(g, body) : null;
-            Vector3[] madeAs = madeMix != null && madeMix.Count > 0 ? BackToRest(g, body, madeMix, thisBody) : null;
+            // Its own places on other bodies (own_bodies), taken before the fit clears its key lines; a made_on garment's
+            // own place on the chibi is its rest, in place of the one BackToRest would work out.
+            Dictionary<string, Vector3[]> ownPlaces = OwnPlaces(g, body);
+            Vector3[] onChibi;
+            Vector3[] madeAs = null;
+            if (madeMix != null && madeMix.Count > 0)
+            {
+                madeAs = ownPlaces.TryGetValue(ChibiBody, out onChibi) ? OwnRest(g, onChibi) : BackToRest(g, body, madeMix, thisBody);
+            }
             Vector3[] bodyNormal = Normals(body.rest, body.tris);
             int count = g.rest.Length;
             // Where each vertex sits over the body: the nearest triangle, the shares of its corners, and how far off it is.
@@ -422,6 +432,13 @@ namespace M3AT
             if (madeAs != null)
             {
                 KeepMadeShape(g, madeAs, madeMix);
+            }
+            foreach (KeyValuePair<string, Vector3[]> own in ownPlaces)
+            {
+                if (own.Key != ChibiBody)
+                {
+                    KeepMadeShape(g, own.Value, StyleMixOf(own.Key, body));
+                }
             }
             if (!(thisBody && g.hides.Length > 0))
             {
