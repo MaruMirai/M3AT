@@ -2973,7 +2973,7 @@ namespace M3AT
         public static float KneelShare = 1f;
         private const float KneelSquare = 0.6f;   // share of the hips' turn from the figure's front taken out at a full kneel
         private const float KneelAhead = 0.4f;    // leg lengths the front ankle is ahead of the middle of the hips
-        private const float KneelFrontOut = 0.1f;   // and out to its own side
+        private const float KneelFrontOut = 0.2f;   // and out to its own side (the hip is 0.12 out; 0.1 had the foot under the middle)
         private const float KneelThighBack = 8f;   // degrees the kneeling thigh hangs back from straight down
         private const float KneelHeelUp = 0.15f;   // leg lengths the kneeling foot's ankle is lifted, its toes kept on the ground
         private const float KneelKnee = 0.85f;     // the kneeling knee's joint height on the ground, of the ankle's at rest
