@@ -579,6 +579,8 @@ namespace M3AT
             public float drawAt = -1f;   // 0 .. 1 through the draw clip, going up to draw and down to holster; less than 0: none
             public string drawClip;   // the draw clip it plays or last played (DrawClipOf)
             public int drawWeapon;   // the weapon it draws (thingIDNumber)
+            public ThingWithComps equipped;   // the weapon last in its hands (StepDraw), to see one stowed in the inventory
+            public ThingWithComps stowing;    // one it has put away into its inventory, in its hands while the holster plays
             public string fromStance;   // the one it is changing from, when it swaps weapons
             public float swap = 1f;   // 0 still in fromStance .. 1 in stance
             public float aim;   // 0 .. 1: how far its weapon is brought up to aim (AimName's clips)
@@ -728,6 +730,8 @@ namespace M3AT
             public float coverWant;   // how far down it would be: by the cover beside it, 0 with no enemy in sight
             public int coverChecked = -9999;   // the game tick it last looked (CoverCheck)
             public int coverSeen = -9999;   // the game tick it last saw an enemy
+            public int coverSince = -99999;   // the game tick it last went down behind cover (from standing)
+            public Thing coverFoe;   // the nearest enemy it last saw (FoeInSight), which it faces crouched when not aiming
             public int coverTick;   // the game tick cover was last moved on
             public int coverFrame = -99;   // when it was last moved on
             public int duckTick;   // the game tick it was last moved on
@@ -2458,8 +2462,18 @@ namespace M3AT
             // (Nor in a social fight, which IsoRim takes for aiming as the stance is busy with a punch: SocialFighting.)
             bool aiming = carryClip == null && !HipVerb(pawn) && !SocialFighting(pawn) && !MeleeBusy(pawn) && AimOf(pawn, out aimGame, out aimDrawn);
             string aimName = skin != null && aiming ? AimName(pawn) : null;
-            float aim = aimName != null ? 1f : 0f;
             int now = Find.TickManager.TicksGame;
+            // Between shots the game drops the aim for a few ticks: kept up for AimHold, as the facing is (the stance eased a
+            // fifth of the way in, swinging the gun aside for a frame or two between bursts, 2026-12-14, Maru), unless the
+            // hands are wanted for something else.
+            Ease aimedEase;
+            if (aimName == null && skin != null && eases.TryGetValue(pawn.thingIDNumber, out aimedEase) && aimedEase.aimName != null && carryClip == null
+                && strikeClip == null && !HipVerb(pawn) && !SocialFighting(pawn) && !MeleeBusy(pawn) && now - aimedEase.aimTick <= AimHold
+                && now >= aimedEase.aimTick && armed && AimName(pawn) == aimedEase.aimName)
+            {
+                aimName = aimedEase.aimName;
+            }
+            float aim = aimName != null ? 1f : 0f;
             float water = WaterOf(pawn);
             float swim = pawn.Swimming && water > 0f ? 1f : 0f;   // marsh too, as the game swims in it
             float cowering = Cowering(pawn) ? 1f : 0f;
@@ -3197,6 +3211,10 @@ namespace M3AT
             }
             bool recent = Time.frameCount - e.coverFrame <= SeenGap;
             float target = e.coverWant;
+            if ((e.cover <= 0f || !recent) && target > 0f)
+            {
+                e.coverSince = now;
+            }
             e.cover = recent ? Mathf.MoveTowards(e.cover, target, (now - e.coverTick) / 60f / (target > e.cover ? CoverDown : CoverUp)) : target;
             e.coverTick = now;
             e.coverFrame = Time.frameCount;
@@ -3223,9 +3241,11 @@ namespace M3AT
             {
                 return 0f;   // melee or bare-handed: its own fighting stance
             }
-            if (EnemyInSight(pawn, range))
+            Thing foe = FoeInSight(pawn, range);
+            if (foe != null)
             {
                 e.coverSeen = now;
+                e.coverFoe = foe;
             }
             if (now - e.coverSeen > CoverHold || now < e.coverSeen)
             {
@@ -3295,28 +3315,34 @@ namespace M3AT
         private static FieldInfo ceCrouchField;
         private static bool ceLooked;
 
-        // Whether an awake, unfogged enemy is within range cells of the pawn with a clear line to it (GenSight: walls and
-        // other full cover block it, sandbags and the like don't, as with a shot). A line is a cell lookup or so per cell it
-        // crosses, and it stops at the first one seen, so this is cheap at CoverCheck's pace.
-        private static bool EnemyInSight(Pawn pawn, float range)
+        // The nearest awake, unfogged enemy within range cells of the pawn with a clear line to it (GenSight: walls and
+        // other full cover block it, sandbags and the like don't, as with a shot), or null. A line is a cell lookup or so per
+        // cell it crosses, and only enemies nearer than the best so far are looked along, so this is cheap at CoverCheck's pace.
+        private static Thing FoeInSight(Pawn pawn, float range)
         {
             Map map = pawn.Map;
             List<IAttackTarget> targets = map.attackTargetsCache.GetPotentialTargetsFor(pawn);
             float most = range * range;
+            Thing best = null;
             for (int i = 0; i < targets.Count; i++)
             {
                 Thing thing = targets[i].Thing;
-                if (thing == null || !thing.Spawned || thing.Map != map || (thing.Position - pawn.Position).LengthHorizontalSquared > most
-                    || thing.Fogged() || !GenHostility.IsPotentialThreat(targets[i]))
+                if (thing == null || !thing.Spawned || thing.Map != map || thing.Fogged() || !GenHostility.IsPotentialThreat(targets[i]))
+                {
+                    continue;
+                }
+                float far = (thing.Position - pawn.Position).LengthHorizontalSquared;
+                if (far > most)
                 {
                     continue;
                 }
                 if (GenSight.LineOfSightToThing(pawn.Position, thing, map, true))
                 {
-                    return true;
+                    best = thing;
+                    most = far;
                 }
             }
-            return false;
+            return best;
         }
 
         // The top of the tallest low cover in the eight cells round the pawn, as IsoRim draws it (cells), as Combat Extended
@@ -4184,7 +4210,16 @@ namespace M3AT
             {
                 return null;
             }
-            return Reloaded(pawn) ?? (pawn.equipment != null ? pawn.equipment.Primary : null);
+            return Reloaded(pawn) ?? (pawn.equipment != null ? pawn.equipment.Primary : null) ?? Stowing(pawn);
+        }
+
+        // A weapon the pawn has just put into its inventory from its hands (Combat Extended stows a gun out of ammo and goes
+        // unarmed): still in the hands while its holster plays (StepDraw), null after or for none.
+        private static ThingWithComps Stowing(Pawn pawn)
+        {
+            Ease e;
+            return eases.TryGetValue(pawn.thingIDNumber, out e) && e.stowing != null && e.drawAt >= 0f && !e.handHeld
+                && pawn.inventory != null && pawn.inventory.innerContainer.Contains(e.stowing) ? e.stowing : null;
         }
 
         // In a social fight: its mental state, or the SocialFight job it is given for each blow.
@@ -4695,6 +4730,30 @@ namespace M3AT
             }
             face = FaceOf(pawn, warmup.focusTarg);
             return clip;
+        }
+
+        // Which way a pawn crouched behind cover and not aiming faces (CoverWant): the way it last aimed, if it has aimed
+        // since it went down (reloading, the game has no target, and it turned to the nearest enemy, not the one it was
+        // shooting; a long reload outlasts AimHold and CoverHold both); else
+        // the enemy it is fighting (the game's own target); else the nearest one it saw; null for none.
+        private static float? CoverFaceOf(Pawn pawn, Ease ease)
+        {
+            int now = Find.TickManager.TicksGame;
+            if (ease.aimTick >= ease.coverSince && now >= ease.aimTick)
+            {
+                return ease.aimFace;
+            }
+            Thing target = pawn.mindState != null ? pawn.mindState.enemyTarget : null;
+            if (target == null || !target.Spawned || target.Map != pawn.Map)
+            {
+                Job job = pawn.CurJob;
+                target = job != null && job.targetA.HasThing && job.targetA.Thing is Pawn foe && foe.HostileTo(pawn) ? foe : null;
+            }
+            if (target == null || !target.Spawned || target.Map != pawn.Map)
+            {
+                target = ease.coverFoe != null && ease.coverFoe.Spawned ? ease.coverFoe : null;
+            }
+            return target != null ? FaceOf(pawn, target) : null;
         }
 
         // Which way target is from the pawn (degrees clockwise from north); null if it is invalid or where the pawn is.
@@ -6623,8 +6682,18 @@ namespace M3AT
                 return 0f;
             }
             float k = 1f - since / relax;
-            return k * k * (bow ? 1f : Mathf.Clamp(def.recoilPower, KickLeast, 1f));
+            k *= k;
+            // In a burst (more shots to come) the recoil is held, only BurstJolt of it coming and going with each shot: an
+            // LMG fires again before a kick has eased off, so each shot snapped it back to full and the arms flapped, the
+            // support elbow 7 cm a shot (2026-12-14, Maru). The last shot's kick eases off as a single shot's does.
+            if (!bow && verb.Bursting)
+            {
+                k = 1f - BurstJolt * (1f - k);
+            }
+            return k * (bow ? 1f : Mathf.Clamp(def.recoilPower, KickLeast, 1f));
         }
+
+        private const float BurstJolt = 0.3f;   // the share of a shot's kick that comes and goes with each shot in a burst
 
         // How far a bow is drawn (0 nocked .. 1 at full draw): through the warm-up; between shots it is nocked again.
         // Combat Extended runs a second warm-up straight after the first (its aiming) before the shot: a warm-up begun
@@ -7217,9 +7286,9 @@ namespace M3AT
         // that shows it), or reloading it. Not while it carries something, sheathed, or with IsoRim's held weapons turned off.
         private static bool WeaponShows(Pawn pawn)
         {
-            if (HeldWeapon(pawn) == null || !HeldWeapons3D)
+            if (HeldWeapon(pawn) == null || HeldWeapon(pawn) == Stowing(pawn) || !HeldWeapons3D)
             {
-                return false;
+                return false;   // (one being stowed is on its way to its slot, not shown)
             }
             float game, drawn;
             return (AimOf(pawn, out game, out drawn) && !HipVerb(pawn)) || CarriesOpenly(pawn) || Reloading(pawn);
@@ -9498,14 +9567,18 @@ namespace M3AT
             ground = crawling ? crawlGround : Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(ground, favouring, limp), wadeGround, wade), swimGround, swim);
             ground *= StrideScaleOf(pawn);   // a body style's legs (BodyStyles.cs)
             // Fighting hand to hand, it faces its foe, and casting its target; at work, it turns to face the work, as IsoRim's
-            // figure does. Aiming, it turns to face the aim as drawn, which IsoRim's placing does by itself (no face given);
+            // figure does. Aiming, it turns to face the aim as drawn, as IsoRim's placing does by itself;
             // whether it aims is known from the last placing until this one is read. Between attacks the game drops the aim
             // for a few ticks and faces a drafted pawn south, which would swing the figure round and back, so it keeps facing
-            // its last aim for AimHold.
+            // its last aim for AimHold. Aiming at the last placing, it is given that aim's way rather than left to IsoRim: on
+            // the frame the game drops the aim the placing no longer aims, and IsoRim turned it a step toward the pawn's own
+            // facing for that one frame before AimHold took it back, a jerk sideways between bursts (2026-12-14, Maru).
+            // Crouched behind cover and not aiming, it faces the nearest enemy it saw (CoverWant), not
+            // the way it last walked in, so it kneels toward the cover rather than side-on along it.
             int now = Find.TickManager.TicksGame;
-            float aimedGame, aimedDrawn;
+            float aimedGame = 0f, aimedDrawn = 0f;
             bool aimedBefore = !dead && !lying && !ease.hipUsing && AimOf(pawn, out aimedGame, out aimedDrawn);
-            float? face = dead ? null : duck > 0f && ease.duckFace.HasValue ? ease.duckFace : aimedBefore ? (float?)null
+            float? face = dead ? null : duck > 0f && ease.duckFace.HasValue ? ease.duckFace : aimedBefore ? aimedDrawn
                 : !lying && ease.strikeClip != null && ease.strikeFace.HasValue ? ease.strikeFace
                 : !lying && ease.cast > 0f && ease.castFace.HasValue ? ease.castFace
                 : !lying && ease.hipUsing && ease.hipFace.HasValue ? ease.hipFace
@@ -9513,7 +9586,9 @@ namespace M3AT
                 : !lying && !seated && ease.chatAt >= 0f && ease.chatFace.HasValue ? ease.chatFace
                 : !lying && !seated && ease.toss > 0f && ease.tossFace.HasValue ? ease.tossFace
                 : !lying && !seated && ease.eat > 0f && Wedding(ease.eatClip) && ease.wedFace.HasValue ? ease.wedFace
-                : !lying && now - ease.aimTick <= AimHold ? ease.aimFace : (float?)null;
+                : !lying && now - ease.aimTick <= AimHold ? ease.aimFace
+                : !lying && !seated && ease.cover > 0f ? CoverFaceOf(pawn, ease)
+                : (float?)null;
             // IsoRim's placing of the figure (its tracker stepped by our stride, turned to our facing): where it stands, sits or
             // lies, how high it is lifted (in mid-jump, or carried by a figure IsoRim draws), its yaw and stride.
             FigurePlacement placed;

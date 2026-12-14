@@ -16316,7 +16316,7 @@ namespace M3AT
             {
                 p.drafter.Drafted = true;
                 p.drafter.FireAtWill = false;
-                p.Rotation = Rot4.North;
+                p.Rotation = Rot4.East;   // side-on to the sandbags, as after walking along them: crouched, it turns to the enemy
             }
             float pitchWas = lookPitch, distanceWas = lookDistance, heightWas = lookHeight;
             lookAt = middle.ToVector3Shifted() + new Vector3(0f, 0f, -1f);
@@ -16395,6 +16395,10 @@ namespace M3AT
                 }
                 Check("cover " + (kneel ? "kneel" : "old") + ": crouched, " + phases[phase], ours.Any(p => Field<float>(p, "cover") > 0.2f),
                     string.Join(", ", ours.Select(p => Field<float>(p, "cover").ToString("F2"))));
+                // Turned east to begin with, each faces the raiders north (within 40 degrees: they stand 2 cells either side).
+                Check("cover " + (kneel ? "kneel" : "old") + ": facing the enemy, " + phases[phase],
+                    ours.All(p => Mathf.Abs(Mathf.DeltaAngle(Field<float>(p, "stepYaw"), 0f)) < 40f),
+                    string.Join(", ", ours.Select(p => Field<float>(p, "stepYaw").ToString("F0"))));
             }
             lookPitch = pitchWas;
             lookDistance = distanceWas;

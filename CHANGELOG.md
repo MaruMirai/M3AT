@@ -26,7 +26,7 @@ How to keep it:
 - Two-handed melee weapons: the second hand stays wrapped on the hilt through the whole swing, its palm along the grip, instead of slipping through the blade mid-blow
 - Running pawns' feet no longer stay flat to the ground while in the air: the foot hangs from the shin, toes down, as the heel kicks up behind, and comes level again to land.
 - Ragdolls fall more cleanly: a body hit goes over its planted feet, elbows and knees no longer snap straight mid-fall, arms, hands and feet no longer spin round in a frame or kick about once down, legs no longer splay into the splits or lie bent backwards at the knee, and a body sliding no longer stops dead and bounces off an invisible wall; a body thrown by a shot or blast crumples at the knees instead of going over stiff as a board; hitting a pawn already down (beating on someone lying, two-handers most of all) pushes it a quarter as far, so it no longer slides across the floor
-- Taking cover, a gunner goes down onto one knee as the crouch deepens, front foot planted out to its own side and hips square to the enemy, instead of a wide, twisted squat
+- Taking cover, a gunner goes down onto one knee as the crouch deepens, front foot planted out to its own side and hips square to the enemy, instead of a wide, twisted squat; crouched and not shooting, it faces the enemy it is fighting (or the nearest it can see) rather than whichever way it last walked, so it kneels toward the sandbags instead of side-on along them
 - Rifles, bows and two-handed weapons drawn from the back or a backpack come round the side of the body instead of passing through the chest or head, and the arms no longer flail or flip the elbow while drawing and putting away. Rifles, bows and two-handed weapons on the back or the sides of a backpack are drawn with motion-captured movements: the gun or sword pulled up and over the shoulder, the bow swung out from under the arm into the bow hand, a weapon drawn with the far hand passed to the other in front. Two-handed swords hang hilt up down the sides of a backpack
 - Arms no longer bend into shoulder positions no real arm can reach (a throw's wind-up, butt strokes, dives and falls), and the other hand lets go of a minigun at the face during its butt stroke instead of going through the head
 - Melee blows wind up and come back to the guard a little more slowly, the hit still landing when the game deals it
@@ -77,6 +77,9 @@ How to keep it:
 - A slightly shorter neck, with the line from it to the shoulders lower and gentler; collars, necklines, straps, scarves, hoods and capes follow it down
 
 ### Fixes
+- A gunner no longer jerks sideways, nor flicks its gun aside, for an instant between shots; it keeps facing its target with the gun up until it has finished firing
+- Automatic fire no longer flaps the arms with every shot: the recoil is held through a burst, with a small jolt for each shot
+- With Combat Extended, a gun put away for want of ammo is slung onto its holster by hand instead of jumping there
 - The parka's cuffs sit a little looser round the wrists and its sleeves follow the arm as the skin does, the cuff staying on the forearm as the hand bends, so the wrist and forearm no longer show through the sleeve as dark jagged notches; its collar turns a little with the head, so it cuts into the jaw less when the head turns
 - Skin no longer shows through a shirt in slivers beside the collar under a duster or other coat
 - Power armour now fills its wearer out with a broader, heavier frame under it, scaled to suit the new body's broader shoulders (cataphract armour the most, marine and plate armour half as much, recon armour a little).

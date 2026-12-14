@@ -1237,10 +1237,29 @@ namespace M3AT
         private static void StepDraw(Pawn pawn, Ease e, bool hand, bool can, float target, bool recent, float game, bool rush)
         {
             ThingWithComps weapon = pawn.equipment != null ? pawn.equipment.Primary : null;
+            // Put away into the inventory from the hands (Combat Extended stows a gun out of ammo and goes unarmed): the
+            // holster plays for it as if it were still equipped, the weapon in the hands until it ends (Stowing). It had
+            // gone to its slot at once, the hands empty (2026-12-14, Maru). The same puts one out of the inventory to
+            // reload back, unarmed.
+            bool stowed = weapon == null && !hand && e.handHeld && e.equipped != null && pawn.inventory != null
+                && pawn.inventory.innerContainer.Contains(e.equipped);
+            if (stowed)
+            {
+                e.stowing = e.equipped;
+            }
+            else if (weapon != null || e.drawAt < 0f)
+            {
+                e.stowing = null;
+            }
+            if (hand)
+            {
+                e.equipped = Reloaded(pawn) ?? weapon ?? e.equipped;   // what is in its hands (one out of the inventory to reload too)
+            }
+            weapon = weapon ?? e.stowing;
             if (hand != e.handHeld)
             {
                 e.handHeld = hand;
-                string clip = can && recent && weapon != null && HeldWeapon(pawn) == weapon && skin != null ? DrawClipOf(weapon.def, OnPackSides(pawn), OnBeltSlots(pawn)) : null;
+                string clip = can && recent && weapon != null && (HeldWeapon(pawn) == weapon || weapon == e.stowing) && skin != null ? DrawClipOf(weapon.def, OnPackSides(pawn), OnBeltSlots(pawn)) : null;
                 if (clip == null)
                 {
                     e.drawAt = -1f;
@@ -1283,6 +1302,7 @@ namespace M3AT
             {
                 e.drawAt = -1f;
                 e.drafted = target;
+                e.stowing = null;
                 return;
             }
             e.drafted = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(skin.DrawJoinOf(e.drawClip), 1f, e.drawAt));

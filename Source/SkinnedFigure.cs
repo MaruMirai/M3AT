@@ -539,6 +539,7 @@ namespace M3AT
             public float crouch;   // how far the hips are let down over the planted feet (Crouch), 0 .. 1 of CrouchDrop
             public float splay;   // how far out to their own side the knees go as they fold forward in that crouch (CrouchSplay)
             public float kneel;   // how much of that crouch is cover's, which goes down onto one knee (Crouch, LetDown)
+            public int kneelFront = -1;   // the foot kneeling has forward (0 left, 1 right), kept while it kneels; -1 not kneeling
             public float recline;   // degrees the trunk is bent forward over the hips, the thighs kept as they were (Recline)
             public Vector3[] pos;   // each bone's head as posed, cells
             public bool[] cut;   // the bones cut off at their head, with all below them (Cut): a missing limb
@@ -2736,6 +2737,10 @@ namespace M3AT
             p.balance = 0f;
             p.crouch = 0f;
             p.splay = CrouchSplay;
+            if (p.kneel <= 0f)
+            {
+                p.kneelFront = -1;   // (p.kneel is still last frame's: it stood up, so the next kneel picks its foot afresh)
+            }
             p.kneel = 0f;
             p.recline = 0f;
         }
@@ -3636,8 +3641,18 @@ namespace M3AT
             // Back along the way the hips face (flat), not the figure's: a stance turned side on goes back over its heels.
             Vector3 move = Vector3.down * (shift * CrouchDrop) - facing * (shift * CrouchBack);
             Vector3 right = new Vector3(facing.z, 0f, -facing.x);
-            // Which foot goes forward when kneeling: the one the stance has ahead (the left, a right-hander's, when even).
+            // Which foot goes forward when kneeling: the one the stance has ahead (the left, a right-hander's, when even),
+            // picked as it goes down and kept until it is up again. Picked afresh each frame, a stance with its feet near even
+            // (the assault rifle's) swapped the legs every frame as each shot's recoil laid over the aim tipped it either way.
             int front = Vector3.Dot(planted[1] - planted[0], facing) > 0.02f * leg ? 1 : 0;
+            if (kneel > 0f)
+            {
+                if (p.kneelFront < 0)
+                {
+                    p.kneelFront = front;
+                }
+                front = p.kneelFront;
+            }
             Vector3 kneelKnee = Vector3.zero, kneelAnkle = Vector3.zero;
             if (kneel > 0f)
             {
@@ -3646,7 +3661,7 @@ namespace M3AT
                 int thigh = legs[(1 - front) * 4], shin = legs[(1 - front) * 4 + 1], foot = legs[(1 - front) * 4 + 2];
                 float upper = (rest[shin] - rest[thigh]).magnitude;
                 float kneeGround = rest[foot].y * KneelKnee;
-                Vector3 hang = Quaternion.AngleAxis(-KneelThighBack, right) * Vector3.down;
+                Vector3 hang = Quaternion.AngleAxis(KneelThighBack, right) * Vector3.down;
                 float low = (p.pos[thigh] + move + hang * upper).y - kneeGround;
                 float k4 = kneel * kneel * kneel * kneel;
                 move.y -= Mathf.Max(0f, low) * k4;
@@ -3680,7 +3695,10 @@ namespace M3AT
                     {
                         // The knee under the hip, hanging back a little, no lower than the ground; the shin back from it to
                         // the ankle lifted by KneelHeelUp; the foot pitched toes down until the toes are on the ground.
-                        Vector3 hang = Quaternion.AngleAxis(-KneelThighBack, right) * Vector3.down;
+                        // (+ about right is back: -facing. It was -, which hung the knee forward while the branch below, taken
+                        // when that knee would sink into the ground, put it back; the full kneel lets the hips down to just
+                        // that height, so each shot's recoil tipped it from one to the other and the knee jumped 6.5 cm.)
+                        Vector3 hang = Quaternion.AngleAxis(KneelThighBack, right) * Vector3.down;
                         Vector3 k = to + hang * upper;
                         float kneeGround = rest[foot].y * KneelKnee;
                         if (k.y < kneeGround)
