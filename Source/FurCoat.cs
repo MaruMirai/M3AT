@@ -164,6 +164,10 @@ namespace M3AT
                 copy.name = "RaceCoat_" + name;
                 copy.defs = new[] { RaceCoatDef + name };
                 copy.texture = null;
+                if (name.StartsWith(ProstheticCoatPrefix, StringComparison.Ordinal))
+                {
+                    LiftProstheticCoat(copy);   // (a bionic or archotech limb's image, drawn over the body: ProstheticCoats.cs)
+                }
                 ReadTexture(copy, path);
                 if (copy.texture == null)
                 {
@@ -391,6 +395,7 @@ namespace M3AT
             }
             DrawMeshes(p, m, g.rest.Length, textured, position, yaw, size, tint, null, default(Color), null, default(Color), tint * mean,
                 CoatPaintOf(PaintOf(p.limbs)));
+            DrawProstheticCoats(p, position, yaw, size);
         }
 
         // The coat's triangles less those the body leaves out under the garments in mask (and, for the outline, inside the

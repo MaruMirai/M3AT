@@ -36,6 +36,9 @@ cell of it across), and fur.txt, each body triangle's corners' places on it, mat
 painting or after an export that changes the body (SkinnedFigure.ReadCoat warns when they no longer match); the tufts find
 their places on it in the game (StrandGrain.cs, CoatTufts), so changing them needs only an export.
 
+`racecoat` also paints prosthetic limbs' images (`prosthetic_bionic`, `prosthetic_archotech`: the whole body as such a limb,
+round and along the nearest arm or leg), which the game draws over bionic and archotech limbs (Source/ProstheticCoats.cs).
+
 `racecoat` paints a race's coat (`RACE_COATS`: maru) as a coloured image on the same atlas, white where it is plain skin, into
 <chibi folder>/coat_<name>.png, which the game draws in place of the body for that race (Source/RaceCoats.cs).
 
@@ -1229,7 +1232,209 @@ def png_write_colour(path, rgb):
         f.write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(raw, 6)) + chunk(b'IEND', b''))
 
 
-RACE_COATS = {'maru': maru_coat}
+# Prosthetic limbs' coats (2026-12-14, Maru: the decals came out sparse on the v2 body's longer limbs): the whole body painted
+# as a bionic or an archotech limb is, in coordinates round and along the nearest limb (on_chain), so its plates, seams,
+# rivets, light strips and circuit traces run round and along the arm or leg whatever the atlas does. The game draws an
+# arm, hand, leg or foot with one of these where a bionic or archotech part is fitted (Source/ProstheticCoats.cs); the rest
+# of the image is never drawn. Lengths are cells.
+LIMB_RADIUS = 0.05   # round a limb, an angle's length (cells per radian): one scale for every limb, so the panels keep their size
+
+
+def limb_coords(c, chibi, p, w):
+    """For texels at p with bone weights w: which part (0 trunk, 1 arm, 2 leg, 3 hand, 4 foot), the length along it from its
+    top, the length round it from its front (signed, cells), its outer side's round place, and the joint's place along it."""
+    n = len(p)
+    kind = np.zeros(n, np.int32)
+    along = np.zeros(n)
+    round_ = np.zeros(n)
+    outer = np.zeros(n)
+    joint = np.full(n, -1.0)
+    best = np.full(n, 0.35)   # at least this share on a limb's bones
+    names = chibi.bones
+
+    def group(prefixes, side):
+        # (the v2 rig moves the forearm by its twist and roll bones and the joints by half and crease bones: no deform
+        # forearm, so fur_setup's groups miss them)
+        g = np.zeros(len(names), np.float32)
+        for i, nm in enumerate(names):
+            # (a side's mark ends the name or comes before a chain number: the fingers are hand.L.001 and hand.L.002, so
+            # going by the end alone left them out, painted as the trunk at one place, a plain colour)
+            if nm.split('.')[1:2] == [side] and nm.startswith(prefixes):
+                g[i] = 1
+        return g
+
+    for side, d in c['sides'].items():
+        arms = group(('upper_arm', 'forearm', 'fore_', 'arm_', 'elbow_', 'wrist_half'), side)
+        legs = group(('thigh', 'shin', 'knee_'), side)
+        hands = group(('hand', 'thumb', 'f_', 'palm'), side)
+        feet = group(('foot', 'toe', 'heel'), side)
+        for k, group_w, chain in ((1, arms, d['arm']), (2, legs, d['leg']), (3, hands, None), (4, feet, None)):
+            share = w @ group_w
+            take = share > best
+            if not take.any():
+                continue
+            best[take] = share[take]
+            q = p[take]
+            if chain is None:
+                # A hand or foot: along its own bone, from the wrist or ankle.
+                start = d['arm'][2] if k == 3 else d['leg'][2]
+                bone = 'hand.' + side if k == 3 else 'foot.' + side
+                end = chibi.joint(bone, 'tail') / c['cell']
+                links = [start, end]
+                if k == 3 and 'hand.%s.002' % side in names:
+                    # On through the fingers to their tips, so the panels run on down them.
+                    links.append(chibi.joint('hand.%s.002' % side, 'tail') / c['cell'])
+            else:
+                links = chain
+            a, off, way = on_chain(q, links)
+            total = sum(np.linalg.norm(links[j + 1] - links[j]) for j in range(len(links) - 1))
+            front = np.array((0.0, 0.0, 1.0)) if k == 4 else np.array((0.0, -1.0, 0.0))   # (a foot points forward: round it from its top)
+            perp = off - np.sum(off * way, axis=1)[:, None] * way
+            t = np.broadcast_to(front, off.shape)
+            t = t - np.sum(t * way, axis=1)[:, None] * way
+            cosang = np.sum(perp * t, axis=1) / np.maximum(np.linalg.norm(perp, axis=1) * np.linalg.norm(t, axis=1), 1e-9)
+            ang = np.arccos(np.clip(cosang, -1, 1))
+            sign = np.sign(np.sum(np.cross(t, perp) * way, axis=1) * d['sign'])
+            sign[sign == 0] = 1
+            kind[take] = k
+            along[take] = a * total
+            round_[take] = ang * sign * LIMB_RADIUS
+            if k == 4:
+                # A foot is laid out flat from above (across, then forward): measured round its bone it fanned out from the toe.
+                along[take] = -q[:, 1]
+                round_[take] = q[:, 0] * d['sign']
+            outer[take] = math.pi / 2 * LIMB_RADIUS
+            joint[take] = np.linalg.norm(links[1] - links[0]) if chain is not None else -1.0
+    return kind, along, round_, outer, joint
+
+
+def hash2(i, j, seed):
+    """A number in 0..1 for each whole-number pair."""
+    h = (i * 374761393 + j * 668265263 + seed * 2147483647) & 0xFFFFFFFF
+    h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF
+    return ((h ^ (h >> 16)) & 0xFFFF) / 65535.0
+
+
+def line(dist, width, soft=0.0007):
+    """1 on a line dist from it, width wide, smoothed over soft."""
+    return smooth_edge(width / 2 - np.abs(dist), soft)
+
+
+def panels(u, s, spacing_s, spacing_u, seed):
+    """A staggered grid of panels: each texel's row and column, and its place inside its panel (0..1)."""
+    row = np.floor(s / spacing_s)
+    shift = hash2(row.astype(np.int64), 0, seed) * spacing_u
+    col = np.floor((u + shift) / spacing_u)
+    fs = s / spacing_s - row
+    fu = (u + shift) / spacing_u - col
+    return row.astype(np.int64), col.astype(np.int64), fu, fs
+
+
+def mix(img, colour, amount):
+    return img * (1 - amount)[:, None] + np.asarray(colour)[None, :] * amount[:, None] if np.ndim(colour) == 1 else img * (1 - amount)[:, None] + colour * amount[:, None]
+
+
+def bionic_paint(kind, s, u, outer, joint):
+    n = len(s)
+    base = np.array((0.30, 0.36, 0.46))
+    img = np.tile(base, (n, 1))
+    small = (kind >= 3)
+    sp_s = np.where(small, 0.026, 0.046)
+    sp_u = np.where(small, 0.030, 0.052)
+    row, col, fu, fs = panels(u, s, sp_s, sp_u, 11)
+    shade = 0.88 + 0.22 * hash2(row, col, 3)
+    img = img * shade[:, None]
+    # The panel's bevel: lit along its top edge, darker along its bottom.
+    img = img * (1 + 0.16 * smooth_edge(0.12 - fs, 0.04) - 0.14 * smooth_edge(fs - 0.88, 0.04))[:, None]
+    # Seams between the panels.
+    seam = np.maximum(line(fs * sp_s, 0.0035), line((fu - np.round(fu)) * sp_u, 0.0028))
+    seam = np.maximum(seam, line((fs - 1) * sp_s, 0.0035))
+    img = mix(img, (0.10, 0.12, 0.16), seam * 0.95)
+    # Rivets near each panel's corners.
+    du = np.minimum(fu, 1 - fu) * sp_u
+    ds = np.minimum(fs, 1 - fs) * sp_s
+    rivet = line(np.hypot(du - 0.006, ds - 0.006), 0.0045, 0.0006)
+    img = mix(img, (0.72, 0.77, 0.84), rivet * 0.9)
+    # Vents on some panels: three slits across their middle.
+    vent = (hash2(row, col, 7) < 0.22) & ~small
+    slits = line(((fs - 0.5) * sp_s * 3 / 0.022 % 1 - 0.5) * 0.022 / 3, 0.0022) * (np.abs(fs - 0.5) < 0.18) * (np.abs(fu - 0.5) < 0.3)
+    img = mix(img, (0.06, 0.07, 0.10), slits * vent * 0.9)
+    # A lit strip down the outer side, in segments, with a glow beside it.
+    d = np.abs(u - outer)
+    segment = ((s / 0.022) % 1) < 0.72
+    strip = line(d, 0.0045) * segment * (kind <= 2)
+    glow = np.exp(-(d / 0.006) ** 2) * 0.35 * (kind <= 2)
+    img = mix(img, (0.10, 0.13, 0.18), line(d, 0.009) * (kind <= 2) * 0.85)
+    img = mix(img, (0.40, 0.92, 1.0), np.clip(strip + glow * segment, 0, 1))
+    # The elbow's or knee's ring: darker, with fine grooves, and a lens on the outer side.
+    near = np.where(joint > 0, np.abs(s - joint), 1.0)
+    ring = smooth_edge(0.014 - near, 0.002)
+    grooves = line(((near / 0.004) % 1 - 0.5) * 0.004, 0.0012) * ring
+    img = mix(img, (0.17, 0.20, 0.26), ring * 0.9)
+    img = mix(img, (0.08, 0.09, 0.12), grooves * 0.8)
+    lens_d = np.hypot(np.where(joint > 0, s - joint, 1.0), u - outer)
+    img = mix(img, (0.10, 0.11, 0.14), line(lens_d, 0.020, 0.0008))
+    img = mix(img, (0.45, 0.95, 1.0), line(lens_d, 0.010, 0.0008))
+    img = mix(img, (0.9, 1.0, 1.0), line(lens_d, 0.004, 0.0006))
+    return img
+
+
+def archotech_paint(kind, s, u, outer, joint):
+    n = len(s)
+    base = np.array((0.75, 0.74, 0.50))
+    img = np.tile(base, (n, 1))
+    small = (kind >= 3)
+    sp_s = np.where(small, 0.034, 0.062)
+    sp_u = np.where(small, 0.040, 0.070)
+    row, col, fu, fs = panels(u, s, sp_s, sp_u, 23)
+    img = img * (0.93 + 0.12 * hash2(row, col, 5))[:, None]
+    # Fine seams between the plates, and inset panels on some, a little darker with a pale rim.
+    seam = np.maximum(line(fs * sp_s, 0.0022), line((fu - np.round(fu)) * sp_u, 0.0022))
+    img = mix(img, (0.44, 0.43, 0.27), seam * 0.85)
+    inset = (hash2(row, col, 9) < 0.35)
+    inside = (np.abs(fu - 0.5) < 0.30) & (np.abs(fs - 0.5) < 0.26)
+    rim = inside & ((np.abs(fu - 0.5) > 0.27) | (np.abs(fs - 0.5) > 0.23))
+    img = mix(img, (0.62, 0.61, 0.40), (inset & inside & ~rim) * 0.8)
+    img = mix(img, (0.92, 0.90, 0.68), (inset & rim) * 0.8)
+    # Circuit traces on a fine grid: each grid edge lit or not by a hash, with nodes where a trace ends.
+    g = 0.011
+    gi, gj = np.floor(u / g).astype(np.int64), np.floor(s / g).astype(np.int64)
+    fu2, fs2 = u / g - gi, s / g - gj
+    across = hash2(gi, gj, 31) < 0.42   # the edge along u at this cell's bottom
+    down = hash2(gi, gj, 37) < 0.42     # the edge along s at this cell's left
+    trace = np.maximum(line(fs2 * g, 0.0029) * across, line(fu2 * g, 0.0029) * down)
+    # the far edges, from the neighbours' hashes
+    across_up = hash2(gi, gj + 1, 31) < 0.42
+    down_right = hash2(gi + 1, gj, 37) < 0.42
+    trace = np.maximum(trace, np.maximum(line((fs2 - 1) * g, 0.0029) * across_up, line((fu2 - 1) * g, 0.0029) * down_right))
+    trace *= ~(inset & inside)   # none over the inset panels
+    node = (hash2(gi, gj, 41) < 0.18) & (across | down)
+    dot = line(np.hypot(fu2 * g, fs2 * g), 0.0070, 0.0006) * node * ~(inset & inside)
+    glow = np.clip(trace + dot, 0, 1)
+    img = mix(img, (0.30, 0.27, 0.10), np.clip(np.maximum(line(fs2 * g, 0.0048) * across, line(fu2 * g, 0.0048) * down), 0, 1) * 0.45 * ~(inset & inside))
+    img = mix(img, (1.0, 0.84, 0.22), glow)
+    # The elbow's or knee's band: a ring of gold.
+    near = np.where(joint > 0, np.abs(s - joint), 1.0)
+    img = img * (1 - 0.18 * smooth_edge(0.010 - near, 0.002))[:, None]
+    img = mix(img, (1.0, 0.86, 0.30), np.maximum(line(near - 0.009, 0.0025), line(near + 0.0, 0.0025)) * (joint > 0))
+    return img
+
+
+def prosthetic_coat(painter):
+    def coat(chibi, uv, size):
+        c = fur_setup(chibi)
+        img = np.ones((size, size, 3))
+        for t, ys, xs, shares in texels(chibi, uv, size):
+            p, n, w, on_head, way = fur_at(c, chibi, t, shares)
+            kind, s, u, outer, joint = limb_coords(c, chibi, p, w)
+            img[ys, xs] = np.clip(painter(kind, s, u, outer, joint), 0, 1)
+        # The islands' edges carried out, so nothing pale bleeds in as the image is mipped.
+        return img
+    return coat
+
+
+RACE_COATS = {'maru': maru_coat, 'prosthetic_bionic': prosthetic_coat(bionic_paint),
+              'prosthetic_archotech': prosthetic_coat(archotech_paint)}
 
 
 def race_coat(folder, name, chibi_folder, size):

@@ -44,6 +44,7 @@ namespace M3AT
         private const float EyeArtSpan = 0.09f;   // a prosthetic eye's cell on the face, texture places: past the eye's opening (about 0.065), as it is cut to the eye
         private const float DecalSpan = 0.13f;   // a decal's side, model units, on the upper arm or thigh; less further down
         private const float LegDecalScale = 1.3f;
+        private const float ArchoDecalScale = 1.6f;   // an archotech limb's decals against a bionic one's: its traces are thin lines in mostly empty cells, which came out as hairlines on the v2 body's longer limbs (2026-12-14)
         private const float ThighDecalsBelow = 0.35f;   // a bionic thigh's decals' middles at least this share down it (LimbDecals)   // a bionic leg's decals against an arm's (LimbDecals)
         private const float Span = 0.18f;   // model units: a cell's side on the trunk for a wound of SpanDamage (0.12 until 2026-12-04: too small to see at play zoom, woundsize autotest)
         private const float SpanDamage = 10f;   // damage (the injury's severity) drawn at Span; a bullet does about this
@@ -278,6 +279,10 @@ namespace M3AT
         private static void LimbDecals(Pawn pawn, SkinnedFigure skin)
         {
             decorated.Clear();
+            if (skin.HasProstheticCoats)
+            {
+                return;   // (the limbs are drawn with their painted images instead, ProstheticCoats.cs)
+            }
             WalkFigures.DecalLimbs(pawn, decorated);
             for (int i = 0; i < decorated.Count; i++)
             {
@@ -293,11 +298,20 @@ namespace M3AT
                 float span = DecalSpan * (end ? 0.6f : lower ? 0.85f : 1f);
                 if (decorated[i].archotech)
                 {
+                    span *= ArchoDecalScale;
                     AddDecal(seed, b, ArchoRow, (seed & 1) == 0 ? TraceA : TraceB, span, true);   // the traces run along the limb
                     if (!end)
                     {
                         AddDecal(seed * 7 + 1, b, ArchoRow, (seed & 1) == 0 ? TraceB : TraceA, span, true);
                         AddDecal(seed * 7 + 2, b, ArchoRow, Inset, span * 0.8f, true);
+                        // (2026-12-14, Maru: sparse on the v2 body, whose limbs are longer: a third trace and a smaller
+                        // second panel; the first three keep their seeds, so they stay where they were)
+                        AddDecal(seed * 7 + 5, b, ArchoRow, (seed & 1) == 0 ? TraceA : TraceB, span * 0.85f, true);
+                        AddDecal(seed * 7 + 6, b, ArchoRow, Inset, span * 0.6f, true);
+                    }
+                    else
+                    {
+                        AddDecal(seed * 7 + 2, b, ArchoRow, Inset, span * 0.7f, true);
                     }
                     continue;
                 }
@@ -328,6 +342,20 @@ namespace M3AT
                 if (lower)
                 {
                     AddDecal(seed * 7 + 2, b, DecalRow, JointLight, span * 0.75f, true);
+                }
+                // (2026-12-14, Maru: sparse on the v2 body) an arm's upper and lower segments a second panel, the upper arm
+                // a light strip too, a hand or foot a second smaller panel; the first ones keep their seeds and places.
+                if (!leg && !end)
+                {
+                    AddDecal(seed * 7 + 5, b, DecalRow, Panel, span * 0.85f, true);
+                    if (!lower)
+                    {
+                        AddDecal(seed * 7 + 6, b, DecalRow, Strip, span * 1.05f, true);
+                    }
+                }
+                if (end)
+                {
+                    AddDecal(seed * 7 + 5, b, DecalRow, Panel, span * 0.8f, true);
                 }
             }
         }
