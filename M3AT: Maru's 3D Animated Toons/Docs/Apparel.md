@@ -117,15 +117,15 @@ For close-fitting clothes, and for coats and skirts, Approach 2 is still far bet
 
 ## The garment kit for Blender
 
-`Tools/modding/m3at_garment_kit.py` in M3AT's mod folder is a small Blender add-on (Blender 4.2 or newer). It does the work of the approaches below by hand, on M3AT's body and rig as the installed M3AT has them. (Approach 2 with loops is done from the command line instead, by `modding/m3at_loops.py` beside it: [Loops.md](Loops.md).)
+`Tools/modding/m3at_garment_kit.py` in M3AT's mod folder is a small Blender add-on (Blender 4.2 or newer), on M3AT's body and rig as the installed M3AT has them. At the top of its tab is the recommended way, garments cut along loops (Approach 2): **Library** (a folder of yours for your loops and garments), **Open loop editor**, which opens the loop editor in a Blender window of its own to move and place loops with the garment cut live, try it and build it, and **Build all yours** ([Loops.md](Loops.md), "In Blender"). Below it, **By hand**, the rest of the approaches below.
 
 To install it: **Edit > Preferences > Add-ons > Install from Disk** and pick the file. Or open it in Blender's Text Editor and press **Run Script**, which lasts until you close Blender. It adds an **M3AT** tab to the 3D view's sidebar (press **N**).
 
 1. Set **M3AT folder** to M3AT's mod folder. For the Workshop copy that is `steamapps/workshop/content/294100/3839520750`.
 2. Set **Export to** to your mod's `M3ATgarments` folder.
-3. Set **Body** to the body you want to model on: **M3AT Chibi** (the default), or one of its body styles such as **M3AT Humanoid** ([Other bodies](#other-bodies-made-on-only-on)).
+3. For garments cut along loops, set **Library** and press **Open loop editor**. For the rest, under **By hand**, set **Body** to the body you want to model on: **M3AT Chibi** (the default), or one of its body styles such as **M3AT Humanoid** ([Other bodies](#other-bodies-made-on-only-on)).
 
-Its buttons:
+Its buttons under **By hand**:
 
 - **Import body**: the body chosen in **Body** (`M3AT_Body`) in its rest pose, with every body shape as a shape key and a vertex group per bone. It also brings in M3AT's own armature (`M3AT_Rig`), built from the mod's `rig.txt`, to pose in Pose Mode and see how a garment bends. Its helper bones (the elbow and knee creases, the arm's rolls, the shoulder lift) follow the main bones as they do in the game, so pose the main bones only; pose an arm by `arm_aim.L`/`.R`, which `upper_arm` copies. **1 Blender unit is 1 map cell**, and the figure faces -Y (Blender's front view). The rest pose is an A-pose: arms angled down and out, legs a little apart.
 - **Import garment**: one of M3AT's own garments (`Models/chibi/garment_<Name>.txt`), with its texture places and image.
@@ -199,7 +199,7 @@ There are two ways to make one.
 
 ### With loops
 
-**Recommended.** You name the garment's hems as loops round the body (a neckline, the cuffs, a waistband) in a line of text, and the loop tool (`Tools/modding/m3at_loops.py` in M3AT's mod folder) cuts it, from the command line. You can start from M3AT's own loops and garments, look at the result at rest and in hard poses as pictures, change a hem's height or shape in seconds, and hang a coat's or a dress's skirt from it with a few settings. If M3AT's body changes, the same lines cut it again. See [Loops.md](Loops.md).
+**Recommended.** You name the garment's hems as loops round the body (a neckline, the cuffs, a waistband) in a line of text, and the loop tool (`Tools/modding/m3at_loops.py` in M3AT's mod folder) cuts it: in Blender with the loop editor, which the garment kit opens, or from the command line. You can start from M3AT's own loops and garments, look at the result at rest and in hard poses as pictures, change a hem's height or shape in seconds, and hang a coat's or a dress's skirt from it with a few settings. If M3AT's body changes, the same lines cut it again. See [Loops.md](Loops.md).
 
 ### By selecting faces
 

@@ -2,7 +2,17 @@
 mod folder's Tools/modding/ (and M3AT's repository, https://github.com/MaruMirai/M3AT, modding/).
 
 Load it in Blender (4.2 or newer) with the Text Editor's Run Script, or install it as an add-on (Edit > Preferences >
-Add-ons > Install from Disk). It adds an "M3AT" tab to the 3D view's sidebar (N) with:
+Add-ons > Install from Disk). It adds an "M3AT" tab to the 3D view's sidebar (N). At its top, garments cut along loops,
+the way M3AT's own clothes are made (Docs/Loops.md):
+
+  Library           a folder of yours for your loops.json and garments.json, read over M3AT's own.
+  Open loop editor  the loop editor in a Blender window of its own, on the body of the M3AT set below (the loop tool,
+                    m3at_loops.py, builds it): your loops and garments with the hems and the garment cut live, loops
+                    moved and placed by hand, new garments; Save writes them into your library, Try draws a garment at
+                    rest and posed, Build writes it for the game.
+  Build all yours   every garment of your library as garment_<Name>.txt into Export to.
+
+Below it, "By hand", for what loops don't make:
 
   Import body       the chibi's body from the installed M3AT (Models/chibi/skin.txt, and rig.txt): one mesh in its rest
                     pose with every body shape as a shape key (Male, Female, Thin, Fat, Hulk, ...), a vertex group per
@@ -41,7 +51,7 @@ corners go the other way round in the file.
 bl_info = {
     "name": "M3AT garment kit",
     "author": "Maru (M3AT)",
-    "version": (1, 5, 0),
+    "version": (1, 6, 0),
     "blender": (4, 2, 0),
     "location": "3D View > Sidebar > M3AT",
     "description": "Make apparel and gene parts for M3AT: Maru's 3D Animated Toons",
@@ -287,7 +297,7 @@ def read_piece(path):
 
 def read_rig(chibi):
     """rig.txt (M3AT's rig as Blender has it: every bone's rest frame, the helper bones' constraints and drivers, and each
-    body key's move of the bones' heads), or None for an M3AT without one. In Blender's units, scale cells to the unit."""
+    body key's move of the bones' heads), or None for a M3AT without one. In Blender's units, scale cells to the unit."""
     path = os.path.join(chibi, 'rig.txt')
     if not os.path.isfile(path):
         return None
@@ -503,6 +513,8 @@ class M3ATKit(bpy.types.PropertyGroup):
                                     description="M3AT's Models/chibi folder, or the mod's own folder (in the Workshop's content/294100/3839520750). "
                                                 "Left empty, the M3AT this kit came with, when it is run from that mod's Tools folder")
     out: bpy.props.StringProperty(name='Export to', subtype='DIR_PATH', description="Your mod's M3ATgarments folder (at its root)")
+    lib: bpy.props.StringProperty(name='Library', subtype='DIR_PATH',
+                                  description="A folder of yours (not in M3AT's) for your loops.json and garments.json, read over M3AT's own: keep it with your mod's sources")
     body: bpy.props.EnumProperty(name='Body', items=body_choices,
                                  description='The body Import body brings in to model on: M3AT\'s own, or one of its body styles')
 
@@ -565,7 +577,7 @@ class M3AT_OT_import_body(bpy.types.Operator):
             self.report({'INFO'}, 'Body%s: %d vertices, %d triangles, %d shapes, %d bones (%d drivers). Pose the arms by arm_aim.L/.R'
                         % (' (%s)' % style if mix else '', len(body['v']), len(body['f']), len(body['keys']), len(rig_data['bones']), len(rig_data['drivers'])))
             return {'FINISHED'}
-        # (an M3AT without rig.txt) The armature: each bone from its joint to its first child's (or on along its parent's way).
+        # (a M3AT without rig.txt) The armature: each bone from its joint to its first child's (or on along its parent's way).
         arm = bpy.data.armatures.new(RIG)
         rig = bpy.data.objects.new(RIG, arm)
         context.collection.objects.link(rig)
@@ -1658,6 +1670,142 @@ class M3AT_OT_show_body(bpy.types.Operator):
         return {'FINISHED'}
 
 
+# ---------------------------------------------------------------------------------------------------------- loops
+
+def loop_tool(context):
+    """The loop tool (m3at_loops.py): beside this file when it has M3AT's loop scripts with it (the mod's Tools/, or
+    M3AT's repository), else in the M3AT folder's Tools/ (this kit installed as an add-on), or ''."""
+    try:
+        here = os.path.dirname(os.path.abspath(__file__))
+    except NameError:
+        here = ''
+    tries = []
+    if here:
+        tries.append(here)
+    chibi = chibi_folder(context)
+    if chibi:
+        tries.append(os.path.join(os.path.dirname(os.path.dirname(os.path.normpath(chibi))), 'Tools', 'modding'))
+    for t in tries:
+        p = os.path.join(t, 'm3at_loops.py')
+        if os.path.isfile(p) and os.path.isfile(os.path.join(os.path.dirname(t), 'anim_scripts', 'loop_garments', 'loop_cut.py')):
+            return p
+    return ''
+
+
+class LoopJob:
+    """The loop tool run in a Blender without a window, its output read by a thread so this one stays live."""
+    current = None
+    last = []        # the last run's lines
+    label = ''
+
+    def __init__(self, label, cmd, cwd):
+        import subprocess, threading, time
+        LoopJob.current, LoopJob.label = self, label
+        self.lines, self.code, self.started = [], None, time.time()
+        self.p = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                  stdin=subprocess.DEVNULL)
+        threading.Thread(target=self.read, daemon=True).start()
+        bpy.app.timers.register(self.poll, first_interval=0.5)
+
+    def read(self):
+        for line in self.p.stdout:
+            line = line.rstrip()
+            if line and not line.startswith(('Blender ', 'Read blend', 'Blender quit', 'Info: Saved')) and 'add-on' not in line \
+                    and not (len(line) > 10 and line[2] == ':' and line[5] == '.' and line[:2].isdigit()):   # (Blender's own log: "00:03.018  render | Saved...")
+                self.lines.append(line)
+        self.code = self.p.wait()
+
+    def poll(self):
+        for w in bpy.context.window_manager.windows:
+            for a in w.screen.areas:
+                if a.type == 'VIEW_3D':
+                    a.tag_redraw()
+        if self.code is None:
+            return 0.5
+        LoopJob.last = self.lines + ([] if self.code == 0 else ['FAILED (%d)' % self.code])
+        LoopJob.current = None
+        t = bpy.data.texts.get('Loop tool log') or bpy.data.texts.new('Loop tool log')
+        t.clear()
+        t.write('%s\n\n%s\n' % (LoopJob.label, '\n'.join(LoopJob.last)))
+        return None
+
+
+def loop_run(op, context, args):
+    """Runs the loop tool on the kit's M3AT and library; False (reported) when it can't."""
+    kit = context.scene.m3at_kit
+    tool = loop_tool(context)
+    if not tool:
+        op.report({'ERROR'}, "No loop tool (m3at_loops.py with M3AT's loop scripts): set M3AT folder to M3AT's mod folder, which has it in Tools/")
+        return False
+    chibi = chibi_folder(context)
+    if not os.path.isfile(os.path.join(chibi, 'skin.txt')):
+        op.report({'ERROR'}, 'Set M3AT folder to M3AT\'s mod folder')
+        return False
+    lib = bpy.path.abspath(kit.lib).rstrip('/\\')
+    if not lib:
+        op.report({'ERROR'}, 'Set Library: a folder of yours for your loops and garments')
+        return False
+    if LoopJob.current is not None:
+        op.report({'ERROR'}, 'The loop tool is still running')
+        return False
+    os.makedirs(lib, exist_ok=True)
+    cmd = [bpy.app.binary_path, '-b', '--python', tool, '--', '--m3at', chibi, '--lib', lib] + args
+    LoopJob(' '.join(args[:1]), cmd, os.path.dirname(os.path.dirname(tool)))
+    return True
+
+
+class M3AT_OT_open_loops(bpy.types.Operator):
+    """The loop editor in a Blender window of its own: your loops and garments on M3AT's body, the hems and the garment
+    cut live as you move and place loops; Save writes them into your library, Try draws a garment, Build writes it"""
+    bl_idname = 'm3at.open_loops'
+    bl_label = 'Open loop editor'
+
+    def execute(self, context):
+        out = bpy.path.abspath(context.scene.m3at_kit.out).rstrip('/\\')
+        if not loop_run(self, context, ['edit'] + (['--out', out] if out else [])):
+            return {'CANCELLED'}
+        self.report({'INFO'}, 'Opening the loop editor (the first time builds the body: a few seconds)')
+        return {'FINISHED'}
+
+
+class M3AT_OT_build_loops(bpy.types.Operator):
+    """Every garment of your library cut along its loops and written as garment_<Name>.txt into Export to"""
+    bl_idname = 'm3at.build_loops'
+    bl_label = 'Build all yours'
+
+    def execute(self, context):
+        out = bpy.path.abspath(context.scene.m3at_kit.out).rstrip('/\\')
+        if not out:
+            self.report({'ERROR'}, "Set Export to: your mod's M3ATgarments folder")
+            return {'CANCELLED'}
+        return {'FINISHED'} if loop_run(self, context, ['build', out]) else {'CANCELLED'}
+
+
+class M3AT_OT_loop_log(bpy.types.Operator):
+    """The loop tool's whole output, in the Text Editor (its text "Loop tool log")"""
+    bl_idname = 'm3at.loop_log'
+    bl_label = 'Whole log'
+
+    def execute(self, context):
+        t = bpy.data.texts.get('Loop tool log')
+        if t is None:
+            return {'CANCELLED'}
+        wm = context.window_manager
+        for w in wm.windows:
+            for a in w.screen.areas:
+                if a.type == 'TEXT_EDITOR':
+                    a.spaces.active.text = t
+                    return {'FINISHED'}
+        before = set(wm.windows[:])
+        bpy.ops.wm.window_new()
+        new = [w for w in wm.windows if w not in before]
+        if new:
+            a = max(new[0].screen.areas, key=lambda x: x.width * x.height)
+            a.type = 'TEXT_EDITOR'
+            a.spaces.active.text = t
+        return {'FINISHED'}
+
+
 # ---------------------------------------------------------------------------------------------------------- the panel
 
 class M3AT_PT_kit(bpy.types.Panel):
@@ -1670,6 +1818,45 @@ class M3AT_PT_kit(bpy.types.Panel):
         kit = context.scene.m3at_kit
         col = self.layout.column()
         col.prop(kit, 'chibi')
+        col.prop(kit, 'out')
+        box = col.box()
+        box.label(text='Cut along loops (M3AT\'s way)', icon='MOD_CLOTH')
+        box.prop(kit, 'lib')
+        r = box.row(align=True)
+        r.scale_y = 1.4
+        r.operator('m3at.open_loops', icon='WINDOW')
+        r = box.row(align=True)
+        r.operator('m3at.build_loops', icon='EXPORT')
+        job = LoopJob.current
+        lines = job.lines if job is not None else LoopJob.last
+        if job is not None:
+            box.label(text='%s: running...' % LoopJob.label, icon='SORTTIME')
+        if lines:
+            sub = box.column(align=True)
+            for l in lines[-6:]:
+                rr = sub.row()
+                rr.alert = any(w in l for w in ('LEAK', 'PATH', 'RINGS', 'SEEDS', 'UNPLANNED', 'FAILED', 'rror', 'Traceback', 'no '))
+                rr.label(text=l[:120])
+            if job is None:
+                sub.operator('m3at.loop_log', icon='TEXT')
+        if not loop_tool(context):
+            rr = box.row()
+            rr.alert = True
+            rr.label(text='Set M3AT folder to M3AT\'s mod folder (its Tools/ has the loop tool)', icon='ERROR')
+        box.label(text='Guide: Docs/Loops.md in M3AT\'s folder')
+
+
+class M3AT_PT_hand(bpy.types.Panel):
+    bl_label = 'By hand'
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'UI'
+    bl_category = 'M3AT'
+    bl_parent_id = 'M3AT_PT_kit'
+
+    def draw(self, context):
+        kit = context.scene.m3at_kit
+        col = self.layout.column()
+        col.label(text='Retextures, hard gear, gene parts')
         col.prop(kit, 'body')
         body = bpy.data.objects.get(BODY)
         if made_on_of(body):
@@ -1762,13 +1949,12 @@ class M3AT_PT_kit(bpy.types.Panel):
                     row.alert = True
                     row.label(text='Image %s is %d px: keep it at %d or less' % (img.name, max(img.size), TEXTURE_MOST), icon='ERROR')
         col.separator()
-        col.prop(kit, 'out')
-        col.operator('m3at.export')
+        col.operator('m3at.export', text='Export selected into Export to')
 
 
 CLASSES = (M3ATGarment, M3ATKit, M3AT_OT_import_body, M3AT_OT_import_garment, M3AT_OT_from_faces, M3AT_OT_open_limbs, M3AT_OT_close_limbs,
            M3AT_OT_capture_frame, M3AT_OT_show_frame, M3AT_OT_rest_pose, M3AT_OT_clear_frame, M3AT_OT_add_body_key, M3AT_OT_show_body,
-           M3AT_OT_export, M3AT_PT_kit)
+           M3AT_OT_export, M3AT_OT_open_loops, M3AT_OT_build_loops, M3AT_OT_loop_log, M3AT_PT_kit, M3AT_PT_hand)
 
 
 def register():

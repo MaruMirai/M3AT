@@ -24,6 +24,10 @@ Commands:
                                      loops learnt from a garment's hems (a garment_<Name>.txt made on M3AT's body, or a
                                      .glb this tool cut, in <lib>/work/built): which is top, bottom, side, side_high,
                                      side_low or a number
+  edit [garment] [--out <M3ATgarments folder>]
+                                     opens the loop editor in a Blender window of its own: your loops on the body, moved
+                                     and placed by hand with the hem and the garment cut live, saved into your library;
+                                     Try and Build from its panel (the garment kit's "Open loop editor" runs this)
 
 Distances are in the rig's units, as M3AT's own loops and garments give them: a map cell is about 23.7 of them, the
 figure about 29.5 tall (the "body" line of loop show says it exactly).
@@ -390,6 +394,29 @@ def cmd_learn(a, kit, chibi, lib, work):
     return ok
 
 
+def cmd_edit(a, kit, chibi, lib, work):
+    """The loop editor (anim_scripts/loop_garments/loop_editor.py) in a Blender window of its own, on the body of this
+    M3AT, editing the merged library in work/lib; its Save writes what changed back into yours (write_back), and its
+    Try and Build run this tool. Started and left running: this command returns at once."""
+    out = None
+    if '--out' in a:
+        k = a.index('--out')
+        out = os.path.abspath(a[k + 1])
+        del a[k:k + 2]
+    merged_lib(lib, work)
+    blend = body_blend(kit, chibi, work)
+    env = dict(os.environ, LOOP_LIB=os.path.join(work, 'lib'), LOOP_BACKUPS=os.path.join(work, 'backups'),
+               LOOP_EDITOR_BLEND=os.path.join(work, 'loop_editor.blend'), M3AT_LOOPS=os.path.abspath(__file__),
+               M3AT_LOOPS_LIB=lib, M3AT_LOOPS_CHIBI=chibi, M3AT_LOOPS_GARMENT=a[0] if a else '',
+               M3AT_LOOPS_OUT=out or '')
+    cmd = [BLENDER, blend, '--python', os.path.join(LOOPS, 'loop_editor.py')]
+    kw = {'start_new_session': True} if os.name == 'posix' else {'creationflags': 0x00000008 | 0x00000200}   # (Windows: detached, own group)
+    subprocess.Popen(cmd, cwd=ROOT, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL, **kw)
+    say('loop editor opened on %s (library %s)' % (chibi, lib))
+    return True
+
+
 def cmd_try(a, kit, chibi, lib, work):
     def option(name, default=None):
         if name in a:
@@ -601,7 +628,7 @@ def do_render(job_path):
     rig = bpy.data.objects['metarig']
     body = [bpy.data.objects['Body'], bpy.data.objects['Head']]
     worn = []
-    for path, colour in [(p, (0.62, 0.66, 0.72, 1)) for p in job['under']] + [(p, (0.85, 0.82, 0.74, 1)) for p in job['garments']]:
+    for path, colour in [(p, (0.6, 0.6, 0.62, 1)) for p in job['under']] + [(p, (0.3, 0.55, 0.9, 1)) for p in job['garments']]:   # (tried: blue, as the loop editor shows a cut; worn under it: grey)
         o = import_glb(path)
         o.parent = rig
         o.matrix_parent_inverse = rig.matrix_world.inverted()
@@ -723,7 +750,7 @@ def main():
     os.makedirs(work, exist_ok=True)
     chibi = chibi_of(os.path.abspath(m3at))
     kit = load_kit()
-    commands = {'loop': cmd_loop, 'build': cmd_build, 'try': cmd_try, 'learn': cmd_learn}
+    commands = {'loop': cmd_loop, 'build': cmd_build, 'try': cmd_try, 'learn': cmd_learn, 'edit': cmd_edit}
     if argv[0] not in commands:
         fail('no command %s: %s' % (argv[0], ', '.join(commands)))
     started = time.time()
@@ -732,4 +759,5 @@ def main():
     sys.exit(0 if ok else 1)
 
 
-main()
+if __name__ == '__main__':   # (Blender runs a --python script as __main__; the loop editor imports this file for write_back)
+    main()

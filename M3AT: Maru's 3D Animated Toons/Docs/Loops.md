@@ -2,7 +2,9 @@
 
 The recommended way to make a garment that lies on the skin (a shirt, trousers, a vest, underwear, gloves, socks, a bodysuit) or hangs from it (a coat, a robe, a skirt, a dress). It is how M3AT's own clothes are made.
 
-A garment is cut out of the body's own surface along **loops**: closed curves round the trunk or a limb, which become its hems (the neckline, the cuffs, the waistband, the hem). You describe the garment in a line of text naming its loops, and the tool cuts it from the body's faces and pushes it out off the skin. Loops are stored on the skeleton's bones, not on the body's vertices, so the same description cuts any body: if M3AT's body changes, you run the build again. Everything runs from the command line, and every result can be looked at as pictures, so it suits AI assistants as well as people.
+A garment is cut out of the body's own surface along **loops**: closed curves round the trunk or a limb, which become its hems (the neckline, the cuffs, the waistband, the hem). You describe the garment in a line of text naming its loops, and the tool cuts it from the body's faces and pushes it out off the skin. Loops are stored on the skeleton's bones, not on the body's vertices, so the same description cuts any body: if M3AT's body changes, you run the build again.
+
+There are two ways to work, on the same files: **in Blender, with the loop editor** (below), where you move and place loops by hand and see the hem and the garment cut as you go; or **from the command line**, where every result can be looked at as pictures, which suits AI assistants. You can switch between them at any time.
 
 Read [Apparel.md](Apparel.md) first for what a garment is, the budget and where the files go. This page is the loop tool's guide.
 
@@ -24,6 +26,20 @@ The first command builds the body from M3AT's files (a few seconds) and keeps it
 
 **Distances are in the rig's units**, as M3AT's own loops and garments give them: a map cell is about 23.7 of them (`loop show`'s `BODY` line gives it exactly) and the figure is about 29.5 tall. A layer stands 0.1 (on the skin) to 0.4 (webbing) off the skin.
 
+## In Blender: the loop editor
+
+The garment kit ([Apparel.md](Apparel.md#the-garment-kit-for-blender)) opens it: in its **M3AT** tab, set **M3AT folder** to M3AT's mod folder, **Export to** to your mod's `M3ATgarments` folder and **Library** to your folder, then press **Open loop editor**. (From the command line: `LOOPS edit [garment] [--out "<your mod>/M3ATgarments"]`.) A second Blender window opens on M3AT's body, with a **Loops** tab in its sidebar (N):
+
+- **Garment**: the garment shown, cut on the loops as they are now, again a moment after every change (blue, its body edges drawn). Yours are listed first, marked "(yours)". **+** makes a new one, like another garment (its loops, seeds and settings, which you then change) or empty. Below it are its **Defs**, **Layer** and **Seeds**, the loops it is cut on (click one to make it the active loop, **x** to take it off), and the cutter's report and warnings.
+- **Try** cuts the garment whole (a coat's or a dress's skirt too, which the live cut leaves off) and opens **posed.png**; **Rest** and **Posed** switch the pictures (as `try` draws them, below). **Over** names garments to dress the body in first. **Build this garment** and **Build all yours** write the files into **Build into** (your M3ATgarments folder). Both save first.
+- **The loop list**: every loop, M3AT's and yours. The active one is drawn yellow, the hem the cutter takes on it cyan, the garment's other loops orange.
+- **Edit points** (Tab): **G** moves points over the skin; **Subdivide** adds a point between two; **X > Dissolve Vertices** removes one; **Toggle corner** makes a sharp point (a V neck). A loop round the middle moves both sides together.
+- **Place new loop**: hover over the body to see the ring it would place and the hem it would cut; **Ctrl+wheel** or Up/Down tilts it forward and back, **Shift+wheel** or Left/Right sideways (round a limb), **Alt+wheel** or +/- sets the number of points, **Tab** chooses trunk or limb, **H** level, **L** locks the place to tilt it, click places. **Re-place active** does the same for the active loop, keeping its name and settings.
+- **Even out**, **Make level**, **Make symmetric**, **Duplicate**, **Delete**, and the hem's settings (snap, slide and the rest: [below](#how-a-hem-is-found-and-snapping)) with its numbers.
+- **Save** writes your loops and garments into your library. A loop or garment of M3AT's that you change is saved as yours, under the same name (and a changed loop of M3AT's moves in every garment of yours on it: **Duplicate** it first to leave the others alone). Saving is refused if your library's files were changed outside the editor since it loaded them (by hand, or by the command line); **Reload** (the arrow beside Save) loads them again, losing the editor's unsaved changes. Old files are kept in `work/backups` in your folder.
+
+The editor works on a copy of M3AT's loops and garments with yours over it, in `work/` in your folder, and saves its own `.blend` there; nothing it does writes into M3AT's folder.
+
 ## The commands
 
 | Command | What it does |
@@ -42,6 +58,7 @@ The first command builds the body from M3AT's files (a few seconds) and keeps it
 | `LOOPS learn <garment_X.txt> <name>=top\|bottom\|side\|side_high\|side_low\|N ...` | new loops from a garment's own hems (its open edges): a hem someone cut by hand becomes a loop that cuts every garment |
 | `LOOPS try <garment ...> [--with A,B] [--out folder]` | cut, then draw at rest and posed |
 | `LOOPS build "<your mod>/M3ATgarments" [garment ...]` | write the garments (all of yours, if none named) as `garment_<Name>.txt` |
+| `LOOPS edit [garment] [--out "<your mod>/M3ATgarments"]` | open the loop editor (above) in a Blender window of its own |
 
 Add `--dry` to any loop command to see the result without saving it: the fast way to try a change. Points are numbered as `show` lists them; give several as `1,2,5` or `3-6`.
 
@@ -67,7 +84,7 @@ A T-shirt with a lower hem, from M3AT's own shirt:
 - **rest.png**: from the front, the back and both sides, at rest.
 - **posed.png**: walking, running, sitting, crouching, pulling something over the head, a two-handed swing, waving and cowering, each from the front and the back, posed by M3AT's own clips. **Red is skin the garments cover at rest showing through in that pose.** A little at the hems is normal; red patches inside a garment are not.
 
-`--with Pants,BasicShirt` dresses the body in those first, drawn bluer (for a coat or a vest worn over them); their skin counts as covered too. Don't name one that goes over the garment you try.
+`--with Pants,BasicShirt` dresses the body in those first, drawn grey under the tried garment's blue (for a coat or a vest worn over them); their skin counts as covered too. Don't name one that goes over the garment you try.
 
 Red that isn't a fault: an open coat shows skin red where it parts if nothing is worn under it; shins below a short hem when sitting.
 

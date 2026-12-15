@@ -23,8 +23,13 @@ once "Make symmetric" has been run on it; a newly placed one is symmetric from t
 
 Place a loop: hover over the body and the ring that would be placed is shown (the body sliced by a plane through the
 pointer, round the trunk or round the limb under it) with the hem the cutter would cut on it; tilt it, click to place.
+
+For modders it is started by their loop tool (modding/m3at_loops.py edit, or the garment kit's "Open loop editor"), on
+a stand-in body built from the installed M3AT's files and on M3AT's library with theirs over it (LOOP_LIB, its work/lib).
+Then Save also writes what changed into their own library (m3at_loops.write_back), and the panel has New garment, the
+garment's Defs and Layer, and Try and Build, which run their loop tool (MODDER below).
 """
-import bpy, bmesh, gpu, json, math, os, sys, time, io, contextlib, shutil
+import bpy, bmesh, gpu, json, math, os, sys, time, io, contextlib, shutil, subprocess, threading, importlib.util
 from mathutils import Vector, Matrix
 from bpy_extras import view3d_utils
 from gpu_extras.batch import batch_for_shader
@@ -36,8 +41,15 @@ if HERE not in sys.path:
 import common as _common
 LOOPS_JSON = _common.LOOPS_JSON       # (LOOP_LIB=<folder> edits a copy of the library)
 GARMENTS_JSON = _common.GARMENTS_JSON
-EDITOR_BLEND = os.path.join(ROOT, 'Models', 'unused', 'loop_editor.blend')
-BACKUPS = os.path.join(ROOT, 'Models', 'unused', 'loop_editor_backups')
+EDITOR_BLEND = os.environ.get('LOOP_EDITOR_BLEND') or os.path.join(ROOT, 'Models', 'unused', 'loop_editor.blend')
+BACKUPS = os.environ.get('LOOP_BACKUPS') or os.path.join(ROOT, 'Models', 'unused', 'loop_editor_backups')
+# Started by the modders' loop tool (m3at_loops.py edit): its path, the modder's library, the M3AT's Models/chibi, the
+# garment to show first and their M3ATgarments folder. Unset (loop_editor.sh), the editor edits M3AT's own library.
+MODDER = os.environ.get('M3AT_LOOPS') or None
+USER_LIB = os.environ.get('M3AT_LOOPS_LIB') or None
+CHIBI = os.environ.get('M3AT_LOOPS_CHIBI') or None
+LOG_TEXT = 'Loop tool log'
+LOG_LINES = 8      # lines of the loop tool's output shown in the panel
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
@@ -96,6 +108,10 @@ class State:
     batches = {}           # version-keyed GPU batches
     garment_items = []
     handlers = []
+    own = {}               # (modders) M3AT's own loops.json and garments.json, as their library goes over them
+    user_stamps = None     # (modders) their library's files as last read or written: changed since, saving is refused
+    job = None             # (modders) the loop tool running: Try or Build
+    pictures = None        # (modders) the folder of the last Try's pictures
 
 
 S = State()
@@ -467,6 +483,122 @@ def bump():
                 a.tag_redraw()
 
 
+# ------------------------------------------------------------------------------------- the modders' library and tool
+
+_tool = []
+
+
+def tool():
+    """m3at_loops.py as a module (it runs nothing on import)."""
+    if not _tool:
+        spec = importlib.util.spec_from_file_location('m3at_loops', MODDER)
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        _tool.append(m)
+    return _tool[0]
+
+
+def work_folder():
+    return os.path.dirname(_common.LIB)   # (the tool's work/: LOOP_LIB is its work/lib)
+
+
+def user_stamps():
+    out = []
+    for f in ('loops.json', 'garments.json'):
+        p = os.path.join(USER_LIB, f)
+        out.append(os.path.getmtime(p) if os.path.isfile(p) else None)
+    return out
+
+
+def own_loop(name):
+    """(modders) A loop of M3AT's that their library doesn't change: an edit to it is saved as theirs."""
+    return MODDER is not None and name in S.own.get('loops.json', {}) and S.file_loops.get(name) == S.own['loops.json'][name]
+
+
+def own_garment(name):
+    return MODDER is not None and name in S.own.get('garments.json', {}) and S.garments.get(name) == S.own['garments.json'][name]
+
+
+def unsaved():
+    return S.garments_changed or any(i.changed for i in S.cache.values()) or \
+        {o.name for o in loop_objects()} != set(S.file_loops)
+
+
+class Job:
+    """The loop tool run in a Blender without a window, its output read as it comes (a thread, so the window stays live)."""
+    def __init__(self, label, args, done=None):
+        self.label, self.done, self.lines, self.code = label, done, [], None
+        self.started = time.time()
+        cmd = [bpy.app.binary_path, '-b', '--python', MODDER, '--', '--m3at', CHIBI, '--lib', USER_LIB] + args
+        self.p = subprocess.Popen(cmd, cwd=os.path.dirname(os.path.dirname(MODDER)), stdout=subprocess.PIPE,
+                                  stderr=subprocess.STDOUT, text=True, stdin=subprocess.DEVNULL)
+        threading.Thread(target=self.read, daemon=True).start()
+
+    def read(self):
+        for line in self.p.stdout:
+            line = line.rstrip()
+            if line and not line.startswith(('Blender ', 'Read blend', 'Blender quit', 'Info: Saved')) and 'add-on' not in line \
+                    and not (len(line) > 10 and line[2] == ':' and line[5] == '.' and line[:2].isdigit()):   # (Blender's own log: "00:03.018  render | Saved...")
+                self.lines.append(line)
+        self.code = self.p.wait()
+
+
+def log_text():
+    t = bpy.data.texts.get(LOG_TEXT) or bpy.data.texts.new(LOG_TEXT)
+    return t
+
+
+def poll_job():
+    j = S.job
+    if j is None:
+        return
+    if j.code is None:
+        if int(time.time() * 2) % 2 == 0:
+            bump()   # (the panel's running line)
+        return
+    t = log_text()
+    t.clear()
+    t.write('%s (%s, %.0f s)\n\n' % (j.label, 'done' if j.code == 0 else 'FAILED', time.time() - j.started))
+    t.write('\n'.join(j.lines) + '\n')
+    S.job = None
+    if j.done:
+        try:
+            j.done(j)
+        except Exception as e:
+            print('loop_editor: %s' % e)
+    bump()
+
+
+def show_picture(path):
+    """The picture in an image editor: one already open, or a new window."""
+    img = bpy.data.images.get(os.path.basename(path))
+    if img is not None and bpy.path.abspath(img.filepath) == path:
+        img.reload()
+    else:
+        img = bpy.data.images.load(path, check_existing=False)
+    wm = bpy.context.window_manager
+    for w in wm.windows:
+        for a in w.screen.areas:
+            if a.type == 'IMAGE_EDITOR':
+                a.spaces.active.image = img
+                a.tag_redraw()
+                return
+    win = wm.windows[0]
+    area = next((a for a in win.screen.areas if a.type == 'VIEW_3D'), win.screen.areas[0])
+    before = set(wm.windows[:])
+    with bpy.context.temp_override(window=win, area=area):
+        bpy.ops.wm.window_new()
+    new = [w for w in wm.windows if w not in before]
+    if not new:
+        return
+    a = max(new[0].screen.areas, key=lambda x: x.width * x.height)
+    a.type = 'IMAGE_EDITOR'
+    a.spaces.active.image = img
+    for other in new[0].screen.areas:
+        if other != a and other.type == 'VIEW_3D':
+            other.spaces.active.show_region_ui = False
+
+
 # --------------------------------------------------------------------------------------------- the garment, cut live
 
 def current_entries():
@@ -512,7 +644,8 @@ def cut_garment():
         return
     spec = gspec(g)
     if not spec.get('loops'):
-        S.garment_error = 'it has no loops (a skirt made from a master alone: build.sh makes it)'
+        S.garment_error = ('it has no loops yet: pick one in the list and Add it' if MODDER and not spec.get('skirt')
+                           else 'it has no loops (a skirt made from a master alone: %s makes it)' % ('Try' if MODDER else 'build.sh'))
         bump()
         return
     entries = current_entries()
@@ -705,6 +838,8 @@ def tick(garment=True):
                     schedule_garment()
         S.stale.clear()
         S.all_stale = False
+        if garment:
+            poll_job()
         if garment and S.garment_due is not None and time.time() >= S.garment_due:
             cut_garment()
             changed = True
@@ -765,6 +900,9 @@ def load_loops():
     S.file_loops = json.load(open(LOOPS_JSON))
     S.garments = json.load(open(GARMENTS_JSON))
     S.garments_changed = False
+    if MODDER:
+        S.own = {f: tool().read_json(os.path.join(tool().OWN_LIB, f)) for f in ('loops.json', 'garments.json')}
+        S.user_stamps = user_stamps()
     c = loop_coll()
     for o in list(c.objects):
         bpy.data.objects.remove(o)
@@ -873,15 +1011,23 @@ class LoopPath(bpy.types.PropertyGroup):
 
 
 def garment_items(self, context):
+    names = list(S.garments)
+    if MODDER:   # theirs first, marked
+        names = [g for g in names if not own_garment(g)] + [g for g in names if own_garment(g)]
     S.garment_items = [('(none)', '(none)', 'No garment shown')] + [
-        (g, g, ' '.join(spec.get('loops', []))) for g, spec in S.garments.items()]
+        (g, g if not MODDER or own_garment(g) else g + '  (yours)', ' '.join(gspec(g).get('loops', [])))
+        for g in names]
     return S.garment_items
 
 
 def garment_changed(self, context):
     g = garment_name(context)
     S.syncing = True
-    context.scene.loop_seeds = ' '.join(gspec(g).get('seeds', [])) if g else ''
+    spec = gspec(g) if g else {}
+    context.scene.loop_seeds = ' '.join(spec.get('seeds', []))
+    defs = spec.get('defs', '')
+    context.scene.loop_defs = ' '.join(defs) if isinstance(defs, list) else defs
+    context.scene.loop_layer = spec.get('layer', 'OnSkin') if spec.get('layer', 'OnSkin') in LAYER_NAMES else 'OnSkin'
     S.syncing = False
     clear_preview()
     schedule_garment()
@@ -896,13 +1042,37 @@ def seeds_changed(self, context):
     if not g:
         return
     bones = context.scene.loop_seeds.split()
-    bad = [b for b in bones if b not in body().rig.data.bones]
+    bad = [b for b in bones if b.split(':')[0] not in body().rig.data.bones]   # ("bone:share:side" seeds too)
     if bad or not bones:
         S.garment_error = 'no bone named %s' % ', '.join(bad) if bad else 'a garment needs a seed bone'
         bump()
         return
     if bones != gspec(g).get('seeds'):
         S.garments[g]['seeds'] = bones
+        S.garments_changed = True
+        schedule_garment()
+
+
+LAYER_NAMES = ('Underwear', 'OnSkin', 'Middle', 'Shell', 'Webbing')
+
+
+def defs_changed(self, context):
+    g = garment_name(context)
+    if S.syncing or not g:
+        return
+    defs = context.scene.loop_defs.strip()
+    if defs != gspec(g).get('defs', ''):
+        S.garments[g]['defs'] = defs
+        S.garments_changed = True
+        bump()
+
+
+def layer_changed(self, context):
+    g = garment_name(context)
+    if S.syncing or not g:
+        return
+    if context.scene.loop_layer != gspec(g).get('layer', 'OnSkin'):
+        S.garments[g]['layer'] = context.scene.loop_layer
         S.garments_changed = True
         schedule_garment()
 
@@ -1210,7 +1380,8 @@ class LOOPED_OT_save(bpy.types.Operator):
     bl_idname = 'looped.save'
     bl_label = 'Save loops.json'
     bl_description = ('Write the loops (and garments.json, if a garment changed) back for build_v2.sh and loop_cut.py; '
-                      'the old files are copied to Models/unused/loop_editor_backups first')
+                      'the old files are copied to Models/unused/loop_editor_backups first. Started by the loop tool: '
+                      'into your library, every loop and garment you made or changed')
 
     def execute(self, context):
         tick()
@@ -1229,6 +1400,9 @@ class LOOPED_OT_save(bpy.types.Operator):
             for l in spec.get('loops', []):
                 if l not in entries:
                     problems.append('%s uses %s, which is gone' % (g, l))
+        if MODDER and user_stamps() != S.user_stamps:
+            problems.insert(0, 'your library (%s) was changed outside this editor since it was loaded: Reload it '
+                               '(this loses the edits made here) or put the change back' % USER_LIB)
         if problems:
             for p in problems:
                 print('loop_editor: not saved: %s' % p)
@@ -1257,6 +1431,11 @@ class LOOPED_OT_save(bpy.types.Operator):
             o['loop_sig'] = signature(pts, corners, bool(o.get('loop_mirror')))
             o['loop_saved_name'] = o.name
         S.all_stale = True
+        if MODDER:
+            # Into their library: every loop and garment not as M3AT's own.
+            tool().write_back(USER_LIB, work_folder(), S.own)
+            S.user_stamps = user_stamps()
+            wrote = ['your library (%s)' % USER_LIB]
         tick()
         self.report({'INFO'}, 'Wrote %s%s; old files in %s' % (
             ' and '.join(wrote), ', removed %s' % ', '.join(removed) if removed else '', keep))
@@ -1274,10 +1453,147 @@ class LOOPED_OT_reload(bpy.types.Operator):
     def execute(self, context):
         if context.mode != 'OBJECT':
             bpy.ops.object.mode_set(mode='OBJECT')
+        if MODDER:
+            tool().merged_lib(USER_LIB, work_folder())   # (M3AT's with yours over it, as yours is now)
         load_loops()
         tick()
         start_active(context)
         S.garment_due = time.time()
+        return {'FINISHED'}
+
+
+class LOOPED_OT_new_garment(bpy.types.Operator):
+    bl_idname = 'looped.new_garment'
+    bl_label = 'New garment'
+    bl_description = 'A garment of your own: like another (its loops, seeds and settings, changed here), or empty'
+    name: bpy.props.StringProperty(name='Name', default='MyGarment',
+                                   description='Its name, as garment_<Name>.txt: one no other mod uses (your mod\'s prefix)')
+    like: bpy.props.EnumProperty(name='Like', items=lambda self, context: like_items())
+    defs: bpy.props.StringProperty(name='Defs', description='The apparel it is drawn for: ThingDef defNames, space separated')
+
+    def invoke(self, context, event):
+        g = garment_name(context)
+        if g:
+            self.like = g
+        return context.window_manager.invoke_props_dialog(self, width=420)
+
+    def execute(self, context):
+        name = self.name.strip()
+        if not name or ' ' in name or name in S.garments:
+            self.report({'ERROR'}, 'Give it a name of one word that no garment has')
+            return {'CANCELLED'}
+        spec = {'like': self.like} if self.like != '(empty)' else {'layer': 'OnSkin', 'loops': [], 'seeds': ['spine.002']}
+        if self.defs.strip():
+            spec['defs'] = self.defs.strip()
+        S.garments[name] = spec
+        S.garments_changed = True
+        context.scene.loop_garment = name
+        return {'FINISHED'}
+
+
+_like_items = []
+
+
+def like_items():
+    _like_items[:] = [('(empty)', '(empty)', 'No loops yet: add them from the loop list')] + [
+        (g, g, '') for g in S.garments]   # (kept: Blender needs an enum's strings to outlive the call)
+    return _like_items
+
+
+def saved_first(op, context):
+    """Save before the loop tool reads the library; False if saving was refused."""
+    if not unsaved():
+        return True
+    if bpy.ops.looped.save() != {'FINISHED'}:
+        op.report({'ERROR'}, 'Not run: the library could not be saved (above)')
+        return False
+    return True
+
+
+class LOOPED_OT_try(bpy.types.Operator):
+    bl_idname = 'looped.try_garment'
+    bl_label = 'Try'
+    bl_description = ('Save, then cut the shown garment whole (with its skirt) and draw it at rest from four sides and '
+                      'posed in eight clips; red is skin it covers at rest showing through in that pose')
+    @classmethod
+    def poll(cls, context):
+        return MODDER is not None and S.job is None and garment_name(context) is not None
+
+    def execute(self, context):
+        if not saved_first(self, context):
+            return {'CANCELLED'}
+        g = garment_name(context)
+        under = context.scene.loop_try_under.replace(',', ' ').split()
+        out = os.path.join(USER_LIB, 'try', g)
+        args = ['try', g, '--out', out] + (['--with', ','.join(under)] if under else [])
+
+        def done(job):
+            if job.code == 0 and os.path.isfile(os.path.join(out, 'posed.png')):
+                S.pictures = out
+                show_picture(os.path.join(out, 'posed.png'))
+        S.job = Job('Try %s' % g, args, done)
+        return {'FINISHED'}
+
+
+class LOOPED_OT_build(bpy.types.Operator):
+    bl_idname = 'looped.build'
+    bl_label = 'Build'
+    bl_description = 'Save, then write the garment as garment_<Name>.txt into your M3ATgarments folder, ready for the game'
+    every: bpy.props.BoolProperty(description='Every garment of your library, not only the shown one')
+
+    @classmethod
+    def poll(cls, context):
+        return MODDER is not None and S.job is None
+
+    def execute(self, context):
+        out = bpy.path.abspath(context.scene.loop_out).rstrip('/\\')
+        if not out:
+            self.report({'ERROR'}, 'Set Build into: your mod\'s M3ATgarments folder')
+            return {'CANCELLED'}
+        g = garment_name(context)
+        if not self.every and g is None:
+            self.report({'ERROR'}, 'Show a garment to build')
+            return {'CANCELLED'}
+        if not saved_first(self, context):
+            return {'CANCELLED'}
+        S.job = Job('Build %s' % ('all yours' if self.every else g), ['build', out] + ([] if self.every else [g]))
+        return {'FINISHED'}
+
+
+class LOOPED_OT_picture(bpy.types.Operator):
+    bl_idname = 'looped.picture'
+    bl_label = 'Picture'
+    bl_description = 'Show this picture of the last Try'
+    which: bpy.props.StringProperty()
+
+    def execute(self, context):
+        path = os.path.join(S.pictures or '', self.which + '.png')
+        if not os.path.isfile(path):
+            return {'CANCELLED'}
+        show_picture(path)
+        return {'FINISHED'}
+
+
+class LOOPED_OT_log(bpy.types.Operator):
+    bl_idname = 'looped.log'
+    bl_label = 'Whole log'
+    bl_description = 'The loop tool\'s whole output, in a Text Editor'
+
+    def execute(self, context):
+        t = log_text()
+        wm = context.window_manager
+        for w in wm.windows:
+            for a in w.screen.areas:
+                if a.type == 'TEXT_EDITOR':
+                    a.spaces.active.text = t
+                    return {'FINISHED'}
+        before = set(wm.windows[:])
+        bpy.ops.wm.window_new()
+        new = [w for w in wm.windows if w not in before]
+        if new:
+            a = max(new[0].screen.areas, key=lambda x: x.width * x.height)
+            a.type = 'TEXT_EDITOR'
+            a.spaces.active.text = t
         return {'FINISHED'}
 
 
@@ -1578,9 +1894,20 @@ class LOOPED_PT_panel(bpy.types.Panel):
         row = box.row(align=True)
         row.prop(scene, 'loop_garment', text='Garment')
         row.prop(scene, 'loop_show_garment', text='', icon='HIDE_OFF' if scene.loop_show_garment else 'HIDE_ON')
+        row.operator('looped.new_garment', text='', icon='ADD')
         g = garment_name(context)
         if g:
             spec = gspec(g)
+            if MODDER and own_garment(g):
+                r = box.row()
+                r.label(text='M3AT\'s own: + makes one of yours', icon='INFO')
+            elif S.garments[g].get('like'):
+                box.label(text='Like %s, changed here' % S.garments[g]['like'])
+            box.prop(scene, 'loop_defs', text='Defs')
+            box.prop(scene, 'loop_layer', text='Layer')
+            if spec.get('skirt'):
+                box.label(text='Its skirt is not shown here: Try draws it' if MODDER else 'Its skirt is not shown here',
+                          icon='INFO')
             col = box.column(align=True)
             for l in spec.get('loops', []):
                 r = col.row(align=True)
@@ -1600,6 +1927,8 @@ class LOOPED_PT_panel(bpy.types.Panel):
                 r = box.row()
                 r.alert = not l.startswith(('LOOPCUT', 'EASED'))
                 r.label(text=l[:160])
+        if MODDER:   # (right under the garment: the panel runs long)
+            self.draw_tool(context, layout.box())
         # The loops.
         layout.prop(scene, 'loop_only_garment', text='List only the garment\'s loops')
         layout.template_list('LOOPED_UL_loops', '', loop_coll(), 'objects', scene, 'loop_index', rows=6)
@@ -1618,6 +1947,10 @@ class LOOPED_PT_panel(bpy.types.Panel):
                       else 'Round the middle')
             users = [gg for gg, s in S.garments.items() if act.name in s.get('loops', [])]
             box.label(text='Used by: ' + (', '.join(users) if users else 'no garment'))
+            if own_loop(act.name):
+                col = box.column(align=True)
+                col.label(text='M3AT\'s loop: an edit is saved as yours', icon='INFO')
+                col.label(text='and moves it in all your garments on it')
             try:
                 src = json.loads(act['loop_entry']).get('from') if act.get('loop_entry') else 'placed here'
             except Exception:
@@ -1674,17 +2007,50 @@ class LOOPED_PT_panel(bpy.types.Panel):
         r.prop(scene, 'loop_body_wire', text='Body edges')
         r = box.row(align=True)
         r.scale_y = 1.4
-        r.operator('looped.save', icon='FILE_TICK')
+        r.operator('looped.save', text='Save' if MODDER else 'Save loops.json', icon='FILE_TICK')
         r.operator('looped.reload', text='', icon='FILE_REFRESH')
         if S.garments_changed:
-            box.label(text='garments.json has unsaved changes', icon='INFO')
+            box.label(text='garments.json has unsaved changes' if not MODDER else 'Garments have unsaved changes', icon='INFO')
+        if MODDER:
+            box.label(text='Library: %s' % USER_LIB)
+
+    def draw_tool(self, context, box):
+        scene = context.scene
+        box.label(text='Try and build (saves first)', icon='MATCLOTH')
+        r = box.row(align=True)
+        r.prop(scene, 'loop_try_under', text='Over')
+        r = box.row(align=True)
+        r.scale_y = 1.3
+        r.operator('looped.try_garment', text='Try', icon='RENDER_STILL')
+        if S.pictures:
+            r.operator('looped.picture', text='Rest').which = 'rest'
+            r.operator('looped.picture', text='Posed').which = 'posed'
+        box.prop(scene, 'loop_out', text='Build into')
+        r = box.row(align=True)
+        r.operator('looped.build', text='Build this garment', icon='EXPORT').every = False
+        r.operator('looped.build', text='Build all yours').every = True
+        j = S.job
+        lines = j.lines if j is not None else []
+        if j is not None:
+            box.label(text='%s: running, %.0f s' % (j.label, time.time() - j.started), icon='SORTTIME')
+        elif bpy.data.texts.get(LOG_TEXT):
+            lines = bpy.data.texts[LOG_TEXT].as_string().splitlines()
+        if lines:
+            col = box.column(align=True)
+            warn = ('LEAK', 'PATH', 'RINGS', 'SEEDS', 'UNPLANNED', 'UNKNOWN', 'FAILED', 'Error', 'Traceback', 'no ')
+            for l in lines[-LOG_LINES:]:
+                r = col.row()
+                r.alert = any(w in l for w in warn)
+                r.label(text=l[:150])
+            col.operator('looped.log', icon='TEXT')
 
 
 # --------------------------------------------------------------------------------------------------------- starting up
 
 CLASSES = (LoopPath, LOOPED_OT_edit_points, LOOPED_OT_done, LOOPED_OT_toggle_corner, LOOPED_OT_symmetric,
            LOOPED_OT_even, LOOPED_OT_level, LOOPED_OT_duplicate, LOOPED_OT_delete, LOOPED_OT_garment_loop, LOOPED_OT_select,
-           LOOPED_OT_save, LOOPED_OT_reload, LOOPED_OT_place, LOOPED_UL_loops, LOOPED_PT_panel)
+           LOOPED_OT_save, LOOPED_OT_reload, LOOPED_OT_place, LOOPED_OT_new_garment, LOOPED_OT_try, LOOPED_OT_build,
+           LOOPED_OT_picture, LOOPED_OT_log, LOOPED_UL_loops, LOOPED_PT_panel)
 
 
 def register():
@@ -1707,7 +2073,16 @@ def register():
     T.loop_count = bpy.props.IntProperty(default=0, min=0, max=200,
                                          description='Points for Even out (0: about one every 1.4 rig units)')
     T.loop_seeds = bpy.props.StringProperty(update=seeds_changed,
-                                            description='Bones whose vertices are inside the garment, space-separated')
+                                            description='Bones whose vertices are inside the garment, space-separated '
+                                                        '(or bone:share:side, the skin there: spine:0.8:left)')
+    T.loop_defs = bpy.props.StringProperty(update=defs_changed,
+                                           description='The apparel it is drawn for: ThingDef defNames, space separated')
+    T.loop_layer = bpy.props.EnumProperty(items=[(n, n, '') for n in LAYER_NAMES], default='OnSkin', update=layer_changed,
+                                          description='How far off the skin it stands, so it goes over what is under it')
+    T.loop_out = bpy.props.StringProperty(subtype='DIR_PATH', default=os.environ.get('M3AT_LOOPS_OUT', ''),
+                                          description='Your mod\'s M3ATgarments folder (at its root)')
+    T.loop_try_under = bpy.props.StringProperty(description='Garments to dress the body in first, for one worn over '
+                                                            'them (a coat: Pants BasicShirt), drawn grey')
     S.handlers = [bpy.types.SpaceView3D.draw_handler_add(draw, (), 'WINDOW', 'POST_VIEW')]
     bpy.app.handlers.depsgraph_update_post.append(on_depsgraph)
     bpy.app.handlers.undo_post.append(on_undo)
@@ -1770,8 +2145,13 @@ def prepare(save_copy=True):
     ts.use_snap_self = False
     ts.use_snap_selectable = True
     load_loops()
-    if 'BasicShirt' in S.garments:
-        scene.loop_garment = 'BasicShirt'
+    first = os.environ.get('M3AT_LOOPS_GARMENT') or ''
+    if first not in S.garments and MODDER:   # (modders: the first of their own garments)
+        first = next((g for g in S.garments if not own_garment(g)), '')
+    if first not in S.garments:
+        first = 'BasicShirt'
+    if first in S.garments:
+        scene.loop_garment = first
     tick()
     start_active(bpy.context)
     S.garment_due = time.time()
