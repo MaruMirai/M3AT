@@ -13,7 +13,7 @@ namespace M3AT
     // copies of the coat; here each copy is lifted ProstheticLift off the skin, and drawn after the body (DrawBody, DrawCoat)
     // with only the triangles on a fitted bionic or archotech arm, hand, leg or foot (all three corners LimbShare or more on
     // its bones, OnLimbs), less those the clothes hide as they hide the body's (CoatTris), and no outline of its own (the
-    // body's goes round it). The body under it keeps its plain prosthetic colour (PaintOf), seen nowhere but at the edges.
+    // body's goes round it). The body under it is left plain skin (PaintOf, HasProstheticCoat), which shows past the image's cut-out edge.
     // With the images there the old decals are left off (Wounds.LimbDecals); without them, nothing changes.
     public sealed partial class SkinnedFigure
     {
@@ -28,6 +28,13 @@ namespace M3AT
         public bool HasProstheticCoats
         {
             get { return raceCoats.ContainsKey(ProstheticCoatPrefix + "bionic") || raceCoats.ContainsKey(ProstheticCoatPrefix + "archotech"); }
+        }
+
+        // Whether a look (LimbLook) has its image in this export: the body under such a limb is then left skin (PaintOf).
+        private bool HasProstheticCoat(int look)
+        {
+            return (look == (int)LimbLook.Bionic || look == (int)LimbLook.Archotech)
+                && raceCoats.ContainsKey(ProstheticCoatPrefix + (look == (int)LimbLook.Bionic ? "bionic" : "archotech"));
         }
 
         // A prosthetic coat's copy lifted off the skin along its smooth normals (its own rest array: the copy shares the
@@ -109,8 +116,9 @@ namespace M3AT
             }
         }
 
-        // The coat's triangles on these prosthetic limbs (all three corners on them), less those the body leaves out under
-        // the garments in mask.
+        // The coat's triangles on these prosthetic limbs (a corner ProstheticDrawnFrom or more on them: the image is cut out
+        // at its edge, where ProstheticShare is, and the archotech's traces run out past it), less those the body leaves
+        // out under the garments in mask.
         private int[] ProstheticTris(GarmentMask mask, int bare, int limbs)
         {
             (GarmentMask, int, int, int) key = (mask, bare, limbs, 0);
@@ -119,13 +127,14 @@ namespace M3AT
             {
                 return tris;
             }
-            bool[] on = OnProstheticLimbs(pieces[0], limbs);
+            float[] on = OnProstheticLimbs(pieces[0], limbs);
             int[] all = CoatTris(mask, null, bare, false);
             List<int> kept = new List<int>();
             for (int k = 0; k + 2 < all.Length; k += 3)
             {
                 int a = coatFrom[all[k]], b = coatFrom[all[k + 1]], c = coatFrom[all[k + 2]];
-                if (a < on.Length && b < on.Length && c < on.Length && on[a] && on[b] && on[c])
+                if (a < on.Length && b < on.Length && c < on.Length
+                    && (on[a] >= ProstheticDrawnFrom || on[b] >= ProstheticDrawnFrom || on[c] >= ProstheticDrawnFrom))
                 {
                     kept.Add(all[k]);
                     kept.Add(all[k + 1]);
@@ -137,16 +146,21 @@ namespace M3AT
             return tris;
         }
 
-        private const float ProstheticShare = 0.35f;   // a vertex is under a limb's image from this much of its weight on the limb's bones and helpers
+        // The image's edge is where a whole limb has ProstheticShare of a vertex's weight (make_fur_texture.py's EDGE_SHARE),
+        // cut out there in a clean curve with the body's own skin past it; triangles with a corner ProstheticDrawnFrom or
+        // more on the limb (DRAWN_FROM) are drawn, so the curve isn't cut short by the triangles and the archotech's traces
+        // can run out onto the skin (2026-12-15, Maru: a fade into the skin, tried first, looked worse).
+        private const float ProstheticShare = 0.35f;
+        private const float ProstheticDrawnFrom = 0.10f;
         // The v2 rig's helper bones that move an arm or a leg (RigProgram.cs, rig.txt) without being below its upper_arm or
         // thigh in the skeleton: the upper arm's rings and middle, the elbow's and knee's halves and creases, the forearm's
         // twist and roll. OnLimbs, going by the skeleton alone, left the top of an upper arm or thigh out.
         private static readonly string[] ArmHelpers = { "arm_", "elbow_", "fore_", "wrist_half" };
         private static readonly string[] LegHelpers = { "knee_" };
 
-        // Which of a piece's vertices lie under a prosthetic's image: ProstheticShare or more of their weight on the limb's
-        // bones, below its root in the skeleton or one of its side's helpers by name.
-        private bool[] OnProstheticLimbs(Piece piece, int limbs)
+        // How much of each of a piece's vertices' weight is on the prosthetic limbs' bones, below a root in the skeleton or
+        // one of its side's helpers by name.
+        private float[] OnProstheticLimbs(Piece piece, int limbs)
         {
             bool[] bone = new bool[boneParent.Length];
             for (int slot = 0; slot < LimbBones.Length; slot++)
@@ -186,7 +200,7 @@ namespace M3AT
                 bone[b] |= boneParent[b] >= 0 && bone[boneParent[b]];
             }
             int n = piece.rest.Length;
-            bool[] on = new bool[n];
+            float[] on = new float[n];
             for (int v = 0; v < n; v++)
             {
                 float w = 0f;
@@ -194,7 +208,7 @@ namespace M3AT
                 {
                     w += bone[piece.weightBone[k]] ? piece.weight[k] : 0f;
                 }
-                on[v] = w >= ProstheticShare;
+                on[v] = w;
             }
             return on;
         }

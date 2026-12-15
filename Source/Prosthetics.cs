@@ -349,6 +349,10 @@ namespace M3AT
                     continue;
                 }
                 int look = Mathf.Clamp((limbs >> (slot * 4) & 7) - 1, 0, LimbPlate.Length - 1);
+                if ((limbs >> (slot * 4) & LimbPeg) == 0 && HasProstheticCoat(look))
+                {
+                    continue;   // (drawn with its painted image, cut out at its edge: the body under it stays skin, ProstheticCoats.cs)
+                }
                 // A simple one's socket and shell are plastic, its pylon steel: the segment it rides most.
                 bool simple = look == (int)LimbLook.Simple;
                 bool pylon = simple && segment >= 0 && limbSegment[segment] == segment && !limbEnd[segment]

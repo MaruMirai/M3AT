@@ -5618,7 +5618,7 @@ namespace M3AT
             body.isSkin = true;
             DrawMeshes(p, body, pieces[0].rest.Length, BodyMaterial(body, grained), position, yaw, size, tint, null, default(Color),
                 scalp, hairTint, null, PaintOf(p.limbs));
-            DrawProstheticCoats(p, position, yaw, size, tint);   // (bionic and archotech limbs' images over it, ProstheticCoats.cs)
+            DrawProstheticCoats(p, position, yaw, size);   // (bionic and archotech limbs' images over it, ProstheticCoats.cs)
         }
 
         // The face patch's triangles less those made from a scalp vertex.

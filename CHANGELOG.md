@@ -83,7 +83,7 @@ How to keep it:
 
 ### Body
 - A slightly shorter neck, with the line from it to the shoulders lower and gentler; collars, necklines, straps, scarves, hoods and capes follow it down
-- Bionic and archotech limbs are painted all over instead of carrying a few stickers: bionic ones in blued steel plates with seams, rivets, vents, a lit strip down the outside and a ringed joint with a lens; archotech ones in pale olive plates covered in gold circuitry, with inset panels and a gold ring at the joint (fading into the skin where they join the body, and on down to the fingertips)
+- Bionic and archotech limbs are painted all over instead of carrying a few stickers: bionic ones in blued steel plates with seams, rivets, vents, a lit strip down the outside and a ringed joint with a lens; archotech ones in pale olive plates covered in gold circuitry, with inset panels and a gold ring at the joint, all the way to the fingertips. Where the limb joins the body, a bionic one ends in a bolted steel socket cuff with a cyan glow ring, and an archotech one in a gold rim with gold veins running out over the skin
 
 ### Fixes
 - A gunner no longer jerks sideways, nor flicks its gun aside, for an instant between shots; it keeps facing its target with the gun up until it has finished firing
