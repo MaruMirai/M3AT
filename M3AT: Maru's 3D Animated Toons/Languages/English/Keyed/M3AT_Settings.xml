@@ -502,7 +502,7 @@ Before you start, point the camera at your colonists the way you usually play an
   <M3AT_BodyCopy>M3AT is running from {0}'s own copy of it, so the body and garments drawn are that mod's and may differ from M3AT's.</M3AT_BodyCopy>
   <M3AT_BodyCopyChanged>M3AT is running from {0}'s own copy of it, whose body has been changed: {1} polys (M3AT's: {2}).</M3AT_BodyCopyChanged>
   <M3AT_ContentButton>Show M3AT Main Tab</M3AT_ContentButton>
-  <M3AT_ContentButtonTip>Shows an M3AT button on the bottom bar in game. It opens M3AT's main tab over the map, with the same tabs as these options (Options, Content and more), so changes show on your pawns as you make them.</M3AT_ContentButtonTip>
+  <M3AT_ContentButtonTip>Shows a M3AT button on the bottom bar in game. It opens M3AT's main tab over the map, with the same tabs as these options (Options, Content and more), so changes show on your pawns as you make them.</M3AT_ContentButtonTip>
   <M3AT_ContentNotLoaded>Content packs are found once M3AT's figures have loaded: open a game in the 3D view first.</M3AT_ContentNotLoaded>
   <M3AT_ContentNone>No content packs are active. A content pack is a mod that gives M3AT's figures their own parts or clothes; modders can see Docs/RacePacks.md in M3AT's folder.</M3AT_ContentNone>
   <M3AT_ContentSummary>{0} · {1} garments · races: {2}</M3AT_ContentSummary>
@@ -689,7 +689,7 @@ Before you start, point the camera at your colonists the way you usually play an
   <M3AT_RacesTitle>Other mods</M3AT_RacesTitle>
   <M3AT_RaceColRace>Race or mod</M3AT_RaceColRace>
   <M3AT_RaceColDrawn>Drawn</M3AT_RaceColDrawn>
-  <M3AT_RaceColDrawnTip>Whether the race is drawn as an M3AT figure at all.</M3AT_RaceColDrawnTip>
+  <M3AT_RaceColDrawnTip>Whether the race is drawn as a M3AT figure at all.</M3AT_RaceColDrawnTip>
   <M3AT_RaceColParts>Gene parts</M3AT_RaceColParts>
   <M3AT_RaceColPartsTip>The race's own body parts: M3AT's models of them, or built from the race's pictures.</M3AT_RaceColPartsTip>
   <M3AT_RaceColFace>Face</M3AT_RaceColFace>
@@ -701,7 +701,7 @@ Before you start, point the camera at your colonists the way you usually play an
   <M3AT_RaceRowTip>{0}, from {1}</M3AT_RaceRowTip>
   <M3AT_RacePackedTip>Also covered by a content pack: {0}. The notes here are what M3AT itself draws, for each part you set to M3AT's in the pack's row above.</M3AT_RacePackedTip>
   <M3AT_RaceChibi>3D</M3AT_RaceChibi>
-  <M3AT_RaceChibiTip>Drawn as an M3AT figure, by the "Other races as 3D pawns" option.</M3AT_RaceChibiTip>
+  <M3AT_RaceChibiTip>Drawn as a M3AT figure, by the "Other races as 3D pawns" option.</M3AT_RaceChibiTip>
   <M3AT_RaceChibiIsoPackTip>{0} (an IsoRim pack) makes this race 3D, so M3AT draws it as one of its figures.</M3AT_RaceChibiIsoPackTip>
   <M3AT_RaceCard>2D card</M3AT_RaceCard>
   <M3AT_RaceCardPaperTip>Kept a flat card by IsoRim's "Keep as paper" list. To draw it in 3D, take it off that list: Mod options → IsoRim → Creatures and effects → Keep as paper.</M3AT_RaceCardPaperTip>

@@ -839,7 +839,7 @@ lengths and girths, not an adult's absolute sizes, so it stays in the chibi's fa
     at 0,0 / 5,10 / 8,18 (at 8,18 the hands hang straight in line, the Hulk's arms touch the shirt); **Maru picked 5,10**.
     Women's idle (`idle`) and the walk untouched.
 
-- **Note for the 2026-12-09 night sessions (Maru, 22:45):** some of today's autotests ran with an M3AT hair mod active
+- **Note for the 2026-12-09 night sessions (Maru, 22:45):** some of today's autotests ran with a M3AT hair mod active
   whose hair did not scale with the body style; Maru has disabled it. Hair not following the stylized body's smaller head
   in earlier runs and videos was that mod, not a body-style fault; runs from now on shouldn't have it.
 

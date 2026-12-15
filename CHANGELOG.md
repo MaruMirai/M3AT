@@ -16,75 +16,64 @@ How to keep it:
 ## Unreleased
 
 ### Highlights
-- **A less chibi body to choose (experimental).** Pick "M3AT Humanoid" in the Body box at the top of the options' Pawns section for longer legs and arms, a slimmer build and a smaller head. It is still being worked on, so some clothes, poses and races may look rough on it. Modders can make clothes for it, or for one body only, in the garment kit
-- **More shape to clothes and armour.** Clothes and armour are shaded face by face, as IsoRim lights its buildings, so their shape reads instead of looking flat, with deeper shade on the side away from the sun. Options "Faceted clothes", "Shading depth" and "Armour shading"
-- **Face shading.** Faces are shaded in two clean tones with a soft rosy shadow, the hair casts a shadow under the fringe, cheeks get a light blush, and lashes and brows are bolder with clean edges close up. Each can be turned off in the options' new Faces section
-- **Metal parts keep their colour.** Zips, buttons, buckles and rivets on M3AT's clothes no longer take the dye colour. Modders can do the same with a tint mask
+- **A less chibi body to choose (experimental).** Pick "M3AT Humanoid" in the Body box at the top of the options' Pawns section for longer limbs, a slimmer build and a smaller head. Still being worked on, so some clothes, poses and races may look rough on it. Modders can make clothes for it, or for one body only, in the garment kit
+- **Cleaner outlines.** Darker by default ("Outline brightness"); self-outlines are on, thinner and no longer blot along limbs pointing at the camera; and new lines mark where clothes and hair end on the skin ("Lines at clothing edges", "Lines at hair edges")
+- **More shape to clothes and armour.** Shaded face by face, as IsoRim lights its buildings, with deeper shade on the side away from the sun. Options "Faceted clothes", "Shading depth" and "Armour shading"
+- **Face shading.** Two clean tones with a soft rosy shadow, a shadow under the fringe, a light blush, and bolder lashes and brows with clean edges close up. Each can be turned off in the options' new Faces section
+- **Hair looks drawn rather than pasted on**: no black outline smeared across it, strands running from the crown, a soft highlight and darker tips (hair already built is remade when next worn). Flat beards are painted in the same style
+- **Modded hats in 3D.** Hats and helmets from other mods with no 3D model are built from their pictures, brims included, instead of drawn as the nearest M3AT hat, and hair tucks under them. Options "Hats from their pictures" and "Paint brimmed hats" (toon style)
 
 ### Motion
 - Pawns turn round naturally: the head first, the body following, the feet stepping round after (drafted and fighting pawns still turn quickly)
-- Ragdolls fall more cleanly: no limbs snapping straight, spinning or bending backwards, no invisible walls; blasts crumple a body at the knees, and hitting a downed pawn no longer slides it across the floor
-- Taking cover, a gunner kneels on one knee facing the enemy instead of a wide, twisted squat side-on to the sandbags
-- Rifles, bows and two-handed weapons on the back are drawn with motion-captured movements, round the side of the body instead of through it, without the arms flailing. Two-handed swords hang hilt up on a backpack's sides
-- Running feet no longer stay flat in the air; the toes hang down as the heel kicks up
-- Arms no longer twist into impossible shoulder positions (throws, butt strokes, falls), or wring into a twisted band when rolled far round (drawing from the back, tied to a tree, chopping wood)
-- Melee: blows wind up and recover a little more slowly and smoothly, the second hand stays on a two-handed hilt, and punches drive straight from the shoulder with proper fists
-- Mining and cleaning look natural: the miner stands with bent knees and a hand on the handle; sweeping is motion-captured, two short strokes with both hands on the broom
-- Firing a gun, the hands stay put on it through the recoil, and automatic fire no longer flaps the arms
-- Meditating and sitting cross-legged by a campfire, the hands rest on the knees instead of sinking into them
-- Making drugs uses crafting movements instead of stirring a pot
-- Felling a tree, the axe no longer passes through the shoulder
-- A pawn carried in someone's arms has its arms hanging straight instead of twisted
-- At lovin, a caress of the partner's face is slower and gentler
+- Ragdolls fall cleanly: no limbs snapping straight, spinning or bending backwards, no invisible walls; blasts crumple a body at the knees, and hits no longer slide a downed pawn across the floor
+- Rifles, bows and two-handed weapons on the back are drawn with motion-captured movements, round the side of the body instead of through it. Two-handed swords hang hilt up on a backpack's sides
+- Melee: smoother wind-ups and recoveries, the second hand stays on a two-handed hilt, and punches drive straight from the shoulder with proper fists
+- Arms no longer twist into impossible shoulder positions or wring into a band when rolled far round (throws, butt strokes, falls, drawing from the back, chopping wood)
+- Taking cover, a gunner kneels on one knee facing the enemy instead of squatting side-on to the sandbags
+- Firing, the hands stay on the gun through the recoil, and automatic fire no longer flaps the arms
+- Mining with bent knees and a hand on the handle; sweeping is motion-captured, two short strokes with both hands
+- Running toes hang down as the heel kicks up instead of staying flat
+- Smaller fixes: hands rest on the knees when meditating or sitting cross-legged; making drugs uses crafting movements; the felling axe no longer passes through the shoulder; a pawn carried in someone's arms hangs its arms straight; a caress at lovin is slower and gentler
+
+### Hair and faces
+- Hair shows under helmets with a glass visor and from under hoods (fringe in the face, long hair below) instead of a bald head
+- Flat beards wrap round the jaw up to the sideburns with tufted ends and a gap for the mouth; stubble is a light shadow. The old look is "2D sprite" under Beards
+- Ugly pawns can have slightly misplaced/missized facial features, more so the uglier they are. Off by default: "Visible ugliness", under "Visible aging"
 
 ### Weapons
-- Handguns can be held one-handed: pick "Pistol, one-handed" under "Animate as another weapon type..." in a handgun's grip tool. With a Combat Extended shield, handguns are always one-handed, and the shield is taken off the back cleanly
-- Grip tool: the other hand can be set separately for aiming, weapons show as their 3D model, and a hand that can't reach its point slides along the gun instead of dragging the gun over ("Pin the other hand exactly" to keep it)
+- Handguns can be held one-handed: "Pistol, one-handed" under "Animate as another weapon type..." in the grip tool. With a Combat Extended shield they always are, and the shield comes off the back cleanly
+- Grip tool: the other hand can be set separately for aiming, weapons show as their 3D model, and a hand that can't reach its point slides along the gun instead of dragging it over ("Pin the other hand exactly" to keep it)
 
-### Faces
-- Ugly pawns can have slightly uneven faces (eyes, brows or mouth a little off), more so the uglier they are. Off by default: "Visible ugliness", under "Visible aging"
-
-### Hair
-- Hair looks drawn rather than pasted on: no black outline smeared across it, strands running from the crown, a soft highlight and darker tips. Hair already built is remade the first time it is worn
-- Flat beards are painted in the toon style instead of the beard's sprite pasted on: tufted ends, a gap for the mouth, wrapping round the jaw up to the sideburns; stubble is a light shadow. The old look is "2D sprite" under Beards
-- Hair shows under helmets with a glass visor and from under hoods (the fringe in the face, long hair below), instead of a bald head
-
-### Body
-- A slightly shorter neck with gentler shoulders; clothes follow it
-- Women's shoulders are a little narrower; their clothes and armour follow
+### Body and apparel
 - Bionic and archotech limbs are painted all over: bionics in blued steel plates with a cyan-lit socket, archotech in pale olive plates with gold circuitry
-- Power armour fills its wearer out with a broader frame under it (cataphract the most, recon a little)
+- Zips, buttons, buckles and rivets on M3AT's clothes keep their metal colour instead of taking the dye (modders: use a tint mask)
+- Shoulders slightly less sloped, and women's a little narrower
+- (Fix) Power armour correctly fills its wearer out slightly with a broader frame under it (cataphract the most, recon a little)
 
 ### Other mods
 - IsoRim Project Z: shooters on an upper floor now crouch behind cover when they see enemies on the floor below, as they do on the ground, and stand facing a target on another floor instead of twisting round from due north or south. Pawns on an upper floor also keep their full shoulder and elbow shapes: their arms no longer pinch at the shoulder (a rifle's stock showing through it) or swell at the upper arm when they hold weapons
-- Clothes from many popular apparel mods are matched to M3AT's garments by hand: Vanilla Apparel and Armour Expanded, several Vanilla Factions Expanded, Vanilla Ideology Expanded - Hats and Rags, Medieval Overhaul, Apparello 2, Rimmu-Nation Clothing, URMC, Alpha Genes, Milira Imperium and more. VFE Pirates' warcaskets are drawn as power armour
-- Modded hats and helmets without their own 3D model are built in 3D from their pictures, brims included, instead of drawn as the nearest M3AT hat; brimmed hats are painted in the toon style. Hair tucks under them. Options "Hats from their pictures" and "Paint brimmed hats"
-- Rimbody: workouts are animated (treadmill, bike, bench press, pull-ups, barbell, dumbbells, kettlebells, push-ups, planks and more), and a pawn's body slims or bulks up gradually with its Rimbody fat and muscle (option "Bodies follow Rimbody"). The machines and props need Iso Rim - Rimbody Meshes
-- Hair packs made for M3AT are listed in the content packs window, where their hair can be switched back to M3AT's own
+- Clothes from many popular apparel mods get AI match tuning: Vanilla Apparel and Armour Expanded, several Vanilla Factions Expanded, Vanilla Ideology Expanded - Hats and Rags, Medieval Overhaul, Apparello 2, Rimmu-Nation Clothing, URMC, Alpha Genes, Milira Imperium and more. VFE Pirates' warcaskets are drawn as power armour
+- Rimbody: workouts are animated (treadmill, bike, bench press, pull-ups, barbell, push-ups, planks and more), and bodies slim or bulk up gradually with Rimbody fat and muscle ("Bodies follow Rimbody"). The machines and props need Iso Rim - Rimbody Meshes
+- Hair packs made for M3AT are listed in the content packs window, where M3AT's own hair can be switched back on
 - Vanilla Races Expanded - Insector: spelopede and megaspider horns use M3AT's horn models instead of floating above the head
 
 ### Options
 - The M3AT button on the bottom bar always shows (half width; "Show M3AT Main Tab" hides it) and opens a window with all the options and content tabs, so changes show live on your pawns
-- "Head shrink" is now "Head ratio" (heads tall), with a setting for each body; your old setting carries over. "Pawn size" and "Head ratio" have Reset buttons
-- Auto Optimization is simply on or off, with fixed budgets by apparel size
-- Face shadow: "Face shadow depth" and "Face shadow warmth" (lighter and a little less rosy than before by default)
-- "Faceted skin" and "Faceted hair" (both off) shade skin, hair and gene parts face by face like clothes
-- Helmet visors are pale glass like IsoRim's windows; "Visor glass opacity" sets how clear
-- Outlines: "Outline brightness" (darker by default); self-outlines are on by default, thinner, and no longer blot along limbs pointing at the camera; new lines where clothes and hair end on the skin ("Lines at clothing edges", "Lines at hair edges")
-- Shadows on clothes are a little stronger by default
+- "Head shrink" is now "Head ratio" (heads tall), set per body; your old setting carries over. "Pawn size" and "Head ratio" have Reset buttons
+- Helmet visors are pale glass like IsoRim's windows ("Visor glass opacity")
+- New: "Face shadow depth" and "Face shadow warmth" (lighter and less rosy by default), "Faceted skin" and "Faceted hair" (both off)
+- Shadows on clothes are a little stronger by default; Auto Optimization is simply on or off
 - "First person from the pawn's eyes" is gone: IsoRim's first person always uses the eyes
 
 ### Modding
 - The modding tools come with the mod, in its `Tools` folder, with a new loop tool for cutting garments from M3AT's body (`Docs/Loops.md`)
 
 ### Fixes
-- Gunners no longer jerk aside between shots
-- With Combat Extended, a gun put away for lack of ammo is holstered by hand instead of jumping there
+- Gunners no longer jerk aside between shots; with Combat Extended, a gun put away for lack of ammo is holstered by hand instead of jumping there
 - Sitting no longer pinches a sharp crease across the hips
-- Clothes: the parka's wrists no longer show through its sleeves; no skin slivers by a shirt's collar under coats; the chest of shirts, vests and jackets shades smoothly; the tribal shift, burka, broadwrap and ceremonial hood fold and move properly
-- Other mods' masks no longer stand in for unrelated headwear (Wolfein's eyepatch drawn as a masked helmet), and eyes show through the plate helmet's slit
-- In the mod options, clicking just under a slider no longer moves it
-- The chibi size on the info card is correct when the head is shrunk; heights of 1.30 and 1.55 with a smaller head carry over correctly
+- Clothes: the parka's wrists no longer show through its sleeves, no skin slivers by a shirt's collar under coats, shirt, vest and jacket chests shade smoothly, and the tribal shift, burka, broadwrap and ceremonial hood fold and move properly
+- Other mods' masks no longer stand in for unrelated headwear, and eyes show through the plate helmet's slit
+- Clicking just under an options slider no longer moves it; the info card's chibi size is right with a smaller head, and heights of 1.30 and 1.55 with a smaller head carry over correctly
 
 ## 0.5.0 (2026-12-07)
 

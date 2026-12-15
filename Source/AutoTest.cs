@@ -1765,9 +1765,9 @@ namespace M3AT
             }
             lookAt = (a.TrueCenter() + b.TrueCenter()) * 0.5f;
             lookYaw = 0f;
-            lookPitch = 25f;
-            lookDistance = 2.4f;
-            lookHeight = 0.6f;
+            // Low and near, under the walls' tops: inside a roofed room IsoRim draws the roof over a higher camera.
+            lookDistance = 1.7f;
+            lookPitch = 8f;
             string[] clips = new string[2];
             float[] faced = new float[2], eat = new float[2], kissed = new float[2];
             bool[] spoke = new bool[2], spokeBoth = { false };
@@ -11111,8 +11111,8 @@ namespace M3AT
             lookPitch = 5f;
             yield return name + "_face";
             lookYaw = 90f;
-            lookDistance = 2.4f;
-            lookHeight = 0.6f;
+            // Low and near, under the walls' tops: inside a roofed room IsoRim draws the roof over a higher camera.
+            lookDistance = 1.7f;
             lookPitch = 8f;
             yield return name + "_side";
             lookYaw = 0f;

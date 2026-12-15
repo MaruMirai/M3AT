@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  A humanized Milian (Milira Race's humanlike Milian_Race, made when a Milian mech is humanized) is drawn as an M3AT
+  A humanized Milian (Milira Race's humanlike Milian_Race, made when a Milian mech is humanized) is drawn as a M3AT
   chibi, which takes its eyes and mouth from Facial Animation. Milian_Race replaces its parent's comps (Inherit="false"),
   so it gets none of Facial Animation's controllers, and Milira Race Facial Animation patches Milira_Race only: the
   chibi came out faceless. These are the comps that mod gives Milira_Race; FaceLayers.MilianFaces then points Facial

@@ -3,7 +3,7 @@
 # It runs the garment kit (m3at_garment_kit.py, beside this file) in Blender without a window: imports M3AT's body,
 # selects the body's faces weighted to the bones you name, pushes them out off the skin as a garment (the kit's
 # "Garment from selected faces", Docs/Apparel.md Approach 2), gives it texture places and an image if you have one, and
-# exports garment_<Name>.txt into an M3ATgarments folder. The garment has exactly as many triangles as the skin it
+# exports garment_<Name>.txt into a M3ATgarments folder. The garment has exactly as many triangles as the skin it
 # covers (a long-sleeved shirt is a few hundred), bends with the body's own weights and follows every body type.
 #
 #   blender -b --python "<M3AT>/Tools/modding/m3at_headless_garment.py" -- --out "<your mod>/M3ATgarments" \
