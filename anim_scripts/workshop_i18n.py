@@ -214,9 +214,12 @@ class Steam:
             raise SystemExit('Steam would not start its API (is Steam running and logged in?): '
                              + error.value.decode(errors='replace'))
         api.SteamAPI_SteamUGC_v021.restype = ctypes.c_void_p
-        api.SteamAPI_SteamUtils_v010.restype = ctypes.c_void_p
+        # The game's library names the utils interface by its version, which game updates raise (v010, then v011 by
+        # 2026-12-15); the calls made through it are the same in each, so take whichever this one has.
+        utils = next(getattr(api, n) for n in ('SteamAPI_SteamUtils_v011', 'SteamAPI_SteamUtils_v010') if hasattr(api, n))
+        utils.restype = ctypes.c_void_p
         self.ugc = api.SteamAPI_SteamUGC_v021()
-        self.utils = api.SteamAPI_SteamUtils_v010()
+        self.utils = utils()
         api.SteamAPI_ISteamUGC_StartItemUpdate.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint64]
         api.SteamAPI_ISteamUGC_StartItemUpdate.restype = ctypes.c_uint64
         for name in ('SetItemUpdateLanguage', 'SetItemTitle', 'SetItemDescription'):

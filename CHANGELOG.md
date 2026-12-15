@@ -15,6 +15,8 @@ How to keep it:
 
 ## Unreleased
 
+## 0.6.0 (2026-12-15)
+
 ### Highlights
 - **A less chibi body to choose (experimental).** Pick "M3AT Humanoid" in the Body box at the top of the options' Pawns section for longer limbs, a slimmer build and a smaller head. Still being worked on, so some clothes, poses and races may look rough on it. Modders can make clothes for it, or for one body only, in the garment kit
 - **Cleaner outlines.** Darker by default ("Outline brightness"); self-outlines are on, thinner and no longer blot along limbs pointing at the camera; and new lines mark where clothes and hair end on the skin ("Lines at clothing edges", "Lines at hair edges")
