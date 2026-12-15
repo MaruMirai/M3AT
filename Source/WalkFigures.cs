@@ -3231,6 +3231,12 @@ namespace M3AT
         // (a child, or one behind an embrasure) stands.
         private static float CoverWant(Pawn pawn, Ease e, float size, int now)
         {
+#if AUTOTEST
+            if (NoCoverForTest)
+            {
+                return 0f;
+            }
+#endif
             if (!pawn.Spawned || pawn.Downed || !pawn.RaceProps.Humanlike || !CrouchJob(pawn.CurJobDef))
             {
                 return 0f;
@@ -3332,12 +3338,18 @@ namespace M3AT
                 {
                     continue;
                 }
-                float far = (thing.Position - pawn.Position).LengthHorizontalSquared;
+                // (as drawn: on IsoRim Project Z's stacked floors another floor's cells are a band of rows away, so an enemy
+                // on the ground below an upper floor never counted as in range by its cells)
+                Vector3 apart = Api.DrawnDelta(pawn.DrawPos, thing.DrawPos);
+                float far = apart.x * apart.x + apart.z * apart.z;
                 if (far > most)
                 {
                     continue;
                 }
-                if (GenSight.LineOfSightToThing(pawn.Position, thing, map, true))
+                // (on another floor, the game's sight, which Project Z answers in 3D: a straight line of cells between the two
+                // floors' rows runs through whatever lies between the bands)
+                bool otherFloor = Mathf.Abs(thing.Position.z - pawn.Position.z - apart.z) > 1.5f;
+                if (otherFloor ? AttackTargetFinder.CanSee(pawn, thing) : GenSight.LineOfSightToThing(pawn.Position, thing, map, true))
                 {
                     best = thing;
                     most = far;
@@ -4767,7 +4779,10 @@ namespace M3AT
                 return null;
             }
             Vector3 to = target.HasThing ? target.Thing.DrawPos : target.Cell.ToVector3Shifted();
-            Vector3 d = to - pawn.DrawPos;
+            // (as drawn: on IsoRim Project Z's stacked floors a target on another floor is a band of rows away by its cells,
+            // so it always came out due north or south, as the game's own aim does, and a figure readying a shot down at
+            // the floor below turned its feet that way and its trunk back to the aim as drawn)
+            Vector3 d = Api.DrawnDelta(pawn.DrawPos, to);
             return d.x * d.x + d.z * d.z > 0.001f ? d.AngleFlat() : (float?)null;
         }
 
@@ -5052,7 +5067,7 @@ namespace M3AT
             {
                 return;
             }
-            Vector3 d = target.DrawPos - attacker.DrawPos;
+            Vector3 d = Api.DrawnDelta(attacker.DrawPos, target.DrawPos);   // (as drawn: across Project Z's floors too)
             float angle = d.x * d.x + d.z * d.z > 0.001f ? d.AngleFlat() : -1f;
             Struck(target, new DamageInfo(DamageDefOf.Blunt, 0f, angle: angle), FlinchMissed);
         }
@@ -6649,6 +6664,12 @@ namespace M3AT
         // the hands, handsY cells over the floor, to the target's middle, floors between them as drawn).
         private static float AimPitchOf(Pawn pawn, float handsY)
         {
+#if AUTOTEST
+            if (PitchForTest.HasValue)
+            {
+                return PitchForTest.Value;
+            }
+#endif
             return Api.AimPitch(pawn, handsY);
         }
 
@@ -7604,6 +7625,10 @@ namespace M3AT
 
             Vector3 tip;
             Matrix4x4 world = DrawSlab(weapon, ScaleOf(weapon), hand, a, top, behind, at, yaw, size, out tip);
+#if AUTOTEST
+            WeaponDrawSeen[pawn.thingIDNumber] = "weapon at " + at.ToString("F3") + " yaw " + yaw.ToString("F1") + " hand " + hand.ToString("F3") + " a " + a.ToString("F3") + " top " + top.ToString("F3")
+                + " behind " + behind.ToString("F3") + " contact " + contactW.ToString("F2") + " world origin " + ((Vector3)world.GetColumn(3)).ToString("F3");
+#endif
 #if AUTOTEST
             // The drawn model's own front: its vertex furthest along the aim, against the tip reported.
             if (autoSoup != null && !float.IsNaN(tip.x))
@@ -9161,6 +9186,61 @@ namespace M3AT
 #if AUTOTEST
         internal static readonly Dictionary<int, string> DrawnAs = new Dictionary<int, string>();   // how each pawn was last drawn: chibi, plain, isorim
         internal static int DrawFailures;
+        internal static bool NoCoverForTest;
+        internal static float? PitchForTest;   // every aim pitched this many degrees (floorpose: the upstairs pitch on the ground)   // never crouched behind cover (floorpose: the standing aim)
+        internal static readonly Dictionary<int, string> ArmsSeen = new Dictionary<int, string>();   // the right arm's joints through the arm steps, last drawn
+
+        // The right shoulder, elbow and wrist (model units, the figure's own frame) as the pose stands.
+        private static string ArmNote(SkinnedFigure.Posed fig)
+        {
+            Vector3 s, e, w;
+            skin.JointOf(fig, "upper_arm.R", out s);
+            skin.JointOf(fig, "forearm.R", out e);
+            skin.JointOf(fig, "hand.R", out w);
+            return "S" + s.ToString("F3") + " E" + e.ToString("F3") + " W" + w.ToString("F3");
+        }
+
+        internal static readonly Dictionary<int, string> BodyDrawSeen = new Dictionary<int, string>(), WeaponDrawSeen = new Dictionary<int, string>();
+        internal static readonly Dictionary<int, string> YawSeen = new Dictionary<int, string>();   // the figure's yaws as last drawn (placed, faced, drawn)
+
+        // A line of what the pawn's pose is made of as last drawn, for the autotest's notes (shots with M3AT_SHOT_POSES:
+        // a save whose pawns pose wrong).
+        // The yaw IsoRim's placing last aimed the pawn at as drawn (where the target shows), or null if it isn't aiming.
+        internal static float? AimDrawnOf(Pawn pawn)
+        {
+            float game, drawn;
+            return AimOf(pawn, out game, out drawn) ? drawn : (float?)null;
+        }
+
+        internal static string PoseNote(Pawn pawn)
+        {
+            Ease e;
+            if (pawn == null || !eases.TryGetValue(pawn.thingIDNumber, out e))
+            {
+                return "no ease (never drawn by the chibi)";
+            }
+            ThingWithComps held = HeldWeapon(pawn);
+            float game, drawn;
+            bool aimOf = AimOf(pawn, out game, out drawn);
+            string drawnAs;
+            DrawnAs.TryGetValue(pawn.thingIDNumber, out drawnAs);
+            return "drawn " + drawnAs + "; held " + (held != null ? held.def.defName : "none") + (held != null && AsSlab(held) ? " (slab)" : "")
+                + "; stance " + e.stance + " drafted " + e.drafted.ToString("F2") + " swap " + e.swap.ToString("F2") + " from " + e.fromStance
+                + "; handHeld " + e.handHeld + " drawAt " + e.drawAt.ToString("F2") + " drawClip " + e.drawClip
+                + "; weaponShows " + WeaponShows(pawn) + " aimOf " + aimOf + " (game " + game.ToString("F2") + ", drawn " + drawn.ToString("F2") + ")"
+                + "; aim " + e.aim.ToString("F2") + " " + e.aimName + "; carry " + e.carry.ToString("F2") + " " + e.carryClip
+                + "; strike " + e.strikeClip + " meleeHold " + e.meleeHold.ToString("F2") + "; work " + e.work.ToString("F2") + " " + e.workKind
+                + "; cower " + e.cower.ToString("F2") + " reload " + e.reload.ToString("F2") + " cast " + e.cast.ToString("F2")
+                + " hipOut " + e.hipOut.ToString("F2") + " shield " + e.shield.ToString("F2") + " helmOut " + e.helmOut.ToString("F2")
+                + " hurt " + e.hurt.ToString("F2") + " " + e.hurtClip + " limp " + e.limp.ToString("F2") + " " + e.limpClip
+                + " reel " + e.reel.ToString("F2") + " daze " + e.daze.ToString("F2") + " eat " + e.eat.ToString("F2") + " talk " + e.talk.ToString("F2")
+                + "; helmetFirst " + HelmetFirst(pawn) + " reloading " + Reloading(pawn) + " threatNear " + ThreatNear(pawn)
+                + "; cover " + e.cover.ToString("F2") + " want " + e.coverWant.ToString("F2") + " foe " + (e.coverFoe != null ? e.coverFoe.LabelShort + " at " + e.coverFoe.Position + " (" + (e.coverFoe.Position - pawn.Position).LengthHorizontal.ToString("F1") + " cells)" : "none")
+                + " top " + CoverTop(pawn).ToString("F2") + " at " + pawn.Position + " ceilingDrop " + e.ceilingDrop.ToString("F2")
+                + "; armsClear " + e.armsClear + "; " + (YawSeen.TryGetValue(pawn.thingIDNumber, out string yaws) ? yaws : "no yaw seen")
+                + "\n  - arm: " + (ArmsSeen.TryGetValue(pawn.thingIDNumber, out string arms) ? arms : "none")
+                + "\n  - draw: " + (BodyDrawSeen.TryGetValue(pawn.thingIDNumber, out string bodyDraw) ? bodyDraw : "no body") + "; " + (WeaponDrawSeen.TryGetValue(pawn.thingIDNumber, out string weaponDraw) ? weaponDraw : "no weapon");
+        }
         internal static string LastDrawFailure;
 #endif
 
@@ -9471,7 +9551,13 @@ namespace M3AT
             {
                 return 1f;
             }
-            float distance = RigViewDistance(position + Vector3.up * (0.5f * RigFigureTall * size));
+            // Where it is drawn (true space, as the eye is): with IsoRim Project Z's floors an upper floor's cells are rows of
+            // the same map north of the ground's, so the raw place of a pawn upstairs is some 255 cells from the camera that
+            // looks at it, and every one there lost its helper bones (a pinched shoulder the rifle's stock showed through, a
+            // great bow's elbow crease in the wrong place: 2026-12-15).
+            Vector3 drawn = Api.DrawnPosition(position);
+            drawn.y *= Api.HeightSquash;
+            float distance = RigViewDistance(drawn + Vector3.up * (0.5f * RigFigureTall * size));
             if (distance <= 0f)
             {
                 return 1f;
@@ -9782,6 +9868,10 @@ namespace M3AT
                 yaw = TurnedFor(pawn, ease, yaw, face, aiming, upright);
                 yaw = CalmTurnOf(pawn, ease, yaw, upright && !aiming, gait);
                 yaw = StepOf(ease, yaw, upright, gait, out twist);
+#if AUTOTEST
+                YawSeen[pawn.thingIDNumber] = "placed yaw " + placed.Yaw.ToString("F1") + ", face " + (face.HasValue ? face.Value.ToString("F1") : "none")
+                    + ", drawn yaw " + yaw.ToString("F1") + " (twist " + twist.ToString("F1") + "), aiming " + aiming + " game " + placed.AimGame.ToString("F1") + " drawn " + placed.AimDrawn.ToString("F1");
+#endif
                 // Seated at a shared reading: the reader and its watcher drawn together (below) and turned on their seats
                 // toward each other.
                 Pawn sharer = seated && !lying ? SharePartnerOf(pawn) : null;
@@ -10375,16 +10465,25 @@ namespace M3AT
                 else
                 {
                     skin.Chain(fig, whole);
+#if AUTOTEST
+                    string armSteps = "chain " + ArmNote(fig);
+#endif
                     if (!lying && !crawling && flight < 0f)
                     {
                         if (ArmsOutOn && skin.ArmsOut(fig, whole, ease.stance, ease.armsOut))
                         {
                             skin.Reached(fig, whole);
                         }
+#if AUTOTEST
+                        armSteps += " | out " + ArmNote(fig);
+#endif
                         if (ArmsClearOn && skin.ArmsClear(fig, whole, ease.stance, ease.armsOut))
                         {
                             skin.Reached(fig, whole);
                         }
+#if AUTOTEST
+                        armSteps += " | clear " + ArmNote(fig);
+#endif
                         // (Not the folded sit, sit~2: ArmsClear's elbow swing lifted the folded arms up the chest of every Fat
                         // and Hulk body, 2026-12-05; left as posed they lie on the belly, a Fat one's hands a little in.)
 #if AUTOTEST
@@ -10394,9 +10493,18 @@ namespace M3AT
                         StrokePet(pawn, ease, fig, whole, size);
                         WedHands(pawn, ease, fig, whole, size);
                         GripOffHand(pawn, ease, fig, whole, size);
+#if AUTOTEST
+                        armSteps += " | grip " + ArmNote(fig);
+#endif
                         HandsClear(ease, fig, whole, size);
                         ElbowsDown(pawn, ease, fig, whole, size);
+#if AUTOTEST
+                        armSteps += " | down " + ArmNote(fig);
+#endif
                     }
+#if AUTOTEST
+                    ArmsSeen[pawn.thingIDNumber] = "pitch " + AimPitchOf(pawn, AimHeight * size).ToString("F1") + ", size " + size.ToString("F3") + ", rig " + fig.rigWeight.ToString("F2") + ": " + armSteps;
+#endif
                     skin.Finish(fig);
                 }
                 // Rested on what is under it: the feet on the floor, the seat on the chair's, the back on the bed or
@@ -10692,6 +10800,9 @@ namespace M3AT
                     ease.lovinShift = 0f;
                 }
                 GarmentMask mask = DrawDressed(pawn, fig, at, yaw, size, sat, tailFloor, onGround);
+#if AUTOTEST
+                BodyDrawSeen[pawn.thingIDNumber] = "body at " + at.ToString("F3") + " yaw " + yaw.ToString("F1");
+#endif
                 if (!ctx.ForOtherMod && eyeAdded)
                 {
                     NoteEyes(pawn, fig, at, yaw, size, SituationOf(lying, crawling, seated, swim >= 0.5f));

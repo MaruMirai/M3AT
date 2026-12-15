@@ -129,6 +129,10 @@ namespace M3AT
                     LongEventHandler.ExecuteWhenFinished(() => GameDataSaveLoader.LoadGame(save));
                 }
             }
+            if (wanted.Contains("floorpose"))
+            {
+                PlanUpperFloor();
+            }
             Log.Message(Tag + "will run " + string.Join(", ", wanted) + (video ? " (video)" : "") + " into " + outDir);
         }
 
@@ -421,6 +425,76 @@ namespace M3AT
                 }
             }
             report.AppendLine("## shots").AppendLine().AppendLine("- " + n + " pictures over " + ticks + " ticks, one every " + every);
+            if (LaunchEnv.Get("M3AT_SHOT_POSES") == "1")
+            {
+                yield return ShotPoses();
+            }
+        }
+
+        // M3AT_SHOT_POSES=1: each spawned colonist of the loaded save noted (job, weapon, stance, what its pose is made of,
+        // WalkFigures.PoseNote) and pictured close from the front, side and three quarters, first paused and again after
+        // a few seconds run at normal speed. For a save whose pawns pose wrong where the quick test's don't.
+        private static IEnumerator ShotPoses()
+        {
+            report.AppendLine().AppendLine("## poses").AppendLine();
+            pose?.Dispose();
+            pose = IsoRim.Api.PushViewPose(PoseOwner, Pose, new IsoRim.ViewPoseOptions { Priority = 1000 });
+            // Low and near, under the walls' tops: inside a roofed room IsoRim draws the roof over a higher camera.
+            lookDistance = 1.7f;
+            lookPitch = 8f;
+            for (int round = 0; round < 2; round++)
+            {
+                if (round == 1)
+                {
+                    Find.TickManager.CurTimeSpeed = TimeSpeed.Normal;
+                    yield return WaitReal(4f);
+                    Pause();
+                    yield return WaitReal(0.5f);
+                }
+                foreach (Pawn p in Find.Maps.SelectMany(m => m.mapPawns.FreeColonistsSpawned).ToList())
+                {
+                    Pawn_StanceTracker st = p.stances;
+                    string line = "- r" + round + " " + p.LabelShort + ": job " + (p.CurJobDef != null ? p.CurJobDef.defName : "none")
+                        + ", drafted " + p.Drafted + ", primary " + (p.equipment?.Primary != null ? p.equipment.Primary.def.defName : "none")
+                        + ", curStance " + (st?.curStance != null ? st.curStance.GetType().Name : "null")
+                        + ", posture " + p.GetPosture() + ", worn " + string.Join(" ", p.apparel != null ? p.apparel.WornApparel.Select(a => a.def.defName) : Enumerable.Empty<string>())
+                        + ", inventory " + (p.inventory != null ? string.Join(" ", p.inventory.innerContainer.Select(t => t.def.defName)) : "")
+                        + "\n  - " + WalkFigures.PoseNote(p);
+                    Note(line);
+                    // The main view brought round to it, so the chibi draws it (and its pose note is of this frame).
+                    float yaw = p.Rotation.AsAngle + 180f;
+                    if (Find.CurrentMap != p.Map)
+                    {
+                        Current.Game.CurrentMap = p.Map;   // (a save with more maps than one: the view is on the current one)
+                        yield return WaitReal(2f);
+                    }
+                    Look(p, yaw);
+                    lookHeight = 0.6f;
+                    // IsoRim Project Z: each floor is a band of the map's rows drawn lifted into place; view the pawn's floor
+                    // and look at where it is drawn (its virtual point).
+                    Type z = GenTypes.GetTypeInAnyAssembly("ProjectZ.Api");
+                    if (z != null)
+                    {
+                        int floor = (int)z.GetMethod("FloorOf", new[] { typeof(Thing) }).Invoke(null, new object[] { p });
+                        z.GetMethod("SetViewedFloor").Invoke(null, new object[] { floor });
+                        object[] args = { p.DrawPos, 0f, p.Map, null };
+                        if ((bool)z.GetMethod("ToVirtual").Invoke(null, args))
+                        {
+                            Vector3 v = (Vector3)args[3];
+                            lookAt = v;
+                            lookHeight = v.y + 0.6f;
+                        }
+                        Note("  - Project Z floor " + floor + ", drawn at " + lookAt);
+                        yield return WaitReal(1f);
+                    }
+                    yield return null;
+                    yield return null;
+                    yield return null;
+                    report.AppendLine("  - drawn: " + WalkFigures.PoseNote(p));
+                    current = "pose_r" + round + "_" + p.LabelShort;
+                    yield return Shot("");
+                }
+            }
         }
 
         // ---- perf: the frame time with the chibi, with IsoRim's own figures (as without this mod) and with no person figures
@@ -980,6 +1054,7 @@ namespace M3AT
                 case "hunker": return HunkerTest();
                 case "cover_old": return CoverTest(false);
                 case "cover_kneel": return CoverTest(true);
+                case "floorpose": return FloorPoseTest();
                 case "cuddle": return CuddleTest();
                 case "read": return ReadTest();
                 case "carryitems": return CarryItemsTest();

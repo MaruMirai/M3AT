@@ -56,6 +56,7 @@ How to keep it:
 - Power armour fills its wearer out with a broader frame under it (cataphract the most, recon a little)
 
 ### Other mods
+- IsoRim Project Z: shooters on an upper floor now crouch behind cover when they see enemies on the floor below, as they do on the ground, and stand facing a target on another floor instead of twisting round from due north or south. Pawns on an upper floor also keep their full shoulder and elbow shapes: their arms no longer pinch at the shoulder (a rifle's stock showing through it) or swell at the upper arm when they hold weapons
 - Clothes from many popular apparel mods are matched to M3AT's garments by hand: Vanilla Apparel and Armour Expanded, several Vanilla Factions Expanded, Vanilla Ideology Expanded - Hats and Rags, Medieval Overhaul, Apparello 2, Rimmu-Nation Clothing, URMC, Alpha Genes, Milira Imperium and more. VFE Pirates' warcaskets are drawn as power armour
 - Modded hats and helmets without their own 3D model are built in 3D from their pictures, brims included, instead of drawn as the nearest M3AT hat; brimmed hats are painted in the toon style. Hair tucks under them. Options "Hats from their pictures" and "Paint brimmed hats"
 - Rimbody: workouts are animated (treadmill, bike, bench press, pull-ups, barbell, dumbbells, kettlebells, push-ups, planks and more), and a pawn's body slims or bulks up gradually with its Rimbody fat and muscle (option "Bodies follow Rimbody"). The machines and props need Iso Rim - Rimbody Meshes
