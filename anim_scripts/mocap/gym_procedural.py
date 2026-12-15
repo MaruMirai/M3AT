@@ -696,13 +696,23 @@ PLANK_OUT_KNEE_OUT = 0.3    # the knee's aim leant that much (of its length) to 
 PLANK_OUT_FOOT_FROM, PLANK_OUT_FOOT_TO = 5.1, 5.5   # seconds it moves out over (the foot up and over to its place)
 
 
+def _trans(name, t, hands=True):
+    """The getting down or up named, at t through it: the plank's (_transition) or the push-up's (_push_transition)."""
+    return _push_transition(t, hands=hands) if name == 'gym_pushup_in' else _transition(name, t, hands=hands)
+
+
+def _places(name):
+    """{side: palm place on the mat} the hands are planted on in the hold the transition named meets."""
+    return {s: _pin['palm_' + s] for s in 'LR'} if name == 'gym_pushup_in' else _p2['palms']
+
+
 def _reach_by_body(name, ts, n, frames, palms):
     """Over frames (indices of ts), the upper body bent down at the hips as far as the arms need to reach the hold's
     places (_hinge_needed, up to PLANK_TIP_MOST and the chest's clearance), then each collarbone turned down for what is
     still short (walk.drop_shoulder): both widened and blurred, so they come and go smoothly (_extra_tips,
     _extra_drops). Returns the bodies as they then are."""
     frames = set(frames)
-    bodies = [_transition(name, t, hands=False)[0] for t in ts]
+    bodies = [_trans(name, t, hands=False)[0] for t in ts]
     reach = lambda k, side: _wrist_share(bodies[k], side, palms[side])
     extra = [max(0.0, _hinge_needed(bodies[k], palms)) if k in frames and max(reach(k, 'L'), reach(k, 'R')) > PLANK_REACH else 0.0
              for k in range(n + 1)]
@@ -712,7 +722,7 @@ def _reach_by_body(name, ts, n, frames, palms):
         wide = [max(extra[max(0, k - 6):k + 7]) for k in range(n + 1)]
         total = [a + b for a, b in zip(total, _mean_blur(wide, 6))]
         _extra_tips[name] = (total, n)
-        bodies = [_transition(name, t, hands=False)[0] for t in ts]
+        bodies = [_trans(name, t, hands=False)[0] for t in ts]
         extra = [max(0.0, _hinge_needed(bodies[k], palms)) if k in frames and max(reach(k, 'L'), reach(k, 'R')) > PLANK_REACH
                  else 0.0 for k in range(n + 1)]
         if max(extra) < 0.2:
@@ -726,7 +736,7 @@ def _reach_by_body(name, ts, n, frames, palms):
         wide = [max(need[max(0, k - 6):k + 7]) for k in range(n + 1)]
         drops[sd] = _mean_blur(wide, 6)
     _extra_drops[name] = (drops, n)
-    bodies = [_transition(name, t, hands=False)[0] for t in ts]
+    bodies = [_trans(name, t, hands=False)[0] for t in ts]
     print('PLANK hands %s: upper body bent down at most %.1f degrees more, shoulders turned down at most L %.1f R %.1f; '
           'worst reach over those frames L %.3f R %.3f' % (name, max(total), max(drops['L']), max(drops['R']),
           max(_wrist_share(bodies[k], 'L', palms['L']) for k in frames), max(_wrist_share(bodies[k], 'R', palms['R']) for k in frames)))
@@ -741,11 +751,11 @@ def _plan_hands(name):
     secs = _p2['secs_' + name]
     n = int(round(secs * 24))
     ts = [f / n for f in range(n + 1)]
-    bodies = [_transition(name, t, hands=False)[0] for t in ts]
-    palms = _p2['palms']
+    bodies = [_trans(name, t, hands=False)[0] for t in ts]
+    palms = _places(name)
     reach = lambda k, side: _wrist_share(bodies[k], side, palms[side])
     plan = {}
-    if name == 'gym_plank_in':
+    if name in ('gym_plank_in', 'gym_pushup_in'):   # (the push-up's getting down the same way, 2026-12-13: its hands slid forward)
         # Planted on the hold's places as soon as the take's hands come down (Maru, 2026-12-13: touching down later, once
         # in reach, the arms stayed bent and he floated): from then until the places are in reach of themselves, the
         # upper body bent down and the shoulders dropped to reach them.
@@ -788,7 +798,7 @@ def _stepped_hands(name, t, time, X, R, planted):
     for side in 'LR':
         hn = 'hand.' + side
         P = plan[side]
-        place = _p2['palms'][side]
+        place = _places(name)[side]
         raw_palm = R[hn] @ head[hn].lerp(tail[hn], 0.5)
         if P['touch'] is not None:
             if time >= P['touch']:
@@ -4183,7 +4193,7 @@ def bike_in_at(t):
 BALL2_SECONDS = 4.2
 BALL2_UP = (0.06, 0.32)         # the curl up, slower than the first one's
 BALL2_DOWN = (0.62, 0.88)       # and back down after the hold
-BALL2_SHAKE = 1.4               # degrees of shake in the curl at the top
+BALL2_SHAKE = 0.0               # degrees of shake in the curl at the top (was 1.4; Maru, 2026-12-13: keep the slower crunch, no trembles)
 BALL2_SHAKE_HZ = (7.0, 11.3)    # its two frequencies (a tremble, not a wobble)
 
 
@@ -4220,6 +4230,7 @@ def ball2_at(t):
 # PUSHIN_BLEND seconds.
 PUSH_TAKE = os.path.join(os.path.dirname(os.path.dirname(HERE)), 'animDLs', 'mocap', '2026-12-07', 'pushup_04.csv')
 PUSHIN_BLEND = 0.7
+PUSHIN_ARMS_IN = 0.35        # seconds the arms take to ease from the take's onto the placed ones as the reach starts
 
 
 def pushup_in_setup():
@@ -4271,7 +4282,7 @@ def _push_transition(t, tip=None, hands=True):
     X = _blend(R, _pin['H'], w)
     if tip is None:
         m = len(_pin['tips'])
-        tip = _pin['tips'][min(int(t * m), m - 1)] * (1 - w)
+        tip = _pin['tips'][min(int(t * m), m - 1)] * (1 - w) + _extra_tip(name, t)
     if tip:
         X = _hinged(X, tip)
         R = _hinged(R, tip)
@@ -4305,10 +4316,27 @@ def _push_transition(t, tip=None, hands=True):
             if deg > 1e-4:
                 sh, ua = 'shoulder.' + sd, 'upper_arm.' + sd
                 pivot = X[sh] @ head[sh]
-                axis = (X[sh] @ head[ua] - pivot).cross(_p2['palms'][sd] - pivot)
+                axis = (X[sh] @ head[ua] - pivot).cross(_places(name)[sd] - pivot)
                 if axis.length > 1e-9:
                     turn_branch(X, sh, about(pivot, axis.normalized(), deg))
     if not hands:
+        return X, {}
+    if w >= 1.0:
+        return _pin['H'], {}
+    if PLANK_HAND_STEPS:
+        # (planted once on the push-up's places as the take's hands come down, as the plank's getting down is: placed on
+        # the floor under the take's hands, they slid forward along the mat to them; Maru, 2026-12-13)
+        take = {k: m.copy() for k, m in X.items()}
+        _stepped_hands(name, t, time, X, R, planted)
+        # Eased, not switched (Maru, 2026-12-13: a snap of the hands from bent to straight): as the reach starts, the
+        # arms from the take's toward the placed ones over PUSHIN_ARMS_IN (the arm's solve otherwise jumped up to 56
+        # degrees in a frame there); over the last PUSHIN_BLEND, onto the push-up's own arms (50 at the last frame).
+        touch = min(P['touch'] for P in _plan_hands(name).values())
+        k = ease((time - (touch - PLANK_REACH_IN)) / PUSHIN_ARMS_IN)
+        if k < 1.0:
+            _blend_arms(X, take, 1.0 - k)
+        if w > 0.0:
+            _blend_arms(X, _pin['H'], w)
         return X, {}
     if planted > 0.0:
         for s in 'LR':

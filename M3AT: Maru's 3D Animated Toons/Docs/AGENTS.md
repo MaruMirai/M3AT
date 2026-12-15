@@ -8,7 +8,7 @@ M3AT draws every colonist as an animated 3D figure. Everything you add is drawn 
 
 M3AT is open source under the MIT licence (`LICENSE` in its folder): you are free to use, change and share any of it, M3AT's own meshes, loops and code included. What follows isn't a set of rules. It is what has worked best for players, and why, so you can make an informed choice.
 
-1. **Make garments with the loop tool** ([Loops.md](Loops.md); the tool is `modding/m3at_loops.py` in M3AT's repository, https://github.com/MaruMirai/M3AT). It is made for you: everything runs from the command line, and you can see every result.
+1. **Make garments with the loop tool** ([Loops.md](Loops.md); the tool is `Tools/modding/m3at_loops.py` in M3AT's mod folder: no download, and it matches the installed M3AT's body). It is made for you: everything runs from the command line, and you can see every result.
    - A garment is a line of JSON naming its hems (loops round the body). The tool cuts it from M3AT's body's own faces and pushes it off the skin. It has about as many triangles as the skin it covers, bends with the body's own weights (it can't clip at elbows or knees), follows every body type by itself, and is cut again if M3AT's body changes. M3AT's own clothes are made this way, and its loops and garments are there to start from (`like` one of them, copy a loop and move it).
    - Coats, robes, skirts and dresses are the same, with a `skirt` block: the length, opening and vents, with heights that follow the body.
    - **Look before you call it done.** `try` draws the garment at rest and in hard poses, with skin showing through marked red. Read the PNG files. Iterate on a hem with `loop show` and `--dry` (seconds), then `try`.
@@ -46,7 +46,7 @@ M3AT is open source under the MIT licence (`LICENSE` in its folder): you are fre
 ## Checking your work
 
 - **`m3at_loops.py try`** ([Loops.md](Loops.md#seeing-what-you-made)): pictures at rest and posed, skin showing through marked red; the cutter's numbers for each hem and its warnings as it builds.
-- **The garment kit** (`modding/m3at_garment_kit.py` in M3AT's repository) shows a live bar of triangles against the budget, and warns about images over 1,024 pixels.
+- **The garment kit** (`Tools/modding/m3at_garment_kit.py` in M3AT's mod folder) shows a live bar of triangles against the budget, and warns about images over 1,024 pixels.
 - **The pack report:** in game with development mode on, open M3AT's content switcher (the M3AT button on the bottom bar, or the Content tab of M3AT's options) and press **Pack report** under your pack. It writes `pack_report_<packageId>.md` to RimWorld's config folder, under `M3AT/`. It lists:
   - each garment against the budget, with what to do about it;
   - each patch on M3AT's code, with the API call to use instead;
@@ -59,8 +59,8 @@ M3AT is open source under the MIT licence (`LICENSE` in its folder): you are fre
 With loops (recommended):
 
 ```
-blender -b --python "<repository>/modding/m3at_loops.py" -- --m3at "<M3AT>" --lib "<your library>" try MyShirt
-blender -b --python "<repository>/modding/m3at_loops.py" -- --m3at "<M3AT>" --lib "<your library>" build "<your mod>/M3ATgarments" MyShirt
+blender -b --python "<M3AT>/Tools/modding/m3at_loops.py" -- --lib "<your library>" try MyShirt
+blender -b --python "<M3AT>/Tools/modding/m3at_loops.py" -- --lib "<your library>" build "<your mod>/M3ATgarments" MyShirt
 ```
 
 with `MyShirt` a line in your library's `garments.json`, for example `"MyShirt": {"like": "BasicShirt", "defs": "MyMod_Shirt"}`. [Loops.md](Loops.md) has the rest.
@@ -68,8 +68,8 @@ with `MyShirt` a line in your library's `garments.json`, for example `"MyShirt":
 The quick way, by bones (no hems of your choosing, so rougher):
 
 ```
-blender -b --python "<repository>/modding/m3at_headless_garment.py" -- \
-    --chibi "<M3AT>/Models/chibi" --out "<your mod>/M3ATgarments" \
+blender -b --python "<M3AT>/Tools/modding/m3at_headless_garment.py" -- \
+    --out "<your mod>/M3ATgarments" \
     --name MyShirt --defs MyMod_Shirt --layer OnSkin \
     --bones spine.001 spine.002 spine.003 spine.004 shoulder.L shoulder.R upper_arm.L upper_arm.R \
     --image my_shirt.png

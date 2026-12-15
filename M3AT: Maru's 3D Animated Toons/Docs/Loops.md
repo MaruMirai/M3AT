@@ -8,15 +8,17 @@ Read [Apparel.md](Apparel.md) first for what a garment is, the budget and where 
 
 ## Setting up
 
-You need Blender (4.2 or newer) and a copy of M3AT's repository, https://github.com/MaruMirai/M3AT (download it as a ZIP, or `git clone` it). The tool is `modding/m3at_loops.py` there: it runs the repository's own loop scripts on M3AT's own library, on the body of the M3AT you have installed. Every command below is run as:
+You need Blender (4.2 or newer) and M3AT itself: the tool comes with the mod, in its `Tools/` folder (`Tools/modding/m3at_loops.py`), with M3AT's own loop scripts and library beside it, as they were when that M3AT was released, so what you cut fits the body players have. Every command below is run as:
 
 ```
-blender -b --python "<repository>/modding/m3at_loops.py" -- --m3at "<M3AT>" --lib "<your folder>" <command> ...
+blender -b --python "<M3AT>/Tools/modding/m3at_loops.py" -- --lib "<your folder>" <command> ...
 ```
 
-where `<M3AT>` is M3AT's mod folder (for the Workshop copy, `steamapps/workshop/content/294100/3839520750`) and `<your folder>` is where your loops and garments are kept (any folder of yours; keep it with your mod's sources). On Windows, `blender` is the full path to `blender.exe`. Below, `LOOPS` stands for all of the line before `<command>`. Give `--m3at` the M3AT you have installed, so your garments are made on the body players have (the repository can be ahead of the release); without it, the repository's own copy is used. Update the repository when M3AT updates.
+where `<M3AT>` is M3AT's mod folder (for the Workshop copy, `steamapps/workshop/content/294100/3839520750`) and `<your folder>` is where your loops and garments are kept (any folder of yours, outside M3AT's: keep it with your mod's sources, as Steam replaces M3AT's folder when it updates). On Windows, `blender` is the full path to `blender.exe`. Below, `LOOPS` stands for all of the line before `<command>`. The tool makes garments for the M3AT it came in; `--m3at "<another M3AT folder>"` makes them for another.
 
-Your folder holds two files, `loops.json` and `garments.json`, made when you first change a loop (or make them yourself: `{}` in each). M3AT's own loops and garments (the repository's `anim_scripts/loop_garments/loops.json` and `garments.json`) are always read first, and yours on top: a loop or garment of yours with the same name as one of M3AT's replaces it for you, your garments can use M3AT's loops by name, and `like` can name M3AT's garments. M3AT's own files are never changed: a command that changes one of M3AT's loops writes the changed loop into your `loops.json`.
+The same tool is in M3AT's repository on GitHub (https://github.com/MaruMirai/M3AT, `modding/`), which follows M3AT's work in progress: its loops can be for a body newer than the released one, so run it with `--m3at` set to the M3AT you have installed, or use the copy in `Tools/`.
+
+Your folder holds two files, `loops.json` and `garments.json`, made when you first change a loop (or make them yourself: `{}` in each). M3AT's own loops and garments (`Tools/anim_scripts/loop_garments/loops.json` and `garments.json`) are always read first, and yours on top: a loop or garment of yours with the same name as one of M3AT's replaces it for you, your garments can use M3AT's loops by name, and `like` can name M3AT's garments. M3AT's own files are never changed: a command that changes one of M3AT's loops writes the changed loop into your `loops.json`.
 
 The first command builds the body from M3AT's files (a few seconds) and keeps it in `<your folder>/work/`, with anything else the tool works out. It builds it again by itself after M3AT's body changes. Delete `work/` whenever you like.
 
@@ -128,7 +130,7 @@ A coat's bottom loop should go round the hips (`coat_hip`): a skirt hung from th
 
 ### Dresses and skirts from a master
 
-`"skirt": {"master": "skirtknee"}` takes one of M3AT's hand-made skirt tubes (the repository's `Models/bases/skirts/`: `skirtmini`, `skirt`, `skirtknee`, `skirtmidi`, `skirtlong`), or the full path to your own `.glb`. With loops, it is joined onto the top they cut, as a dress: **the top's bottom loop must be `skirt_waist`**, the tubes' own waist ring. Without loops, it is the skirt alone. A tube of your own: a closed tube from M3AT's `skirt_waist` ring down to the hem, modelled in Blender over the body (`work/body_*.blend` in your folder is it, in the rig's units: save your tube from that file).
+`"skirt": {"master": "skirtknee"}` takes one of M3AT's hand-made skirt tubes (`Tools/Models/bases/skirts/`: `skirtmini`, `skirt`, `skirtknee`, `skirtmidi`, `skirtlong`), or the full path to your own `.glb`. With loops, it is joined onto the top they cut, as a dress: **the top's bottom loop must be `skirt_waist`**, the tubes' own waist ring. Without loops, it is the skirt alone. A tube of your own: a closed tube from M3AT's `skirt_waist` ring down to the hem, modelled in Blender over the body (`work/body_*.blend` in your folder is it, in the rig's units: save your tube from that file).
 
 ## loops.json
 

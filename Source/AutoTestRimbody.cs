@@ -382,15 +382,18 @@ namespace M3AT
                 // M3AT_GYM_REPEAT=1: when the job ends the same workout is given again at once (a repeat carries on
                 // its loop with no lead-in); M3AT_GYM_DRAFT=<tick>: the pawn drafted then (its quick way out).
                 bool repeatOnce = LaunchEnv.Get("M3AT_GYM_REPEAT") == "1";
+                // M3AT_GYM_NATURAL=1: the job left to run out on Rimbody's own count (its planned way out, played in the
+                // job's last seconds), not ended by the test at 1000.
+                bool natural = LaunchEnv.Get("M3AT_GYM_NATURAL") == "1";
                 int draftAt = -1;
                 int.TryParse(LaunchEnv.Get("M3AT_GYM_DRAFT") ?? "", out draftAt);
                 if (draftAt == 0) draftAt = -1;
                 Job firstJob = c.pawn.CurJob;
                 WalkFigures.GymRepeats.Clear();
-                for (int t = 0, tEnd = repeatOnce ? 2600 : 1600; t < tEnd; t += 5)
+                for (int t = 0, tEnd = repeatOnce ? 2600 : natural ? 3300 : 1600; t < tEnd; t += 5)
                 {
                     yield return Ticks(5, "gymvideos_" + c.name, c.pawn);
-                    if (t < 600 || repeatOnce)
+                    if (t < 600 || repeatOnce || natural)
                     {
                         GymFresh(one);   // (later let tire, so Rimbody ends the job and the way out is filmed)
                     }
@@ -432,7 +435,7 @@ namespace M3AT
                     if (!working && ended < 0 && c.pawn.jobs.jobQueue.Count == 0)
                     {
                         ended = t;
-                        if (repeatOnce || LaunchEnv.Get("M3AT_GYM_REPEAT") == "1")
+                        if (repeatOnce || natural || LaunchEnv.Get("M3AT_GYM_REPEAT") == "1")
                         {
                             Hold(c.pawn);   // (kept in view for its way out)
                         }
@@ -444,7 +447,7 @@ namespace M3AT
                     {
                         break;
                     }
-                    if (t == 1000 && ended < 0 && !repeatOnce && draftAt < 0)
+                    if (t == 1000 && ended < 0 && !repeatOnce && draftAt < 0 && !natural)
                     {
                         c.pawn.jobs.EndCurrentJob(JobCondition.InterruptForced, true);   // (still at it: ended, for the way out)
                         Hold(c.pawn);

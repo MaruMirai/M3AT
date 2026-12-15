@@ -3341,7 +3341,10 @@ if hasattr(walk, 'read_at'):
             masks[name] = upper_mask('LR', walk.EAT_UPPER)
 # Researching sat at the bench: both arms and the trunk from the waist up, over the sit.
 if getattr(walk, 'RESEARCH_CLIP', None) is not None:
-    pose_worst = max(pose_worst, export_loop('work_research', walk.research_at, walk.RESEARCH_CLIP['frames'], walk.RESEARCH_SECONDS))
+    # (poring over papers, walk.PORE, 2026-12-14 night: a loop of its own length; else the inspect clip's)
+    pore = getattr(walk, 'PORE', False)
+    pose_worst = max(pose_worst, export_loop('work_research', walk.research_at, walk.PORE_FRAMES if pore else walk.RESEARCH_CLIP['frames'],
+                                             walk.PORE_SECONDS if pore else walk.RESEARCH_SECONDS))
     masks['work_research'] = upper_mask('LR', walk.EAT_UPPER)
     # Standing at the bench, the same on the standing pose, the whole figure in place of the idle.
     if hasattr(walk, 'research_stand_at'):

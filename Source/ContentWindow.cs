@@ -251,10 +251,9 @@ namespace M3AT
         {
             List<AddOns.AddOn> bodies = packs.Where(a => MeshBody(a, ContentPart.BodyShape)).ToList();
             string copy = WalkFigures.CopyName;
-            // M3AT's own body styles (BodyStyles.cs): whole bodies of keys the export has, for grown pawns, live.
-            SkinnedFigure skin = WalkFigures.SkinForAddOns;
-            IList<string> styles = skin != null ? skin.BodyStyles : (IList<string>)new string[0];
-            if (bodies.Count == 0 && copy == null && styles.Count == 0)
+            // Only where a mod brings a body (2026-12-13, Maru): M3AT's own body styles alone (BodyStyles.cs) are chosen
+            // in the options' Pawns section, which shares this window's tabs, so the choice isn't in two places.
+            if (bodies.Count == 0 && copy == null)
             {
                 return;
             }
@@ -267,7 +266,7 @@ namespace M3AT
                 list.Label(Costs.CopyLine(copy));
                 GUI.color = Color.white;
             }
-            if (bodies.Count == 0 && styles.Count == 0)
+            if (bodies.Count == 0)
             {
                 list.GapLine(10f);
                 return;
@@ -1702,6 +1701,39 @@ namespace M3AT
             {
                 Settings s = SettingsMod.Settings;
                 return base.Visible && (s == null || s.contentButton);
+            }
+        }
+
+        // As the game's own (MainButtonWorker.DoButton), but the label centred, as the minimized buttons' icons are, and
+        // moved with the pointer over it as they are: the game draws a button's text from its left, which looked off on
+        // our half-width button (2026-12-13, Maru).
+        public override void DoButton(Rect rect)
+        {
+            if (Disabled)
+            {
+                base.DoButton(rect);
+                return;
+            }
+            Text.Font = GameFont.Small;
+            if (Widgets.ButtonTextSubtle(rect, "", ButtonBarPercent, -1f, SoundDefOf.Mouseover_Category))
+            {
+                InterfaceTryActivate();
+            }
+            Rect label = rect;
+            if (Mouse.IsOver(rect))
+            {
+                label.position += new Vector2(2f, -2f);
+            }
+            Text.Anchor = TextAnchor.MiddleCenter;
+            Widgets.Label(label, def.LabelCap);
+            Text.Anchor = TextAnchor.UpperLeft;
+            if (Find.MainTabsRoot.OpenTab != def && !Find.WindowStack.NonImmediateDialogWindowOpen)
+            {
+                UIHighlighter.HighlightOpportunity(rect, def.cachedHighlightTagClosed);
+            }
+            if (Mouse.IsOver(rect) && !def.description.NullOrEmpty())
+            {
+                TooltipHandler.TipRegion(rect, def.LabelCap.Colorize(ColorLibrary.Yellow) + "\n\n" + def.description);
             }
         }
     }

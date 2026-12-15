@@ -1,5 +1,5 @@
-"""M3AT garment kit: make apparel and gene parts for M3AT in Blender, on the installed M3AT's own body and rig. Part of M3AT's
-repository (https://github.com/MaruMirai/M3AT, modding/).
+"""M3AT garment kit: make apparel and gene parts for M3AT in Blender, on the installed M3AT's own body and rig. In M3AT's
+mod folder's Tools/modding/ (and M3AT's repository, https://github.com/MaruMirai/M3AT, modding/).
 
 Load it in Blender (4.2 or newer) with the Text Editor's Run Script, or install it as an add-on (Edit > Preferences >
 Add-ons > Install from Disk). It adds an "M3AT" tab to the 3D view's sidebar (N) with:
@@ -418,8 +418,19 @@ def build_rig(context, name, data, mix=None, world_scale=1.0):
     return rig
 
 
+def own_mod_chibi():
+    """The Models/chibi of the M3AT this file came in (run from the mod's Tools/modding), or ''."""
+    try:
+        mod = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    except NameError:
+        return ''
+    chibi = os.path.join(mod, 'Models', 'chibi')
+    return chibi if os.path.isfile(os.path.join(mod, 'About', 'About.xml')) and os.path.isfile(os.path.join(chibi, 'skin.txt')) else ''
+
+
 def chibi_folder(context):
-    folder = bpy.path.abspath(context.scene.m3at_kit.chibi)
+    # The M3AT folder setting, or left empty, the M3AT this kit came with (when it is run from the mod's Tools/).
+    folder = bpy.path.abspath(context.scene.m3at_kit.chibi) or own_mod_chibi()
     if not os.path.isfile(os.path.join(folder, 'skin.txt')):
         sub = os.path.join(folder, 'Models', 'chibi')   # the mod's own folder given
         if os.path.isfile(os.path.join(sub, 'skin.txt')):
@@ -489,7 +500,8 @@ class M3ATGarment(bpy.types.PropertyGroup):
 
 class M3ATKit(bpy.types.PropertyGroup):
     chibi: bpy.props.StringProperty(name='M3AT folder', subtype='DIR_PATH',
-                                    description="M3AT's Models/chibi folder, or the mod's own folder (in the Workshop's content/294100/3839520750)")
+                                    description="M3AT's Models/chibi folder, or the mod's own folder (in the Workshop's content/294100/3839520750). "
+                                                "Left empty, the M3AT this kit came with, when it is run from that mod's Tools folder")
     out: bpy.props.StringProperty(name='Export to', subtype='DIR_PATH', description="Your mod's M3ATgarments folder (at its root)")
     body: bpy.props.EnumProperty(name='Body', items=body_choices,
                                  description='The body Import body brings in to model on: M3AT\'s own, or one of its body styles')

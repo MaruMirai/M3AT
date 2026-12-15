@@ -72,3 +72,9 @@ autotest-by-scenario/
 
 # Drafts of API requests for IsoRim's dev, kept locally until posted.
 isorim_requests/
+
+# The modders' tools copied into the mod for a release (anim_scripts/bundle_tools.py): a copy of modding/ and the loop scripts.
+M3AT: Maru's 3D Animated Toons/Tools/
+
+# VRoid work stays out of the repo (Maru, 2026-12-15); the files stay on disk.
+anim_scripts/vroid_auto/

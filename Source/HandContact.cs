@@ -356,6 +356,11 @@ namespace M3AT
             bool hasFore = gun && ForeOf(weapon.def, found, out fore, out magazine, out foreSpan);
             bool exactOff = gun && OffPalmExact(weapon.def, slab, ease.aim >= UprightAim);
             bool handgun = gun && TypeOf(weapon.def) == "handgun";
+            // In a shot's kick the fire_ clip draws the arms back, so the spots the hands held a moment before seemed out
+            // of reach, and the searches below slid the other hand back along the gun (and drew a handgun in) for the
+            // length of each kick, the hands shifting about on the gun at every shot (Maru, 2026-12-14). Through a kick
+            // the choices made before it are kept.
+            bool kicking = gun && aiming && KickOf(pawn, false) > 0f;
             bool twoAsked = two;
             if (two && hold == OffUpright && hasFore)
             {
@@ -576,7 +581,7 @@ namespace M3AT
                         }
 #endif
                         AutoOffHold(pawn, weapon.def, fig, whole, f, parts, main, gun, aiming, hasFore, fore, magazine, foreSpan,
-                                    shoulder, other, stanceTurn, otherAt, reachesRaised, exactOff || pinned, hold, playerOff, autoTwo ? autoOff : off, ref off, out how);
+                                    shoulder, other, stanceTurn, otherAt, reachesRaised, exactOff || pinned, hold, playerOff, autoTwo ? autoOff : off, kicking, ref off, out how);
                         if (handgun && aiming)
                         {
                             // Aiming a handgun, held out along itself as far as both arms reach (Maru, 2026-12-07: "hold
@@ -599,7 +604,12 @@ namespace M3AT
                                 return got;
                             };
                             float t0;
-                            if (reachedAt(0f))
+                            PushKept pushKept;
+                            if (kicking && pushesKept.TryGetValue(pawn.thingIDNumber, out pushKept) && pushKept.def == weapon.def)
+                            {
+                                t0 = pushKept.t;   // (held where it was before the shot)
+                            }
+                            else if (reachedAt(0f))
                             {
                                 t0 = PistolPushMost;
                                 if (!reachedAt(t0))
@@ -639,6 +649,14 @@ namespace M3AT
                                         }
                                     }
                                     t0 = lo;
+                                }
+                            }
+                            if (!kicking)
+                            {
+                                pushesKept[pawn.thingIDNumber] = new PushKept { def = weapon.def, t = t0 };
+                                if (pushesKept.Count > 400)
+                                {
+                                    pushesKept.Clear();
                                 }
                             }
                             placed.hand = hand0 + ahead * t0;
@@ -752,11 +770,12 @@ namespace M3AT
         // is a start, the automatic rules still mend one the arm can't reach). exact: the palm set exactly, or the player's
         // point pinned: never slid. autoOff: the spot the hand would have had with no point set; drafted, where no place from
         // the player's point back reaches, the hand goes there rather than staying on the point with the gun dragged to it
-        // (a Hulk's rifle pulled 0.10 model units with a point at its front, the griptool autotest 2026-12-08).
+        // (a Hulk's rifle pulled 0.10 model units with a point at its front, the griptool autotest 2026-12-08). kicking: in
+        // a shot's kick, when the last choice is kept whatever its age.
         private static void AutoOffHold(Pawn pawn, ThingDef def, SkinnedFigure.Posed fig, Matrix4x4 whole, ArtFrame f, List<ModelSolids.Part> parts,
             Vector2 main, bool gun, bool aiming, bool hasFore, Vector2 fore, bool magazine, Vector2 foreSpan, Vector3 shoulder, string other,
             Quaternion stanceTurn, System.Func<Vector2, string, Quaternion, Vector3> otherAt, System.Func<Vector2, string, bool> reachesRaised,
-            bool exact, string want, bool own, Vector2 autoOff, ref Vector2 off, out string how)
+            bool exact, string want, bool own, Vector2 autoOff, bool kicking, ref Vector2 off, out string how)
         {
             bool picks = want != OffFlat && want != OffUpright;   // the turn is the Automatic hold's to pick
             how = picks ? OffFlat : want;
@@ -773,8 +792,9 @@ namespace M3AT
             Vector2 start = off;
             AutoHoldKept kept;
             if (autoHoldsKept.TryGetValue(pawn.thingIDNumber, out kept) && kept.def == def && kept.aiming == aiming && kept.want == want
-                && kept.start == start && Time.frameCount - kept.frame < AutoHoldKeep && Time.frameCount >= kept.frame)
+                && kept.start == start && ((Time.frameCount - kept.frame < AutoHoldKeep && Time.frameCount >= kept.frame) || kicking))
             {
+                // (through a shot's kick, however old: ContactGrip's kicking)
                 off = kept.off;
                 how = kept.hold;
                 return;

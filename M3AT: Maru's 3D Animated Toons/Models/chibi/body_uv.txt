@@ -1,7 +1,7 @@
 # M3AT: the body's texture places, for the modders' loop tool (modding/m3at_loops.py on M3AT's GitHub;
 # anim_scripts/loop_garments/write_body_uv.py): per skin.txt triangle, its corners' places (u v) in skin.txt's
 # corner order. The game doesn't read it.
-body fb692a87f5580a7d
+body 9b52210e1b3bbdba
 uvt 0.589739 0.217278 0.566376 0.194027 0.565424 0.219515
 uvt 0.359547 0.512261 0.355690 0.502034 0.354535 0.512164
 uvt 0.736780 0.286751 0.718718 0.305195 0.736193 0.308348

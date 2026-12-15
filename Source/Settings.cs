@@ -1835,6 +1835,7 @@ namespace M3AT
         }
 
         internal const float TabHeight = 34f;
+        private const float OptionsTop = 10f;   // px between the tabs and the options' first line
         private static int tab;   // the options window's tab (Tabs below); not saved
         private static readonly ContentView contentView = new ContentView();
         private static readonly ClothingPackTab packTab = new ClothingPackTab();   // the M3AT Apparel tab
@@ -1879,7 +1880,8 @@ namespace M3AT
                 packTab.Draw(body.ContractedBy(8f));
                 return;
             }
-            DrawOptions(body);
+            // A little room under the tabs, as the first option (Show M3AT Main Tab) sat right against them.
+            DrawOptions(new Rect(body.x, body.y + OptionsTop, body.width, body.height - OptionsTop));
         }
 
         // What closing the mod options does (WriteSettings: saving, and the hair, ground clothes and ground weapons

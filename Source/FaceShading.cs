@@ -62,7 +62,8 @@ namespace M3AT
         // ---- The face's cel shade (MarusFace*.frag.glsl's CelFace): the patch's texture places are a projection from the
         // front, so a ball round the head's middle is known in them alone; the shaders read where it is from globals.
         // Whether it is drawn (the celFace option, "Anime face shading").
-        public static bool CelFaceOn { get { return SettingsMod.Settings == null || SettingsMod.Settings.celFace; } }
+        public static bool CelFaceOn { get { return !NoCel && (SettingsMod.Settings == null || SettingsMod.Settings.celFace); } }
+        private static readonly bool NoCel = LaunchEnv.Get("M3AT_NO_CEL") != null;   // (a test: the face without its cel shade)
         // How dark its shadow is, as a share of the skin's own shadow beside it (the faceShadowDepth option; the shaders'
         // CelShadowTone), the hair's shadow on the face with it. M3AT_FACE_SHADOW at launch overrides it.
         private static readonly float shadowDepthGiven = float.TryParse(LaunchEnv.Get("M3AT_FACE_SHADOW") ?? "", System.Globalization.NumberStyles.Float,
@@ -184,6 +185,9 @@ namespace M3AT
         // Draws the face's cel-shaded skin on the patch (mode 9), over the head's own shading, under the face layers. coat:
         // a Furskin pawn's coat as it lies under the patch (CoatFace), so the face keeps the painting (the nose's dark tip,
         // the pale muzzle), which the flat skin colour covered (2026-12-13, Maru: the nose dot gone); null: the skin alone.
+        // Without it the furred face showed the head's own banded light in a hard line round the muzzle (2026-12-14, Maru).
+        // The copy is mipmapped as the coat's own texture is, so seen from afar it softens as the coat round it does: made
+        // without, its dark nose tip stood out sharper than the head's just below the patch.
         public void DrawFaceShade(Posed p, Vector3 position, float yaw, float size, Color skin, bool male, Color32[] coat = null)
         {
             SetCelGlobals();
@@ -207,12 +211,12 @@ namespace M3AT
             {
                 if (celCoatOf != coat)
                 {
-                    Texture2D t = new Texture2D(CoatFaceSize, CoatFaceSize, TextureFormat.RGBA32, false);
+                    Texture2D t = new Texture2D(CoatFaceSize, CoatFaceSize, TextureFormat.RGBA32, true);
                     t.name = "Marus_coat_face";
                     t.wrapMode = TextureWrapMode.Clamp;
-                    t.filterMode = FilterMode.Bilinear;
+                    t.filterMode = FilterMode.Trilinear;
                     t.SetPixels32(coat);   // (rows bottom first, as the face's art)
-                    t.Apply(false, true);
+                    t.Apply(true, true);
                     celCoat = FaceLayers.FlatMaterial(t);
                     if (celCoat != null)
                     {

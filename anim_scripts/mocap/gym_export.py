@@ -33,23 +33,25 @@ PROCEDURAL = [
     ('gym_pullup', 'pullup', False),
     ('gym_pullup_out', 'pullup_out', True),
     ('gym_dummy', 'dummy', False),
-    ('gym_ball', 'ball', False),
+    ('gym_ball', 'ball2', False),   # (the slower crunch held at the top, without its shake: Maru, 2026-12-13)
     ('gym_plank_in', 'plank_in', True),
     ('gym_plank', 'plank', False),
     ('gym_plank_out', 'plank_out', True),
     ('gym_pushup', 'pushup', False),
     ('gym_curl', 'curl_fit', False),
     ('gym_press', 'press_take', False),
+    # Getting on the bike from either side, and on the bench from its other side (Maru, 2026-12-13, from the 2026-12-10
+    # night's drafts); the game plays the one it got on by backwards, sped up, to get off (RimbodyMotion.cs, outByLead).
+    ('gym_bike_in', 'bike_in', True),
+    ('gym_bike_in_m', 'bike_in_m', True),
+    ('gym_bench_in_m', 'bench_in_m', True),
 ]
 
 # Tonight's drafts (2026-12-10 night, Maru's notes on the gymvideos autotest; not yet judged): only with M3AT_GYM_NIGHT=1,
-# so a normal export keeps the approved clips. Getting on the bike from either side, the bench's way in from its other
-# side (mirrored), the ball's longer crunch with a shake at the top (in place of gym_ball), the push-up's getting down.
+# so a normal export keeps the approved clips. Left of them (2026-12-13; the bike, mirrored bench and ball went in): the
+# plank's longer way out and the push-up's getting down (its hands now planted as the plank's are).
 if os.environ.get('M3AT_GYM_NIGHT') == '1':
-    PROCEDURAL = [(n, {'ball': 'ball2', 'plank_out': 'plank_out_long'}.get(k, k), o) for n, k, o in PROCEDURAL] + [
-        ('gym_bike_in', 'bike_in', True),
-        ('gym_bike_in_m', 'bike_in_m', True),
-        ('gym_bench_in_m', 'bench_in_m', True),
+    PROCEDURAL = [(n, {'plank_out': 'plank_out_long'}.get(k, k), o) for n, k, o in PROCEDURAL] + [
         ('gym_pushup_in', 'pushup_in', True),
     ]
 

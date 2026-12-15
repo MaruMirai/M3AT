@@ -1,5 +1,5 @@
 # M3AT: run4_16.obj. One unit = one map cell, +Y up, -Z = the way the figure faces.
-mtllib chibi_neckdrop.mtl
+mtllib chibi.mtl
 usemtl stuff_skin
 v -0.0064 0.5402 -0.1000
 v -0.0012 0.5282 0.0743

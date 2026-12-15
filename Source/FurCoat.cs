@@ -61,6 +61,10 @@ namespace M3AT
                 Color32[] fur = read.GetPixels32();   // rows bottom first, as the places' v
                 int n = CoatFaceSize;
                 Color32[] face = new Color32[n * n];
+                // In the texture places the patch's mesh has (FaceLayers.PatchPlaces: raised by FaceRaise), not its raw
+                // ones: laid out raw, the coat on the face stood FaceRaise off the coat on the head round it, and the two
+                // met in a cut across the nose's top, clipping its dark tip (2026-12-14, Maru).
+                System.Collections.Generic.List<Vector2> placed = FaceLayers.PatchPlaces(faceUvs);
                 bool[] set = new bool[n * n];
                 for (int k = 0; k + 2 < faceTris.Length; k += 3)
                 {
@@ -74,7 +78,7 @@ namespace M3AT
                     Vector2 c0 = hit.places[Array.IndexOf(hit.corners, b0)];
                     Vector2 c1 = hit.places[Array.IndexOf(hit.corners, b1)];
                     Vector2 c2 = hit.places[Array.IndexOf(hit.corners, b2)];
-                    Vector2 p0 = faceUvs[f0] * n, p1 = faceUvs[f1] * n, p2 = faceUvs[f2] * n;
+                    Vector2 p0 = placed[f0] * n, p1 = placed[f1] * n, p2 = placed[f2] * n;
                     float area = (p1.x - p0.x) * (p2.y - p0.y) - (p2.x - p0.x) * (p1.y - p0.y);
                     if (Mathf.Abs(area) < 1e-6f)
                     {

@@ -10,7 +10,7 @@ Guides for making things for M3AT: Maru's 3D Animated Toons without changing M3A
 - [AGENTS.md](AGENTS.md): for AI assistants making content for M3AT (and the people using them): how to make garments that fit and cost little, the budgets, and what not to do.
 - [Examples/M3ATgarments/](Examples/M3ATgarments/): a retexture and a gene part, as they would sit in a mod's `M3ATgarments` folder.
 
-The tools are in M3AT's repository, https://github.com/MaruMirai/M3AT, in its `modding/` folder (download it as a ZIP, or `git clone` it):
+The tools come with M3AT, in its mod folder's `Tools/modding/` (nothing to download; they match the M3AT they came with). They are also in M3AT's repository, https://github.com/MaruMirai/M3AT, in `modding/`, which follows the work in progress:
 - `m3at_loops.py`: the loop tool (Blender from the command line, no clicking), on M3AT's own loops and garments (`anim_scripts/loop_garments/`).
 - `m3at_garment_kit.py`: the Blender add-on for everything by hand.
 - `m3at_headless_garment.py`: a quick garment from the body's faces by bone, from the command line.

@@ -61,10 +61,27 @@ namespace M3AT
             return IsoRim.ViewPose.Orbit(new Vector3(focus.x, 0f, focus.z), yaw, Mathf.Clamp(IsoRim.IsoRimMod.Settings.isoPitch, 1f, 89f), false, orthoSize);
         }
 
+        // The photos come from the main view by default (2026-12-14 night): the main camera put on the photo's pose
+        // (Pose returns showMainPose) and the window's picture taken (Api.RequestSceneImage, no interface), at the window's
+        // own size. IsoRim's offscreen photo (Api.CaptureView) makes no scene grabs, so our screen-space outline came out
+        // there as a plain lighter silhouette with no lines inside the figure or at clothing edges: every gallery photo of
+        // 2026-12-10 had it. M3AT_SHOW_VIEW=photo takes them the old way (2560x1440 whatever the window).
+        private static IsoRim.ViewPose? showMainPose;
+
+        private static bool ShowMainView()
+        {
+            return LaunchEnv.Get("M3AT_SHOW_VIEW") != "photo";
+        }
+
         private static IEnumerator ShowPhoto(string name, IsoRim.ViewPose view)
         {
             ClearMotes();
             ClearFlecks();
+            if (ShowMainView())
+            {
+                yield return ShowMainPhoto(name, view);
+                yield break;
+            }
             yield return null;
             yield return null;
             string file = Path.Combine(showDir, name + ".png");
@@ -89,6 +106,43 @@ namespace M3AT
             else
             {
                 Note("show: photo not taken: " + name);
+            }
+        }
+
+        private static IEnumerator ShowMainPhoto(string name, IsoRim.ViewPose view)
+        {
+            showMainPose = view;
+            float fovWas = cutViewFov;
+            // A few frames for the view to settle on the pose (the map's drawing is only made again where the main view
+            // looks, and the outline's grabs follow the camera).
+            for (int i = 0; i < 4; i++)
+            {
+                yield return null;
+            }
+            string file = Path.Combine(showDir, name + ".png");
+            bool done = false;
+            bool asked = IsoRim.Api.RequestSceneImage(tex =>
+            {
+                if (tex != null)
+                {
+                    File.WriteAllBytes(file, tex.EncodeToPNG());
+                    UnityEngine.Object.Destroy(tex);
+                }
+                done = true;
+            }, new IsoRim.SceneImageOptions { IncludeOverlays = false });
+            for (int i = 0; asked && i < 200 && !done; i++)
+            {
+                yield return null;
+            }
+            showMainPose = null;
+            cutViewFov = fovWas;
+            if (asked && done)
+            {
+                showTaken++;
+            }
+            else
+            {
+                Note("show: main view picture not taken: " + name);
             }
         }
 
@@ -841,6 +895,7 @@ namespace M3AT
             public float[] hours = { 10.5f, 18.8f };
             public float? heroYaw;                // the hero's camera turned so (else found from its facing)
             public Func<bool> ready;
+            public float realRun;                 // seconds run unpaused after settling (a weapon's draw from its holster moves only so)
         }
 
         // A perspective view of the scene's focus (lifted height), yaw, pitch, distance; shift moves the point looked at.
@@ -861,6 +916,20 @@ namespace M3AT
             HideFireSmoke(true);
             bool oneWas = oneView;
             oneView = true;
+            // On a loaded save (`showcase --load <save>`, 2026-12-14 night): the scenes staged in its own land, the colony
+            // tidied first (enemies gone, its people undrafted and healed) and kept out of the way by HoldOthersAway.
+            bool onSave = quickTestGame != null;
+            if (onSave)
+            {
+                CloseMessageBoxes();
+                ShowTidyColony();
+                Note("showcase on a loaded save: patch at " + middle);
+            }
+            if (only == "knockback")
+            {
+                yield return ShowSafe(ShowKnockback(onSave), "showcase knockback");
+                File.WriteAllText(Path.Combine(outDir, "report.md"), report.ToString());
+            }
             foreach ((string name, Func<ShowScene> make) in ShowScenes())
             {
                 if (only != null && only != name)
@@ -869,13 +938,34 @@ namespace M3AT
                 }
                 ClearPatch();
                 ClearRock(18f);
-                ShowClearAround(18f);
+                ShowEndZone();
+                if (onSave)
+                {
+                    ShowClearTrees(14f);   // (the colony and its forest kept as the background)
+                }
+                else
+                {
+                    ShowClearAround(18f);
+                    if (ShowMainView())
+                    {
+                        CutClearBuildings(45f);   // (the quick test base's grey walls filled the backgrounds)
+                    }
+                }
                 PutOutSmoke(20f);
                 PreviewAnimalsAway();
                 ShowScene s = null;
                 try
                 {
                     s = make();
+                    if (s != null)
+                    {
+                        if (onSave)
+                        {
+                            ShowSendAway();
+                        }
+                        ShowSowGrass(18f);
+                        showGrassClear = 0f;
+                    }
                 }
                 catch (Exception e)
                 {
@@ -894,6 +984,7 @@ namespace M3AT
                 WalkFigures.TalkTestClip = null;
                 File.WriteAllText(Path.Combine(outDir, "report.md"), report.ToString());
             }
+            ShowEndZone();
             oneView = oneWas;
             HideFireSmoke(false);
             IsoRim.IsoRimMod.Settings.treesNearColonists = thinWas;
@@ -906,6 +997,24 @@ namespace M3AT
         private static IEnumerator ShowScenePhotos(ShowScene s)
         {
             string name = s.name;
+            // M3AT_SHOW_SCENE_HOURS (2026-12-14 night): every scene's hours, comma separated, in place of its own (14.5 is
+            // midday-bright with the sun in the west, so the cameras looking north miss IsoRim's sun glare rings).
+            string hoursArg = LaunchEnv.Get("M3AT_SHOW_SCENE_HOURS");
+            if (!string.IsNullOrEmpty(hoursArg))
+            {
+                List<float> wanted = new List<float>();
+                foreach (string part in hoursArg.Split(','))
+                {
+                    if (float.TryParse(part.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float h))
+                    {
+                        wanted.Add(h);
+                    }
+                }
+                if (wanted.Count > 0)
+                {
+                    s.hours = wanted.ToArray();
+                }
+            }
             for (int h = 0; h < s.hours.Length; h++)
             {
                 ShowHour(s.hours[h]);
@@ -923,6 +1032,12 @@ namespace M3AT
                     }
                     yield return ShowWaitHair();
                     yield return WaitReal(1f);
+                    if (s.realRun > 0f)
+                    {
+                        float end = Time.realtimeSinceStartup + s.realRun;
+                        yield return Unpaused(null, () => Time.realtimeSinceStartup >= end, s.realRun + 1f);
+                        s.each?.Invoke();
+                    }
                 }
                 string hour = "h" + Mathf.RoundToInt(s.hours[h] * 10f).ToString("D3");
                 for (int m = 0; m < s.moments; m++)
@@ -943,6 +1058,11 @@ namespace M3AT
                         Vector3 at = DrawnAt(s.hero);
                         float? yaw = s.heroYaw ?? ShowFaceYaw(s.hero, 2.6f, 8f, 20f);
                         yield return ShowPhoto(name + "_" + hour + "_m" + m + "_hero", ShowEye(new Vector3(at.x, 0.62f, at.z), yaw ?? 0f, 8f, 2.6f));
+                        if (ShowMainView())
+                        {
+                            // (the gallery's close shots: a three-quarter view a little from above, as a player's freecam)
+                            yield return ShowPhoto(name + "_" + hour + "_m" + m + "_hero2", ShowEye(new Vector3(at.x, 0.6f, at.z), (yaw ?? 0f) + 32f, 16f, 3.1f));
+                        }
                     }
                     if (m == 0)
                     {
@@ -975,6 +1095,8 @@ namespace M3AT
                 ("mechs", ShowMechs), ("room", ShowRoomLife), ("work", ShowWork), ("bodies", ShowBodies),
                 ("fashion", ShowFashion), ("wedding", ShowWedding), ("carry", ShowCarry), ("children", ShowChildren),
                 ("xenotypes", ShowXenotypes), ("races", ShowRaces), ("pool", ShowPool), ("wade", ShowWade),
+                ("baby", ShowBaby), ("hurt", ShowHurt), ("beards", ShowBeards), ("hats", ShowHats), ("fish", ShowFish),
+                ("limbs", ShowLimbs),
             };
         }
 
@@ -1927,6 +2049,723 @@ namespace M3AT
             ShowView(s, "a", -20f, 10f, 5f, 0.5f);
             ShowView(s, "b", 25f, 14f, 6f, 0.5f);
             return s;
+        }
+        // ---- 2026-12-14 night (2_screenshots): grass, and scenes for the rest of the current gallery ----
+
+        private static Zone showZone;
+        private static float showGrassClear;   // (cells round the middle left without sown grass: the limbs and the knockback, so the legs and the thrown body show)   // (the fishing scene's zone, taken away before the next scene)
+
+        private static void ShowEndZone()
+        {
+            if (showZone != null)
+            {
+                showZone.Delete(false);
+                showZone = null;
+            }
+        }
+
+        // On a save: its own colonists sent well out of the pictures (HoldOthersAway's place, 18 cells off, was in the
+        // wide views' backgrounds as a crowd), and the filth of earlier scenes (blood) mopped up round the patch.
+        private static void ShowSendAway()
+        {
+            foreach (Pawn p in map.mapPawns.FreeColonistsSpawned.ToList())
+            {
+                if (spawned.Contains(p) || p.carryTracker == null)
+                {
+                    continue;
+                }
+                if (p.Position.DistanceTo(middle) < 40f)
+                {
+                    IntVec3 far = CellFinder.RandomClosewalkCellNear(middle + new IntVec3(middle.x > map.Size.x / 2 ? -50 : 50, 0, 0), map, 8);
+                    p.Position = far;
+                    p.Notify_Teleported();
+                }
+                Hold(p);
+            }
+            foreach (Thing t in GenRadial.RadialDistinctThingsAround(middle, map, 16f, true).ToList())
+            {
+                if (t is Filth && !t.Destroyed)
+                {
+                    t.Destroy();
+                }
+            }
+        }
+
+        // Trees and bushes within radius taken away (they stood in front of the cameras); grass and the colony's buildings kept.
+        private static void ShowClearTrees(float radius)
+        {
+            foreach (Thing t in GenRadial.RadialDistinctThingsAround(middle, map, radius, true).ToList())
+            {
+                if (!t.Destroyed && !spawned.Contains(t) && t is Plant plant && plant.def.plant != null
+                    && (plant.def.plant.IsTree || plant.def.plant.visualSizeRange.max > 0.9f && !plant.def.defName.Contains("Grass")))
+                {
+                    t.Destroy();
+                }
+            }
+        }
+
+        // Grass sown round the scene after it is set up (the gallery's pictures stand in grass; the scenes cleared every
+        // plant within 18 cells, which left bare ground). Thinner near the middle, so less of the figures is hidden.
+        // M3AT_SHOW_GRASS=0 leaves the ground bare as before.
+        private static void ShowSowGrass(float radius)
+        {
+            if (LaunchEnv.Get("M3AT_SHOW_GRASS") == "0")
+            {
+                return;
+            }
+            ThingDef grass = DefDatabase<ThingDef>.GetNamedSilentFail("Plant_Grass");
+            ThingDef tall = DefDatabase<ThingDef>.GetNamedSilentFail("Plant_TallGrass");
+            if (grass == null)
+            {
+                return;
+            }
+            if (showGrassClear > 0f)
+            {
+                // (the land's own grass there too: on the save the meadow's hid the legs)
+                foreach (Thing t in GenRadial.RadialDistinctThingsAround(middle, map, showGrassClear, true).ToList())
+                {
+                    if (t is Plant && !t.Destroyed && !spawned.Contains(t))
+                    {
+                        t.Destroy();
+                    }
+                }
+            }
+            Rand.PushState(20261214);
+            try
+            {
+                foreach (IntVec3 c in GenRadial.RadialCellsAround(middle, radius, true))
+                {
+                    if (!c.InBounds(map) || c.GetEdifice(map) != null || c.GetPlant(map) != null || c.GetFirstPawn(map) != null
+                        || c.GetFirstItem(map) != null || c.GetTerrain(map).IsWater || c.GetTerrain(map).fertility < 0.5f)
+                    {
+                        continue;
+                    }
+                    if (c.DistanceTo(middle) < showGrassClear || !Rand.Chance(c.DistanceTo(middle) < 5f ? 0.3f : 0.6f))
+                    {
+                        continue;
+                    }
+                    bool far = c.DistanceTo(middle) > 7f;   // (tall grass near the middle stood in front of the close cameras)
+                    Plant plant = (Plant)GenSpawn.Spawn(ThingMaker.MakeThing(far && tall != null && Rand.Chance(0.15f) ? tall : grass), c, map);
+                    plant.Growth = far ? Rand.Range(0.45f, 1f) : Rand.Range(0.3f, 0.6f);
+                }
+            }
+            finally
+            {
+                Rand.PopState();
+            }
+        }
+
+        // A mother holding her baby (Biotech), the father beside her talking.
+        private static ShowScene ShowBaby()
+        {
+            if (!ModsConfig.BiotechActive)
+            {
+                return null;
+            }
+            Pawn mother = CutPawn(middle, new CutLook { gender = Gender.Female, age = 27, hair = "Bob", hairColour = "#2a1a12", skin = "#c08a62",
+                wear = new[] { ("Apparel_BasicShirt", "#7a9ab0"), ("Apparel_Pants", "#4a3a2a") } });
+            Pawn father = CutPawn(middle + new IntVec3(-1, 0, 1), new CutLook { gender = Gender.Male, age = 30, hair = "Wavy", hairColour = "#3a2416", beard = "Full",
+                wear = new[] { ("Apparel_CollarShirt", "#d8d0b8"), ("Apparel_Pants", "#3a4a3a") } });
+            Pawn baby = PawnGenerator.GeneratePawn(new PawnGenerationRequest(PawnKindDefOf.Colonist, Faction.OfPlayer,
+                fixedBiologicalAge: 0.6f, fixedChronologicalAge: 0.6f, developmentalStages: DevelopmentalStage.Baby));
+            Spawn(baby, middle + IntVec3.East);
+            HoldOthersAway(mother, father, baby);
+            Job wait = JobMaker.MakeJob(JobDefOf.Wait, 100000);
+            wait.playerForced = true;
+            mother.jobs.StartJob(wait, JobCondition.InterruptForced);
+            mother.carryTracker.TryStartCarry(baby, 1, false);
+            Hold(father);
+            int turn = -1;
+            ShowScene s = new ShowScene
+            {
+                name = "baby",
+                hero = mother,
+                heroYaw = 15f,
+                focus = () => DrawnAt(mother) + new Vector3(-0.4f, 0f, 0.3f),
+                each = () =>
+                {
+                    mother.Rotation = Rot4.South;
+                    father.Rotation = Rot4.East;
+                    int now = Find.TickManager.TicksGame / 160;
+                    if (now != turn)
+                    {
+                        turn = now;
+                        WalkFigures.TalkTestPawn = father.thingIDNumber;
+                        WalkFigures.TalkTestClip = turn % 2 == 0 ? "talk" : "talk~2";
+                    }
+                },
+                settle = 60, gap = 80, moments = 2, iso = 4f,
+                hours = new[] { 10.5f, 18.6f },
+            };
+            ShowView(s, "front", 10f, 8f, 3.6f, 0.6f);
+            ShowView(s, "close", -20f, 10f, 2.6f, 0.65f, new Vector3(0.4f, 0f, -0.3f));
+            ShowView(s, "pair", 35f, 12f, 4.2f, 0.6f);
+            return s;
+        }
+
+        // A wounded colonist limping along (cuts on the chest, a cracked jaw, a bruised leg), a friend walking beside her.
+        private static ShowScene ShowHurt()
+        {
+            Pawn hurt = CutPawn(middle + new IntVec3(-3, 0, 0), new CutLook { gender = Gender.Female, age = 23, hair = "Bob", hairColour = "#6a6a70",
+                wear = new[] { ("Apparel_BasicShirt", "#6a90a8"), ("Apparel_Pants", "#5a7088") } });
+            Pawn friend = CutPawn(middle + new IntVec3(-3, 0, 1), new CutLook { gender = Gender.Male, age = 31, hair = "Military", hairColour = "#2a1a12",
+                wear = new[] { ("Apparel_CollarShirt", "#c8b8a0"), ("Apparel_Pants", "#4a4030"), ("Apparel_FlakVest", null) } });
+            BodyPartRecord torso = hurt.RaceProps.body.corePart;
+            for (int k = 0; k < 3; k++)
+            {
+                Hediff cut = HediffMaker.MakeHediff(HediffDefOf.Cut, hurt, torso);
+                cut.Severity = 2.5f;
+                hurt.health.AddHediff(cut, torso);
+            }
+            List<BodyPartRecord> parts = hurt.health.hediffSet.GetNotMissingParts().ToList();
+            BodyPartRecord jaw = parts.FirstOrDefault(r => r.def.defName == "Jaw");
+            HediffDef crack = DefDatabase<HediffDef>.GetNamedSilentFail("Crack");
+            if (jaw != null && crack != null)
+            {
+                Hediff h = HediffMaker.MakeHediff(crack, hurt, jaw);
+                h.Severity = 2f;
+                hurt.health.AddHediff(h, jaw);
+            }
+            BodyPartRecord leg = parts.FirstOrDefault(r => r.def.defName == "Leg");
+            HediffDef bruise = DefDatabase<HediffDef>.GetNamedSilentFail("Bruise");
+            if (leg != null && bruise != null)
+            {
+                Hediff h = HediffMaker.MakeHediff(bruise, hurt, leg);
+                h.Severity = 6f;
+                hurt.health.AddHediff(h, leg);
+            }
+            HoldOthersAway(hurt, friend);
+            bool east = true;
+            ShowScene s = new ShowScene
+            {
+                name = "hurt",
+                hero = hurt,
+                focus = () => DrawnAt(hurt),
+                each = () =>
+                {
+                    if (!hurt.pather.Moving)
+                    {
+                        east = hurt.Position.x < middle.x;
+                        Job go = JobMaker.MakeJob(JobDefOf.Goto, new IntVec3(middle.x + (east ? 3 : -3), 0, middle.z));
+                        go.playerForced = true;
+                        go.locomotionUrgency = LocomotionUrgency.Amble;
+                        hurt.jobs.StartJob(go, JobCondition.InterruptForced);
+                    }
+                    if (!friend.pather.Moving || friend.Position.DistanceTo(hurt.Position) > 2.5f)
+                    {
+                        Job go = JobMaker.MakeJob(JobDefOf.Goto, hurt.Position + new IntVec3(east ? -1 : 1, 0, 1));
+                        go.playerForced = true;
+                        go.locomotionUrgency = LocomotionUrgency.Amble;
+                        friend.jobs.StartJob(go, JobCondition.InterruptForced);
+                    }
+                },
+                settle = 90, gap = 60, moments = 3, iso = 4f,
+                hours = new[] { 10.5f, 18.6f },
+            };
+            ShowView(s, "a", -25f, 9f, 3.8f, 0.6f);
+            ShowView(s, "b", 30f, 12f, 4.2f, 0.6f);
+            return s;
+        }
+
+        // Three bearded men talking round a campfire (the painted beards and the face shading in a low sun).
+        private static ShowScene ShowBeards()
+        {
+            ThingDef fireDef = ThingDef.Named("Campfire");
+            Thing fire = ThingMaker.MakeThing(fireDef, fireDef.MadeFromStuff ? GenStuff.DefaultStuffFor(fireDef) : null);
+            fire.SetFaction(Faction.OfPlayer);
+            fire = Spawn(fire, middle + new IntVec3(0, 0, 1));
+            fire.TryGetComp<CompRefuelable>()?.Refuel(50f);
+            Pawn a = CutPawn(middle + new IntVec3(-1, 0, 0), new CutLook { gender = Gender.Male, age = 34, hair = "Wavy", hairColour = "#a04a20", beard = "Full",
+                wear = new[] { ("Apparel_CollarShirt", "#c8c0a8"), ("Apparel_Pants", "#4a4030"), ("Apparel_Parka", "#5a6a4a") } });
+            Pawn b = CutPawn(middle + new IntVec3(1, 0, 0), new CutLook { gender = Gender.Male, age = 41, hair = "Military", hairColour = "#2a1a12", beard = "Boxed", skin = "#a06a48",
+                wear = new[] { ("Apparel_BasicShirt", "#8a3a2a"), ("Apparel_Pants", "#3a3a40") } });
+            Pawn c = CutPawn(middle + new IntVec3(0, 0, 2), new CutLook { gender = Gender.Male, age = 66, hair = "Curly", hairColour = "#c8c8c8", beard = "Anchor",
+                wear = new[] { ("Apparel_CollarShirt", "#e0d8c8"), ("Apparel_Pants", "#4a3a2a"), ("Apparel_Duster", "#6a4a2a"), ("Apparel_CowboyHat", "#5a3a22") } });
+            HoldOthersAway(a, b, c);
+            Hold(a);
+            Hold(b);
+            Hold(c);
+            int turn = -1;
+            ShowScene s = new ShowScene
+            {
+                name = "beards",
+                hero = a,
+                heroYaw = 250f,
+                focus = () => middle.ToVector3Shifted() + new Vector3(0f, 0f, 0.8f),
+                each = () =>
+                {
+                    a.Rotation = Rot4.East;
+                    b.Rotation = Rot4.West;
+                    c.Rotation = Rot4.South;
+                    int now = Find.TickManager.TicksGame / 150;
+                    if (now != turn)
+                    {
+                        turn = now;
+                        Pawn talker = turn % 3 == 0 ? a : turn % 3 == 1 ? b : c;
+                        WalkFigures.TalkTestPawn = talker.thingIDNumber;
+                        WalkFigures.TalkTestClip = turn % 2 == 0 ? "talk" : "talk~2";
+                    }
+                },
+                settle = 60, gap = 80, moments = 2, iso = 4f,
+                hours = new[] { 10.5f, 18.6f, 18.9f },
+            };
+            ShowView(s, "front", 0f, 9f, 4.6f, 0.62f);
+            ShowView(s, "left", -28f, 8f, 4.2f, 0.62f);
+            ShowView(s, "right", 28f, 8f, 4.2f, 0.62f);
+            return s;
+        }
+
+        // Headgear from other mods built from their sprites (BuiltHats.cs), one per mod as far as there are mods, five people
+        // chatting in a loose row. Skipped when no loaded mod has such headgear.
+        private static ShowScene ShowHats()
+        {
+            // (the models load on the first figure drawn, and BuildsHat needs them: a run starting with this scene had none)
+            HarmonyLib.AccessTools.Method(typeof(WalkFigures), "Ready")?.Invoke(null, null);
+            List<ThingDef> all = DefDatabase<ThingDef>.AllDefsListForReading.Where(d => d.IsApparel && WalkFigures.BuildsHat(d)).ToList();
+            if (all.Count == 0)
+            {
+                Note("showcase hats: no headgear built from sprites in the loaded mods");
+                return null;
+            }
+            List<ThingDef> hats = new List<ThingDef>();
+            foreach (IGrouping<string, ThingDef> g in all.GroupBy(d => d.modContentPack?.PackageId ?? ""))
+            {
+                hats.Add(g.OrderBy(d => d.defName).First());
+            }
+            foreach (ThingDef d in all.OrderBy(d => d.defName))
+            {
+                if (hats.Count >= 5)
+                {
+                    break;
+                }
+                if (!hats.Contains(d))
+                {
+                    hats.Add(d);
+                }
+            }
+            hats = hats.Take(5).ToList();
+            Note("showcase hats: " + string.Join(", ", hats.Select(d => d.defName + " (" + d.modContentPack?.PackageId + ")")));
+            string[] hairs = { "Long", "Wavy", "Bob", "Rockstar", "Braids" };
+            string[] colours = { "#c87a3a", "#2a1a12", "#e0c080", "#4a3020", "#1a1a1a" };
+            string[] shirts = { "#c8b8a0", "#7a9ab0", "#a05a4a", "#6a8a5a", "#d8d0c0" };
+            List<Pawn> row = new List<Pawn>();
+            for (int i = 0; i < hats.Count; i++)
+            {
+                row.Add(CutPawn(middle + new IntVec3(i - hats.Count / 2, 0, i % 2), new CutLook { gender = i % 2 == 0 ? Gender.Female : Gender.Male, age = 24 + 4 * i,
+                    hair = hairs[i], hairColour = colours[i], wear = new[] { ("Apparel_CollarShirt", shirts[i]), ("Apparel_Pants", "#3a3a40"), (hats[i].defName, (string)null) } }));
+            }
+            HoldOthersAway(row.ToArray());
+            foreach (Pawn p in row)
+            {
+                Hold(p);
+            }
+            int turn = -1;
+            ShowScene s = new ShowScene
+            {
+                name = "hats",
+                hero = row[0],
+                heroYaw = 20f,
+                focus = () => middle.ToVector3Shifted() + new Vector3(0f, 0f, 0.5f),
+                each = () =>
+                {
+                    foreach (Pawn p in row)
+                    {
+                        p.Rotation = Rot4.South;
+                    }
+                    int now = Find.TickManager.TicksGame / 150;
+                    if (now != turn && row.Count >= 2)
+                    {
+                        turn = now;
+                        Pawn talker = row[turn % row.Count];
+                        WalkFigures.TalkTestPawn = talker.thingIDNumber;
+                        WalkFigures.TalkTestClip = turn % 2 == 0 ? "talk" : "talk~2";
+                    }
+                },
+                settle = 60, gap = 80, moments = 2, iso = 4.5f,
+            };
+            ShowView(s, "front", 0f, 8f, 6.5f, 0.62f);
+            ShowView(s, "closeL", -10f, 7f, 3.6f, 0.65f, new Vector3(-1.5f, 0f, 0f));
+            ShowView(s, "closeR", 10f, 7f, 3.6f, 0.65f, new Vector3(1.5f, 0f, 0f));
+            return s;
+        }
+
+        // Fishing (Odyssey): a pond laid north of the patch with a fishing zone on it, two colonists fishing from its bank.
+        private static ShowScene ShowFish()
+        {
+            JobDef fishJob = DefDatabase<JobDef>.GetNamedSilentFail("Fish");
+            TerrainDef deep = DefDatabase<TerrainDef>.GetNamedSilentFail("WaterDeep") ?? DefDatabase<TerrainDef>.GetNamedSilentFail("WaterChestDeep");
+            TerrainDef shallow = DefDatabase<TerrainDef>.GetNamedSilentFail("WaterShallow");
+            if (!ModsConfig.OdysseyActive || fishJob == null || deep == null || shallow == null)
+            {
+                return null;
+            }
+            Zone_Fishing zone = new Zone_Fishing(map.zoneManager);
+            map.zoneManager.RegisterZone(zone);
+            showZone = zone;
+            for (int x = -7; x <= 7; x++)
+            {
+                for (int z = 1; z <= 9; z++)
+                {
+                    IntVec3 c = middle + new IntVec3(x, 0, z);
+                    if (!c.InBounds(map) || c.GetEdifice(map) != null)
+                    {
+                        continue;
+                    }
+                    bool edge = Mathf.Abs(x) == 7 || z == 9;   // (deep right up to the bank: the spot must touch the stand cell)
+                    floors.Add(new KeyValuePair<IntVec3, TerrainDef>(c, c.GetTerrain(map)));
+                    map.terrainGrid.SetTerrain(c, edge ? shallow : deep);
+                    if (!edge)
+                    {
+                        zone.AddCell(c);
+                    }
+                }
+            }
+            Pawn a = CutPawn(middle + new IntVec3(-1, 0, 0), new CutLook { gender = Gender.Female, age = 22, hair = "Braids", hairColour = "#d0d0d8",
+                wear = new[] { ("Apparel_BasicShirt", "#4a4a50"), ("Apparel_Pants", "#6a5a40"), ("Apparel_Parka", "#8a2a2a") } });
+            Pawn b = CutPawn(middle + new IntVec3(3, 0, 0), new CutLook { gender = Gender.Male, age = 52, hair = "Curly", hairColour = "#8a8a8a", beard = "Full",
+                wear = new[] { ("Apparel_CollarShirt", "#d0c8b0"), ("Apparel_Pants", "#3a4a3a"), ("Apparel_CowboyHat", "#6a4a2a") } });
+            HoldOthersAway(a, b);
+            a.jobs.debugLog = LaunchEnv.Get("M3AT_SHOW_FISHLOG") == "1";   // (the game's own log of a's jobs starting and ending)
+            int fishTries = 0;
+            ShowScene s = new ShowScene
+            {
+                name = "fish",
+                hero = a,
+                heroYaw = 205f,
+                focus = () => middle.ToVector3Shifted() + new Vector3(1f, 0f, 0.8f),
+                each = () =>
+                {
+                    foreach ((Pawn p, int x) in new[] { (a, -1), (b, 3) })
+                    {
+                        // (Dubs Bad Hygiene's needs kept full: its washAtCell job took both into the pond instead)
+                        foreach (Need need in p.needs?.AllNeeds ?? new List<Need>())
+                        {
+                            if (need.def.defName == "Hygiene" || need.def.defName == "Bladder" || need.def.defName == "DBHThirst")
+                            {
+                                need.CurLevelPercentage = 1f;
+                            }
+                        }
+                        if (p.CurJobDef != fishJob)
+                        {
+                            fishTries++;
+                            if (fishTries == 3 || fishTries == 60)
+                            {
+                                Note("showcase fish: " + p.LabelShort + " not fishing (try " + fishTries + "): job " + (p.CurJobDef?.defName ?? "none")
+                                    + ", at " + p.Position + ", spot " + (middle + new IntVec3(x, 0, 1)).GetTerrain(map)?.defName + " zone "
+                                    + ((middle + new IntVec3(x, 0, 1)).GetZone(map)?.label ?? "none") + ", can reserve "
+                                    + p.CanReserve(middle + new IntVec3(x, 0, 1), 1, -1, ReservationLayerDefOf.Floor));
+                            }
+                            Job job = JobMaker.MakeJob(fishJob, middle + new IntVec3(x, 0, 1), middle + new IntVec3(x, 0, 0));
+                            job.playerForced = true;
+                            p.jobs.StartJob(job, JobCondition.InterruptForced);
+                        }
+                    }
+                },
+                ready = () => a.CurJobDef == fishJob && !a.pather.Moving,
+                settle = 120, gap = 80, moments = 2, iso = 5f,
+                hours = new[] { 10.5f, 18.6f },
+            };
+            ShowView(s, "bank", 200f, 12f, 5f, 0.5f);
+            ShowView(s, "side", 255f, 10f, 4.5f, 0.5f, new Vector3(-1f, 0f, 0f));
+            ShowView(s, "back", 20f, 16f, 5.5f, 0.5f);
+            return s;
+        }
+        // ---- 2026-12-14 (Maru, after the night): the knockback and the prosthetic limbs of the current gallery ----
+
+        // Facial Animation's face parts set by their controllers' FaceTypeDefName (as CutSetMouths does a mouth), once its
+        // controllers exist (they are made on the first draws): true when every controller was found.
+        private static int showFaceTries;
+
+        private static bool ShowFaceParts(Pawn p, params (string comp, string def)[] parts)
+        {
+            bool all = true;
+            List<string> done = new List<string>();
+            foreach ((string comp, string def) in parts)
+            {
+                ThingComp c = p.AllComps.FirstOrDefault(x => x.GetType().Name == comp);
+                System.Reflection.PropertyInfo byName = c?.GetType().GetProperty("FaceTypeDefName");
+                if (byName == null)
+                {
+                    all = false;
+                    continue;
+                }
+                string had = null;
+                try
+                {
+                    had = (string)byName.GetValue(c);
+                    byName.SetValue(c, def);
+                    c.GetType().GetMethod("SetDirty")?.Invoke(c, null);
+                    c.GetType().GetMethod("ReloadIfNeed")?.Invoke(c, null);
+                    done.Add(comp + " " + had + " -> " + byName.GetValue(c));
+                }
+                catch (Exception e)
+                {
+                    // (its controllers aren't ready until the face has been drawn: tried again next tick, the failure
+                    // noted only if it goes on)
+                    all = false;
+                    if (++showFaceTries != 300)
+                    {
+                        continue;
+                    }
+                    Exception inner = e.InnerException ?? e;
+                    // (which face type defs of that kind are loaded, by their class's name: LidTypeDef for the lids)
+                    string kind = comp.Replace("ControllerComp", "TypeDef");
+                    List<string> loaded = new List<string>();
+                    foreach (Type dt in GenTypes.AllSubclassesNonAbstract(typeof(Def)).Where(dt => dt.Name == kind))
+                    {
+                        System.Collections.IEnumerable defsOf = (System.Collections.IEnumerable)typeof(DefDatabase<>).MakeGenericType(dt).GetProperty("AllDefs").GetValue(null);
+                        foreach (Def d in defsOf)
+                        {
+                            loaded.Add(d.defName);
+                        }
+                    }
+                    Note("face part " + comp + " " + def + " not set (had " + had + "): " + inner.GetType().Name + ": " + inner.Message
+                        + "; loaded " + kind + ": " + string.Join(" ", loaded));
+                }
+            }
+            if (all)
+            {
+                Note("face parts of " + p.LabelShort + ": " + string.Join(", ", done));
+            }
+            return all;
+        }
+
+        // Her hair, of her length and look, from the test mod list's hair mods: Gloomy Hair mk2's longB (brown, wavy, shoulder
+        // length, the closest of those tried: AFU's F012 and F035 and Gloomy's longF hung over the eyes), else AFU's F012;
+        // M3AT_SHOW_LIMBS_HAIR another; Cleopatra or Bob without the mods.
+        private static string LimbsHair()
+        {
+            foreach (string name in new[] { LaunchEnv.Get("M3AT_SHOW_LIMBS_HAIR"), "longB", "AFUhairF012", "Cleopatra", "Bob" })
+            {
+                if (!string.IsNullOrEmpty(name) && DefDatabase<HairDef>.GetNamedSilentFail(name) != null)
+                {
+                    return name;
+                }
+            }
+            return "Bob";
+        }
+
+        // A body part of this pawn by its def's name and side ("L"/"R"), or null.
+        private static BodyPartRecord ShowPart(Pawn p, string def, string side)
+        {
+            foreach (BodyPartRecord part in p.RaceProps.body.AllParts)
+            {
+                if (part.def.defName == def && WalkFigures.SideOf(part) == side)
+                {
+                    return part;
+                }
+            }
+            return null;
+        }
+
+        // One woman in only a shirt with archotech and bionic parts alternating (Maru's own gallery picture): left arm
+        // archotech, right arm bionic, left leg bionic, right leg archotech, an eye of each; drafted with a sword.
+        private static ShowScene ShowLimbs()
+        {
+            string sword = DefDatabase<ThingDef>.GetNamedSilentFail("MeleeWeapon_MonoSword") != null ? "MeleeWeapon_MonoSword" : "MeleeWeapon_LongSword";
+            // (as Maru's "Hermine" of the current gallery, read off the picture: dark brown bob with a fringe, pale skin, a navy
+            // shirt and nothing else; she was a quick test colonist, in no save)
+            // Hair of her length (shoulder length with a fringe); her face parts from Facial Animation - Retexture, matched to the
+            // picture: the flat half-closed lid, the short brow, the small wavy mouth (ShowFaceParts, once the face is drawn).
+            Pawn a = CutPawn(middle, new CutLook { gender = Gender.Female, body = "Female", age = 22,
+                hair = LimbsHair(), hairColour = "#5a3822", skin = "#f0d6c4",
+                wear = new[] { ("Apparel_BasicShirt", "#2c3654"), ("Apparel_ShortShorts", "#3a3a42") }, weapon = sword });   // (shorts: Maru, 2026-12-14)
+            bool faced = false;
+            string[][] parts =
+            {
+                new[] { "ArchotechArm", "Shoulder", "L" }, new[] { "BionicArm", "Shoulder", "R" },
+                new[] { "BionicLeg", "Leg", "L" }, new[] { "ArchotechLeg", "Leg", "R" },
+                new[] { "ArchotechEye", "Eye", "L" }, new[] { "BionicEye", "Eye", "R" },
+            };
+            List<string> fitted = new List<string>();
+            foreach (string[] f in parts)
+            {
+                HediffDef def = DefDatabase<HediffDef>.GetNamedSilentFail(f[0]);
+                BodyPartRecord part = ShowPart(a, f[1], f[2]);
+                if (def != null && part != null)
+                {
+                    a.health.AddHediff(def, part);
+                    fitted.Add(f[0] + " " + f[2]);
+                }
+            }
+            showGrassClear = 3.5f;
+            Note("showcase limbs: " + string.Join(", ", fitted) + "; " + WalkFigures.AutoLimbs(a) + "; body " + a.story?.bodyType?.defName
+                + ", hair " + a.story?.hairDef?.defName);
+            a.skills.GetSkill(SkillDefOf.Melee).Level = 20;
+            HoldOthersAway(a);
+            a.drafter.Drafted = true;
+            ShowScene s = new ShowScene
+            {
+                name = "limbs",
+                hero = a,
+                heroYaw = 190f,
+                focus = () => DrawnAt(a),
+                each = () =>
+                {
+                    if (!faced)
+                    {
+                        faced = ShowFaceParts(a, ("LidControllerComp", LaunchEnv.Get("M3AT_SHOW_LIMBS_LID") ?? "LidSharpest"), ("BrowControllerComp", "BrowShort"),
+                            ("MouthControllerComp", "MouthImpish"));
+                    }
+                    // (kept drafted and standing: in one run she undrafted and walked off with the sword on her back)
+                    if (!a.Drafted)
+                    {
+                        a.drafter.Drafted = true;
+                    }
+                    if (a.pather.Moving)
+                    {
+                        a.pather.StopDead();
+                    }
+                    a.Rotation = Rot4.North;
+                },
+                settle = 60, gap = 60, moments = 2, iso = 3.5f, realRun = 2.5f,
+            };
+            ShowView(s, "front", 180f, 10f, 2.8f, 0.6f);
+            ShowView(s, "left", 145f, 11f, 2.8f, 0.6f);
+            ShowView(s, "right", 215f, 11f, 2.8f, 0.6f);
+            ShowView(s, "full", 195f, 13f, 3.6f, 0.55f);
+            return s;
+        }
+
+        // The knockback (Maru: show off the ragdoll fling): a knight with a legendary plasteel warhammer and melee 20 strikes
+        // down hurt, unarmed raiders one after another; each falling blow throws the body (Flings, the ragdoll). The game
+        // runs at normal speed in slices, paused for each photo, as a ragdoll steps on frame time times the game's speed
+        // (stepped ticks leave it standing). Each round is seen from one of three cameras across the blow's way.
+        private static IEnumerator ShowKnockback(bool onSave)
+        {
+            ClearPatch();
+            ClearRock(18f);
+            if (onSave)
+            {
+                ShowClearTrees(14f);
+            }
+            else
+            {
+                ShowClearAround(18f);
+                CutClearBuildings(45f);
+            }
+            PutOutSmoke(20f);
+            PreviewAnimalsAway();
+            ShowFolder("show_knockback");
+            List<float> hours = new List<float>();
+            foreach (string part in (LaunchEnv.Get("M3AT_SHOW_SCENE_HOURS") ?? "14.5").Split(','))
+            {
+                if (float.TryParse(part.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float h))
+                {
+                    hours.Add(h);
+                }
+            }
+            ShowHour(hours.Count > 0 ? hours[0] : 14.5f);
+            IntVec3 knightAt = middle + new IntVec3(-2, 0, 0);
+            Pawn knight = CutPawn(knightAt, new CutLook { gender = Gender.Male, age = 35, hair = "Military", hairColour = "#2a1a12", beard = "Full",
+                wear = new[] { ("Apparel_BasicShirt", "#d8d0c0"), ("Apparel_Pants", "#3a3a40"), ("Apparel_PlateArmor", null) } });
+            ThingDef hammerDef = DefDatabase<ThingDef>.GetNamedSilentFail("MeleeWeapon_Warhammer") ?? DefDatabase<ThingDef>.GetNamedSilentFail("MeleeWeapon_Mace");
+            if (hammerDef != null)
+            {
+                ThingWithComps hammer = (ThingWithComps)ThingMaker.MakeThing(hammerDef, hammerDef.MadeFromStuff ? (ThingDefOf.Plasteel.stuffProps != null ? ThingDefOf.Plasteel : GenStuff.DefaultStuffFor(hammerDef)) : null);
+                hammer.TryGetComp<CompQuality>()?.SetQuality(QualityCategory.Legendary, ArtGenerationContext.Colony);
+                knight.equipment.DestroyAllEquipment();
+                knight.equipment.AddEquipment(hammer);
+            }
+            knight.skills.GetSkill(SkillDefOf.Melee).Level = 20;
+            HoldOthersAway(knight);
+            if (onSave)
+            {
+                ShowSendAway();
+            }
+            showGrassClear = 4.5f;
+            ShowSowGrass(18f);
+            showGrassClear = 0f;
+            knight.drafter.Drafted = true;
+            yield return ShowStep(30);
+            yield return ShowWaitHair();
+            int rounds = 8;
+            int.TryParse(LaunchEnv.Get("M3AT_SHOW_KNOCKS"), out int asked);
+            if (asked > 0)
+            {
+                rounds = asked;
+            }
+            float[] yaws = { 180f, 150f, 210f };   // (from the north: the afternoon sun's glare rings were in the views from the south)
+            for (int r = 0; r < rounds; r++)
+            {
+                if (knight.Dead || knight.Downed)
+                {
+                    Note("knockback: the knight went down");
+                    break;
+                }
+                ShowHeal(knight);
+                ShowClearSky();
+                // (loose items gone first: dropped gear and ammo stood under the knight's feet)
+                foreach (Thing t in GenRadial.RadialDistinctThingsAround(middle, map, 12f, true).ToList())
+                {
+                    if (t.def.category == ThingCategory.Item && !t.Destroyed)
+                    {
+                        t.Destroy();
+                    }
+                }
+                // A raider two cells east, unarmed and hurt (pain near the edge), so one hammer blow puts him down.
+                Pawn victim = NewRaider(r % 2 == 0 ? "Pirate" : "Mercenary_Slasher", knight.Position + new IntVec3(2, 0, 0), false);
+                victim.equipment?.DestroyAllEquipment();
+                BodyPartRecord torso = victim.RaceProps.body.corePart;
+                for (int k = 0; k < 12 && victim.health.hediffSet.PainTotal < 0.55f; k++)
+                {
+                    Hediff bruise = HediffMaker.MakeHediff(DefDatabase<HediffDef>.GetNamedSilentFail("Bruise") ?? HediffDefOf.Cut, victim, torso);
+                    bruise.Severity = 3f;
+                    victim.health.AddHediff(bruise, torso);
+                }
+                victim.Rotation = Rot4.West;
+                Hold(victim);
+                knight.Rotation = Rot4.East;
+                float yaw = yaws[r % yaws.Length];
+                Vector3 mid = knightAt.ToVector3Shifted() + new Vector3(2.2f, 0f, 0f);
+                // The camera set before the blow (the main view waits on its pose), the knight sent at him.
+                IsoRim.ViewPose view = ShowEye(new Vector3(mid.x, 0.6f, mid.z), yaw, 9f, 5.2f);
+                yield return ShowPhoto("knock_r" + r + "_y" + yaw.ToString("000") + "_ready", view);
+                KeepAttacking(knight, new[] { victim }, true);
+                yield return Unpaused(null, () => victim.Dead || victim.Downed || knight.Downed, 25f);
+                if (!(victim.Dead || victim.Downed))
+                {
+                    Note("knockback: round " + r + ": the raider stayed up");
+                    victim.Destroy();
+                    continue;
+                }
+                int hit = Find.TickManager.TicksGame;
+                IntVec3 from = victim.Position;
+                yield return ShowPhoto("knock_r" + r + "_y" + yaw.ToString("000") + "_t00", view);
+                foreach (int t in new[] { 3, 6, 10, 15, 22, 32, 50 })
+                {
+                    int until = hit + t;
+                    yield return Unpaused(null, () => Find.TickManager.TicksGame >= until, 5f);
+                    Vector3 at = victim.Dead && victim.Corpse != null ? victim.Corpse.DrawPos : victim.DrawPos;
+                    // (the camera follows the body a little, so a long throw stays in the picture)
+                    Vector3 f = Vector3.Lerp(mid, new Vector3(at.x, 0f, at.z), 0.4f);
+                    yield return ShowPhoto("knock_r" + r + "_y" + yaw.ToString("000") + "_t" + (Find.TickManager.TicksGame - hit).ToString("D2"),
+                        ShowEye(new Vector3(f.x, 0.6f, f.z), yaw, 9f, 5.2f));
+                }
+                IntVec3 to = victim.Dead && victim.Corpse != null ? victim.Corpse.Position : victim.Position;
+                Note("knockback round " + r + ": " + (victim.Dead ? "killed" : "downed") + ", thrown " + from + " -> " + to
+                    + " (flingBodies " + WalkFigures.FlingBodies + ", ragdolls " + WalkFigures.Ragdolls + ")");
+                if (victim.Dead)
+                {
+                    victim.Corpse?.Destroy();
+                }
+                else if (!victim.Destroyed)
+                {
+                    victim.Destroy();
+                }
+                ClearBodies();
+                foreach (Thing t in GenRadial.RadialDistinctThingsAround(middle, map, 12f, true).ToList())
+                {
+                    if ((t is Filth || t.def.category == ThingCategory.Item) && !t.Destroyed && !spawned.Contains(t))
+                    {
+                        t.Destroy();
+                    }
+                }
+                knight.jobs.EndCurrentJob(JobCondition.InterruptForced);
+                knight.Position = knightAt;
+                knight.Notify_Teleported();
+                yield return ShowStep(10);
+            }
         }
     }
 }

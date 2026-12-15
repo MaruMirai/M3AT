@@ -592,7 +592,10 @@ namespace M3AT
             return outPx;
         }
 
-        private static Texture EdgeTexture(Color32[] px, int n, byte kind, string name)
+        // A grey mask's copy's texels (the lid cover's), kept for CoverMask to lay a furred pawn's coat into.
+        private static readonly Dictionary<Texture, Color32[]> greyMaskTexels = new Dictionary<Texture, Color32[]>();
+
+        private static Texture EdgeTexture(Color32[] px, int n, byte kind, string name, bool keep = true)
         {
             Color32 mark = new Color32(255, 0, kind, 0);
             px[0] = mark;
@@ -605,6 +608,10 @@ namespace M3AT
             t.filterMode = FilterMode.Trilinear;
             t.SetPixels32(px);
             t.Apply(true, true);
+            if (keep && (kind == EdgeGreyMask || kind == EdgeGreyMaskSoft))
+            {
+                greyMaskTexels[t] = px;
+            }
             return t;
         }
     }

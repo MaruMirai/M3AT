@@ -358,3 +358,70 @@ What worked, and the traps:
   `compare_orders.html` (eight orders `o_<order>`, M miner, W waver, C carrier, S Sanguophage, all at scale 1.08, facing
   the middle: the left two face right, the right two left, flipped as needed; the carrier moved in on an end slot so his
   leg stays in frame). Specs in `layouts_specs/` (`o_*.json`, `orders.txt`).
+
+## Workshop gallery screenshots from the main view (2026-12-14 night, 2_screenshots)
+
+The 2026-12-10 gallery photos were IsoRim photos (`Api.CaptureView`), which draw our screen-space outline as a plain
+silhouette. Since 2026-12-14 `showcase` and `showbase` take every photo from the **main view** by default
+(`AutoTestShowcase.cs`, `ShowMainPhoto`): the photo's pose is handed to the main camera (`showMainPose`, which
+`AutoTest.Pose` returns while it is set; orthographic iso poses too), four frames to settle, then
+`Api.RequestSceneImage` with no interface, at the window's size (3795x2125 here, about 16:9; not halved).
+`M3AT_SHOW_VIEW=photo` takes them the old way. Outlines checked by full-size crops: lines round the figure, inside it
+and at sleeves, hems and collars, as in play. Output, tools and the picking page:
+`previews/night_2026-12-14/2_screenshots/` (`index.html`: each current gallery picture beside its candidates, Chibi and
+Humanoid side by side; `runs/queue.sh` the runs; `tools/collect.py`, `sheet.py`, `make_index.py`, `picks.txt`).
+
+What changed in the scenes, and what was learnt:
+- **Staged scenes on a loaded save** (`showcase[_<scene>] --load <save>`): Comaro Tribe's temperate forest instead of the
+  quick test's desert. On a save the colony is tidied (`ShowTidyColony`), trees and bushes within 14 cells taken away
+  (`ShowClearTrees`; grass and the colony's buildings kept), its colonists sent 50 cells off after each scene's set-up
+  (`ShowSendAway`: `HoldOthersAway`'s place, 18 cells off, stood as a crowd in the wide views) and old blood mopped
+  within 16. The patch there was (125, 255), an open meadow between the hall and the bedroom block: forest behind,
+  no buildings; the colony's own life (`showbase`) gives the pictures with buildings. Off a save, the quick test base's
+  grey walls are cleared within 45 cells (`CutClearBuildings`).
+- **Grass** sown after each scene is set up (`ShowSowGrass`, 18 cells; thinner and short within 5-7 cells, tall grass
+  only further out): the current gallery stands in grass; bare ground looked unlike play. `M3AT_SHOW_GRASS=0` leaves it bare.
+- **Camera yaw**: yaw 0 looks north, so a pawn facing south is seen from yaw about 0, and one facing north from about
+  180 (the first baby, beard and hat takes were all backs).
+- **Sun glare**: IsoRim's painted sun draws concentric rings at the top of views facing it; at 10:30 they were in most
+  north-facing views. `M3AT_SHOW_SCENE_HOURS` (e.g. `14.5,18.8`) replaces every scene's hours: 14:30 has fewer rings
+  on the save (still some); 18:48 golden hour has few. On the quick test map 14:30 still had strong rings.
+- **A second close view** of each scene's hero (`_hero2`: 32 degrees round, 16 down, 3.1 cells), as the gallery's
+  freecam shots are taken a little from above.
+- **New scenes**: `baby` (a mother holding her baby, `TryStartCarry` under a Wait job), `hurt` (cuts, cracked jaw,
+  bruised leg; limping), `beards` (three bearded men round a campfire), `hats` (headgear built from sprites, one per mod;
+  needs a hat mod: `oskarpotocki.vanillafactionsexpanded.core vanillaexpanded.viehar` gave the bishop hat, brimless
+  cap, commissar cap and deer skull; the fez, fifth, showed nothing on its wearer), `fish` (Odyssey: a pond laid north of the patch with a fishing zone).
+  Traps: `WalkFigures.BuildsHat` is false until the models are loaded (first figure drawn), so the hats scene calls
+  `Ready` first; Odyssey's `Fish` job ends at once unless the fishing cell touches the stand cell (`WaitWith`'s touch
+  check; a row of shallows between made it end every tick), and Dubs Bad Hygiene's `washAtCell` took the fishers into
+  the pond until their needs were kept full. `M3AT_SHOW_FISHLOG=1` turns on the game's job log for the first fisher.
+- Pairs: the Chibi and Humanoid photos of a name come from separate runs on the same seed and are mostly the same
+  moment; where a subject moved or went down in one run (the firefight's hero in the Humanoid run) there is no pair.
+- **Split screens (2026-12-14, Maru):** each pick as one Steam-ready picture, the Chibi's half-width crop beside the
+  Humanoid's (`tools/split.py`: 2560x1434 JPEGs in `split/`, unlabelled copies in `split/nolabel/`, page `split.html`).
+  The crop is found from the outline's near-black pixels of both photos per column, weighted to the middle, the
+  same window for both; `split_overrides.txt` sets a crop by hand (8 were: duel close-ups where the opponent's back
+  filled the half, hats and beards cut at an edge). Picks with no Humanoid photo of the moment are left out (71 of 74).
+- **Knockback and limbs (2026-12-14, Maru: the gallery's warhammer picture shows the ragdoll fling, the sword one the
+  archotech/bionic limbs):** `showcase_knockback` (a run of its own, `ShowKnockback`): a knight with a legendary
+  plasteel warhammer and melee 20 strikes down hurt, unarmed raiders (pain raised to about 0.55 with bruises, so one
+  blow downs or kills) one after another (8 rounds, `M3AT_SHOW_KNOCKS`); the game runs at normal speed in slices with
+  a photo at each (`Unpaused`, as the ragdoll steps on frame time), 3 to 50 ticks after the blow; every round threw the
+  body 2-3 cells. Cameras from the north (yaw 150-210): from the south the afternoon sun's glare rings were in view.
+  Items are cleared before each round, though a victim's dropped gear still shows. `showcase_limbs`: one woman in only a
+  shirt, archotech left arm and right leg, bionic right arm and left leg, an eye of each (Maru's own picture), drafted
+  with a monosword, facing north; `showGrassClear` keeps grass (the land's own too) off the middle so the legs show.
+- **"Hermine" (2026-12-14):** the gallery's sword picture is a quick-test colonist named Hermine, in no save (the
+  Hermine in the older Comaro Tribe saves is a grey-haired tribal, another person). `showcase_limbs` copies her from
+  the picture (dark brown bob, pale skin, navy shirt only, the same alternating parts) and, run off the save, stands
+  on the quick-test desert as she did. A drafted pawn's draw from the holster moves only unpaused, so the scene runs
+  2.5 s unpaused before its photos (`ShowScene.realRun`); without it the Humanoid kept the sword on her back.
+  Her face (Maru: from Facial Animation - Retexture, Workshop 3271240549, which shares FA's packageId): LidSleepy (the
+  flat, heavy half-closed lid), BrowShort, MouthImpish (the small wavy mouth), set on FA's controllers by
+  `FaceTypeDefName` (`ShowFaceParts`; the controllers throw until the face has been drawn, so it is tried each tick);
+  hair Cleopatra for her length; body forced Female (Maru thought the earlier take looked male or hulk).
+  Second pass (Maru: her lids rise up and out; closer hair): LidSharpest (the long upward wing); hair from the test
+  list's hair mods, Gloomy Hair mk2's `longB` in mid brown (#5a3822), the closest tried (AFU F012/F035 and Gloomy longF
+  built with fringes over the eyes); takes `show_limbs_desert_b`..`_d` (`_d` the one picked). Overrides:
+  `M3AT_SHOW_LIMBS_HAIR`, `M3AT_SHOW_LIMBS_LID`. Run with `M3AT_SKIP_MODS=roland.afuhair.m3at` so the hair is built.

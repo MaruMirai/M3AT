@@ -817,6 +817,7 @@ namespace M3AT
 
         // ---- Lit materials: one of ours per Facial Animation material and place in the stack.
 
+        private static readonly bool NoLidCover = LaunchEnv.Get("M3AT_NO_LID_COVER") != null;   // (a test: the face without its lid cover)
         private const int ModeTransparent = 0, ModeCutoutSkin = 1, ModeComplex = 2, ModeSkinOverlay = 3, ModeGlow = 4, ModeLidCover = 5;
 
         private static Dictionary<Shader, int> modes;
@@ -890,16 +891,76 @@ namespace M3AT
             }
             return new Color(Skin.Value.r, Skin.Value.g, Skin.Value.b, from.a);
         }
-        private static readonly Dictionary<(Texture, Color32[]), Texture> coated = new Dictionary<(Texture, Color32[]), Texture>();
+        private static readonly Dictionary<(Texture, Color32[], Vector4, Vector3), Texture> coatedEdges = new Dictionary<(Texture, Color32[], Vector4, Vector3), Texture>();
 
-        private static Texture CoatedMask(Texture mask)
+        // The lid cover's mask as drawn (its upper lashes bolder, FaceInk.cs), with a furred pawn's coat laid in. Where the
+        // mask's lines are a distance field (FaceEdges.cs, a grey mask), the coat goes into its brightness (green) after
+        // the lines are found, so the coat's own dark marks (the nose's tip) stay as soft as the coat on the head round them:
+        // laid in before, the line finder took the nose's tip for ink and drew it a hard black dot (2026-12-14, Maru).
+        // Otherwise the coat is multiplied into the mask before (CoatedMask).
+        private static Texture CoverMask(Texture mask, Vector2 shift, float spread, Vector3 tune)
+        {
+            Texture edges = Thicker(mask, true);
+            Color32[] texels;
+            if (Coat == null || edges == null || !greyMaskTexels.TryGetValue(edges, out texels))
+            {
+                return Thicker(CoatedMask(mask, shift, spread, tune), true);
+            }
+            Vector4 at = new Vector4(Round4(shift.x), Round4(shift.y), Round4(spread), 0f);
+            Vector3 tuned = new Vector3(Round4(tune.x), Round4(tune.y), Round4(tune.z));
+            Texture made;
+            if (coatedEdges.TryGetValue((edges, Coat, at, tuned), out made))
+            {
+                return made;
+            }
+            made = edges;
+            try
+            {
+                int n = SkinnedFigure.CoatFaceSize;
+                if (texels.Length == n * n && Coat.Length >= n * n)
+                {
+                    Color32[] mixed = (Color32[])texels.Clone();
+                    float scale = 1f + tuned.x;
+                    for (int y = 0; y < n; y++)
+                    {
+                        float faceY = ((y + 0.5f) / n + at.y - tuned.z) / scale;
+                        for (int x = 0; x < n; x++)
+                        {
+                            int i = y * n + x;
+                            float faceX = (AcrossBefore((x + 0.5f) / n, at.x, at.z) - tuned.y) / scale;
+                            Color32 c = CoatAt(faceX, faceY, n);
+                            float lum = (0.3f * c.r + 0.59f * c.g + 0.11f * c.b) / 255f;
+                            mixed[i].g = (byte)Mathf.RoundToInt(mixed[i].g * lum);
+                        }
+                    }
+                    made = EdgeTexture(mixed, n, texels[0].b, "Marus_coated_" + edges.name, false);
+                }
+            }
+            catch (Exception e)
+            {
+                Log.WarningOnce(Tag + "could not lay the coat into the lid cover's lines: " + e.Message, 61938208);
+            }
+            coatedEdges[(edges, Coat, at, tuned)] = made;
+            return made;
+        }
+
+        private static readonly Dictionary<(Texture, Color32[], Vector4, Vector3), Texture> coated = new Dictionary<(Texture, Color32[], Vector4, Vector3), Texture>();
+
+        // The lid cover's mask with the coat multiplied in. Its texel at mask place m is drawn on the face where the layer's
+        // places come to m: the face's own place (the patch's, which Coat is laid out in) through the player's tuning, Facial
+        // Animation's offset and the eyes' spread (the shaders' TuneOf, ShiftOf, SpreadAt). So each texel takes the coat at
+        // that place, worked back from m; read at m itself, the coat in the cover stood off the coat under it, and its plain
+        // fur cut the nose's dark tip off in the cover's edge (2026-12-14, Maru). shift, spread, tune: the layer's, as drawn.
+        private static Texture CoatedMask(Texture mask, Vector2 shift = default(Vector2), float spread = 0f, Vector3 tune = default(Vector3))
         {
             if (Coat == null || mask == null)
             {
                 return mask;
             }
+            Vector4 at = new Vector4(Round4(shift.x), Round4(shift.y), Round4(spread), 0f);
+            Vector3 tuned = new Vector3(Round4(tune.x), Round4(tune.y), Round4(tune.z));
             Texture made;
-            if (coated.TryGetValue((mask, Coat), out made))
+            if (coated.TryGetValue((mask, Coat, at, tuned), out made))
             {
                 return made;
             }
@@ -911,10 +972,18 @@ namespace M3AT
                 if (px != null && px.Length >= n * n && Coat.Length >= n * n)
                 {
                     Color32[] mixed = new Color32[n * n];
-                    for (int i = 0; i < mixed.Length; i++)
+                    float scale = 1f + tuned.x;
+                    for (int y = 0; y < n; y++)
                     {
-                        Color32 m = px[i], c = Coat[i];
-                        mixed[i] = new Color32((byte)(m.r * c.r / 255), (byte)(m.g * c.g / 255), (byte)(m.b * c.b / 255), m.a);
+                        float faceY = ((y + 0.5f) / n + at.y - tuned.z) / scale;
+                        for (int x = 0; x < n; x++)
+                        {
+                            int i = y * n + x;
+                            Color32 m = px[i];
+                            float faceX = (AcrossBefore((x + 0.5f) / n, at.x, at.z) - tuned.y) / scale;
+                            Color32 c = CoatAt(faceX, faceY, n);
+                            mixed[i] = new Color32((byte)(m.r * c.r / 255), (byte)(m.g * c.g / 255), (byte)(m.b * c.b / 255), m.a);
+                        }
                     }
                     Texture2D t = new Texture2D(n, n, TextureFormat.RGBA32, false);
                     t.name = "Marus_coated_" + mask.name;
@@ -929,13 +998,55 @@ namespace M3AT
             {
                 Log.WarningOnce(Tag + "could not lay the coat into the lid cover: " + e.Message, 61938207);
             }
-            coated[(mask, Coat)] = made;
+            coated[(mask, Coat, at, tuned)] = made;
             return made;
+        }
+
+        private static float Round4(float v)
+        {
+            return Mathf.Round(v * 1e4f) / 1e4f;
+        }
+
+        // The tuned place across (a) whose layer place is m: m = a - shift + spread * clamp((0.5 - a) / SpreadEase, -1, 1)
+        // (the shaders' SpreadAt), by halving (the spread can fold the middle strip, where any answer will do).
+        private const float SpreadEase = 0.03f;   // as the shaders'
+
+        private static float AcrossBefore(float m, float shift, float spread)
+        {
+            if (Mathf.Abs(spread) < 1e-6f)
+            {
+                return m + shift;
+            }
+            float lo = -2f, hi = 3f;
+            for (int k = 0; k < 40; k++)
+            {
+                float a = (lo + hi) * 0.5f;
+                float f = a - shift + spread * Mathf.Clamp((0.5f - a) / SpreadEase, -1f, 1f) - m;
+                if (f > 0f)
+                {
+                    hi = a;
+                }
+                else
+                {
+                    lo = a;
+                }
+            }
+            return (lo + hi) * 0.5f;
+        }
+
+        // The coat (Coat, n square, rows bottom first) at a face place, read bilinearly, held at its edge.
+        private static Color32 CoatAt(float u, float v, int n)
+        {
+            float fx = Mathf.Clamp(u * n - 0.5f, 0f, n - 1.001f), fy = Mathf.Clamp(v * n - 0.5f, 0f, n - 1.001f);
+            int x0 = (int)fx, y0 = (int)fy;
+            float tx = fx - x0, ty = fy - y0;
+            Color32 a = Coat[y0 * n + x0], b = Coat[y0 * n + x0 + 1], c = Coat[(y0 + 1) * n + x0], d = Coat[(y0 + 1) * n + x0 + 1];
+            return Color32.Lerp(Color32.Lerp(a, b, tx), Color32.Lerp(c, d, tx), ty);
         }
         private const int MaxLayers = 47;   // queues 2950 to 2996, under the ridges and the flat beard (RidgeQueue, FlatQueue)
         private static readonly int faceModeId = Shader.PropertyToID("_FaceMode");
 
-        private static Material LitFor(Material source, int mode, int place)
+        private static Material LitFor(Material source, int mode, int place, Vector2 shift = default(Vector2), float spread = 0f, Vector3 tune = default(Vector3))
         {
             Material[] byPlace;
             if (!lit.TryGetValue(source, out byPlace))
@@ -971,7 +1082,7 @@ namespace M3AT
             {
                 Texture mask = source.HasProperty(ShaderPropertyIDs.MaskTex) ? source.GetTexture(ShaderPropertyIDs.MaskTex) : null;
                 mask = mask != null ? mask : (mode == ModeComplex ? BaseContent.BlackTex : BaseContent.WhiteTex);
-                m.SetTexture(ShaderPropertyIDs.MaskTex, mode == ModeLidCover ? Thicker(CoatedMask(mask), true) : mask);
+                m.SetTexture(ShaderPropertyIDs.MaskTex, mode == ModeLidCover ? CoverMask(mask, shift, spread, tune) : mask);   // the coat laid as the layer is (CoatedMask)
             }
             return m;
         }
@@ -1289,6 +1400,10 @@ namespace M3AT
                 {
                     mode = ModeLidCover;
                 }
+                if (mode == ModeLidCover && NoLidCover)
+                {
+                    continue;   // (a test)
+                }
                 if (call.kind == "SkinControllerComp" && mode != ModeTransparent)
                 {
                     continue;   // as DrawLayer: the whole sprite skin
@@ -1312,7 +1427,7 @@ namespace M3AT
                     mask = mask != null ? mask : (mode == ModeComplex ? BaseContent.BlackTex : BaseContent.WhiteTex);
                     if (mode == ModeLidCover)
                     {
-                        mask = Thicker(CoatedMask(mask), true);   // its upper lashes bolder (FaceInk.cs)
+                        mask = CoverMask(mask, call.shift, SpreadOf(call.kind), call.tune);   // its upper lashes bolder (FaceInk.cs)
                     }
                 }
                 if (call.kind == "LidControllerComp" && call.layer == "Bottom")
@@ -1633,6 +1748,10 @@ namespace M3AT
             {
                 mode = ModeLidCover;   // only the cover's shape: its art is the sprite head's painted shading
             }
+            if (mode == ModeLidCover && NoLidCover)
+            {
+                return;   // (a test)
+            }
             if (kind == "SkinControllerComp" && mode != ModeTransparent)
             {
                 return;   // the whole sprite skin, outline and all: the model's head is the skin
@@ -1645,7 +1764,7 @@ namespace M3AT
             Matrix4x4 local = Matrix4x4.Translate(patch.centre)
                 * Matrix4x4.Scale(new Vector3(grow, grow, grow))
                 * Matrix4x4.Translate(-patch.centre);
-            Material mat = mode >= 0 ? LitFor(gm, mode, place) : gm;   // a shader not known here: Facial Animation's own, unlit
+            Material mat = mode >= 0 ? LitFor(gm, mode, place, shift, SpreadOf(kind), tune) : gm;   // a shader not known here: Facial Animation's own, unlit
             if (mode >= 0)
             {
                 mat.color = OverlayColour(kind, layer, mode, mat.color);

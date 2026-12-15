@@ -950,6 +950,14 @@ namespace M3AT
             {
                 return FaceAnimTest(name.Substring("faceanim_".Length));
             }
+            if (name == "devlog2_hats")
+            {
+                return DevlogHatsTest();   // (AutoTestDevlogHats.cs; today's build only)
+            }
+            if (name.StartsWith("devlog2_", StringComparison.Ordinal))
+            {
+                return DevlogTwoTest(name.Substring("devlog2_".Length));   // (AutoTestDevlog2.cs, 2026-12-14 night devlog pictures)
+            }
             switch (name)
             {
                 case "hitflash": return HitFlashTest();
@@ -1063,6 +1071,7 @@ namespace M3AT
                 case "rimbodyshape": return RimbodyShapeTest();
                 case "gym": return GymTest();
                 case "gymvideos": return GymVideosTest();
+                case "gymbarbell": return GymBarbellTest();
                 case "headshrinkhigh": return HeadShrinkHighTest();
                 case "headratio": return HeadRatioTest();
                 case "stylekids": return StyleKidsTest();
@@ -1190,6 +1199,10 @@ namespace M3AT
             if (name == "stylefilm" || name.StartsWith("stylefilm_"))
             {
                 return StyleFilmTest(name.Length > "stylefilm_".Length ? name.Substring("stylefilm_".Length) : null);
+            }
+            if (name == "reshoot" || name.StartsWith("reshoot_"))
+            {
+                return ReshootTest(name.Length > "reshoot_".Length ? name.Substring("reshoot_".Length) : null);
             }
             if (name == "cutanims" || name.StartsWith("cutanims_"))
             {
@@ -14500,7 +14513,8 @@ namespace M3AT
             // From the side, close and low, so the hop over the wall shows (put back at the end).
             lookDistance = 4.5f;
             lookPitch = 12f;
-            Look(pawn, 90f);
+            // (M3AT_VAULT_YAW turns the camera, e.g. 180 from in front of the walker: 2026-12-14 night, Maru's reel review)
+            Look(pawn, float.TryParse(LaunchEnv.Get("M3AT_VAULT_YAW"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float vaultYaw) ? vaultYaw : 90f);
             Job job = JobMaker.MakeJob(JobDefOf.Goto, to);
             job.playerForced = true;
             pawn.jobs.StartJob(job, JobCondition.InterruptForced);
@@ -15900,6 +15914,8 @@ namespace M3AT
                 // the barrel against the beam.
                 bool beam = verb is Verb_ShootBeam;
                 float kickMost = 0f;
+                string spotBeforeKick = null, kickShiftNote = "";
+                int kickShifts = 0;
                 if (beam)
                 {
                     lookDistance = 3f;
@@ -15916,7 +15932,27 @@ namespace M3AT
                     }
                     yield return Ticks(5, bow + "_fire", pawn);
                     Look(pawn, beam ? 90f : 0f);
-                    kickMost = Mathf.Max(kickMost, WalkFigures.AutoKick(pawn));
+                    float kickNow = WalkFigures.AutoKick(pawn);
+                    kickMost = Mathf.Max(kickMost, kickNow);
+                    {
+                        // The other hand's spot on the gun through a shot's kick: kept as it was before the shot (it slid along
+                        // the gun with the arms drawn back, 2026-12-14).
+                        string contact;
+                        string spot = WalkFigures.AutoContact.TryGetValue(pawn.thingIDNumber, out contact) && contact.Contains(", other ")
+                            ? contact.Substring(contact.IndexOf(", other ") + 8).Split(')')[0] + ")" : "one hand";
+                        if (kickNow <= 0f)
+                        {
+                            spotBeforeKick = spot;
+                        }
+                        else if (spotBeforeKick != null && spot != spotBeforeKick)
+                        {
+                            kickShifts++;
+                            if (kickShifts == 1)
+                            {
+                                kickShiftNote = spotBeforeKick + " to " + spot + " at kick " + kickNow.ToString("F2");
+                            }
+                        }
+                    }
                     if (beam)
                     {
                         lookDistance = 3f;   // (the warm-up's close shots put the camera back)
@@ -15972,6 +16008,10 @@ namespace M3AT
                     }
                 }
                 Note(bow + ": most kick while firing " + kickMost.ToString("F2") + (beam ? " (a beam; held steady unless beam_kick)" : ""));
+                if (kickMost > 0f)
+                {
+                    Check(bow + ": the other hand's spot kept through each kick", kickShifts == 0, kickShifts + " steps moved off it" + (kickShifts > 0 ? ", first " + kickShiftNote : ""));
+                }
                 if (beam)
                 {
                     lookDistance = LookDistance;
@@ -17239,6 +17279,10 @@ namespace M3AT
             if (poseOff)
             {
                 return null;   // (fpeye: IsoRim's first person has the view)
+            }
+            if (showMainPose.HasValue)
+            {
+                return showMainPose;   // (a showcase photo taken from the main view, AutoTestShowcase.cs)
             }
             float pitch = lookPitch * Mathf.Deg2Rad;
             float yaw = lookYaw * Mathf.Deg2Rad;

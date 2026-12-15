@@ -43,6 +43,7 @@ FPS = 24
 FITS = {
     'gym_bench': {'reach': True, 'follow': {'bar': 'both'}, 'rigid': 'bar'},
     'gym_bench_in': {'reach': True, 'follow': {'bar': 'both'}, 'rigid': 'bar', 'ramp': 0.8},
+    'gym_bench_in_m': {'reach': True, 'follow': {'bar': 'both'}, 'rigid': 'bar', 'ramp': 0.8},   # (its mirror, 2026-12-13)
     'gym_press': {'reach': True, 'follow': {'dbL': 'L', 'dbR': 'R'}},
     'gym_curl': {'reach': True, 'follow': {'dbL': 'L', 'dbR': 'R'}},   # (posed from curl_half: gym_curl=curl_half)
     'gym_chunk_press': {'reach': True, 'follow': {'chunk': 'both'}, 'rigid': 'chunk'},

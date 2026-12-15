@@ -228,6 +228,8 @@ Maru watched the `gymvideos` videos (`autotest-videos/gym/`) and asked for: a cl
 - Exported only with `M3AT_GYM_NIGHT=1` (`gym_export.py`: `gym_ball` becomes `ball2`, `gym_plank_out` becomes `plank_out_long`, and `gym_bike_in`, `gym_bike_in_m`, `gym_bench_in_m`, `gym_pushup_in` are added), so a normal export keeps the approved set. Side export `Models/unused/chibi_gym_night_2026-12-10`, spliced into a copy of the shipped folder for the game (`dev_notes/motion.md`).
 - The game side (`Source/RimbodyMotion.cs`): the approach, the side choice, the chunk squat's judder, the lead-ins by name: `dev_notes/motion.md`, Rimbody.
 
+**2026-12-13 (Maru):** the bike lead-ins and the mirrored bench went in, each played backwards, sped up, to get off; the ball kept slower without the shake. The push-up's getting down given the plank's planted hands, and the longer plank way out rendered beside the shipped one: both still drafts. `dev_notes/motion.md`, end.
+
 ## Beyond animation (Claude)
 - [ ] Body shape from Rimbody's fat and muscle values: it switches the body type at thresholds, but our shape keys can blend (Thin to Fat, to Hulk) so a pawn slims or bulks gradually
 - [ ] A row in `Docs/Compatibility.csv` once anything works

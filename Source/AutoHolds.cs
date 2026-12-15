@@ -662,5 +662,14 @@ namespace M3AT
         }
 
         private static readonly Dictionary<int, AutoHoldKept> autoHoldsKept = new Dictionary<int, AutoHoldKept>();
+
+        // An aimed handgun's push along itself (leg lengths, ContactGrip) as last worked out outside a shot's kick, per pawn.
+        private sealed class PushKept
+        {
+            public ThingDef def;
+            public float t;
+        }
+
+        private static readonly Dictionary<int, PushKept> pushesKept = new Dictionary<int, PushKept>();
     }
 }

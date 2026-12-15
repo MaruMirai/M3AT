@@ -1,5 +1,5 @@
 # M3AT: idle.obj. One unit = one map cell, +Y up, -Z = the way the figure faces.
-mtllib chibi_neckdrop.mtl
+mtllib chibi.mtl
 usemtl stuff_skin
 v -0.0000 0.5776 -0.1088
 v -0.0000 0.5751 0.0704

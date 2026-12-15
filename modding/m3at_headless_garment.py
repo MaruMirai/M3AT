@@ -6,10 +6,11 @@
 # exports garment_<Name>.txt into an M3ATgarments folder. The garment has exactly as many triangles as the skin it
 # covers (a long-sleeved shirt is a few hundred), bends with the body's own weights and follows every body type.
 #
-#   blender -b --python m3at_headless_garment.py -- --chibi "<M3AT>/Models/chibi" --out "<your mod>/M3ATgarments" \
+#   blender -b --python "<M3AT>/Tools/modding/m3at_headless_garment.py" -- --out "<your mod>/M3ATgarments" \
 #       --name MyShirt --defs MyMod_Shirt --layer OnSkin --bones spine.001 spine.002 spine.003 spine.004 shoulder.L shoulder.R upper_arm.L upper_arm.R \
 #       [--image shirt.png] [--extra 0.002] [--body Humanoid] [--only-on Humanoid]
 #
+# --chibi: the M3AT to model on (its Models/chibi folder); by default the M3AT this tool came in.
 # --bones: a body face is taken when each of its corners has at least --share (default 0.2) of its weight on these
 #   bones (0.2 by default: the faces along the garment's edges share their corners with the next bones). Bones: spine (hips) spine.001 .. spine.003 (belly to chest) spine.004/.005 (neck) spine.006 (head),
 #   shoulder/upper_arm/forearm/hand .L/.R, pelvis/thigh/shin/foot/toe .L/.R.
@@ -27,7 +28,11 @@ import bpy
 
 here = os.path.dirname(os.path.abspath(__file__))
 args = argparse.ArgumentParser()
-args.add_argument('--chibi', required=True, help="M3AT's Models/chibi folder (skin.txt, anim.txt)")
+# By default the M3AT this file came with (the mod's Tools/modding/): <mod>/Models/chibi.
+OWN_CHIBI = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'Models', 'chibi')
+args.add_argument('--chibi', default=OWN_CHIBI if os.path.isfile(os.path.join(OWN_CHIBI, 'skin.txt')) else None,
+                  required=not os.path.isfile(os.path.join(OWN_CHIBI, 'skin.txt')),
+                  help="M3AT's Models/chibi folder (skin.txt, anim.txt); by default the M3AT this tool came in")
 args.add_argument('--out', required=True, help="your mod's M3ATgarments folder")
 args.add_argument('--name', required=True)
 args.add_argument('--defs', nargs='+', required=True, help='the apparel defNames it is drawn for')

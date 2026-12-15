@@ -124,7 +124,9 @@ mods_dir="$HOME/.local/share/Steam/steamapps/common/RimWorld/Mods"
 added_links=()
 read -r -a add_mods <<< "${M3AT_ADD_MODS:-}"
 for m in "${add_mods[@]}"; do
-    id="${m%%=*}"
+    # Lower case, as the game keeps ids: one written as Maux36.Rimbody loads the mod, but ModsConfig.IsActive (which looks up
+    # the lower-cased id) then says it isn't on, and M3AT's code behind that check stays off (2026-12-14: the barbell hiding).
+    id="${m%%=*}"; id="${id,,}"
     if [[ "$m" == *=* ]]; then
         link="$mods_dir/m3at-test-$(basename "${m#*=}")"
         ln -sfn "$(realpath "${m#*=}")" "$link" && added_links+=("$link")

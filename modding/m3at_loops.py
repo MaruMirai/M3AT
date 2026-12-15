@@ -1,12 +1,13 @@
-"""M3AT loop tool: cut garments out of M3AT's body along loops (its hems), the way M3AT's own clothes are made. Part of
-M3AT's repository (https://github.com/MaruMirai/M3AT): it runs the repository's own loop scripts (anim_scripts/) on its
-own library, on the body of the M3AT you give it. See Docs/Loops.md in M3AT's mod folder.
+"""M3AT loop tool: cut garments out of M3AT's body along loops (its hems), the way M3AT's own clothes are made. It comes
+with M3AT, in its mod folder's Tools/ (and is in M3AT's repository, https://github.com/MaruMirai/M3AT, modding/): it runs
+M3AT's own loop scripts (anim_scripts/ beside it) on M3AT's own library, on the body of the M3AT you give it. See
+Docs/Loops.md in M3AT's mod folder.
 
-    blender -b --python <repository>/modding/m3at_loops.py -- --m3at <M3AT mod folder> --lib <your folder> <command> ...
+    blender -b --python "<M3AT mod folder>/Tools/modding/m3at_loops.py" -- --lib <your folder> <command> ...
 
 Blender 4.2 or newer, run from a command line (Windows: "C:\\Program Files\\Blender Foundation\\Blender 4.2\\blender.exe").
---m3at is the M3AT to make garments for: the one you have installed (its Workshop folder), so they are made on the body
-players have; by default the repository's own copy. --lib is your library: a folder of your own for your loops.json and
+--m3at is the M3AT to make garments for, so they are made on the body players have: by default the M3AT the tool came
+in (or, run from the repository, the repository's own copy). --lib is your library: a folder of your own for your loops.json and
 garments.json (made when first needed), read on top of M3AT's own (anim_scripts/loop_garments/), so your loops and
 garments add to M3AT's or replace them by name, and "like" can name one of M3AT's garments. M3AT's own are never written.
 
@@ -33,12 +34,15 @@ from concurrent.futures import ThreadPoolExecutor
 from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)   # M3AT's repository: the tool runs its own scripts, from its root, as they expect
+ROOT = os.path.dirname(HERE)   # M3AT's repository, or the mod's Tools/ (laid out as it): the scripts are run from its root
 SCRIPTS = os.path.join(ROOT, 'anim_scripts')
 LOOPS = os.path.join(SCRIPTS, 'loop_garments')
 OWN_LIB = LOOPS   # M3AT's own loops.json and garments.json
 SKIRTS = os.path.join(ROOT, 'Models', 'bases', 'skirts')
-MOD = os.path.join(ROOT, "M3AT: Maru's 3D Animated Toons")
+# The M3AT to make garments for, unless --m3at names another: the mod this copy came in (Tools/ is in its folder), or
+# in the repository, its own copy.
+MOD = (os.path.dirname(ROOT) if os.path.isfile(os.path.join(os.path.dirname(ROOT), 'About', 'About.xml'))
+       else os.path.join(ROOT, "M3AT: Maru's 3D Animated Toons"))
 BLENDER = bpy.app.binary_path
 BODY_VERSION = 2   # raised when build_body changes, so a body kept in <lib>/work is built again
 TOOL_KEYS = {'layer', 'offset', 'loops', 'seeds', 'lift', 'rings', 'meet', 'like', 'defs', 'top_only', 'skirt',

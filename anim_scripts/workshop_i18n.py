@@ -39,6 +39,7 @@ import html
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 import urllib.parse
@@ -365,7 +366,9 @@ def publish_check(folder):
             rel = os.path.relpath(path, folder)
             if os.path.islink(path):
                 dev.append(rel + ' (a symlink)')
-            elif DEV_ONLY.search(rel.replace(os.sep, '/')) and not rel.startswith('Docs' + os.sep):   # (the guides ship; the modding tools are in modding/, not the mod)
+            elif (DEV_ONLY.search(rel.replace(os.sep, '/')) and not rel.startswith('Docs' + os.sep)
+                  and not (rel.startswith('Tools' + os.sep) and not re.search(r'__pycache__|\.pyc$', rel))):
+                # (the guides ship, and the modders' tools in Tools/, bundle_tools.py's copy; nothing else of that kind)
                 dev.append(rel)
             else:
                 size = os.path.getsize(path)
@@ -376,6 +379,17 @@ def publish_check(folder):
             dirs.remove(d)
     if dev:
         problems.append('development-only or linked files in it: ' + ', '.join(sorted(dev)[:12]) + (' ...' if len(dev) > 12 else ''))
+    # M3AT ships the modders' tools (Tools/), copied by bundle_tools.py: they must be the release's own, as the loops in
+    # them only fit the body they were made on.
+    if m3at:
+        bundle = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bundle_tools.py')
+        if os.path.realpath(os.path.dirname(os.path.dirname(bundle))) == os.path.dirname(folder):
+            check = subprocess.run([sys.executable, bundle, '--check'], capture_output=True, text=True)
+            if check.returncode != 0:
+                problems.append("its Tools/ is not the modding tools as they are now (python3 anim_scripts/bundle_tools.py):\n      "
+                                + '\n      '.join(check.stdout.strip().splitlines()[1:6]))
+        elif not os.path.isdir(os.path.join(folder, 'Tools')):
+            problems.append('it has no Tools/ (python3 anim_scripts/bundle_tools.py, in its repository)')
     dll = os.path.join(folder, '1.7', 'Assemblies', 'M3AT.dll')
     if m3at and not os.path.isfile(dll):
         problems.append('there is no 1.7/Assemblies/M3AT.dll')

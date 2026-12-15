@@ -7,4 +7,4 @@ crawl_ground_per_cycle 0.6151
 limp_ground_per_cycle 0.3528
 hop_ground_per_cycle 0.6736
 wade_ground_per_cycle 0.3368
-swim_ground_per_cycle 3.0346
+swim_ground_per_cycle 4.2484
