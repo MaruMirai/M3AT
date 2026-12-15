@@ -195,8 +195,11 @@ DRAFTED = {
     # turn worked out by held_turn for a gun pointing (0, -0.75, -1), its top as near up as that lets it); the
     # left hand off the gun, hanging free with the walk's swing. Not a weapon of the game's: the player picks it in the
     # grip tool ("Animate as another weapon type...", WalkFigures.LookPresets) for any handgun, which then plays these
-    # clips; the game keeps the other hand off the gun (WalkFigures.OneHanded).
-    'OneHandedPistol': {'kind': 'pistol', 'R': (-0.4, -0.2, 0.24), 'R_turn': (-83.7544, -37.2267, 104.9922), 'R_elbow': 25.0, 'L': None, 'L_turn': None},
+    # clips; the game keeps the other hand off the gun (WalkFigures.OneHanded). Also what a handgun is held in with a
+    # shield up (WalkFigures.ShieldOneHand). 2026-12-14 (Maru: "a fuller arm extension ... look a bit awkward w/ bend"):
+    # the wrist taken 1.215 times as far from the shoulder along the same line, the elbow bent 19 degrees, not 72 (was
+    # R (-0.4, -0.2, 0.24)).
+    'OneHandedPistol': {'kind': 'pistol', 'R': (-0.4374, -0.2370, 0.1712), 'R_turn': (-83.7544, -37.2267, 104.9922), 'R_elbow': 25.0, 'L': None, 'L_turn': None},
 }
 ONE_HAND = 'OneHandedPistol'
 SHIELD = 'shield_'   # the shield stances' names: SHIELD + a one-handed kind (DRAFTED), or + a weapon's defName (derived)
@@ -1260,8 +1263,8 @@ SLEEP_BREATH_NECK = 1.5
 # At lovin in a bed with no blanket over it (lovin_L, lovin_R: the partner on the figure's left or right; WalkFigures
 # draws the two toward each other): the same still side lying, facing the partner (mirrored left for right where the
 # clip faces the other way, mirror_pose), breathing a little faster.
-LOVIN_SECONDS = 6.0
-LOVIN_BREATHS = 3
+LOVIN_SECONDS = 10.0   # (6 with 3 breaths until 2026-12-14: the caress's two strokes at 60% of their speed, Maru; the breathing's pace kept)
+LOVIN_BREATHS = 5
 LOVIN_CHIN = 78.3    # the head tipped back (degrees, the neck taking half and the head half), the chin up off the chest so
                      # the two look at each other rather than down toward the foot of the bed
 LOVIN_CLOSER = 0.3   # cells each is drawn across the bed toward the other (their slots are a cell apart; anim.txt's
@@ -1288,7 +1291,7 @@ LOVIN_CARESS = False
 LOVIN_CHEEK = (0.33, -0.18, 0.16)
 LOVIN_HEAD_MIDDLE = (0.0, 0.04, 0.33)   # the middle of the head's ball, the same way: the palm faces it
 LOVIN_STROKES = 2
-LOVIN_STROKE = 0.05
+LOVIN_STROKE = 0.035   # (0.05 until 2026-12-14, Maru: "reduce the hand movement range a little")
 LOVIN_PRESS = 0.15
 LOVIN_FINGERS_TIP = 25.0   # degrees the fingers lean back from the partner's head's up toward the back of its head
 LOVIN_CURL = 0.25          # the fingers' curl round the cheek (shares of FIST)
@@ -1947,6 +1950,9 @@ SWIM_LOOK = 40.0     # neck and head tipped back to look ahead (degrees)
 # plays that in place of the stroke above, timed by the ground it covers, tipped back up by SWIM_TIP, the turn the game
 # lays the swimmer down by (90 less SwimLift, 15), so it comes out in the water as it was made.
 SWIM_TIP = 75.0
+# The strokes played this many times as slowly for the ground covered (the game times the swim by ground: a cycle is
+# swim_ground_per_cycle; 2026-12-14 night, Maru: "seems too fast"; 1 as before).
+SWIM_SLOWER = 1.4
 try:
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'swim_clip.json')) as _f:
         SWIM_CLIP = json.load(_f)
@@ -2131,6 +2137,10 @@ HURT_BELLY_HUNCH = 30.0
 # forearm, palm down near the elbow (HURT_ARM_GRIP of the way from the elbow to the wrist, the palm HURT_ARM_UNDER below
 # it: less than 0 is on top, where the game's camera sees it), clutching it.
 # The turns are for a hurt left arm (the right hand holding), mirrored for the right.
+# Share of the way each place's holding hand is turned from its _TURN back toward where its forearm alone would leave it
+# (hurt_at; 2026-12-14 night, Maru: the chest's hands "follow the arm more", the right one clipped into the body, and the
+# belly's "keep rotated outwards more"). 0: as the _TURN alone, as before.
+HURT_HAND_FOLLOW = {'chest': 0.5, 'belly': 0.4}
 HURT_ARM = (-0.02, -0.42, 0.34)
 HURT_ARM_TURN = (44.3, -151.7, 8.3)
 HURT_ARM_GRIP = 0.3
@@ -2154,6 +2164,14 @@ CRY_HANDS = (0.17, -0.27, 0.54)   # the left wrist (mirrored for the right), as 
 CRY_ELBOW = (0.4, 0.2, -1.0)    # the elbows down and in by the sides (chest's frame)
 CRY_SHRUG = 15.0     # the shoulders drawn up (degrees)
 CRY_UPPER = {'spine.001': 1.0}   # in place of UPPER: the whole cower is from the waist up
+# The hands turned upward and curled into fists (2026-12-14 night, Maru, review of the Humanoid clip reel: "try rotating
+# hands upwards more and curling fists for more natural look"), chest's frame as CRY_HANDS (x out, y back, z up): where
+# the fingers of the open hand would point (up, a little forward and in) and the palm's facing (in toward the other
+# hand and back toward the face). CRY_FISTS False: the hands as the forearms leave them, open, as before.
+CRY_FISTS = True
+CRY_FIST_UP = (-0.25, -0.3, 1.0)
+CRY_FIST_PALM = (-0.8, 0.55, 0.0)
+CRY_FIST_CURL = 0.9
 HUNKER_DROP = 0.22   # standing still: hips lowered (leg lengths), knees bent
 HUNKER_BACK = 0.1    # and moved back over the heels (leg lengths)
 HUNKER_HIPS = 12.0   # hips tipped forward (degrees); the trunk's fold is on top of it
@@ -2182,6 +2200,9 @@ LEAD_HAND = (-0.30, 0.20, 0.16)   # the right wrist, as DRAFTED's: leg lengths f
 LEAD_TUG = 0.03      # the wrist drawn back on the in-breath (leg lengths), as the rope pulls
 LEAD_ELBOW = (-0.4, 1.0, -0.3)   # the elbow toward the back and a little out (chest's frame), so it bends the natural way
 LEAD_UPPER = {'shoulder.R': 1.0}   # in place of UPPER: the right arm only
+# The rope hand (chest's frame, x left, y back, z up): its open fingers' way, its palm's facing, and its curl round the
+# rope (shares of FIST); None: the hand as the walk turns it, as before 2026-12-14.
+LEAD_GRIP = ((0.0, 0.35, -1.0), (1.0, 0.1, 0.0), 0.8)
 
 # Casting a psycast or ability (cast_at): the left hand raised toward the target, palm out and fingers up, pushed out a
 # little in time with the breath, the left shoulder brought forward to lead it. The left hand, so a weapon in the right
@@ -2206,11 +2227,13 @@ CAST_UPPER = {'spine.001': 0.5, 'spine.002': 1.0}   # in place of UPPER (as UPPE
 # x out (- is right), y forward (-), z up.
 TAME_SECONDS = 4.0   # one coax, standing (knelt it takes the crouch clip's CROUCH_SECONDS)
 TAME_HAND = (-0.1, -0.9, -0.25)   # standing: reached out in front a little under the shoulder
-TAME_KNEEL_HAND = (-0.3, -0.85, -0.15)   # knelt: out ahead and to the right of the raised right knee
+# knelt: out ahead of the raised right knee. (2026-12-14 night, Maru: "have the right arm come forwards more, not out to the
+# side", and look "up/forwards more": was (-0.3, -0.85, -0.15), TAME_LOOK's knelt -10.)
+TAME_KNEEL_HAND = (-0.12, -0.92, -0.12)
 TAME_PUSH = 0.04     # the wrist eased further out at the middle of the loop (shares of the reach)
 TAME_LEAN = (10.0, -8.0)   # the trunk leant forward toward the animal (degrees): standing, knelt (the
                           # kneel stoops low over the ground, so knelt it is sat up a little)
-TAME_LOOK = (15.0, -10.0)   # the head bowed further, to look at the hand (degrees): standing, knelt
+TAME_LOOK = (15.0, -26.0)   # the head bowed further, to look at the hand (degrees): standing, knelt
 TAME_TIP = 15.0      # the fingers tipped down from level (degrees), the palm still up
 TAME_COAX = 2        # the fingers' curls a loop
 TAME_CURL = (0.1, 0.45)   # the fingers' curl between (shares of FIST)
@@ -2387,6 +2410,9 @@ HIP_SLIDE = 0.2      # share of hip_draw after that over which the game moves it
 HIP_APPROACH = 0.12  # leg lengths in front of the slot the hand comes in from and leaves by
 HIP_DRAW_TWIST = -25.0   # degrees the trunk turns to the right to bring the slot to the left hand (+ to the left)
 HIP_DRAW_LEAN = 8.0  # and leans forward (degrees)
+HIP_DRAW_LIFT = 0.0    # degrees the elbow is swung out and up (arm_to's lift) as the hand reaches across to the slot, so the
+                       # forearm comes over the chest rather than through it (2026-12-14 night, Maru: "arm clips through
+                       # body"); tried at 30 and 70 on 2026-12-14 night, not judged: left at 0, as before
 HIP_UPPER = {'shoulder.L': 1.0}   # in place of UPPER: holding it, the left arm only
 HIP_AIM_UPPER = {'spine.001': 0.5, 'spine.002': 1.0}   # pointing it and taking it, as CAST_UPPER (the right arm left out)
 
@@ -2490,14 +2516,17 @@ TOSS_FRAMES = 28
 TOSS_AT = (0.0, 0.2, 0.42, 0.6, 0.76, 0.9, 1.0)
 TOSS_RELEASE = 0.6   # TOSS_AT's let-go key
 TOSS_LOOK = 0.7
+# (2026-12-14 night, Maru: "try more underarm, sideways bend seems unnatural": the arm swung straight back and through
+# along the side, let go lower and followed through only to chest height, and the trunk's turn mostly taken out.
+# TOSS_KEYS_BEFORE: the keys before.)
 TOSS_KEYS = dict(
-    arm=(None, (0.05, -0.5, -0.6), (0.12, 0.6, -0.78), (0.05, -0.8, -0.5), (0.0, -0.9, 0.2), (0.05, -0.5, -0.65), None),
+    arm=(None, (0.08, -0.45, -0.7), (0.08, 0.55, -0.8), (0.06, -0.75, -0.62), (0.05, -0.9, -0.15), (0.05, -0.5, -0.7), None),
     palm=((-1.0, 0.0, 0.0), (0.0, -0.2, 1.0), (0.0, -0.78, -0.6), (0.0, -0.6, 0.8), (0.0, 0.2, 1.0), (-0.5, -0.3, 0.5), (-1.0, 0.0, 0.0)),
     fingers=((0.0, 0.0, -1.0), (0.0, -1.0, -0.2), (0.0, 0.6, -0.8), (0.0, -0.8, -0.6), (0.0, -0.95, 0.2), (0.0, -0.6, -0.8), (0.0, 0.0, -1.0)),
     curl=(0.0, 0.55, 0.55, 0.3, 0.05, 0.1, 0.0),
     other=(None, (0.25, -0.35, -0.75), (0.3, -0.6, -0.45), (0.3, 0.1, -0.9), (0.3, 0.25, -0.85), (0.25, 0.05, -0.9), None),
     lean=(0.0, 6.0, 22.0, 14.0, 8.0, 4.0, 0.0),
-    twist=(0.0, 0.0, -18.0, 8.0, 12.0, 4.0, 0.0),
+    twist=(0.0, 0.0, -7.0, 3.0, 5.0, 2.0, 0.0),
     lunge=(0.0, 0.0, -0.03, 0.07, 0.08, 0.03, 0.0),
     drop=(0.0, 0.01, 0.07, 0.04, 0.02, 0.01, 0.0),
     step=(0.0, 0.0, 0.06, 0.26, 0.26, 0.13, 0.0),
@@ -2505,6 +2534,9 @@ TOSS_KEYS = dict(
     heel=(0.0, 0.0, 0.0, 15.0, 20.0, 8.0, 0.0),
 )
 TOSS_UPPER = {'spine.001': 1.0}   # seated: from the waist up
+TOSS_KEYS_BEFORE = dict(TOSS_KEYS,
+    arm=(None, (0.05, -0.5, -0.6), (0.12, 0.6, -0.78), (0.05, -0.8, -0.5), (0.0, -0.9, 0.2), (0.05, -0.5, -0.65), None),
+    twist=(0.0, 0.0, -18.0, 8.0, 12.0, 4.0, 0.0))
 
 # Throwing a snowball (snowball_at: Romance on the Rim's snowball fight, RotR_Job_SnowballFight, which throws a snowball
 # fleck at the partner every SNOW_INTERVAL ticks while it stands at its spot): one quick overhand throw, right-handed, once
@@ -3078,14 +3110,17 @@ VARIANTS = {
              JUMP_TOP_ANKLE=(0.05, 0.05, -0.75)),
     ],
     'melee_fist': [
-        # A hook: swung round from out to the side, the palm down, the shoulder turned well into it.
+        # A hook: swung round from out to the side, the palm down, the shoulder turned well into it. (2026-12-14 night,
+        # Maru: the arm "comes across too far and clips with chest": the hit was at x 0.05 and the follow-through 0.15, past
+        # the chest's middle, 0.45 out; now it lands in front of the chest's middle further out and stops there, the
+        # collar brought forward as the straight punch's, so the shoulder carries the reach. MELEE_HOOK_BEFORE: the old.)
         dict(MELEE=dict(MELEE, fist=dict(
             raised=dict(hand=(-0.35, -0.1, 0.5), fingers=(0.0, -1.0, 0.3), palm=(0.3, 0.0, -1.0), other=(0.19, -0.3, 0.5),
                         lean=2.0, twist=-20.0, lunge=-0.02, drop=0.0),
-            hit=dict(hand=(0.05, -0.45, 0.58), fingers=(1.0, -0.6, 0.0), palm=(0.0, 0.0, -1.0), other=(0.18, -0.22, 0.48),
-                     lean=8.0, twist=28.0, lunge=0.1, drop=0.04),
-            through=dict(hand=(0.15, -0.4, 0.55), fingers=(1.0, -0.3, 0.0), palm=(0.0, 0.0, -1.0), other=(0.18, -0.22, 0.48),
-                         lean=8.0, twist=32.0, lunge=0.09, drop=0.04)))),
+            hit=dict(hand=(-0.06, -0.52, 0.56), fingers=(1.0, -0.6, 0.0), palm=(0.0, 0.0, -1.0), other=(0.18, -0.22, 0.48),
+                     lean=8.0, twist=22.0, lunge=0.1, drop=0.04, collar=10.0),
+            through=dict(hand=(-0.01, -0.5, 0.54), fingers=(1.0, -0.4, 0.0), palm=(0.0, 0.0, -1.0), other=(0.18, -0.22, 0.48),
+                         lean=8.0, twist=25.0, lunge=0.09, drop=0.04, collar=10.0)))),
     ],
     # At lovin, the upper hand on the partner's cheek, stroking it.
     'lovin': [dict(LOVIN_CARESS=True)],
@@ -3773,9 +3808,16 @@ ELBOW_STEER_FROM, ELBOW_STEER_FULL = 5.0, 20.0   # degrees of elbow bend over wh
 ELBOW_SWIVEL_EASE, ELBOW_SWIVEL_MOST = 45.0, 60.0   # degrees the elbow may point round the shoulder-to-wrist line from the
                           # natural way (arm_to's: down, a little back and out); good clips stay within 56, crouch, tame_kneel
                           # and read went to 78-95. Only for an arm let down: none at level, all from 30 below
+# The way round is measured from the natural way laid square to the shoulder-to-wrist line; with the arm itself near that
+# way (a hand reaching straight down behind the back) it is ill-defined, and the limit flipped the elbow from side to
+# side frame to frame and pulled it back (the shield's underarm draw, 2026-12-14: +131, -66, +98 degrees on successive
+# frames). Within ELBOW_SWIVEL_LINE degrees of it, with the hand behind the shoulder, the elbow is held less, not at all
+# within half that (only behind: the lead's rope hand in front changed too). None: always held.
+ELBOW_SWIVEL_LINE = 30.0
 ELBOW_OFF_EASE, ELBOW_OFF_MOST = 20.0, 30.0   # degrees the bend may lie off the hinge: untouched to the first, never past the second
 HAND_ROLL_MOST = 95.0     # degrees the hand may turn on the forearm either way from the A-pose's (good clips: -80 to 90)
 HAND_ROLL_EASE = 75.0     # eased in from here
+HAND_ROLL_SEEN = {}       # each hand's turn on the forearm (degrees) as limit_arms last measured it, before easing
 WRIST_BEND_MOST = 75.0    # degrees the wrist may bend from its rest bend (a real wrist: about 80 in, 70 back)
 WRIST_BEND_EASE = 60.0
 
@@ -3832,7 +3874,7 @@ def twist_about(M, axis):
 HELD_CLIPS = ('drafted_', 'aim_', 'fire_', 'nock_', 'melee_', 'draw_', 'throw_', 'reload', 'hip_', 'shield_draw_')
 # Clips whose hands are planted flat on the floor (the gym's plank and its ways in and out, 2026-12-13): the wrist limit would
 # straighten the wrist and lift the palm off the mat, so their wrists are left as placed ('tool': limit_arms' wrist steps off, thumbs as they are).
-FLAT_HAND_CLIPS = ('gym_plank',)
+FLAT_HAND_CLIPS = ('gym_plank', 'gym_pushup_in')   # (the push-up's getting down too, 2026-12-13)
 HANDS_HELD = False
 # Both thumbs opened away from the fingers in every clip that holds a weapon (HANDS_HELD), the same for every weapon, so a
 # handle has room in the hand and sits in the nook between the thumb and the index finger rather than against the thumb
@@ -3915,6 +3957,11 @@ def limit_arms(X, seen=None, held=None):
             share = smooth(min(1.0, max(0.0, (-u.z - 0.0) / 0.5)))   # sin 30 degrees: fully held from 30 below level
             pole = elbow_pole(X, sg, u)
             p, v = pole - pole.dot(u) * u, du - du.dot(u) * u
+            if ELBOW_SWIVEL_LINE is not None and pole.length > 1e-9 and (X[CHEST_BONE].to_3x3().normalized().transposed() @ u).y > 0.0:
+                # (an arm along the natural way itself has no way round it to hold: held less from ELBOW_SWIVEL_LINE
+                # degrees off it to none at half that)
+                off = math.degrees(math.asin(min(1.0, p.length / pole.length)))
+                share *= smooth(min(1.0, max(0.0, (off - 0.5 * ELBOW_SWIVEL_LINE) / (0.5 * ELBOW_SWIVEL_LINE))))
             if share > 0.0 and p.length > 1e-6 and v.length > 1e-6:
                 a = unwrapped(seen, before, (side, 'swivel'), math.degrees(math.atan2(p.cross(v).dot(u), p.dot(v))))
                 swivel = (eased(a, ELBOW_SWIVEL_EASE, ELBOW_SWIVEL_MOST) - a) * share
@@ -3997,6 +4044,7 @@ def limit_arms(X, seen=None, held=None):
         along = df.normalized()
         R_hn = X[hn].to_3x3().normalized()
         t = unwrapped(seen, before, (side, 'hand'), twist_about(R_hn @ R_fa.inverted(), along) * sg)
+        HAND_ROLL_SEEN[side] = t
         t2 = t if held else eased(t, HAND_ROLL_EASE, HAND_ROLL_MOST)
         turn = Matrix.Identity(3)
         if abs(t2 - t) > 0.01:
@@ -4681,6 +4729,391 @@ def spoon_at(t, side, role):
     close_hand(Little, hand_side, sign, SPOON_CURL)
     return Little, clamp
 
+# The caressing arm's roll on the shoulder (2026-12-14): the hand turned palm to the partner's cheek left the upper arm
+# rolled 133-151 degrees on the shoulder (lovin_R~2's left arm), inside the rig's upper arm ring crossing
+# (arm_ring_gap_from .. arm_ring_gap_to), so its middle ring turned against the elbow's and the arm wrung (a dark slit at
+# arm_ring_gap_from 80). The arm reaches straight (out of reach of the cheek), so it can roll about its own line without
+# moving: ease_upper_roll rolls it back to within LOVIN_ROLL_MOST, the hand kept, the forearm's rings taking the rest.
+LOVIN_ROLL_MOST = 60.0
+
+def upper_roll(X, side):
+    """The upper arm's roll on the shoulder as the rig reads it (degrees: its local turn's Euler y, the rig's
+    arm_ring_* and arm_share drivers' ROT_Y LOCAL_SPACE)."""
+    ua, sh = 'upper_arm.' + side, 'shoulder.' + side
+    Mp, Mc = X[sh] @ bones[sh].matrix_local, X[ua] @ bones[ua].matrix_local
+    basis = (bones[sh].matrix_local.inverted() @ bones[ua].matrix_local).inverted() @ Mp.inverted() @ Mc
+    return math.degrees(basis.to_3x3().to_euler('XYZ').y)
+
+def ease_upper_roll(X, side, most):
+    """Rolls the arm (upper arm and forearm) about the shoulder-to-wrist line by the least that brings its roll on the
+    shoulder (upper_roll) within most degrees, the hand and fingers kept where and as they are. Changes X; returns the
+    degrees rolled."""
+    ua, fa, hn = 'upper_arm.' + side, 'forearm.' + side, 'hand.' + side
+    if abs(upper_roll(X, side)) <= most:
+        return 0.0
+    shoulder, wrist = X[ua] @ head[ua], X[hn] @ head[hn]
+    line = wrist - shoulder
+    if line.length < 1e-9:
+        return 0.0
+    kept = {n: X[n] for n in [hn] + [b.name for b in bones[hn].children_recursive] if n in X}
+    base = {ua: X[ua], fa: X[fa]}
+    def rolled(deg):
+        M = about(shoulder, line, deg)
+        Y = dict(X); Y[ua], Y[fa] = M @ base[ua], M @ base[fa]
+        return Y
+    best = None
+    for k in range(1, 72):
+        for deg in (5.0 * k, -5.0 * k):
+            if abs(upper_roll(rolled(deg), side)) <= most:
+                best = deg
+                break
+        if best is not None:
+            break
+    if best is None:
+        return 0.0
+    Y = rolled(best)
+    X[ua], X[fa] = Y[ua], Y[fa]
+    X.update(kept)
+    return best
+
+# The palm kept on the partner's head (2026-12-14, Maru, on the caress videos: "some kind of system to try to keep the
+# surface of the palm on the partner's head"). The cheek point (LOVIN_CHEEK, the stroke and press on it) was out of the
+# chibi's reach (the wrist 0.3-0.55 leg lengths short), so the arm reached straight and the hand hung in the air between
+# the faces. Now the partner's head is a surface: its Head mesh at rest, carried whole by its head bone where lovin_placed
+# lays it (head_surface). The palm goes to the point of that surface nearest the cheek point, LOVIN_GAP leg lengths off
+# it; where the wrist can't reach that within LOVIN_REACH of the arm's length, the point slides over the head toward the
+# shoulder until it can. The palm faces into the surface there and the fingers run up the head along it. LOVIN_PALM_ON
+# False: the cheek point as before.
+LOVIN_PALM_ON = False   # (2026-12-14: tried, Maru: "still making it jerk around too much"; LOVIN_OUT instead)
+LOVIN_GAP = 0.005
+LOVIN_REACH = 0.97
+LOVIN_TWIST = 25.0   # degrees the chest (spine.003 up) may turn toward the partner when even the nearest of its head is out of reach
+head_surface_cache = {}
+
+def head_surface():
+    """The Head mesh at rest as a BVH tree (armature rest space), for a head carried whole by its head bone."""
+    if 'tree' not in head_surface_cache:
+        from mathutils.bvhtree import BVHTree
+        import bpy
+        ob = bpy.data.objects.get('Head')
+        to_arm = arm.matrix_world.inverted() @ ob.matrix_world
+        vs = [to_arm @ v.co for v in ob.data.vertices]
+        head_surface_cache['tree'] = BVHTree.FromPolygons(vs, [tuple(p.vertices) for p in ob.data.polygons])
+    return head_surface_cache['tree']
+
+def head_surface_point(H, q):
+    """The point of a head carried by H (rest to here, rigid; head_surface) nearest q, and the surface's outward normal there."""
+    loc, nrm, _, _ = head_surface().find_nearest(H.inverted() @ q)
+    n = (H.to_3x3().normalized() @ nrm).normalized()
+    if n.dot(H @ loc - H @ head[HEAD]) < 0.0:
+        n = -n   # (outward, away from the head's middle)
+    return H @ loc, n
+
+def palm_wrist(point, n, fingers):
+    """Where the wrist is for a palm laid on a surface at point (outward normal n), LOVIN_GAP off it, as hand_on lays it."""
+    f, fn = palm_axes(fingers, -n)
+    return point + n * LOVIN_GAP * LEG - fn * HAND_HALF * LEG - f * (tail['hand.L'] - head['hand.L']).length * 0.5
+
+def head_short(H, shoulder, reach, fingers):
+    """How far (armature units) the wrist is short of laying the palm on the head's point nearest the shoulder, within
+    LOVIN_REACH of the arm's length; 0 or less: in reach."""
+    point, n = head_surface_point(H, shoulder)
+    return (palm_wrist(point, n, fingers) - shoulder).length - reach * LOVIN_REACH
+
+def palm_on_head(H, want, shoulder, reach, fingers):
+    """Where a palm goes on a head carried by H (rest to here, rigid) near want: (palm point, facing, fingers), the point
+    the surface's nearest to want, slid toward shoulder until the wrist is within reach of it (palm_axes' hand)."""
+    on = lambda q: head_surface_point(H, q)
+    wrist_of = lambda point, n: palm_wrist(point, n, fingers)
+    near, _ = on(shoulder)
+    best = None
+    for k in range(0, 21):
+        q = want.lerp(near, k / 20.0)
+        point, n = on(q)
+        if (wrist_of(point, n) - shoulder).length <= reach * LOVIN_REACH or k == 20:
+            best = (point, n)
+            break
+    point, n = best
+    return point + n * LOVIN_GAP * LEG, -n, fingers
+
+def turn_chest_keep_head(X, deg):
+    """turn_chest, the head then turned back about its joint so the face keeps its way (the head rides on the chest)."""
+    before = X[HEAD].copy() if HEAD in X else None
+    turn_chest(X, deg)
+    if before is not None:
+        pivot = X[HEAD] @ head[HEAD]
+        back = (before.to_3x3().normalized() @ X[HEAD].to_3x3().normalized().inverted()).to_4x4()
+        turn_branch(X, HEAD, T(pivot) @ back @ T(-pivot))
+
+lovin_contact_cache = {}
+# The caress's one offset (2026-12-14, Maru: "go back to the originals and go with a simple arm offset to the outside"):
+# the hand's whole path (the cheek point, the stroke and press as before) moved out from the partner's head along the
+# cheek's outward way by one distance a side, the least that keeps the skinned hand LOVIN_CLEAR off the head at every
+# sampled moment (lovin_out, measured once). None: none.
+LOVIN_OUT = False   # (tried 2026-12-14; Maru kept the originals)
+lovin_out_cache = {}
+
+def lovin_out(side):
+    """The caress's outward offset for the figure playing lovin_<side> (LOVIN_OUT): armature units, found once by
+    halving on the skinned hand against the partner's head at 8 moments of the loop."""
+    key = (side, LOVIN_CHEEK, LOVIN_HEAD_MIDDLE, LOVIN_STROKE, LOVIN_PRESS, LOVIN_STROKES, LOVIN_CLEAR, LOVIN_CLOSER, LOVIN_R_ALONG)
+    if key in lovin_out_cache:
+        return lovin_out_cache[key]
+    other = 'R' if side == 'L' else 'L'
+    hand_side = 'R' if side == 'L' else 'L'
+    moments = []
+    for k in range(8):
+        t = k / 8.0
+        with varied(dict(LOVIN_CARESS=False)):
+            Xp, _ = lovin_at(t, side)
+            Yp, _ = lovin_at(t, other)
+        moments.append((t, lovin_placed(side, Xp).inverted() @ lovin_placed(other, Yp) @ Yp[HEAD]))
+    def deepest(off):
+        lovin_out_cache[key] = off
+        worst = -1e9
+        for t, Hc in moments:
+            with varied(dict(LOVIN_CARESS=True)):
+                Xc, _ = lovin_at(t, side)
+            worst = max(worst, hand_depth(Xc, Hc, hand_side))
+        return worst + LOVIN_CLEAR * LEG
+    if deepest(0.0) <= 0.0:
+        lovin_out_cache[key] = 0.0
+        return 0.0
+    lo, hi = 0.0, 0.05 * LEG
+    while deepest(hi) > 0.0 and hi < 0.5 * LEG:
+        hi *= 2.0
+    for _ in range(8):
+        mid = 0.5 * (lo + hi)
+        if deepest(mid) > 0.0:
+            lo = mid
+        else:
+            hi = mid
+    lovin_out_cache[key] = hi
+    return hi
+LOVIN_CLEAR = 0.004   # leg lengths the caressing hand's skin is kept off the partner's head (lovin_contact's measure)
+hand_verts_cache = {}
+
+def hand_depth(X, H, side):
+    """How deep (armature units; less than 0: clear by that much) the skinned hand on that side (its vertices mostly
+    on the hand, thumb and fingers) goes into a head carried by H (head_surface), the body posed by X. Poses the rig."""
+    import bpy
+    body = bpy.data.objects['Body']
+    if side not in hand_verts_cache:
+        names = {g.index: g.name for g in body.vertex_groups}
+        hv = []
+        for v in body.data.vertices:
+            w = sum(g.weight for g in v.groups if names.get(g.group, '').startswith(('hand.', 'thumb.', 'f_', 'palm', 'wrist_half'))
+                    and (names[g.group].endswith('.' + side) or ('.' + side + '.') in names[g.group]))
+            if w > 0.5:
+                hv.append(v.index)
+        hand_verts_cache[side] = hv
+    apply_pose(X)
+    for _ in range(3):
+        arm.update_tag()
+        bpy.context.view_layer.update()
+    ev = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    me = ev.to_mesh()
+    m = H.inverted() @ arm.matrix_world.inverted() @ body.matrix_world
+    tree = head_surface()
+    worst = -1e9
+    for i in hand_verts_cache[side]:
+        q = m @ me.vertices[i].co
+        loc, nrm, _, d = tree.find_nearest(q)
+        worst = max(worst, d if (q - loc).dot(nrm) < 0 else -d)
+    ev.to_mesh_clear()
+    return worst
+
+def caress_palm(H, contact, normal, t, scale=1.0, ride=None):
+    """The caressing palm at t: (place, its way out of the partner's head) for the contact and facing lovin_contact
+    gives (the head's rest frame), the head carried by H: the facing turned up and down the head by the stroke (an arc
+    about the head's middle, LOVIN_STROKES a loop, LOVIN_STROKE leg lengths), the place where that way out of the middle
+    meets the head (a ray: it follows the way smoothly, where the nearest point jumped from face to face), LOVIN_GAP
+    off it, pressed in by LOVIN_PRESS of the stroke at its bottom; scale: of the stroke's length; ride: (a, b, c) the
+    hand's measured clearance over the stroke (lovin_contact's), its depth a + b s + c s^2 for the stroke s (-1 .. 1),
+    taken off along the facing so the skin stays just on the head."""
+    stroke = math.sin(2 * math.pi * LOVIN_STROKES * t) * scale
+    press = 0.5 - 0.5 * stroke
+    mid = head[HEAD] + Vector(LOVIN_HEAD_MIDDLE) * LEG
+    axis = normal.cross(Vector((0.0, 0.0, 1.0)))
+    if axis.length > 1e-6 and stroke:
+        turned = Matrix.Rotation(LOVIN_STROKE * stroke * LEG / max((contact - mid).length, 1e-6), 3, axis.normalized()) @ normal
+        # (the stroke's move only: where the turned way meets the head against where the contact's own way does, so
+        # with no stroke the palm is on the contact itself)
+        hit0, hit = head_surface().ray_cast(mid, normal)[0], head_surface().ray_cast(mid, turned)[0]
+        if hit0 is not None and hit is not None:
+            contact = contact + (hit - hit0) + (turned - normal) * LOVIN_GAP * LEG
+        normal = turned
+    out = (H.to_3x3().normalized() @ normal).normalized()
+    lift = 0.0
+    if ride is not None:
+        sn = stroke / scale if scale else 0.0
+        lift = ride[0] + ride[1] * sn + ride[2] * sn * sn
+    return H @ contact - out * (LOVIN_PRESS * LOVIN_STROKE * press * LEG) + out * lift, out
+
+def lovin_contact(side):
+    """The caress's one adjustment for the figure playing lovin_<side> (LOVIN_PALM_ON), worked out once from the partner's
+    head (its size and place as lovin_placed lays the two): (the chest's turn in degrees, the palm's place in the
+    partner's head's rest frame, the way it faces out of that head there, the same frame). The turn is the least that
+    brings the head's nearest point into reach at every sampled moment of the loop (up to LOVIN_TWIST); the place is
+    palm_on_head's for the cheek point at the middle of the stroke; the facing is from the head's middle out through it,
+    so it doesn't follow the faces of the mesh."""
+    key = (side, LOVIN_CHEEK, LOVIN_HEAD_MIDDLE, LOVIN_GAP, LOVIN_REACH, LOVIN_TWIST, LOVIN_FINGERS_TIP)
+    if key in lovin_contact_cache:
+        return lovin_contact_cache[key]
+    other = 'R' if side == 'L' else 'L'
+    hand_side = 'R' if side == 'L' else 'L'
+    ua = 'upper_arm.' + hand_side
+    up_sign = 1.0 if other == 'R' else -1.0
+    reach = sum((tail[b + hand_side] - head[b + hand_side]).length for b in ('upper_arm.', 'forearm.'))
+    tip = math.radians(LOVIN_FINGERS_TIP)
+    def frame(t):
+        with varied(dict(LOVIN_CARESS=False)):
+            X, _ = lovin_at(t, side)
+            Y, _ = lovin_at(t, other)
+        H = lovin_placed(side, X).inverted() @ lovin_placed(other, Y) @ Y[HEAD]
+        return X, H, H.to_3x3().normalized() @ Vector((0.0, math.sin(tip), math.cos(tip)))
+    def turned_short(X, H, fingers, deg):
+        Y = {n: X[n] for n in ('spine.003', 'shoulder.' + hand_side)}
+        turn_chest(Y, deg)
+        return head_short(H, Y['shoulder.' + hand_side] @ head[ua], reach, fingers)
+    deg = 0.0
+    if LOVIN_TWIST:
+        samples = [frame(k / 8.0) for k in range(8)]
+        if any(turned_short(X, H, f, 0.0) > 0.0 for X, H, f in samples):
+            X, H, f = samples[0]
+            way = 1.0 if turned_short(X, H, f, 5.0) < turned_short(X, H, f, -5.0) else -1.0
+            def worst(d):
+                return max(turned_short(X, H, f, way * d) for X, H, f in samples)
+            lo, hi = 0.0, LOVIN_TWIST
+            if worst(hi) <= 0.0:
+                for _ in range(20):
+                    mid = 0.5 * (lo + hi)
+                    if worst(mid) > 0.0:
+                        lo = mid
+                    else:
+                        hi = mid
+            deg = way * hi
+    X, H, fingers = frame(0.0)
+    if deg:
+        turn_chest_keep_head(X, deg)
+    cheek = Vector(LOVIN_CHEEK)
+    cheek.x *= up_sign
+    want = H @ (head[HEAD] + cheek * LEG)
+    point, _, _ = palm_on_head(H, want, X[ua] @ head[ua], reach, fingers)
+    Hi = H.inverted()
+    contact = Hi @ point
+    normal = (contact - (head[HEAD] + Vector(LOVIN_HEAD_MIDDLE) * LEG)).normalized()
+    # Then the whole stroke brought into reach (its top goes up the head, away from the shoulder): every sampled moment's
+    # wrist within reach, by sliding the contact toward the shoulder, else by turning the chest further.
+    if LOVIN_TWIST:
+        moments = [(k / 16.0,) + frame(k / 16.0) for k in range(16)]
+        scale = 1.0
+        def stroke_short(d):
+            worst = -1e9
+            for t, Xs, Hs, fs in moments:
+                Y = {n: Xs[n] for n in ('spine.003', 'shoulder.' + hand_side)}
+                if d:
+                    turn_chest(Y, d)
+                palm, out = caress_palm(Hs, contact, normal, t, scale)
+                wrist = palm_wrist(palm - out * LOVIN_GAP * LEG, out, fs)
+                worst = max(worst, (wrist - Y['shoulder.' + hand_side] @ head[ua]).length - reach * LOVIN_REACH)
+            return worst
+        # First the contact slid over the head toward the shoulder, at the turn found for the head's nearest point...
+        if stroke_short(deg) > 0.0:
+            shoulder = X[ua] @ head[ua]
+            near = head_surface_point(H, shoulder)[0]
+            mid_rest = head[HEAD] + Vector(LOVIN_HEAD_MIDDLE) * LEG
+            for k in range(1, 21):
+                q = point.lerp(near, k / 20.0)
+                p2, n2 = head_surface_point(H, q)
+                c2 = Hi @ (p2 + n2 * LOVIN_GAP * LEG)
+                contact, normal = c2, (c2 - mid_rest).normalized()
+                if stroke_short(deg) <= 0.0:
+                    break
+        # ...and only then the chest turned further.
+        if stroke_short(deg) > 0.0:
+            way = (1.0 if deg >= 0.0 else -1.0) if deg else (1.0 if stroke_short(5.0) < stroke_short(-5.0) else -1.0)
+            lo, hi = abs(deg), LOVIN_TWIST
+            if stroke_short(way * hi) <= 0.0:
+                for _ in range(16):
+                    mid = 0.5 * (lo + hi)
+                    if stroke_short(way * mid) > 0.0:
+                        lo = mid
+                    else:
+                        hi = mid
+            deg = way * hi
+        # Still short at the most turn: the stroke shortened, the most of it that stays in reach.
+        if stroke_short(deg) > 0.0:
+            lo, hi = 0.0, 1.0
+            for _ in range(12):
+                scale = 0.5 * (lo + hi)
+                if stroke_short(deg) > 0.0:
+                    hi = scale
+                else:
+                    lo = scale
+            scale = lo
+    lovin_contact_cache[key] = (deg, contact, normal, scale, None)
+    # The skin, not the hand bones: the caress posed at a few moments, the hand mesh measured against the partner's
+    # head, and the contact moved out along its facing (or in) by as much as leaves its deepest LOVIN_CLEAR off it,
+    # found by halving (moving the contact changes the arm and the hand's lie, so one step overshoots).
+    base = contact
+    def deepest(m):
+        lovin_contact_cache[key] = (deg, base + normal * m, normal, scale, None)
+        worst = -1e9
+        for k in range(8):
+            t = k / 8.0
+            with varied(dict(LOVIN_CARESS=True)):
+                Xc, _ = lovin_at(t, side)
+            with varied(dict(LOVIN_CARESS=False)):
+                Xp, _ = lovin_at(t, side)
+                Yp, _ = lovin_at(t, other)
+            Hc = lovin_placed(side, Xp).inverted() @ lovin_placed(other, Yp) @ Yp[HEAD]
+            worst = max(worst, hand_depth(Xc, Hc, hand_side))
+        return worst + LOVIN_CLEAR * LEG   # (0: just clear)
+    d0 = deepest(0.0)
+    if abs(d0) > 0.002 * LEG:
+        lo, hi = (0.0, 0.0)
+        if d0 > 0.0:
+            hi = 0.05 * LEG
+            while deepest(hi) > 0.0 and hi < 0.4 * LEG:
+                hi *= 2.0
+        else:
+            lo = -0.05 * LEG
+            while deepest(lo) < 0.0 and lo > -0.4 * LEG:
+                lo *= 2.0
+        for _ in range(7):
+            mid = 0.5 * (lo + hi)
+            if deepest(mid) > 0.0:
+                lo = mid
+            else:
+                hi = mid
+        deepest(hi)   # (left set: just clear)
+    else:
+        lovin_contact_cache[key] = (deg, base, normal, scale, None)
+    # Then the ride over the stroke: the depth measured at 16 moments, fitted as a + b s + c s^2 of the stroke s, so
+    # each frame takes off just that (smooth: three numbers, not a frame's own measure) and the skin stays on the head.
+    deg, contact, normal, scale, _ = lovin_contact_cache[key]
+    import numpy as np
+    ride = np.zeros(3)
+    for _ in range(3):   # (a second and third pass on what's left: the arm doesn't follow one for one)
+        rows, ds = [], []
+        for k in range(16):
+            t = k / 16.0
+            with varied(dict(LOVIN_CARESS=True)):
+                Xc, _ = lovin_at(t, side)
+            with varied(dict(LOVIN_CARESS=False)):
+                Xp, _ = lovin_at(t, side)
+                Yp, _ = lovin_at(t, other)
+            Hc = lovin_placed(side, Xp).inverted() @ lovin_placed(other, Yp) @ Yp[HEAD]
+            sn = math.sin(2 * math.pi * LOVIN_STROKES * t)
+            rows.append((1.0, sn, sn * sn))
+            ds.append(hand_depth(Xc, Hc, hand_side) + LOVIN_CLEAR * LEG)
+        if max(abs(d) for d in ds) < 0.004 * LEG:
+            break
+        ride = ride + 0.8 * np.linalg.lstsq(np.array(rows), np.array(ds), rcond=None)[0]
+        lovin_contact_cache[key] = (deg, contact, normal, scale, tuple(float(v) for v in ride))
+    return lovin_contact_cache[key]
+
 def lovin_caress(X, t, side):
     """The upper hand of the figure at lovin (playing lovin_<side>, posed in X) laid on the partner's upper cheek and
     stroking it at t (0 .. 1 round the loop; see LOVIN_CARESS), in place. Returns how far the wrist was out of reach."""
@@ -4701,11 +5134,22 @@ def lovin_caress(X, t, side):
     palm = H @ (head[HEAD] + cheek * LEG) + Hr @ Vector((0.0, 0.0, LOVIN_STROKE * stroke * LEG)) - out * (LOVIN_PRESS * LOVIN_STROKE * press * LEG)
     tip = math.radians(LOVIN_FINGERS_TIP)
     fingers = Hr @ Vector((0.0, math.sin(tip), math.cos(tip)))   # (made square to the facing by hand_on)
+    if LOVIN_OUT and not LOVIN_PALM_ON:
+        palm = palm + out * lovin_out(side)
+    if LOVIN_PALM_ON:
+        # One adjustment for the whole loop (lovin_contact): the chest's turn and the palm's place and facing in the
+        # partner's head's frame, so the hand moves only as the head and the stroke move it.
+        deg, contact, normal, scale, ride = lovin_contact(side)
+        if deg:
+            turn_chest_keep_head(X, deg)
+        palm, out = caress_palm(H, contact, normal, t, scale, ride)
     # The elbow down on its own side: the pole in the chest's frame.
     toward = 1.0 if side == 'L' else -1.0
     pole = Vector((LOVIN_ELBOW[0] * toward, -LOVIN_ELBOW[1], LOVIN_ELBOW[2]))   # this one's up as it lies is -y upright
     pole = X[CHEST_BONE].to_3x3().inverted() @ pole
     clamp = hand_on(hand_side, sign, palm, fingers, -out, X, pole=pole)
+    if LOVIN_ROLL_MOST is not None:
+        ease_upper_roll(X, hand_side, LOVIN_ROLL_MOST)
     close_hand(X, hand_side, sign, LOVIN_CURL)
     return clamp
 
@@ -5082,8 +5526,69 @@ def eat_sit_at(t):
 
 def research_at(t):
     """Researching seated at t (0 .. 1 round the loop; see RESEARCH_CLIP): the clip from the waist up on the sit's hips
-    and legs, keeping its own lean. Returns the pose and the worst overreach."""
+    and legs, keeping its own lean; with PORE, poring over papers on the desk (pore_at). Returns the pose and the worst
+    overreach."""
+    if PORE:
+        return pore_at(t)
     return seated_upper(RESEARCH_CLIP, t)
+
+# Poring over papers on the desk, sat at the research bench (pore_at; 2026-12-14 night, Maru, review of the Humanoid clip
+# reel: "see if you can make a new clip for research, something like poring over papers on a desk"; the mocap 'inspect'
+# held something up to look it over). Sat as at a bench (bench_sit_at's hands on the table, first frame, are where the
+# desk is), leant over it, both palms flat on the papers, the head bowed and reading along the lines, the right hand
+# turning a page once a loop. PORE False: the inspect clip, as before. Places are leg lengths, the chest's frame at
+# rest of the hips' middle as DRAFTED's (x out to the hand's own side, y back, z up), moved from the bench hands.
+PORE = True
+PORE_SECONDS = 8.0
+PORE_FRAMES = 48
+PORE_LEAN = 28.0      # the trunk leant further forward over the desk from the waist (degrees), spine and chest half each
+PORE_BOW = 14.0       # the head bowed further to read (degrees)
+PORE_SCAN = 6.0       # the head turned from side to side along a line (degrees)
+PORE_LINES = 4        # lines read a loop
+PORE_HANDS = {'L': (0.0, 0.07, -0.01), 'R': (0.03, 0.08, -0.01)}   # each palm moved from where the bench hand is
+PORE_TURN = (0.55, 0.8)   # share of the loop over which the right hand turns a page: out to the page's edge, up and over
+PORE_TURN_REACH = (0.2, 0.08)   # how far in toward the middle the page is turned, and how high the hand lifts over it
+PORE_CURL = 0.25      # the fingers' rest curl, flat on the paper
+
+pore_bench_cache = {}
+
+def pore_at(t):
+    """Poring over papers at t (0 .. 1 round the loop; see PORE). Returns the pose and the worst overreach."""
+    if 'hands' not in pore_bench_cache:
+        B, _ = bench_sit_at(0.0)
+        pore_bench_cache['hands'] = {s: (B[CHEST_BONE].inverted() @ (B['hand.' + s] @ head['hand.' + s])) for s in ('L', 'R')}
+        pore_bench_cache['chest'] = B[CHEST_BONE].copy()
+    X, clamp = sit_at(t)
+    for bone in (SPINE, CHEST_BONE):
+        pivot = X[bone] @ head[bone]
+        turn_branch(X, bone, about(pivot, (1, 0, 0), PORE_LEAN * 0.5))
+    scan = PORE_SCAN * math.sin(2 * math.pi * PORE_LINES * t)
+    pivot = X[NECK] @ head[NECK]
+    turn_branch(X, NECK, about(pivot, (1, 0, 0), PORE_BOW * 0.5) @ about(pivot, (0, 0, 1), scan * 0.5))
+    turn_branch(X, HEAD, about(X[HEAD] @ head[HEAD], (1, 0, 0), PORE_BOW * 0.5))
+    for name, leader in FOLLOW.items():
+        X[name] = X[leader]
+    # The desk where the bench clip's hands are, in the world (it stands still whatever the trunk does).
+    C = pore_bench_cache['chest']
+    level = C.to_3x3().normalized()
+    a, b = PORE_TURN
+    turn = 0.0 if t < a or t > b else 0.5 - 0.5 * math.cos(2 * math.pi * (t - a) / (b - a))
+    for side, sign in (('L', 1), ('R', -1)):
+        rest = C @ pore_bench_cache['hands'][side]
+        v = Vector(PORE_HANDS[side])
+        wrist = rest + level @ Vector((sign * v.x, v.y, v.z)) * LEG
+        if side == 'R' and turn > 0.0:
+            along = min(1.0, (t - a) / (b - a) * 1.25)
+            wrist = wrist + level @ Vector((PORE_TURN_REACH[0] * smooth(along), 0.0, 0.0)) * LEG + Vector((0, 0, PORE_TURN_REACH[1] * turn * LEG))
+        # Palm down on the paper, the fingers forward and a little in.
+        fingers = level @ Vector((sign * -0.25, -1.0, -0.15))
+        facing = Vector((0.0, 0.0, -1.0))
+        hn = 'hand.' + side
+        f, n = palm_axes(fingers, facing)
+        palm = wrist + n * HAND_HALF * LEG + f * (tail[hn] - head[hn]).length * 0.5
+        clamp = max(clamp, hand_on(side, sign, palm, fingers, facing, X, pole=Vector((sign * 0.8, 0.3, -0.6))))
+        close_hand(X, side, sign, PORE_CURL + (0.3 * turn if side == 'R' else 0.0))
+    return X, clamp
 
 def seated_upper(clip, t):
     """A seated clip at t from the waist up on the sit's hips and legs, joined at the waist and bent evenly there
@@ -5291,9 +5796,44 @@ def bench_sit_at(t):
     return seated_upper(BENCH_SIT_CLIP, t)
 
 def chair_at(t):
-    """Sat working on the lap at t (0 .. 1 round the loop; see CHAIR_CLIP), as bench_sit_at. Returns the pose and the
-    worst overreach."""
-    return seated_upper(CHAIR_CLIP, t)
+    """Sat working on the lap at t (0 .. 1 round the loop; see CHAIR_CLIP), as bench_sit_at; with CHAIR_HOLD the left hand
+    holds the work fairly still while the right works round it. Returns the pose and the worst overreach."""
+    X, clamp = seated_upper(CHAIR_CLIP, t)
+    if not CHAIR_HOLD:
+        return X, clamp
+    # The left wrist (in the chest's frame) kept to CHAIR_HOLD_KEEP of its own movement about its mean over the loop, its
+    # turn as the clip has it; the right hand's own work moved by the same amount the left was, so it stays round it.
+    if 'mean' not in chair_hold_cache:
+        places = []
+        for k in range(24):
+            Y, _ = seated_upper(CHAIR_CLIP, k / 24.0)
+            places.append(Y[CHEST_BONE].inverted() @ (Y['hand.L'] @ head['hand.L']))
+        chair_hold_cache['mean'] = sum(places, Vector()) / len(places)
+    C = X[CHEST_BONE]
+    chest_q = C.to_quaternion().to_matrix().inverted()
+    mean = chair_hold_cache['mean']
+    moved = Vector()
+    for side, sign in (('L', 1), ('R', -1)):
+        hn = 'hand.' + side
+        now = C.inverted() @ (X[hn] @ head[hn])
+        if side == 'L':
+            want = mean + (now - mean) * CHAIR_HOLD_KEEP
+            moved = want - now
+        else:
+            want = now + moved * CHAIR_HOLD_FOLLOW
+        turn = [math.degrees(a) for a in (chest_q @ X[hn].to_3x3().normalized()).to_euler('XYZ')]
+        clamp = max(clamp, arm_to(side, sign, C @ want, X, turn=turn))
+    return X, clamp
+
+# Rolling a joint sat on a chair with no table (work_chair; 2026-12-14 night, Maru: "have the left hand just hold the joint
+# fairly still with some natural motion and then have the other right hand work around it"): the left wrist kept to
+# CHAIR_HOLD_KEEP of the clip's own movement about where it is on average, the right moved CHAIR_HOLD_FOLLOW of the way
+# with it so the hands keep their places to each other. The game draws the rolled joint in the left hand for it
+# (WalkFigures.RolledJointLeft). False: the clip as it is, as before.
+CHAIR_HOLD = True
+CHAIR_HOLD_KEEP = 0.25
+CHAIR_HOLD_FOLLOW = 0.5
+chair_hold_cache = {}
 
 def eat_stand_at(t):
     """Eating standing at t (0 .. 1 round the loop; see EAT_STAND_CLIP): the right hand to the mouth, the left holding the
@@ -5766,8 +6306,8 @@ def swim_at(p):
 def swim_ground_per_cycle():
     """Body travel per swimming cycle (armature units): the mocap clip's, else SWIM_GROUND."""
     if SWIM_CLIP is not None:
-        return SWIM_CLIP['ground'] * LEG
-    return LEG * SWIM_GROUND
+        return SWIM_CLIP['ground'] * LEG * SWIM_SLOWER
+    return LEG * SWIM_GROUND * SWIM_SLOWER
 
 def tread_at(t):
     """Treading water at t (0 .. 1 round the loop; see TREAD_SECONDS). Returns the pose and the worst overreach."""
@@ -6021,7 +6561,20 @@ def hurt_at(t, kind):
     wrist = X[bone] @ (head[bone] + Vector((s * v.x, v.y, v.z)) * LEG)
     pole = Vector((s * 1.0, 0.2, -0.4)) if place == 'head' else Vector((s * 0.8, 0.4, -0.8))
     # The turn as given is the left hand's: mirrored for the right (y and z turns the other way).
-    return X, arm_to(side, s, wrist, X, pole=pole, turn=(turn.x, s * turn.y, s * turn.z))
+    follow = HURT_HAND_FOLLOW.get(place, 0.0)
+    if follow > 0.0:
+        # The hand turned part of the way back toward where the forearm alone would leave it (2026-12-14 night, Maru:
+        # "unnatural hand rotation, have it follow the arm more"; the right hand "clips into the body").
+        F = {k: v.copy() for k, v in X.items()}
+        arm_to(side, s, wrist, F, pole=pole)
+    clamp = arm_to(side, s, wrist, X, pole=pole, turn=(turn.x, s * turn.y, s * turn.z))
+    if follow > 0.0:
+        hn = 'hand.' + side
+        now = X[hn].to_3x3().normalized().to_quaternion()
+        want = now.slerp(F[hn].to_3x3().normalized().to_quaternion(), follow)
+        pivot = X[hn] @ head[hn]
+        turn_branch(X, hn, T(pivot) @ (want @ now.inverted()).to_matrix().to_4x4() @ T(-pivot))
+    return X, clamp
 
 def hand_rest_axes(side, sign):
     """A hand bone's fingers' way and its palm's facing at rest (armature space), square to each other."""
@@ -6062,9 +6615,20 @@ def cower_upper(X):
         sh = 'shoulder.' + side
         turn_branch(X, sh, about(X[sh] @ head[sh], X[CHEST_BONE].to_3x3() @ Vector((0, 1, 0)), -CRY_SHRUG * sign))
     clamp = 0.0
+    C3 = X[CHEST_BONE].to_3x3().normalized()
     for side, sign in (('L', 1), ('R', -1)):
         wrist = X[CHEST_BONE] @ (head[HIPS] + Vector((sign * CRY_HANDS[0], CRY_HANDS[1], CRY_HANDS[2])) * LEG)
-        clamp = max(clamp, arm_to(side, sign, wrist, X, pole=Vector((sign * CRY_ELBOW[0], CRY_ELBOW[1], CRY_ELBOW[2]))))
+        turn = None
+        if CRY_FISTS:
+            # The hand turned up off the forearm, knuckles up and the palm in toward the face, and curled into a fist.
+            f, n = palm_axes(C3 @ Vector((sign * CRY_FIST_UP[0], CRY_FIST_UP[1], CRY_FIST_UP[2])),
+                             C3 @ Vector((sign * CRY_FIST_PALM[0], CRY_FIST_PALM[1], CRY_FIST_PALM[2])))
+            d0, n0 = hand_rest_axes(side, sign)
+            R = Matrix((f, n, f.cross(n))).transposed() @ Matrix((d0, n0, d0.cross(n0)))
+            turn = [math.degrees(a) for a in (X[CHEST_BONE].to_quaternion().to_matrix().inverted() @ R).to_euler('XYZ')]
+        clamp = max(clamp, arm_to(side, sign, wrist, X, pole=Vector((sign * CRY_ELBOW[0], CRY_ELBOW[1], CRY_ELBOW[2])), turn=turn))
+        if CRY_FISTS:
+            close_hand(X, side, sign, CRY_FIST_CURL)
     return clamp
 
 def cower_at(t):
@@ -6153,7 +6717,19 @@ def lead_at(t):
     breath = 0.5 - 0.5 * math.cos(2 * math.pi * t)
     X, _ = posed_with(dict(STILL, DROP=0.02), 0.29, breath=breath)
     wrist = X[CHEST_BONE] @ (head[HIPS] + (Vector(LEAD_HAND) + Vector((0, LEAD_TUG * breath, 0))) * LEG)
-    return X, arm_to('R', -1, wrist, X, pole=Vector(LEAD_ELBOW))
+    if LEAD_GRIP is None:
+        return X, arm_to('R', -1, wrist, X, pole=Vector(LEAD_ELBOW))
+    # The hand set on the rope as it hangs off the arm: fingers down and a little back, the palm in toward the thigh,
+    # curled round it (2026-12-14 night, Maru: "strange twisting in arm": turned as the walk turns a hand, it was rolled
+    # over against the reach back).
+    C3 = X[CHEST_BONE].to_3x3().normalized()
+    f, n = palm_axes(C3 @ Vector(LEAD_GRIP[0]), C3 @ Vector(LEAD_GRIP[1]))
+    d0, n0 = hand_rest_axes('R', -1)
+    R = Matrix((f, n, f.cross(n))).transposed() @ Matrix((d0, n0, d0.cross(n0)))
+    turn = [math.degrees(a) for a in (X[CHEST_BONE].to_quaternion().to_matrix().inverted() @ R).to_euler('XYZ')]
+    clamp = arm_to('R', -1, wrist, X, pole=Vector(LEAD_ELBOW), turn=turn)
+    close_hand(X, 'R', -1, LEAD_GRIP[2])
+    return X, clamp
 
 def cast_at(t, touch=False):
     """The casting loop at t (0 .. 1 round it): the left hand raised toward the target, palm out (or with touch reached
@@ -6757,6 +7333,8 @@ def shield_draw_at(t, rim):
     the last the guard's first frame): the left hand from hanging round the left side to the shield's edge by
     SHIELD_GRAB, the trunk turning to meet it, then round again into the guard. The game plays it backwards to put the
     shield back. Returns the pose and the worst overreach."""
+    if SHIELD_TAKE:
+        return shield_take_at(t, rim)
     g = shield_draw_keys(rim)
     hang = Vector((ELBOW_OUT, 0.25, -1.0))   # arm_to's own pole
     t = min(1.0, t * SHIELD_DRAW_FRAMES / (SHIELD_DRAW_FRAMES - 1))
@@ -6783,6 +7361,66 @@ def shield_draw_at(t, rim):
     turn = q0.slerp(q1, v).to_euler('XYZ')
     clamp = max(clamp, arm_to('L', 1, wrist, X, pole=pole, turn=[math.degrees(n) for n in turn], lift=lift))
     close_hand(X, 'L', 1, fist)
+    return X, clamp
+
+# The shield drawn by the overhead two-handed take (2026-12-14 night, Maru, review of the Humanoid reel: the shield "comes
+# round the right side even though the hand reaches round the left; use the overhead 2H draw mocap, connecting to the
+# shield the same way guns do"): draw2h_upright played as a draw from the back (take_draw_pose's way: the take's drawing
+# hand pulled onto the handle by its grab, the shoulder dropped as far as it needs), the handle the shield's rim
+# (shield_rim) mirrored to the right, the whole then mirrored so the left hand reaches up over the left shoulder for it,
+# and eased into the guard from the take's join. The take's grab comes at SHIELD_GRAB of the clip and it lasts
+# SHIELD_DRAW_SECONDS, both set from DRAW_TAKE_TIMES when this is on. False: the keyed reach round the left side.
+SHIELD_TAKE = True
+SHIELD_TAKE_NAME = 'draw2h_lowright'   # (2026-12-14, Maru: the underarm take, as the grip is low; was draw2h_upright)
+SHIELD_TAKE_EASE = 0.0
+shield_take_cache = {}
+
+def shield_take_at(t, rim):
+    """shield_draw from the take (SHIELD_TAKE) at t (frames at 0, 1/n .. (n-1)/n, the last the guard). Returns the pose
+    and the worst overreach."""
+    t = min(1.0, t * SHIELD_DRAW_FRAMES / (SHIELD_DRAW_FRAMES - 1))
+    tm = DRAW_TAKE_TIMES[SHIELD_TAKE_NAME]
+    C = take_file(SHIELD_TAKE_NAME)
+    sec = tm['start'] + (tm['end'] - tm['start']) * t
+    pack = GEAR['pack']['bone']
+    side, sign, hn, fa, ua = 'R', -1, 'hand.R', 'forearm.R', 'upper_arm.R'
+    key = tuple(round(v, 5) for v in rim)
+    if key not in shield_take_cache:
+        B0 = hip_body()[0]
+        Xg = take_pose(C, tm['grab'], B0)
+        rim_r = Vector((-rim[0], rim[1], rim[2]))   # (mirrored to the right: the whole is mirrored back after)
+        want = Xg[pack] @ rim_r
+        # (the wrist short of the rim by half a hand, out from the back, so the palm closes on the edge)
+        out = Xg[pack].to_3x3().normalized() @ Vector((0.0, 1.0, 0.0))
+        want = want + out * HAND_HALF * LEG
+        chest3 = Xg[CHEST_BONE].to_3x3().normalized()
+        shield_take_cache[key] = chest3.inverted() @ (want - Xg[hn] @ head[hn]) / LEG
+    pull_way = shield_take_cache[key]
+    # (fresh each frame: the posing below changes its base's matrices in place, and a cached base shrank the figure)
+    B = {k: v.copy() for k, v in hip_body()[0].items()}
+    Gs = {k: v.copy() for k, v in shield_at(0.0)[0].items()}
+    X = take_pose(C, sec, B)
+    def share(a, b):
+        return smooth(min(1.0, max(0.0, (sec - a) / (b - a))))
+    pull = share(tm['start'], tm['grab']) if sec <= tm['grab'] else 1.0 - share(tm['grab'], tm['join'])
+    chest3 = X[CHEST_BONE].to_3x3().normalized()
+    wrist = X[hn] @ head[hn] + chest3 @ pull_way * LEG * pull
+    pole = chest3.inverted() @ (X[fa] @ head[fa] - X[ua] @ head[ua])
+    wrist, pole = back_reach(SHIELD_TAKE_NAME, X, side, sign, wrist, pole, pull)
+    turn = chest_turn(X, hn).to_euler('XYZ')
+    clamp = arm_twist_eased(side, sign, wrist, X, pole, [math.degrees(n) for n in turn],
+                            None if DRAW_BACK_UA_FREE and SHIELD_TAKE_NAME in DRAW_BACK_TAKES and pull > 0.0 else chest_turn(X, ua))
+    if SHIELD_TAKE_NAME in DRAW_BACK_TAKES:
+        hinge_on(X, side, DRAW_HINGE)
+    lead = 0.35 * (tm['grab'] - tm['start'])
+    close_hand(X, side, sign, share(tm['grab'] - lead, tm['grab']))
+    X = mirror_pose(X)
+    # Eased into the guard from SHIELD_TAKE_EASE of the way from the grab to the take's join (0: from the grab), so the
+    # shield goes from over the shoulder straight to the guard on the left rather than following the sword's sweep across
+    # the front to the right (seen in the game, 2026-12-14 night, at 1: from the join, as a weapon's take draw).
+    e = share(tm['grab'] + (tm['join'] - tm['grab']) * SHIELD_TAKE_EASE, tm['end'])
+    if e > 0.0:
+        X = pose_between(Gs, X, 1.0 - e)
     return X, clamp
 
 def shield_grip_rest(rim):
@@ -6847,14 +7485,14 @@ def hip_draw_at(t):
         place = round_body(g['hang'], g['come'], g['grab'], u, 'L')
         q0, q1, v = g['hang_turn'], g['grab_turn'], min(1.0, u / 0.8)
         fist = u * u
-        lift = 0.0
+        lift = HIP_DRAW_LIFT * u
     else:
         u = smooth((t - HIP_GRAB) / (1.0 - HIP_GRAB))
         share = 1.0 - u
         place = round_body(g['grab'], g['come'], g['end'], u, 'L')
         q0, q1, v = g['grab_turn'], g['end_turn'], u
         fist = 1.0
-        lift = HIP_ELBOW * u
+        lift = HIP_DRAW_LIFT * (1.0 - u) + HIP_ELBOW * u
     X, clamp = hip_body(lean=HIP_DRAW_LEAN * share, twist=HIP_DRAW_TWIST * share)
     wrist = X[CHEST_BONE] @ (head[HIPS] + place * LEG)
     if q0.dot(q1) < 0:
@@ -9343,7 +9981,11 @@ MOCAP_GUNS = {'rifle': 'butt_rifle', 'pistol': 'swing1h'}
 # blow of its own (MELEE_OWN_BLOW: the spear's thrust) keeps the keyed down-blow, as does the rifle's (and its kinds').
 MOCAP_DOWN_TYPES = ('melee_1h', 'melee_2h')
 MOCAP_DOWN_FLOOR = 0.03   # cells the weapon's ends are kept above the ground in a down-blow (the arm lifted about its shoulder)
-MOCAP_DOWN_GUNS = {'pistol': 'swing1h'}
+# 2026-12-14 night (Maru, Humanoid clip reel review: the rifle's down-blow "should just use the butt rifle mocap but angled
+# down", the heavy gun's "butt heavy angled down", the disposable launcher's "very broken, try using rifle butt mocap"):
+# the rifle's (and so every gun swung as a rifle, GUN_STRIKE_KIND, gun_own) is its butt take bent down too, in place of
+# MELEE_GUN['rifle']['down_butt']'s keys (kept for MOCAP_DOWN_GUNS without 'rifle', as before).
+MOCAP_DOWN_GUNS = {'pistol': 'swing1h', 'rifle': 'butt_rifle'}
 # The down-blow's body by how far through it: (t, lean (degrees forward, from the waist: half on the spine, half on the
 # chest), lunge, drop (leg lengths, strike_body's), look (the share of the lean the head takes back: less, it looks
 # down)), eased between. A touch back as it winds up, bent well over at the hit and held through the follow-through.
@@ -9353,7 +9995,12 @@ MOCAP_DOWN_BODY = ((0.0, 0.0, 0.0, 0.0, STRIKE_LOOK), (STRIKE_AT[0], -4.0, -0.03
 # as MOCAP_DOWN_BODY, on top of the lean, so the take's level hit points at the ground: per take.
 # (Swung down more, the hand came in by the knee and the blade's tip short of the body: the one-handed take's needs none.)
 MOCAP_DOWN_ARM = {'swing1h': ((0.0, 0.0), (1.0, 0.0)),
-                  'swing2h': ((0.0, 0.0), (STRIKE_AT[0], 0.0), (STRIKE_AT[1], 10.0), (STRIKE_AT[2], 10.0), (1.0, 0.0))}
+                  'swing2h': ((0.0, 0.0), (STRIKE_AT[0], 0.0), (STRIKE_AT[1], 10.0), (STRIKE_AT[2], 10.0), (1.0, 0.0)),
+                  # (the butt is driven out level at head height: swung down a little more so it lands at the body)
+                  'butt_rifle': ((0.0, 0.0), (STRIKE_AT[0], 0.0), (STRIKE_AT[1], 20.0), (STRIKE_AT[2], 20.0), (1.0, 0.0))}
+# Degrees a heavy gun's striking arm is swung down about its shoulder through a butt take's blow (mocap_strike_at), by how
+# far through it, as MOCAP_DOWN_ARM; None: as the rifle's.
+MOCAP_HEAVY_DROP = ((0.0, 0.0), (STRIKE_AT[0], 6.0), (STRIKE_AT[1], 16.0), (STRIKE_AT[2], 16.0), (1.0, 0.0))
 MOCAP_BARREL = 0.5   # share of the way a --barrel take's gun is turned from the wand's turn onto its hands' line, frame by frame (mocap_barrel)
 MOCAP_BARREL_ROLL = False   # a --barrel take's gun rolled about its line to the straightest wrist (mocap_barrel)
 MELEE_TYPES = ('melee_1h', 'melee_2h')
@@ -9585,6 +10232,13 @@ def mocap_strike_at(t, clip):
     else:
         Q = held(taken(marks[0], G)).inverted() @ held(G)
     X[hn] = place(X[hn] @ head[hn], (X[hn].to_3x3().normalized() @ Q).to_4x4(), head[hn])
+    if gun and hold is not None and (hold == 'heavy' or DRAFTED.get(hold, {}).get('kind') == 'heavy') and MOCAP_HEAVY_DROP:
+        # A heavy gun's butt stroke (the rifle's take) with the striking arm swung down about its shoulder, so the big
+        # gun comes in under the face rather than across it (2026-12-14 night, Maru: "get the gun further out from the
+        # face so it doesn't clip with the head").
+        ua = 'upper_arm.' + side
+        axis = X[CHEST_BONE].to_3x3().normalized() @ Vector((1, 0, 0))
+        turn_branch(X, ua, about(X[ua] @ head[ua], axis, curve_at(MOCAP_HEAVY_DROP, t)[0]))
     if down:
         # The take bent down over the body at the feet: the trunk leant forward from the waist (as strike_body leans a
         # keyed blow), the head taking back only some of it so it looks down, and the striking arm swung down about its
@@ -9823,10 +10477,24 @@ def strike_keyed_at(t, clip):
     strike_close(X, side, hold, bool(keys.get('both') or keys.get('pinned')))   # round the weapon, or a fist
     return X, clamp
 
+# A handgun held one-handed (ONE_HAND: the player's look, or a shield up) is drawn into that stance by its own clips,
+# draw_<slot>_handgun + ONE_HAND_DRAW, the plain ones' with the one-handed guard at the end (2026-12-14, Maru: the
+# plain draw headed for the two-handed low ready, then the game snapped the hand away to the one-handed one).
+ONE_HAND_DRAW = '_1h'
+
 def draw_names():
-    """Every draw clip: {clip: (slot, type)}, one per holster slot and weapon type that goes in it."""
-    return {'draw_%s_%s' % (slot, t): (slot, t) for slot, h in HOLSTERS.items() for t in TYPE_SCALE
-            if TYPE_HOLSTER.get(t) == h['size'] and HOLSTER_WEAPON.get(t) in WEAPONS}
+    """Every draw clip: {clip: (slot, type)}, one per holster slot and weapon type that goes in it, and a one-handed
+    handgun's (ONE_HAND_DRAW) beside each handgun's."""
+    out = {'draw_%s_%s' % (slot, t): (slot, t) for slot, h in HOLSTERS.items() for t in TYPE_SCALE
+           if TYPE_HOLSTER.get(t) == h['size'] and HOLSTER_WEAPON.get(t) in WEAPONS}
+    if ONE_HAND in WEAPONS:
+        out.update({c + ONE_HAND_DRAW: v for c, v in list(out.items()) if v[1] == 'handgun'})
+    return out
+
+def draw_guard(clip):
+    """The weapon (a WEAPONS entry) a draw clip is posed for: its type's HOLSTER_WEAPON, or ONE_HAND for a one-handed
+    handgun's."""
+    return ONE_HAND if clip.endswith(ONE_HAND_DRAW) else HOLSTER_WEAPON[draw_names()[clip][1]]
 
 def weapon_length(name):
     """How long a weapon's sprite is drawn on a grown figure (model units), a sprite of one cell, as WalkFigures.DrawSlab
@@ -9877,11 +10545,12 @@ def draw_body(guard, k):
             X[name] = X[leader]
     return X, clamp
 
-def drop_shoulder(X, side, wrist, most):
-    """Turns the shoulder about its own head toward wrist by as much as the arm needs to reach it, up to most degrees.
-    Returns the degrees turned and how far the wrist is then still out of reach."""
+def drop_shoulder(X, side, wrist, most, share=1.0):
+    """Turns the shoulder about its own head toward wrist by as much as the arm needs to reach it (within share of the
+    arm's length: less than 1 leaves the elbow that much bend), up to most degrees. Returns the degrees turned and how
+    far the wrist is then still out of reach."""
     sh, ua = 'shoulder.' + side, 'upper_arm.' + side
-    reach = sum((tail[b + side] - head[b + side]).length for b in ('upper_arm.', 'forearm.')) - 1e-3
+    reach = share * sum((tail[b + side] - head[b + side]).length for b in ('upper_arm.', 'forearm.')) - 1e-3
     pivot = X[sh] @ head[sh]
     joint = X[sh] @ head[ua]
     axis = (joint - pivot).cross(wrist - pivot)
@@ -9920,7 +10589,7 @@ def draw_keys(clip):
     if draw_take(clip):
         return take_draw_keys(clip)
     slot, kind = draw_names()[clip]
-    name, h = HOLSTER_WEAPON[kind], HOLSTERS[slot]
+    name, h = draw_guard(clip), HOLSTERS[slot]
     size = DRAW_SIZES[h['size']]
     cache = (clip, repr(h), repr(WEAPONS[name]), repr(size), repr(drafted_entry(name)), DRAW_TWIST, DRAW_LEAN, DRAW_SIDE,
              DRAW_SHOULDER, DRAW_BEND_COST, DRAW_LOOK, TYPE_SCALE.get(kind), STRIKE_LOOK, DRAFT_DROP, DRAFT_LEAN, DRAFT_NARROW,
@@ -10156,6 +10825,145 @@ DRAW_TAKE_SLOTS = {('melee_2h', 'back_2'): ('draw2h_upright', False), ('melee_2h
                    ('rifle', 'pack_R'): ('draw2h_upright', False), ('rifle', 'pack_L'): ('draw2h_upright', True),
                    ('bow', 'back'): ('draw2h_lowright', True), ('bow', 'back_2'): ('draw2h_lowright', True),
                    ('bow', 'pack_R'): ('draw2h_lowright', False), ('bow', 'pack_L'): ('draw2h_lowright', True)}
+# Reaching behind the back in the underarm take (DRAW_BACK_TAKES; 2026-12-14, Maru: "the hand reaches around
+# unnaturally because the elbow stays tucked too far inwards ... the elbow needs to come outwards in order to reach
+# around the back"). The take's own elbow was kept (the tracker's, as the performer's), but the hand is pulled further
+# back than the performer's onto the handle, out of the take's reach: drop_shoulder dropped the shoulder only as far as
+# that needed, so the arm came out straight (the rifle's 2 degrees of bend at the grab) with the elbow tucked in behind
+# the back, and apply_pose's collar cap then took most of the drop back anyway. And as the take's elbow lay near the
+# shoulder-to-wrist line, it flipped round for a frame (the shield's, 142 and 166 degrees). Now with the pull: the
+# chest (spine.003 up; the handle rides spine.002 and stays) turned toward the drawing side, up to DRAW_BACK_TWIST
+# degrees, until the handle is within DRAW_BACK_REACH of the arm's length from the shoulder, so the elbow has room to
+# bend; where that isn't enough (the rifle's handle low in the middle of the back is 1.05 arm lengths from the shoulder
+# at the grab, 1.00 at best turned), the hand stops that far along its way to the handle and the game's slide from the
+# slot (DRAW_TAKE_SLIDE) brings the weapon the rest; the elbow steered toward DRAW_BACK_POLE (the chest's frame, x out
+# to the drawing side, y back, z up), out round the side. DRAW_BACK_TAKES () for the take's elbow and reach as before.
+DRAW_BACK_TAKES = ('draw2h_lowright',)
+DRAW_BACK_POLE = (1.0, 0.0, -0.2)   # (Maru: out to the side of the torso; (1.0, 0.8, -0.3), out and back, pointed it backwards)
+DRAW_BACK_REACH = 0.8   # (the elbow bent about 70 degrees)
+DRAW_BACK_TWIST = 15.0   # (at 35 the handle lay straight below the shoulder, leaving the elbow no room out)
+
+def turn_chest(X, deg):
+    """X with spine.003 and everything on it turned deg about spine.003's line, at its head (changed in place)."""
+    b = 'spine.003'
+    pivot = X[b] @ head[b]
+    M = about(pivot, X[b] @ tail[b] - pivot, deg)
+    for n in [b] + [c.name for c in bones[b].children_recursive]:
+        if n in X:
+            X[n] = M @ X[n]
+
+# The wrist's twist in a draw (2026-12-14, Maru: "the pinch from rotation"). The game's rig spreads the hand's turn on the
+# forearm along it (the forearm's twist helpers), but past a real forearm's turn the skin wrings at the wrist; a hand
+# holding a weapon keeps its turn (HELD_CLIPS: limit_arms leaves it), so the rifle's back draw had its hand turned up to
+# 136 degrees on the forearm just after the grab, the arm coming round to the front while the hand still held the rifle as
+# it lay in the slot. For a given wrist and hand turn, that twist goes with where the elbow is: arm_twist_eased swings
+# the elbow round the shoulder-to-wrist line (the pole turned, as limit_arms will then hold it) by the least that keeps
+# the twist within DRAW_TWIST_EASE, each degree past it weighed against DRAW_TWIST_SWING degrees of swing. Only in the
+# draws from the takes (take_draw_pose, shield_take_at). None: the elbow as the pole has it.
+DRAW_TWIST_EASE = None   # (tried at 80: no help, see above)
+DRAW_TWIST_SWING = 1.0
+DRAW_TWIST_MOST = 90.0   # degrees of swing tried either way, at most
+
+def arm_twist_eased(side, sign, wrist, X, pole, turn, ua_turn, held=True):
+    """arm_to(side, sign, wrist, X, pole=pole, turn=turn, ua_turn=ua_turn) with the elbow swung round the shoulder-to-wrist
+    line, if that keeps the hand's twist on the forearm (as limit_arms measures it) within DRAW_TWIST_EASE (above).
+    Changes X; returns the overreach."""
+    def tried(deg):
+        Y = dict(X)
+        p = pole
+        if deg:
+            C = Y[CHEST_BONE].to_3x3().normalized()
+            u = C.transposed() @ (wrist - Y['shoulder.' + side] @ head['upper_arm.' + side])
+            if u.length > 1e-9:
+                p = Matrix.Rotation(math.radians(deg), 3, u.normalized()) @ pole
+        clamp = arm_to(side, sign, wrist, Y, pole=p, turn=turn, ua_turn=ua_turn)
+        Z = dict(Y)
+        limit_arms(Z, None, held)
+        twist = HAND_ROLL_SEEN.get(side, 0.0)
+        past = max(0.0, abs(twist) - DRAW_TWIST_EASE)
+        return past * past + (DRAW_TWIST_SWING * deg) ** 2, Y, clamp, past
+    if DRAW_TWIST_EASE is None:
+        return arm_to(side, sign, wrist, X, pole=pole, turn=turn, ua_turn=ua_turn)
+    best = tried(0.0)
+    if best[3] > 0.0:
+        cands = [best]
+        for deg in range(-int(DRAW_TWIST_MOST), int(DRAW_TWIST_MOST) + 1, 10):
+            if deg:
+                cands.append(tried(float(deg)) + (float(deg),))
+        best = min(cands, key=lambda c: c[0])
+        # refined about the best step
+        if len(best) > 4:
+            d0 = best[4]
+            for deg in (d0 - 6, d0 - 3, d0 + 3, d0 + 6):
+                c = tried(deg) + (deg,)
+                if c[0] < best[0]:
+                    best = c
+    X.update(best[1])
+    return best[2]
+
+# The elbow's bend on its hinge in the underarm reach (2026-12-14, Maru: "the pinch from rotation"). arm_to keeps the
+# take's upper arm roll (ua_turn), made for the take's own elbow; with the elbow moved out (back_reach) the bend no longer
+# lay on the hinge, limit_arms rolled the upper arm only to within ELBOW_OFF_MOST of it (the shield's 45 degrees, the
+# rifle's 35), and the rest bent the elbow sideways, the forearm wrung into a twisted band. hinge_on rolls the upper arm
+# so the hinge lies square to the bend, by DRAW_HINGE of the way, the hand kept where and as it is.
+DRAW_BACK_UA_FREE = False   # (True: the upper arm turned from the hanging arm, not the take's, in the reach; made no difference, limit_arms sets its roll)
+DRAW_HINGE = 0.0   # (1: the upper arm rolled further than its twist rings spread, wringing the elbow into an hourglass; off)
+
+def hinge_on(X, side, share):
+    """Rolls the upper arm about its length so its hinge (the bone's own x, Rigify's) lies share of the way onto the
+    elbow's bend, the forearm swung onto its line by the least turn; the hand and fingers kept. Changes X."""
+    ua, fa, hn = 'upper_arm.' + side, 'forearm.' + side, 'hand.' + side
+    shoulder, elbow, wrist = X[ua] @ head[ua], X[fa] @ head[fa], X[hn] @ head[hn]
+    du, df = elbow - shoulder, wrist - elbow
+    if share <= 0.0 or du.length < 1e-9 or df.length < 1e-9 or math.degrees(du.angle(df)) < ELBOW_STEER_FROM:
+        return
+    R_ua = X[ua].to_3x3().normalized()
+    hinge = R_ua @ bones[ua].matrix_local.to_3x3().col[0].normalized()
+    want = du.cross(df).normalized()
+    axis = du.normalized()
+    h = (hinge - hinge.dot(axis) * axis).normalized()
+    off = math.degrees(math.atan2(h.cross(want).dot(axis), h.dot(want)))
+    w = share * smooth(min(1.0, (math.degrees(du.angle(df)) - ELBOW_STEER_FROM) / (ELBOW_STEER_FULL - ELBOW_STEER_FROM)))
+    R_ua = Matrix.Rotation(math.radians(off * w), 3, axis) @ R_ua
+    X[ua] = place(shoulder, R_ua.to_4x4(), head[ua])
+    R_fa = aim(R_ua @ (head[hn] - head[fa]), df).to_3x3() @ R_ua
+    X[fa] = place(elbow, R_fa.to_4x4(), head[fa])
+
+def back_reach(take, X, side, sign, wrist, pole, pull):
+    """The underarm reach's chest, wrist and elbow (DRAW_BACK_TAKES) for the pull's share (the shoulder dropped as the
+    draws drop it, after the chest's turn): returns the wrist and the pole arm_to takes (the chest's frame)."""
+    if pull <= 0.0:
+        return wrist, pole
+    if take in DRAW_BACK_TAKES:
+        reach = DRAW_BACK_REACH * sum((tail[b + side] - head[b + side]).length for b in ('upper_arm.', 'forearm.'))
+        ua = 'upper_arm.' + side
+        def gap(deg):
+            Y = {n: X[n] for n in ('spine.003', 'shoulder.' + side) if n in X}
+            turn_chest(Y, deg)
+            return (wrist - Y['shoulder.' + side] @ head[ua]).length - reach
+        # The way that brings the shoulder back toward the handle, then the least turn that way (halving).
+        way = 1.0 if gap(5.0) < gap(-5.0) else -1.0
+        most = DRAW_BACK_TWIST * pull
+        if gap(0.0) > 0.0:
+            lo, hi = 0.0, most
+            if gap(way * most) <= 0.0:
+                for _ in range(24):
+                    mid = 0.5 * (lo + hi)
+                    if gap(way * mid) > 0.0:
+                        lo = mid
+                    else:
+                        hi = mid
+            turn_chest(X, way * hi)
+        shoulder = X['shoulder.' + side] @ head[ua]
+        d = (wrist - shoulder).length
+        most_d = d + (min(d, reach) - d) * pull
+        if d > 1e-9:
+            wrist = shoulder + (wrist - shoulder) * (most_d / d)
+        out = Vector((sign * DRAW_BACK_POLE[0], DRAW_BACK_POLE[1], DRAW_BACK_POLE[2])).normalized()
+        pole = pole.normalized().lerp(out, pull)
+    drop_shoulder(X, side, wrist, DRAW_SHOULDER * pull)
+    return wrist, pole
+
 DRAW_TAKE_TIMES = {
     'draw2h_upright': dict(start=0.2, grab=1.8, join=3.0, end=3.8, seconds=1.4),
     'draw2h_lowright': dict(start=0.6, grab=1.25, join=2.3, end=3.0, seconds=1.1),
@@ -10164,6 +10972,12 @@ DRAW_TAKE_TIMES = {
 # take's end: a gun's guard is a low ready, muzzle down, and turned from the grab on, the rifle drawn off the back swung
 # flat round the hips (2026-12-09); kept, it comes round barrel up as the sword does and is lowered into the ready.
 DRAW_TAKE_KEEP = {'rifle': 0.6}
+# (the shield's draw from the take, SHIELD_TAKE: its grab and length the take's)
+if SHIELD_TAKE:
+    SHIELD_GRAB = (DRAW_TAKE_TIMES[SHIELD_TAKE_NAME]['grab'] - DRAW_TAKE_TIMES[SHIELD_TAKE_NAME]['start']) / (
+        DRAW_TAKE_TIMES[SHIELD_TAKE_NAME]['end'] - DRAW_TAKE_TIMES[SHIELD_TAKE_NAME]['start'])
+    SHIELD_DRAW_SECONDS = DRAW_TAKE_TIMES[SHIELD_TAKE_NAME]['seconds']
+
 DRAW_TAKE_FRAMES = 36
 DRAW_TAKE_SLIDE = 0.1   # the share of the clip before 'grab' over which the game swings the weapon from the slot to the hand
 DRAW_TAKE_REACH = 1.0   # share of the way to the handle the wrist is pulled at 'grab'
@@ -10204,7 +11018,7 @@ def take_passed(clip):
     """Whether a take draw's weapon is drawn by one hand and passed to the other that holds it (the left drawing for a
     mirrored take, the right otherwise; WalkFigures.DrawWeapon mirrors the holding hand's hold onto the drawing hand)."""
     take = draw_take(clip)
-    return bool(take) and ('L' if take[1] else 'R') != WEAPONS[HOLSTER_WEAPON[draw_names()[clip][1]]]['hand']
+    return bool(take) and ('L' if take[1] else 'R') != WEAPONS[draw_guard(clip)]['hand']
 
 @contextlib.contextmanager
 def take_right_hold(name):
@@ -10252,7 +11066,7 @@ def take_draw_keys(clip):
     draw_keys', for the reports)."""
     slot, kind = draw_names()[clip]
     take, mirror = DRAW_TAKE_SLOTS[(kind, slot)]
-    name = HOLSTER_WEAPON[kind]
+    name = draw_guard(clip)
     tm = DRAW_TAKE_TIMES[take]
     key = (clip, repr(tm), repr(HOLSTERS[slot]), repr(WEAPONS[name]), repr(drafted_entry(name)), TYPE_SCALE.get(kind))
     if key in take_draw_cache:
@@ -10410,9 +11224,12 @@ def take_draw_pose(clip, t, clear=True, mirrored=True):
         hq = q0_.slerp(q1_, f - i) @ hq
     turn = hq.to_euler('XYZ')
     pole = chest3.inverted() @ (X[fa] @ head[fa] - X[ua] @ head[ua])
-    if pull > 0.0:
-        drop_shoulder(X, side, wrist, DRAW_SHOULDER * pull)   # (a handle low by the pack is out of the take's reach)
-    clamp = arm_to(side, sign, wrist, X, pole=pole, turn=[math.degrees(n) for n in turn], ua_turn=chest_turn(X, ua))
+    # (a handle low by the pack is out of the take's reach)
+    wrist, pole = back_reach(g['take'], X, side, sign, wrist, pole, pull)
+    clamp = arm_twist_eased(side, sign, wrist, X, pole, [math.degrees(n) for n in turn],
+                            None if DRAW_BACK_UA_FREE and g['take'] in DRAW_BACK_TAKES and pull > 0.0 else chest_turn(X, ua))
+    if g['take'] in DRAW_BACK_TAKES:
+        hinge_on(X, side, DRAW_HINGE)
     # The fingers close on the handle as the hand comes to it and stay closed; the guard's own grip comes in with it.
     lead = 0.35 * (tm['grab'] - tm['start'])
     close_hand(X, side, sign, share(tm['grab'] - lead, tm['grab']))

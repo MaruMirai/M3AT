@@ -75,6 +75,24 @@ namespace M3AT
         internal static int StyleArmsTraceId = -1;   // and the pawn (thingIDNumber) it traces   // AUTOTEST: each styled pose's right hand, while set
         internal static string StyleArmsProbe;   // the last styled pose's weights and how far each hand moved (AUTOTEST notes it)
 
+        // A clip's hand lifted for the style alone (2026-12-14, Maru, the Humanoid's caress at lovin: "upwards, globally, not
+        // on the body, to stop clipping with the head"): clip start, the left hand's and the right hand's lift (the style's
+        // head heights along the figure's front, model +z, which is the room's up as WalkFigures lays a pawn at lovin), that
+        // hand then always fitted. Kept in step with anim_scripts/stylized/arm_ik.py's HAND_LIFT.
+        private static readonly (string clip, float left, float right)[] HandLifts = { ("lovin_R~2", 0.13f, 0f) };   // (0.13: the least that keeps it out of the partner's head; 0.095 leg lengths in without)
+
+        private static float HandShift(string clip, int side)
+        {
+            for (int i = 0; i < HandLifts.Length; i++)
+            {
+                if (clip.StartsWith(HandLifts[i].clip, StringComparison.Ordinal))
+                {
+                    return side == 0 ? HandLifts[i].left : HandLifts[i].right;
+                }
+            }
+            return 0f;
+        }
+
         // A head clip's own outer face window (head heights), where wider than SurfFar: rubbing cold hands holds the knuckles
         // 0.27-0.33 head heights off the chibi's face (its hands cupped under its chin), which SurfFar placed only part way.
         private static float HeadClipFar(string clip)
@@ -582,6 +600,12 @@ namespace M3AT
                 Vector3 chibiHand = saChibiPos[hand];
                 Vector3 local = chestBack * (chibiHand - saChibiPos[saChest]);
                 Vector3 target = p.pos[saChest] + chest * new Vector3(local.x * across, local.y * up, local.z * up);
+                // (HandLifts: the hand lifted by its clip's share of the style's head heights, the clip's weight over all)
+                float shiftShare = p.total > 0f ? Mathf.Clamp01(p.handShiftW[s] / p.total) : 0f;
+                if (p.handShiftW[s] > 0f)
+                {
+                    target.z += p.handShiftAdd[s] / p.handShiftW[s] * shiftShare * StyleHeadOf(p.shape).w;
+                }
                 float face = 0f;
                 if (headShare > 0f && styleHead.w > 0f)
                 {
@@ -633,7 +657,7 @@ namespace M3AT
                 // A swinging or hanging arm (FreeArmClips) by as much of it as the blend gave them and no Over or Top took.
                 float free = freeShare * BaseShare(p, saUpper[s]) * BaseShare(p, saFore[s]) * BaseShare(p, hand);
                 float contact = Smooth((ContactFar - gap) / (ContactFar - ContactNear)) * (1f - free);
-                float weight = Mathf.Max(Mathf.Max(contact, face), objectShare);
+                float weight = Mathf.Max(Mathf.Max(Mathf.Max(contact, face), objectShare), shiftShare);
 #if AUTOTEST
                 if (StyleArmsTrace != null && s == 1 && StyleArmsTraceId >= 0 && posed.TryGetValue(StyleArmsTraceId, out Posed traced) && traced == p)
                 {

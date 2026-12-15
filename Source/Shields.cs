@@ -265,6 +265,25 @@ namespace M3AT
             skin.Top(fig, ease.shieldClip, ease.shieldOut * (frames - 1) / frames, w * Mathf.SmoothStep(0f, 1f, ease.shieldOut / ShieldDrawIn));
         }
 
+        // How far the left hand is the shield's (0 .. 1): up in the guard (Ease.shield), or taking the shield off the back
+        // or putting it back (shield_draw, eased in as LayShieldDraw lays it), when it is held at 0. Until 2026-12-14 only
+        // the guard counted, so through the draw the left hand was free and the two-handed grip pulled it onto the pistol
+        // mid-reach, the shield dangling across the front from it, then snapping to the guard as the draw ended.
+        private static float ShieldHand(Ease e)
+        {
+            float drawing = e.shieldClip != null && e.shieldOut > 0f && e.shieldOut < 1f
+                ? Mathf.SmoothStep(0f, 1f, e.shieldOut / ShieldDrawIn) : 0f;
+            return Mathf.Max(Mathf.Clamp01(e.shield), drawing);
+        }
+
+        // Whether a pawn with its shield up holds this weapon one-handed in the one-handed pistol's stance and aim
+        // (WeaponLooks.OneHandPistol, walk.ONE_HAND): a handgun, on an export that has them (2026-12-14, Maru: the shield's
+        // own pistol stance, drafted_shield_<pistol>, gave way to it).
+        private static bool ShieldOneHand(ThingDef weapon)
+        {
+            return weapon != null && TypeOf(weapon) == "handgun" && !Thrown(weapon) && skin.Has("drafted_" + OneHandPistol);
+        }
+
         // How far a pawn's shield carried on the back is through being taken into the hand (Ease.shieldOut), for one with
         // no ease of its own yet (as carried): in the hand if shown.
         private static float ShieldOutOf(Pawn pawn)
@@ -301,7 +320,7 @@ namespace M3AT
         // The drafted stance with a shield up for a weapon (null: bare hands), cached per ThingDef: one-handed (TypeOf a
         // handgun, a one-handed melee weapon or a grenade) or none, its own drafted_shield_<defName> (walk.shielded_entry:
         // its kind's with its own grip), else its kind's drafted_shield_<kind>; null for a two-handed weapon, or an export
-        // without them, which keeps its plain stance.
+        // without them, which keeps its plain stance. A handgun takes the one-handed pistol's stance (ShieldOneHand).
         private static string ShieldClip(ThingDef weapon)
         {
             string clip;
@@ -311,7 +330,11 @@ namespace M3AT
             }
             clip = null;
             string type = weapon != null ? TypeOf(weapon) : null;
-            if (weapon == null || type == "handgun" || type == "melee_1h" || type == "grenade")
+            if (ShieldOneHand(weapon))
+            {
+                clip = "drafted_" + OneHandPistol;
+            }
+            else if (weapon == null || type == "handgun" || type == "melee_1h" || type == "grenade")
             {
                 string own = weapon != null ? "drafted_shield_" + WeaponName(weapon) : null;
                 string kind = "drafted_shield_" + KindOf(weapon);

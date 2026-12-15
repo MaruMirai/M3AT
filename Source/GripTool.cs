@@ -241,7 +241,7 @@ namespace M3AT
             {
                 return 0f;
             }
-            float w = Mathf.Clamp01(ease.drafted) * DrawnShare(ease) * (1f - Mathf.Clamp01(ease.shield)) * (1f - Mathf.Clamp01(ease.hipOut))
+            float w = Mathf.Clamp01(ease.drafted) * DrawnShare(ease) * (1f - ShieldHand(ease)) * (1f - Mathf.Clamp01(ease.hipOut))
                 * (1f - Mathf.Clamp01(ease.cast)) * (1f - Mathf.Clamp01(ease.reel)) * (1f - Mathf.Clamp01(ease.daze)) * (1f - Mathf.Clamp01(ease.duck));
             unstruck = w;
             if (ease.strikeClip != null)

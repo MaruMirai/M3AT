@@ -509,6 +509,8 @@ namespace M3AT
             internal float objectClipOver; // and the most Over or Top gave one
             internal float freeClipAdd;    // the weight Add gave clips whose arms only swing or hang (StyleArms.cs, FreeArmClips)
             internal float maleIdleAdd;    // and the men's idle among them (StyleArms.cs, StyleIdleArms)
+            internal readonly float[] handShiftAdd = new float[2];   // the weight Add gave clips with a style hand shift, times the lift (head heights; StyleArms.cs, HandLifts), L then R
+            internal readonly float[] handShiftW = new float[2];     // and the weight itself
             internal readonly Vector3[] styleOffset = new Vector3[2];   // a body style's wrist moves, eased (StyleArms.cs), L then R, chest frame
             internal readonly Vector3[] styleSide = new Vector3[2];     // and its elbows' bend, eased
             internal int styleFrame = -1;                               // the frame they were last eased in
@@ -2728,6 +2730,8 @@ namespace M3AT
             p.objectClipOver = 0f;
             p.freeClipAdd = 0f;
             p.maleIdleAdd = 0f;
+            p.handShiftAdd[0] = p.handShiftAdd[1] = 0f;
+            p.handShiftW[0] = p.handShiftW[1] = 0f;
             p.twist = 0f;
             p.look = 0f;
             p.nod = 0f;
@@ -2796,6 +2800,15 @@ namespace M3AT
             if (FreeArmClip(clip))
             {
                 p.freeClipAdd += w;
+            }
+            for (int s = 0; s < 2; s++)
+            {
+                float shift = HandShift(clip, s);
+                if (shift != 0f)
+                {
+                    p.handShiftAdd[s] += w * shift;
+                    p.handShiftW[s] += w;
+                }
             }
             if (clip == "idle_m")
             {
@@ -3321,6 +3334,31 @@ namespace M3AT
             Clip c;
             return clips.TryGetValue(clip, out c) ? c.head[c.head.Length - 1][boneOrder[0]] : Vector3.zero;
         }
+
+        // Where a clip puts the root's head (the hips) at phase (0 .. 1 through it, the nearest frame), cells; zero if there
+        // is no such clip. (A way out that stops part way through a lead-in played backwards: the bench's.)
+        public Vector3 RootAt(string clip, float phase)
+        {
+            Clip c;
+            return clips.TryGetValue(clip, out c) ? c.head[FrameAt(c.head.Length, phase)][boneOrder[0]] : Vector3.zero;
+        }
+
+        // How far the hips at phase through a clip face round from those of another's first frame, as FacingFrom.
+        public float FacingAtFrom(string clip, float phase, string from)
+        {
+            Clip c, f;
+            if (!clips.TryGetValue(clip, out c) || !clips.TryGetValue(from, out f))
+            {
+                return 0f;
+            }
+            int root = boneOrder[0];
+            Vector3 a = f.turn[0][root] * Vector3.forward;
+            Vector3 b = c.turn[FrameAt(c.turn.Length, phase)][root] * Vector3.forward;
+            a.y = b.y = 0f;
+            return a.sqrMagnitude < 1e-6f || b.sqrMagnitude < 1e-6f ? 0f : Vector3.SignedAngle(a, b, Vector3.up);
+        }
+
+        private static int FrameAt(int frames, float phase) => Mathf.Clamp(Mathf.RoundToInt(phase * frames), 0, frames - 1);
 
         // How far the hips of a clip's last frame face round from those of another's first frame (degrees about the
         // vertical, as a figure's yaw turns it), as FacingFrom.
@@ -5580,7 +5618,7 @@ namespace M3AT
             body.isSkin = true;
             DrawMeshes(p, body, pieces[0].rest.Length, BodyMaterial(body, grained), position, yaw, size, tint, null, default(Color),
                 scalp, hairTint, null, PaintOf(p.limbs));
-            DrawProstheticCoats(p, position, yaw, size);   // (bionic and archotech limbs' images over it, ProstheticCoats.cs)
+            DrawProstheticCoats(p, position, yaw, size, tint);   // (bionic and archotech limbs' images over it, ProstheticCoats.cs)
         }
 
         // The face patch's triangles less those made from a scalp vertex.

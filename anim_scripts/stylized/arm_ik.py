@@ -49,6 +49,11 @@ OBJECTS = os.environ.get('STYLE_IK_OBJECTS', '1') == '1'
 # A head clip's own outer window where wider than SURF_FAR (StyleArms.cs's HeadClipFar): rubbing cold hands holds the
 # knuckles 0.27-0.33 head heights off the chibi's face, which SURF_FAR placed only part way.
 CLIP_FAR = {'rub': 0.55}
+# A clip's hand lifted for the style alone (StyleArms.cs's HandLifts; 2026-12-14, Maru: the Humanoid's caress at lovin,
+# "upwards, globally, not on the body, to stop clipping with the head"): {clip start: {side: the style's head heights}},
+# the hand's target moved that far along the figure's front (armature -y), which is the room's up as the game lays a
+# pawn at lovin (walk.lovin_placed), and that hand always fitted (its weight 1).
+HAND_LIFT = {'lovin_R~2': {'.L': float(os.environ.get('STYLE_LOVIN_LIFT', '0.13'))}}   # (0.13: the least that keeps it out of the partner's head, render_lovin_pair.py LOVIN_MEASURE: 0.095 leg lengths in at 0)
 
 def touches_head(clip):
     return clip is not None and clip.startswith(HEAD_CLIPS)
@@ -134,7 +139,11 @@ def solve_arms(rc, rs, weight=None, scale=None, clip=None, targets=None):
         tree = body_tree(rc, bpy.data.objects['Body'], bpy.data.objects['Head'])
     for side in ('.L', '.R'):
         hl = Mci @ pc['hand' + side].head; el = Mci @ pc['forearm' + side].head; sl = Mci @ pc['upper_arm' + side].head
+        shift = next((v.get(side, 0.0) for c, v in HAND_LIFT.items() if clip is not None and clip.startswith(c)), 0.0)
         target = Ms @ Vector((hl.x * scale.x, hl.y * scale.y, hl.z * scale.z))
+        if shift:
+            import bpy
+            target = target + Vector((0.0, -shift * head_frame(rs, bpy.data.objects['Head_' + rs.name.split('_', 1)[1]])[1], 0.0))
         face = 0.0
         if HEAD and touches_head(clip):
             import bpy
@@ -171,6 +180,8 @@ def solve_arms(rc, rs, weight=None, scale=None, clip=None, targets=None):
             target = pc['hand' + side].head * grow; ws = w
         if targets and side in targets:
             target, ws = targets[side], 1.0
+        if shift:
+            ws = 1.0
         target = ps['hand' + side].head.lerp(target, ws)
         d = (hl - sl).normalized(); off = el - sl; pole = Rs @ (off - d * off.dot(d))
         plans.append((side, target, pole, ps['hand' + side].matrix.to_3x3().copy(), ps['hand' + side].head.copy()))

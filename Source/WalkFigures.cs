@@ -1378,7 +1378,8 @@ namespace M3AT
             string shielded = ShieldUp(pawn) ? ShieldClip(held != null ? held.def : null) : null;
             if (shielded != null)
             {
-                return shielded;
+                // (the one-handed pistol's, as its slab's for a weapon drawn as one)
+                return shielded == "drafted_" + OneHandPistol && held != null && AsSlab(held) && skin.Has(shielded + Slab) ? shielded + Slab : shielded;
             }
             string clip = PlainDraftedClip(held);
             if (held == null || clip == null || !clip.StartsWith("drafted_") || !AsSlab(held))
@@ -4313,7 +4314,9 @@ namespace M3AT
                 return null;
             }
             RecipeDef recipe = job.bill.recipe;
-            if (recipe.workSkill != SkillDefOf.Cooking
+            // (a drug, a smokeleaf joint, is made by hand like any crafting, not stirred, whatever its skill: Maru,
+            // 2026-12-14, review of the Humanoid clip reel)
+            if (recipe.workSkill != SkillDefOf.Cooking || (recipe.ProducedThingDef != null && recipe.ProducedThingDef.IsDrug)
                 || (recipe.specialProducts != null && recipe.specialProducts.Contains(SpecialProductType.Butchery))
                 || (job.targetA.Thing != null && job.targetA.Thing.def.defName.Contains("Butcher")))
             {
@@ -6616,6 +6619,11 @@ namespace M3AT
                 return null;
             }
             string name;
+            // With the shield up a handgun is aimed one-handed, as it is held (ShieldOneHand).
+            if (ShieldUp(pawn) && ShieldOneHand(weapon) && skin.Has("aim_" + OneHandPistol))
+            {
+                return AsSlab(pawn.equipment.Primary) && skin.Has("aim_" + OneHandPistol + Slab) ? OneHandPistol + Slab : OneHandPistol;
+            }
             if (!aimOf.TryGetValue(weapon, out name))
             {
                 // A thrown weapon is thrown (StrikeOf), not aimed.
@@ -8483,6 +8491,8 @@ namespace M3AT
         private const string RolledJointModel = "tool_joint_unlit";   // the joint being rolled (anim_scripts/make_joint.py)
         private const float RolledJointAhead = 0.03f;   // cells (at a grown pawn's size) it lies in front of the wrists' middle
         private const float RolledJointLap = 0.04f;     // cells under the wrists' middle it is held, sat working on the lap
+        private const float RolledJointLeft = 0.5f;     // share of the way from the left wrist to the right it lies, on the lap: 0.3 with
+                                                        // walk.CHAIR_HOLD's clip (2026-12-14 night, not yet exported), the middle until then
         private const float RolledJointInset = 0.08f;   // cells in from the bench's edge its middle lies at least
         private const float RolledJointRadius = 0.008f; // cells: the model's mean radius, so it lies on the table, not in it
         internal static int rolledJointFrame = -1;   // the frame a joint being rolled was last drawn, and where (the autotest's rolljoint)
@@ -8541,7 +8551,8 @@ namespace M3AT
             }
             try
             {
-                Vector3 hands = 0.5f * (wristL + wristR) * size + Vector3.forward * (RolledJointAhead * size);
+                // (sat on a chair, the left hand holds it and the right works round it, walk.CHAIR_HOLD: nearer the left)
+                Vector3 hands = Vector3.Lerp(wristL, wristR, ease.workKind == "chair" ? RolledJointLeft : 0.5f) * size + Vector3.forward * (RolledJointAhead * size);
                 if (ease.workKind == "chair")
                 {
                     // On the lap, no table: in the hands.

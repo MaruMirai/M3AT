@@ -1177,6 +1177,21 @@ namespace M3AT
             return clip;
         }
 
+        // The clip that draws this weapon for this pawn: DrawClipOf's, or its one-handed one (draw_<slot>_handgun_1h,
+        // walk.ONE_HAND_DRAW) for a handgun held one-handed (the one-handed pistol's look, or with a shield up,
+        // ShieldOneHand), which ends in that stance rather than the two-handed low ready (2026-12-14, Maru).
+        private static string DrawClipFor(Pawn pawn, ThingDef def)
+        {
+            string clip = DrawClipOf(def, OnPackSides(pawn), OnBeltSlots(pawn));
+            if (clip != null && (OneHanded(def) || (ShieldUp(pawn) && ShieldOneHand(def))) && skin.Has(clip + OneHandDraw))
+            {
+                return clip + OneHandDraw;
+            }
+            return clip;
+        }
+
+        private const string OneHandDraw = "_1h";   // walk.ONE_HAND_DRAW
+
         // Whether the pawn has gear drawn on this IsoRim mount (pack, belt or hip).
         private static bool WearsGear(Pawn pawn, string mount)
         {
@@ -1259,7 +1274,7 @@ namespace M3AT
             if (hand != e.handHeld)
             {
                 e.handHeld = hand;
-                string clip = can && recent && weapon != null && (HeldWeapon(pawn) == weapon || weapon == e.stowing) && skin != null ? DrawClipOf(weapon.def, OnPackSides(pawn), OnBeltSlots(pawn)) : null;
+                string clip = can && recent && weapon != null && (HeldWeapon(pawn) == weapon || weapon == e.stowing) && skin != null ? DrawClipFor(pawn, weapon.def) : null;
                 if (clip == null)
                 {
                     e.drawAt = -1f;
@@ -1319,7 +1334,7 @@ namespace M3AT
                 return false;
             }
             ThingWithComps weapon = pawn.equipment != null ? pawn.equipment.Primary : null;
-            string clip = weapon != null ? DrawClipOf(weapon.def, OnPackSides(pawn), OnBeltSlots(pawn)) : null;
+            string clip = weapon != null ? DrawClipFor(pawn, weapon.def) : null;
             float seconds = clip != null ? skin.SecondsOf(clip) : 1f / DraftEase;
             return Mathf.RoundToInt(pather.curPath.NodesLeftCount * pawn.TicksPerMoveCardinal).TicksToSeconds() <= seconds;
         }

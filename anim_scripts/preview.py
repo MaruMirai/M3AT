@@ -5045,7 +5045,7 @@ def clip_items():
                           % ('throw' if k.startswith('throw_') else 'blow')))
     if hasattr(walk, 'draw_at'):
         for k, (slot, t) in walk.draw_names().items():
-            weapon = walk.HOLSTER_WEAPON[t]
+            weapon = walk.draw_guard(k)
             items.append(('draw:' + k, 'Draw: %s, %s' % (slot, t), 'Taking a %s from %s, by Time, as the export finds its handle (walk.draw_at)' % (weapon, slot)))
             items.append(('holster:' + k, 'Holster: %s, %s' % (slot, t), 'Putting a %s back in %s, by Time: the draw backwards' % (weapon, slot)))
     for x, mod in EXPANSIONS.items():

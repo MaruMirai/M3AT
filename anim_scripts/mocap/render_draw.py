@@ -53,7 +53,7 @@ def posed(name):
 def weapon_line(clip, t):
     """The weapon's middle, way, top and length (armature space) at t, as the game places it."""
     slot, kind = walk.draw_names()[clip]
-    name = walk.HOLSTER_WEAPON[kind]
+    name = walk.draw_guard(clip)
     w, h = walk.WEAPONS[name], walk.HOLSTERS[slot]
     n = walk.weapon_length(name) * size
     melee = walk.is_melee(name)
@@ -98,7 +98,7 @@ def drawing_side(clip):
     take = walk.draw_take(clip) if hasattr(walk, 'draw_take') else None
     if take:
         return 'L' if take[1] else 'R'
-    return walk.WEAPONS[walk.HOLSTER_WEAPON[walk.draw_names()[clip][1]]]['hand']
+    return walk.WEAPONS[walk.draw_guard(clip)]['hand']
 
 ARM_BONES = ('upper_arm', 'forearm', 'hand', 'f_', 'thumb', 'palm', 'arm_', 'elbow_', 'fore_', 'wrist_')
 bones = set(walk.arm.data.bones.keys())
